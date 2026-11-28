@@ -15,7 +15,11 @@
 #formation .controls{margin-top:10px}#roster{display:flex;gap:6px;flex-wrap:wrap}#roster button{display:flex;align-items:center;gap:4px;padding:5px 8px;touch-action:none}#roster img{height:31px;width:31px;object-fit:contain}#board.planning{touch-action:none}#start{background:#30584e;color:#fff1c9}.deploy-actions{justify-content:space-between}
 .tile.impact-zone{fill:#df9223ad;stroke:#ffd780;stroke-width:2}.tile.buff-zone{fill:#48ae8480;stroke:#b5f5c7}.tile.impact-unit{stroke:#fff2aa;stroke-width:3.3}.tile.aim-center{stroke:#fff;stroke-width:4}
 #aimPanel{background:#14282e;border:1px solid #a28d64;border-radius:8px;padding:8px 10px;margin-bottom:8px}#aimSummary{margin:0 0 6px;color:#ffe3af;font-size:13px}#confirmAim{background:#765320}#areaMenu{margin-top:8px;padding:8px 0 0}#areaSkills{margin-top:6px}
-.tile.screened{stroke:#ee9b83;stroke-dasharray:4 4}#teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}#teams section{min-width:0;padding:8px;border:1px solid #586867;border-radius:8px;background:#162a31}#teams label{display:flex;align-items:center;justify-content:space-between;gap:4px}#teams select{max-width:84%;min-width:0;padding:5px;font-size:13px}#teams details label{margin:5px 0}.head .queue{max-width:100%;min-width:0;overflow-x:auto}.head .queue img{flex:none}.head{min-width:0}.board{isolation:isolate}#beast-specialties{margin-bottom:10px}#specialtyList{max-height:48vh;overflow:auto}#specialtyList ul{padding-inline-start:1.5rem}#specialtyList li{margin:.3rem 0}.status-count{fill:#fff5c9;stroke:#211629;stroke-width:2.6;paint-order:stroke;font:bold 10px sans-serif}.reviewing main>header,.reviewing #teamSetup,.reviewing #formation,.reviewing #combat,.reviewing .tools,.reviewing main>details{display:none}.reviewing #board{pointer-events:none}.reviewing #pushReview{display:block}#pushReview select{min-width:0;max-width:100%;flex:1}#pushReview h2{margin:0 0 .6rem}#pushReview p{margin:.45rem 0}#pushReview a{color:#ecd5a9}</style></head><body><main>
+.tile.screened{stroke:#ee9b83;stroke-dasharray:4 4}#teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}#teams section{min-width:0;padding:8px;border:1px solid #586867;border-radius:8px;background:#162a31}#teams label{display:flex;align-items:center;justify-content:space-between;gap:4px}#teams select{max-width:84%;min-width:0;padding:5px;font-size:13px}#teams details label{margin:5px 0}.head .queue{max-width:100%;min-width:0;overflow-x:auto}.head .queue img{flex:none}.head{min-width:0}.board{isolation:isolate}#beast-specialties{margin-bottom:10px}#specialtyList{max-height:48vh;overflow:auto}#specialtyList ul{padding-inline-start:1.5rem}#specialtyList li{margin:.3rem 0}.status-count{fill:#fff5c9;stroke:#211629;stroke-width:2.6;paint-order:stroke;font:bold 10px sans-serif}.reviewing main>header,.reviewing #teamSetup,.reviewing #formation,.reviewing #combat,.reviewing .tools,.reviewing main>details{display:none}.reviewing #board{pointer-events:none}.reviewing #pushReview{display:block}#pushReview select{min-width:0;max-width:100%;flex:1}#pushReview h2{margin:0 0 .6rem}#pushReview p{margin:.45rem 0}#pushReview a{color:#ecd5a9}.sprite.own-turn{--turn-color:#42ff89}.sprite.enemy-turn{--turn-color:#ff5154}
+.sprite:is(.own-turn,.enemy-turn) :is(.card-actor,.burrow-mound){filter:drop-shadow(0 0 1.7px var(--turn-color)) drop-shadow(0 0 3.8px var(--turn-color))}
+.sprite.skill-target :is(.card-actor,.burrow-mound){filter:drop-shadow(0 0 1.7px #fff175) drop-shadow(0 0 4px #ffca24)}
+.sprite.skill-target:is(.own-turn,.enemy-turn) :is(.card-actor,.burrow-mound){filter:drop-shadow(0 0 1.7px #fff073) drop-shadow(0 0 4.2px var(--turn-color))}
+</style></head><body><main>
 <header><h1>สนามทดลองหกเหลี่ยม</h1><label>สนาม <select id="mode"><option value="normal">ปะทะ 3 ต่อ 3</option><option value="custom">จัดทีมเอง · 1–8 ต่อฝั่ง</option><option value="boss">ท้าบอสจอมมาร</option></select></label></header>
 <section class="panel" id="pushReview" hidden><h2>เอฟเฟกต์สกิลผลัก</h2><div class="controls"><select id="pushFighter" aria-label="ตัวละครและสกิลผลัก"></select><button id="pushReplay">เล่นซ้ำ</button></div><p class="hint" id="pushDetail"></p><a href="?teams=8&amp;preset=tactics">กลับสนามทดลอง 8 ต่อ 8</a></section><section id="teamSetup" hidden><div id="teams"></div><a href="?preview=push" style="color:#eed6a6">ดูเอฟเฟกต์สกิลผลัก</a><details id="beast-specialties"><summary>รายชื่ออสูรและสกิลพิเศษ</summary><div id="specialtyList"></div></details></section><section class="field"><div class="head"><strong id="turn"></strong><span class="queue" id="queue" aria-label="ลำดับตา"></span></div><svg class="board" id="board" viewBox="0 0 610 319" role="group" aria-label="สนามรบหกเหลี่ยม"><defs><linearGradient id="portalPillar" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#d5fffb" stop-opacity=".9"/><stop offset=".22" stop-color="#74dfff" stop-opacity=".72"/><stop offset=".63" stop-color="#a685ff" stop-opacity=".44"/><stop offset="1" stop-color="#9d83ff" stop-opacity="0"/></linearGradient><linearGradient id="portalThread" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#fff"/><stop offset="1" stop-color="#afffff" stop-opacity="0"/></linearGradient></defs><g id="tiles"></g><g id="sprites" aria-hidden="true"></g><g id="gaps" aria-hidden="true" pointer-events="none"></g></svg></section>
 <section id="formation" class="panel"><h2>จัดทัพก่อนสู้</h2><p class="hint" id="placement" role="status">เลือกตัวละครแล้วแตะช่อง หรือลากไปวางในสามคอลัมน์ริมขวา</p><div id="roster"></div><label class="controls"><input type="checkbox" id="fastTrial"> ทดลอง SPD 229 · เทพอสูรสายฟ้าเดิน 4+4 ช่อง · มือปืนเดิน 4+5 ช่อง</label><div class="controls deploy-actions"><label>ฝั่งตอนสู้ <select id="side"><option value="left">ซ้าย</option><option value="right">ขวา</option></select></label><button id="start">เริ่มต่อสู้</button></div></section>
@@ -2632,7 +2636,8 @@ const areaEffects = (() => {
    icon.setAttribute('aria-label',description);icon.firstChild.textContent=description;
    icon.lastChild.textContent=turns;
  }
- function drawActors(){
+ function drawActors(targets=[]){
+   const turnOwner=!planning&&!pushReview&&s.winner===null?H.current(s):null;
    if(!planning&&drawnTerrainVersion!==(s.terrainVersion||0))drawTerrain();
    const units=planning?visibleUnits():s.units;
    const layers=[...propNodes];
@@ -2663,6 +2668,11 @@ const areaEffects = (() => {
      }else if((!u.away||!u.hp)&&mound){mound.remove();}
      const surfaceVisible=(H.visibleTo(u,0)&&!(u.team&&u.revealing))||!u.hp;
      const showStatus=surfaceVisible&&u.hp>0;
+     const showMound=u.away==='ground_p1'&&u.hp>0&&(!u.hiddenTurns||!u.team);
+     const current=turnOwner===u&&(showStatus||showMound);
+     g.classList.toggle('own-turn',current&&u.team===0);
+     g.classList.toggle('enemy-turn',current&&u.team===1);
+     g.classList.toggle('skill-target',(showStatus||showMound)&&targets.includes(u));
      const guard=showStatus&&u.guard?Math.max(1,u.guard-s.round):0;
      const taunt=showStatus?u.tauntTurns:0;
      statusIcon(g,'taunt','ยั่วยุ',taunt,guard?-17:0,-width+3);
@@ -2712,7 +2722,7 @@ const areaEffects = (() => {
      const screened=sk?.delivery==='projectile'&&(range||centers)&&!covered&&!centers?.has(k)&&
        H.footprint(u).some(from=>H.distance(from,p)<=H.ranges[sk.range]);
      if(screened)tile.classList.add('screened');
-     tile.setAttribute('aria-label',where(p)+(v?' '+v.name+' HP '+v.hp+'/'+v.max+(v.tauntTurns?' · ยั่วยุเหลือ '+v.tauntTurns+' ตา':'')+(v.guard?' · ปกป้อง':''):'')+(reachable?' เดิน '+reachable+' ช่อง':'')+(covered?' อยู่ในระยะสกิล':'')+(screened?' แนวยิงถูกบัง':'')+(selectable?' เลือกเป็นเป้าหมาย':steps>0?' '+stepLabel(steps):''));
+     tile.setAttribute('aria-label',where(p)+(v?' '+v.name+' HP '+v.hp+'/'+v.max+(v.tauntTurns?' · ยั่วยุเหลือ '+v.tauntTurns+' ตา':'')+(v.guard?' · ปกป้อง':''):'')+(reachable?' เดิน '+reachable+' ช่อง':'')+(covered?' อยู่ในระยะสกิล':'')+(screened?' แนวยิงถูกบัง':'')+(v===u&&!ended?' · เจ้าของตา':'')+(selectable?' เลือกเป็นเป้าหมาย':steps>0?' '+stepLabel(steps):''));
      if(landingCells.has(k))tile.setAttribute('aria-label',where(p)+' เลือกจุด'+(u.away==='ground_p1'?'โผล่':'ลงจอด'));
      if(manual&&sk?.tactic==='detect')tile.classList.add('cast-range');
      if(manual&&sk?.taunt&&H.distance(u.pos,p)<=1)tile.classList.add('taunt-zone');
@@ -2734,10 +2744,11 @@ const areaEffects = (() => {
        if(aim&&same(aim,p)&&sk.shape!=='field')tile.classList.add('aim-center');
      }
    }
-   drawActors();
+   const targetUnits=manual?(impact?.targets||valid):[];
+   drawActors(targetUnits);
    $('gaps').replaceChildren();
    for(const unit of air){
-     const at=mid(unit.pos),mark=svg('text',{x:at.x,y:at.y-18,'text-anchor':'middle',fill:'#e6fbff',stroke:'#233946','stroke-width':2,'paint-order':'stroke','font-size':15});
+     const at=mid(unit.pos),mark=svg('text',{x:at.x,y:at.y-18,'text-anchor':'middle',fill:targetUnits.includes(unit)?'#ffe35c':'#e6fbff',stroke:'#233946','stroke-width':2,'paint-order':'stroke','font-size':15});
      mark.textContent='↑';$('gaps').append(mark);
    }
    const airTargets=$('airTargets');airTargets.replaceChildren();airTargets.hidden=true;
