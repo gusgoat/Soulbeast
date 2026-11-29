@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- const catalog=window.WalkCompanionCatalog||{};
+ const catalog={...window.WalkCompanionCatalog,...{"fel-axe-drake:0":{"url":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/companions/77cacf6135a37df86ed9b12efd77e83c0d39d0915770140377c6b819720850f9.webp","name":"วัลซารอธ ราชาปีศาจ"},"tide-dragon-lancer:0":{"url":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/companions/4d9bfd63df0f8ec236507eaa1fb5f49e0992299f985b759d868196742401b423.webp","name":"สินธุรินทร์ นากามหาสมุทร"},"violet-dread-rider:0":{"url":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/companions/111f3438d6eb08971bfb0229bc7a021901321c4d6e1c0c90a802abf5c6e4cd83.webp","name":"เวลคาร์ อัศวินรัตกาล"},"crimson-wing-demon:0":{"url":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/companions/e8c542b67faaab5b68a83673c24ee20380b5753cb3f0cd36a501c54ff9657f2d.webp","name":"แอสเทียร์ ราชินีซัคคิวบัส"},"emerald-gorgon:0":{"url":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/companions/594e78e7ec0895139d1d21affd72364538874ed0aca70033de81532466748efa.webp","name":"ยูริอา เมดูซ่าแห่งสวนศิลา"},"golden-staff-monkey:0":{"url":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/companions/cd0d0e4c6cee4bc32174aa7178efec083c9ffd7c8c53f481a1204ecff6a0df61.webp","name":"ซันหงอคง มหาปราชญ์เสมอฟ้า"}}};
  const spiritOnly=document.currentScript?.dataset.appearance==='spirit';
  const assets=new Map();
  const followDistance=90;
@@ -24,7 +24,7 @@
    asset={image,refs:0,ready:false};assets.set(key,asset);
    image.onload=()=>{asset.ready=true;};
    image.onerror=()=>{asset.failed=true;asset.retryAt=performance.now()+10000;};
-   image.src='/Soulbeast/assets/companions/'+catalog[key].file;
+   image.src=(catalog[key].url||'/Soulbeast/assets/companions/'+catalog[key].file);
   }
   asset.refs++;return asset;
  }
@@ -87,7 +87,7 @@
    if(x+margin<0||x-margin>canvasWidth||y+margin<0||y-margin>canvasHeight)return;
    if(model?.draw(shadows?.sprite(ctx,x,y)??ctx,x,y,modelSize,body.heading??0,body.moving,false))return;
    asset??=acquire(key);
-   if(asset.failed&&performance.now()>=asset.retryAt){asset.failed=false;asset.image.src='/Soulbeast/assets/companions/'+catalog[key].file;}
+   if(asset.failed&&performance.now()>=asset.retryAt){asset.failed=false;asset.image.src=(catalog[key].url||'/Soulbeast/assets/companions/'+catalog[key].file);}
    if(!asset.ready)return;
    const image=asset.image,col=body.direction%2,row=Math.floor(body.direction/2);
    const bob=Math.sin(clock*3.5)*4*scale;

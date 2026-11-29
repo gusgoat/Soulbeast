@@ -3587,7 +3587,7 @@ return {names,reward:balancePartyReward};})();
      if(detail){const row=document.createElement('span');row.append(icon,label);container.append(row);}else container.append(icon);
    }
  }
- function renderRaid(){
+ function renderRaid(){if(liveRaid){renderLiveRaid();return;}
    const raid=s.raid,hud=$('raidScore'),result=$('raidResult');
    hud.hidden=!raid;result.hidden=!raid||s.winner===null;
    if(!raid)return;
@@ -4271,11 +4271,75 @@ return {names,reward:balancePartyReward};})();
    }
    select.onchange=replayPush;replay.onclick=replayPush;replayPush();return;
  }
+ const liveRaid=new URLSearchParams(location.search).has('liveWorld');
+ let livePacket=null,liveRun=null,liveTimer=0,liveTurns=0;
+ function renderLiveRaid(){
+   if(!livePacket)return;
+   const boss=s.units.find(u=>u.immortalWorld);
+   $('raidScore').hidden=false;
+   $('raidScore').textContent='ดาเมจ '+s.raid.damage.toLocaleString('th-TH')+' · คะแนน/คน '+Math.floor(s.raid.damage/s.raid.players.length/25)+' · ตาบอส '+(boss.bossTurns||0);
+   $('raidResult').hidden=true;
+ }
+ function liveResult(){
+   clearTimeout(liveTimer);busy=true;
+   const el=$('raidResult');el.replaceChildren();el.hidden=false;
+   const title=document.createElement('strong');title.textContent='จบการท้าทายบอสโลก';el.append(title);
+   for(const line of ['ดาเมจรวม '+livePacket.damage+' · คะแนนส่วนแบ่ง '+livePacket.score,...livePacket.result]){
+     const p=document.createElement('p');p.textContent=line;el.append(p);
+   }
+   const go=document.createElement('button');go.textContent='กลับแผนที่';go.onclick=()=>parent.postMessage({type:'hex-world-done',id:livePacket.id},location.origin);el.append(go);
+   $('reset').hidden=true;
+ }
+ function attachLiveRaid(){
+   document.body.classList.add('in-battle');$('formation').hidden=true;$('teamSetup').hidden=true;$('partySetup').hidden=true;
+   document.addEventListener('click',e=>{
+     if(!e.target.closest('#reset,#raidResult,#detail,[data-unit],.battle-card')){e.preventDefault();e.stopImmediatePropagation();}
+   },true);
+   window.addEventListener('message',async e=>{
+     if(livePacket||e.origin!==location.origin||e.source!==parent||e.data?.type!=='hex-world-room')return;
+     livePacket=e.data;
+     try{
+       const {openRaid}=await import('./world-raid-v1.mjs');
+       liveRun=openRaid(livePacket.replay.input);s=liveRun.state;
+       $('mode').value='worldBoss';planning=false;busy=true;auto=true;mode='walk';
+       $('board').classList.remove('planning');$('battleCards').hidden=false;$('combat').hidden=false;
+       document.querySelector('.tools').hidden=false;
+       for(const id of ['throneWall','throneFloor'])$(id).setAttribute('href',art.throneStage);
+       $('throneGround').removeAttribute('hidden');
+       for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
+       $('reset').textContent='ข้ามรีเพลย์';$('reset').onclick=liveResult;
+       render();
+       const tick=()=>{
+         if(s.winner!==null||liveTurns>=livePacket.replay.turns){liveResult();return;}
+         const before=H.current(s),action=liveRun.step();liveTurns++;
+         render();
+         if(action){
+           const target=s.units.find(u=>u.id===action.target),sk=H.skills[action.id];
+           const point=action.point;
+           if(point)faceToward(before,spriteCenter(before).x,mid(point).x);
+           drawActors();void animateUnit(before,phaseFor(sk),epoch);
+           const fx=areaEffects.forActor(action.id,before);
+           const origin=spriteCenter(before),impact=point?mid(point):origin;
+           fx.cast(origin);
+           if(fx.hasTravel)fx.travel(origin,impact);
+           fx.impact(impact,60,55);
+           setTimeout(()=>fx.clear(),750);
+           if(target&&target!==before)void animateUnit(target,'hit',epoch);
+           $('log').textContent=before.name+' · '+(sk?.name||action.id);
+         }
+         liveTimer=setTimeout(tick,650);
+       };
+       liveTimer=setTimeout(tick,450);
+     }catch(error){console.error(error);liveResult();}
+   });
+   parent.postMessage({type:'hex-world-ready'},location.origin);
+ }
+
  setupControls();const floorParam=new URLSearchParams(location.search).get('dungeonFloor');
  if(/^[1-7]$/.test(floorParam))$('mode').value='dungeon-'+floorParam;
  else if(new URLSearchParams(location.search).has('worldBoss'))$('mode').value='worldBoss';
  else if(new URLSearchParams(location.search).has('party'))$('mode').value='party';
  else if(new URLSearchParams(location.search).get('teams')==='8')$('mode').value='custom';
- $('reset').onclick=reset;$('mode').onchange=reset;$('fastTrial').onchange=reset;$('side').onchange=()=>{if(planning&&custom())reset()};reset();
+ $('reset').onclick=reset;$('mode').onchange=reset;$('fastTrial').onchange=reset;$('side').onchange=()=>{if(planning&&custom())reset()};if(liveRaid)attachLiveRaid();else reset();
 })();
 </script></body></html>
