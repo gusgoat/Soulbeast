@@ -9873,21 +9873,27 @@ handlers.hexPlace=v=>{
 
 (()=>{
   const closed=new Set();let viewer;
+  const activity={
+    world:{room:()=>WORLD.room,title:'บอสโลก',done:()=>{handlers.wbClear();save();parent.postMessage({type:'town-return'},location.origin);}},
+    camp:{room:()=>CAMP.room,title:'จู่โจมค่าย',done:()=>handlers.campClear()},
+    guildwar:{room:()=>GUILD_UI.warRoom,title:'สงครามกิล',done:()=>handlers.guildBattleClose()},
+    countrywar:{room:()=>COUNTRY_WAR.battleOpen&&COUNTRY_WAR.room,title:'สงครามอาณาจักร',done:()=>handlers.cwCloseBattle()}
+  };
   const remove=()=>{viewer?.frame.remove();viewer=null;};
   function sync(){
-    const room=WORLD.room;
-    if(S.screen!=='world'||!room?.hexReplay||closed.has(room.id)){remove();return;}
+    const mode=activity[S.screen],room=mode?.room();
+    if(!room?.hexReplay||closed.has(room.id)){remove();return;}
     if(viewer?.id===room.id)return;
     remove();
     const frame=document.createElement('iframe');
     frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101b25;z-index:2147483000';
-    frame.title='บอสโลก · สนามหกเหลี่ยม';frame.allow='autoplay';
-    frame.src=new URL('../../battle-ui-v1/hex-trial.html?liveWorld=1&v=raid-contact-2',location.href).href;
+    frame.title=mode.title+' · สนามหกเหลี่ยม';frame.allow='autoplay';
+    frame.src=new URL('../../battle-ui-v1/hex-trial.html?liveWorld=1&v=teams-1',location.href).href;
     viewer={id:room.id,frame};document.body.append(frame);
   }
   window.addEventListener('message',e=>{
     if(!viewer||e.origin!==location.origin||e.source!==viewer.frame.contentWindow)return;
-    const r=WORLD.room;
+    const mode=activity[S.screen],r=mode?.room();
     if(r?.id!==viewer.id||!r.hexReplay)return;
     if(e.data?.type==='hex-world-ready'){
       const child=e.source;
@@ -9900,11 +9906,20 @@ handlers.hexPlace=v=>{
         label();
       };
       label();if(Sound.enabled)void Sound.unlock().then(label);
+      if(S.screen!=='world'){
+        const stages={"raid-camp": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/60393fe03fed246b0fe79670fbce8b12f37b7672fc1aa3988a8dcaf295f79257.webp", "war-capital": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/043a98f450509b14f3eecb6deaaf7a51cca3c56b4d7f119042412b7edf595f3c.webp", "war-village": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/67d337d49c3693cb59dd05eacb5a7ad20fb5161495bd471edcac794cb013d006.webp"};
+        const stage=S.screen==='camp'?'raid-camp':S.screen==='countrywar'&&String(r.target).includes('village')?'war-village':'war-capital';
+        const result=[r.reason||'จบการต่อสู้'];
+        if(S.screen==='camp')result.push('เงินปัจจุบัน '+fmt(S.P.gold)+' เหรียญ');
+        if(S.screen==='countrywar')result.push(r.captured?'ยึดฐานสำเร็จ':r.remaining?'เหลือผู้ป้องกัน '+r.remaining+' คน':'ฐานยังไม่เปลี่ยนเจ้าของ');
+        e.source.postMessage({type:'hex-world-room',id:r.id,activity:S.screen,stageUrl:stages[stage],replay:r.hexReplay,title:r.winner<0?'เสมอ':r.winner===0?'ชัยชนะ':'พ่ายแพ้',result},location.origin);
+        return;
+      }
       const w=r.reward||{},loot=Object.entries(w.loot||{}).map(([k,n])=>(EQ[k]?.n||CON[k]?.n||k)+' ×'+n);
       e.source.postMessage({type:'hex-world-room',id:r.id,replay:r.hexReplay,damage:r.battle.damageTotal,score:r.sharedScore,
         result:['เหรียญ '+fmt(w.gold||0),'EXP '+fmt(w.xp||0),'พลังพิชิต '+fmt(w.power||0),...loot]},location.origin);
     }else if(e.data?.type==='hex-world-done'&&e.data.id===r.id&&r.status==='finished'){
-      closed.add(r.id);remove();handlers.wbClear();save();parent.postMessage({type:'town-return'},location.origin);
+      closed.add(r.id);remove();mode.done();
     }
   });
   const previous=render;render=function(...args){const result=previous.apply(this,args);sync();return result;};
@@ -10031,7 +10046,7 @@ handlers.hexPlace=v=>{
  // The original receipt handlers own rewards and saves. Only replace their replay loop.
  const owns=(mode,r)=>S.screen===mode&&r?.battle&&!failed.has(mode+':'+r.id);
  const oldCamp=playCampReplay;playCampReplay=function(r){if(!owns('camp',r))return oldCamp(r);sync();return true;};
- const oldReplay=localReplay;localReplay=function(mode,r){if(mode==='world'&&r?.hexReplay)return;if(mode!=='world'||!owns(mode,r))return oldReplay(mode,r);sync();};
+ const oldReplay=localReplay;localReplay=function(mode,r){if(r?.hexReplay)return;if(mode!=='world'||!owns(mode,r))return oldReplay(mode,r);sync();};
  const oldCountry=countryReplay;countryReplay=function(r){if(!owns('countrywar',r))return oldCountry(r);COUNTRY_WAR.replaySerial++;COUNTRY_WAR.room=r;COUNTRY_WAR.battleOpen=true;render();};
  const oldGuild=guildPlayWar;guildPlayWar=function(r){if(!owns('guildwar',r))return oldGuild(r);GUILD_UI.replaySerial++;GUILD_UI.warRoom=r;GUILD_UI.warFinal=r;render();};
  const draw=render;render=function(...args){const result=draw.apply(this,args);sync();return result;};

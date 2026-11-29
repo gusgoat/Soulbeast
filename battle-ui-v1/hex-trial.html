@@ -4328,6 +4328,7 @@ return {names,reward:balancePartyReward};})();
  }
  function renderLiveRaid(){
    if(!livePacket)return;
+   if(livePacket.activity){$('raidScore').hidden=true;$('raidResult').hidden=true;return;}
    const boss=s.units.find(u=>u.immortalWorld);
    $('raidScore').hidden=false;
    $('raidScore').textContent='ดาเมจ '+s.raid.damage.toLocaleString('th-TH')+' · คะแนน/คน '+Math.floor(s.raid.damage/s.raid.players.length/25)+' · ตาบอส '+(boss.bossTurns||0);
@@ -4336,11 +4337,11 @@ return {names,reward:balancePartyReward};})();
  function liveResult(){
    epoch++;cutscenes.cancel();areaEffects.clear();clearRaidPresentation();busy=true;
    const el=$('raidResult');el.replaceChildren();el.hidden=false;
-   const title=document.createElement('strong');title.textContent='จบการท้าทายบอสโลก';el.append(title);
-   for(const line of ['ดาเมจรวม '+livePacket.damage+' · คะแนนส่วนแบ่ง '+livePacket.score,...livePacket.result]){
+   const title=document.createElement('strong');title.textContent=livePacket.title||'จบการท้าทายบอสโลก';el.append(title);
+   for(const line of (livePacket.activity?livePacket.result:['ดาเมจรวม '+livePacket.damage+' · คะแนนส่วนแบ่ง '+livePacket.score,...livePacket.result])){
      const p=document.createElement('p');p.textContent=line;el.append(p);
    }
-   const go=document.createElement('button');go.textContent='กลับแผนที่';go.onclick=()=>parent.postMessage({type:'hex-world-done',id:livePacket.id},location.origin);el.append(go);
+   const go=document.createElement('button');go.textContent=livePacket.activity?'กลับหน้ากิจกรรม':'กลับแผนที่';go.onclick=()=>parent.postMessage({type:'hex-world-done',id:livePacket.id},location.origin);el.append(go);
    $('reset').hidden=true;
  }
  async function warmRaidSkills(openRaid,version){
@@ -4350,7 +4351,7 @@ return {names,reward:balancePartyReward};})();
    for(let i=0;i<livePacket.replay.turns&&preview.state.winner===null;i++){
      if(version!==epoch)return;
      const actor=preview.H.current(preview.state),action=preview.step();
-     if(action){
+     if(action?.id){
        const critical=action.damageEvents.some(e=>e.crit),key=actor.characterId+'/'+action.id+'/'+critical;
        if(!unique.has(key))unique.set(key,{actor,id:action.id,critical});
      }
@@ -4451,7 +4452,10 @@ return {names,reward:balancePartyReward};})();
      if(livePacket||e.origin!==location.origin||e.source!==parent||e.data?.type!=='hex-world-room')return;
      livePacket=e.data;
      try{
-       const {openRaid}=await import('./world-raid-v1.mjs?v=raid-contact-2');
+       const openRaid=livePacket.activity?await import('./live-encounter.mjs?v=teams-1').then(({openEncounter})=>input=>{
+         const run=openEncounter(input);
+         return {...run,step(){const turn=run.step();if(!turn)return null;return {...turn.action,path:turn.path,before:turn.before};}};
+       }):(await import('./world-raid-v1.mjs?v=teams-1')).openRaid;
        try{
          const sound=await import('./world-raid-audio.mjs?v=raid-contact-2');
          raidAudio=sound.createRaidAudio(()=>document.hidden?null:window.worldRaidEffectsBus?.());
@@ -4464,17 +4468,26 @@ return {names,reward:balancePartyReward};})();
        document.querySelector('.tools').hidden=false;
        for(const id of ['throneWall','throneFloor'])$(id).setAttribute('href',art.throneStage);
        $('throneGround').removeAttribute('hidden');
+       if(livePacket.activity){
+         $('throneGround').style.display='none';document.querySelector('.field').style.backgroundImage='url("'+(livePacket.stageUrl||art.stage)+'")';
+       }
        for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
        $('reset').textContent='ข้ามรีเพลย์';$('reset').onclick=liveResult;
        render();
        const version=epoch;
-       $('log').textContent='กำลังเตรียมภาพเอฟเฟกต์บอสโลก…';
+       $('log').textContent='กำลังเตรียมเอฟเฟกต์การต่อสู้…';
        await warmRaidSkills(openRaid,version);
        while(version===epoch&&s.winner===null&&liveTurns<livePacket.replay.turns){
          const actor=H.current(s);
          const action=liveRun.step();
          liveTurns++;
-         if(action)await showRaidSkill(actor,action,version);
+         if(action?.path?.length){
+           const steps=action.path;let from=mid(action.before);
+           try{for(const p of steps){if(version!==epoch)return;const next=mid(p);faceToward(actor,from.x,next.x);actor.displayPos=p;const visual=players.get(actor.id);
+             if(visual)visual.sprite.dataset.movement='approach';drawActors();from=next;await sleep(125);}}
+           finally{delete actor.displayPos;const visual=players.get(actor.id);if(visual)delete visual.sprite.dataset.movement;}
+         }
+         if(action?.id&&version===epoch)await showRaidSkill(actor,action,version);
          if(version!==epoch)return;
          render();
          await sleep(action?750:550);

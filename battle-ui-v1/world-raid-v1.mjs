@@ -4296,3 +4296,5 @@ export function openRaid(input) {
 }
 
 export const raidActors=hexLegacyData.actors;Object.assign(raidActors,hexSixData.actors);
+
+export {makeRaidRules};
