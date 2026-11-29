@@ -4244,19 +4244,19 @@ export function openRaid(input) {
           : [...H.shuffleRaid(u.kit.filter(id=>id!=='slash')),'slash'];
         for(const id of ids){
           if(!H.available(state,u,id))continue;
-          const sk=H.skills[id];let target=null;
+          const sk=H.skills[id];let target=null,areaImpact=null;
           if(sk.shape){
             const aims=H.aimCells(state,id);
             for(const p of aims){
               const impact=H.areaPreview(state,id,p,0);
-              if(impact?.targets.some(v=>sk.helpful?v.team===u.team:v.team!==u.team)){target=p;break;}
+              if(impact?.targets.some(v=>sk.helpful?v.team===u.team:v.team!==u.team)){target=p;areaImpact=impact;break;}
             }
           }else{
             const valid=H.targets(state,id);
             target=valid.find(v=>sk.heal?v.hp<v.max*.75:v.team!==u.team)||(!sk.heal&&valid[0]);
           }
           if(target&&H.act(state,id,target)){
-            action={id,actor:u.id,target:target.id,point:target.pos||target};break;
+            action={id,actor:u.id,target:target.id,point:target.pos||target,areaImpact};break;
           }
         }
       }

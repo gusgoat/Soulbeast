@@ -4272,7 +4272,7 @@ return {names,reward:balancePartyReward};})();
    select.onchange=replayPush;replay.onclick=replayPush;replayPush();return;
  }
  const liveRaid=new URLSearchParams(location.search).has('liveWorld');
- let livePacket=null,liveRun=null,liveTimer=0,liveTurns=0;
+ let livePacket=null,liveRun=null,liveTurns=0;
  function renderLiveRaid(){
    if(!livePacket)return;
    const boss=s.units.find(u=>u.immortalWorld);
@@ -4281,7 +4281,7 @@ return {names,reward:balancePartyReward};})();
    $('raidResult').hidden=true;
  }
  function liveResult(){
-   clearTimeout(liveTimer);busy=true;
+   epoch++;cutscenes.cancel();areaEffects.clear();busy=true;
    const el=$('raidResult');el.replaceChildren();el.hidden=false;
    const title=document.createElement('strong');title.textContent='จบการท้าทายบอสโลก';el.append(title);
    for(const line of ['ดาเมจรวม '+livePacket.damage+' · คะแนนส่วนแบ่ง '+livePacket.score,...livePacket.result]){
@@ -4290,16 +4290,84 @@ return {names,reward:balancePartyReward};})();
    const go=document.createElement('button');go.textContent='กลับแผนที่';go.onclick=()=>parent.postMessage({type:'hex-world-done',id:livePacket.id},location.origin);el.append(go);
    $('reset').hidden=true;
  }
+ async function warmRaidSkills(openRaid,version){
+   // A seeded preview identifies the art actually used, including later summons.
+   const preview=openRaid(livePacket.replay.input),unique=new Map();
+   let slice=performance.now();
+   for(let i=0;i<livePacket.replay.turns&&preview.state.winner===null;i++){
+     if(version!==epoch)return;
+     const actor=preview.H.current(preview.state),action=preview.step();
+     if(action){
+       const key=actor.characterId+'/'+action.id;
+       if(!unique.has(key))unique.set(key,{actor,id:action.id});
+     }
+     if(performance.now()-slice>=12){await sleep(0);slice=performance.now();}
+   }
+   const work=[...unique.values()];let done=0;
+   async function worker(){
+     while(version===epoch&&work.length){
+       const {actor,id}=work.shift(),sk=H.presentation(actor,id);
+       await Promise.all([HexOriginal.prepareKitSkill(sk.original,actor),HexOriginal.prepare(sk.original,actor)]);
+       if(version===epoch)$('log').textContent='เตรียมเอฟเฟกต์ '+(++done)+' / '+unique.size;
+     }
+   }
+   await Promise.all(Array.from({length:Math.min(3,work.length)},worker));
+ }
+ async function showRaidSkill(actor,action,version){
+   const id=action.id,sk=H.presentation(actor,id),phase=phaseFor(sk);
+   const current=()=>epoch===version, point=mid(action.point);
+   const target=s.units.find(u=>u.id===action.target);
+   const dest=target?spriteCenter(target):point;
+   faceToward(actor,spriteCenter(actor).x,dest.x);drawActors();
+   const label=actor.name+' ใช้ '+sk.name;
+   $('log').textContent=label;$('actor').textContent=label;
+   const source=players.get(actor.id);
+   if(source)await motion.prepareAction(source,phase)?.catch(()=>{});
+   if(!current())return;
+   const cast=()=>{
+     parent.postMessage({type:'hex-world-skill',id:livePacket.id,skill:id,original:sk.original,
+       character:actor.characterId,actor:actor.name},location.origin);
+     return animateUnit(actor,phase,version);
+   };
+   const hit=units=>Promise.all(units.filter(u=>u!==actor&&!sk.helpful&&!sk.heal).map(u=>animateUnit(u,'hit',version)));
+   if(action.areaImpact){
+     let pose,reaction;
+     await areaEffects.play(id,action.point,actor,action.areaImpact,version,
+       ()=>{if(current())reaction=hit(action.areaImpact.targets);},
+       ()=>{if(current())pose=cast();});
+     await Promise.all([pose,reaction]);return;
+   }
+   const facing=actor.facing<0?'left':'right';
+   if(cutscenes.lookup(actor,id))await cutscenes.play(actor,id,sk.name,facing);
+   if(!current())return;
+   const fx=areaEffects.forActor(id,actor);
+   try{
+     await fx.shotReady;
+     if(!current())return;
+     const origin=spriteCenter(actor),pose=cast();fx.cast(origin);
+     await sleep(Math.max(380,fx.timing.castDuration));
+     if(!current())return;
+     if(phase==='ranged'&&source)motion.releaseRangedPose(source);
+     if(fx.hasTravel){
+       const from=sk.delivery==='sky'?{x:dest.x+12,y:dest.y-82}:origin;
+       await sleep(fx.travel(from,dest)/1.4);
+     }
+     if(!current())return;
+     fx.impact(dest,65,70);
+     await Promise.all([pose,hit(target?[target]:[]),sleep(Math.max(650,fx.timing.duration))]);
+   }finally{fx.clear();}
+ }
  function attachLiveRaid(){
    document.body.classList.add('in-battle');$('formation').hidden=true;$('teamSetup').hidden=true;$('partySetup').hidden=true;
+   const audioButton=document.createElement('button');audioButton.id='raidSound';audioButton.type='button';audioButton.textContent='เสียง';$('reset').before(audioButton);
    document.addEventListener('click',e=>{
-     if(!e.target.closest('#reset,#raidResult,#detail,[data-unit],.battle-card')){e.preventDefault();e.stopImmediatePropagation();}
+     if(!e.target.closest('#reset,#raidSound,#raidResult,#detail,[data-unit],.battle-card')){e.preventDefault();e.stopImmediatePropagation();}
    },true);
    window.addEventListener('message',async e=>{
      if(livePacket||e.origin!==location.origin||e.source!==parent||e.data?.type!=='hex-world-room')return;
      livePacket=e.data;
      try{
-       const {openRaid}=await import('./world-raid-v1.mjs?v=owned2');
+       const {openRaid}=await import('./world-raid-v1.mjs?v=raid-sound-1');
        liveRun=openRaid(livePacket.replay.input);s=liveRun.state;
        $('mode').value='worldBoss';planning=false;busy=true;auto=true;mode='walk';
        $('board').classList.remove('planning');$('battleCards').hidden=false;$('combat').hidden=false;
@@ -4309,27 +4377,19 @@ return {names,reward:balancePartyReward};})();
        for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
        $('reset').textContent='ข้ามรีเพลย์';$('reset').onclick=liveResult;
        render();
-       const tick=()=>{
-         if(s.winner!==null||liveTurns>=livePacket.replay.turns){liveResult();return;}
-         const before=H.current(s),action=liveRun.step();liveTurns++;
+       const version=epoch;
+       $('log').textContent='กำลังเตรียมภาพเอฟเฟกต์บอสโลก…';
+       await warmRaidSkills(openRaid,version);
+       while(version===epoch&&s.winner===null&&liveTurns<livePacket.replay.turns){
+         const actor=H.current(s);
+         const action=liveRun.step();
+         liveTurns++;
+         if(action)await showRaidSkill(actor,action,version);
+         if(version!==epoch)return;
          render();
-         if(action){
-           const target=s.units.find(u=>u.id===action.target),sk=H.skills[action.id];
-           const point=action.point;
-           if(point)faceToward(before,spriteCenter(before).x,mid(point).x);
-           drawActors();void animateUnit(before,phaseFor(sk),epoch);
-           const fx=areaEffects.forActor(action.id,before);
-           const origin=spriteCenter(before),impact=point?mid(point):origin;
-           fx.cast(origin);
-           if(fx.hasTravel)fx.travel(origin,impact);
-           fx.impact(impact,60,55);
-           setTimeout(()=>fx.clear(),750);
-           if(target&&target!==before)void animateUnit(target,'hit',epoch);
-           $('log').textContent=before.name+' · '+(sk?.name||action.id);
-         }
-         liveTimer=setTimeout(tick,650);
-       };
-       liveTimer=setTimeout(tick,450);
+         await sleep(action?750:550);
+       }
+       if(version===epoch)liveResult();
      }catch(error){console.error(error);liveResult();}
    });
    parent.postMessage({type:'hex-world-ready'},location.origin);
