@@ -4299,7 +4299,7 @@ return {names,reward:balancePartyReward};})();
      if(livePacket||e.origin!==location.origin||e.source!==parent||e.data?.type!=='hex-world-room')return;
      livePacket=e.data;
      try{
-       const {openRaid}=await import('./world-raid-v1.mjs');
+       const {openRaid}=await import('./world-raid-v1.mjs?v=owned2');
        liveRun=openRaid(livePacket.replay.input);s=liveRun.state;
        $('mode').value='worldBoss';planning=false;busy=true;auto=true;mode='walk';
        $('board').classList.remove('planning');$('battleCards').hidden=false;$('combat').hidden=false;

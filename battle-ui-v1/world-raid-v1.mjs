@@ -3282,7 +3282,7 @@ function makeRaidRules(seed){
     const entries=[],span=rows/members.length;
     members.forEach(({leader,beasts},seat)=>{
       const limit=legacy.actors[leader]?.companionLimit;
-      if(!limit||!Array.isArray(beasts)||beasts.length>limit||beasts.some(id=>!legacy.actors[id]?.species||legacy.actors[id].noseal))throw new RangeError('ทีมของผู้ผนึกไม่ถูกต้อง');
+      if(!limit||!Array.isArray(beasts)||beasts.length>limit||beasts.some(id=>!legacy.actors[id]?.species))throw new RangeError('ทีมของผู้ผนึกไม่ถูกต้อง');
       const owner=entries.length,first=firstRow+span*seat;
       [leader,...beasts].forEach((id,slot)=>{
         const depth=[0,1,2,1,0][slot];
