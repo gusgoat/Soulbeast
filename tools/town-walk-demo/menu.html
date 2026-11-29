@@ -2991,10 +2991,14 @@ function effectiveElement(u,sk){
 function attackHasElement(u,sk,el){const value=effectiveElement(u,sk);return Array.isArray(value)?value.includes(el):value===el;}
 function attackMultiplier(u,sk,t){return typeMult(effectiveElement(u,sk),t.types)*(attackHasElement(u,sk,'ground')&&hasPas(t,'levitate')?.25:1);}
 // Four positions per sealer (world raid) or side. Dead positions are reused.
+function battleOwnerSlots(group){
+ const leader=group.find(unit=>!unit.temporary&&(unit.kind==='player'||unit.kind==='human')&&CLS[unit.cls]);
+ return leader?Math.max(4,1+clsSum(leader.cls)):4;
+}
 function battleSlotGroup(u,b=B()){if(!b)return [];const list=u.side==='ally'?b.allies:b.enemies;return b.kind==='world'&&u.side==='ally'?list.filter(x=>x.owner===u.owner):list;}
-function battleHasRoom(u,b=B()){return !!b&&battleSlotGroup(u,b).filter(x=>x.hp>0).length<4;}
+function battleHasRoom(u,b=B()){return !!b&&battleSlotGroup(u,b).filter(x=>x.hp>0).length<battleOwnerSlots(battleSlotGroup(u,b));}
 function battlePlaceUnit(u,n){
- const b=B(),list=sideOf(u),group=battleSlotGroup(u);if(group.filter(x=>x.hp>0).length>=4)return false;
+ const b=B(),list=sideOf(u),group=battleSlotGroup(u);if(group.filter(x=>x.hp>0).length>=battleOwnerSlots(group))return false;
  const old=group.find(x=>x.hp<=0);if(old){
   if(!old.temporary)(b.retiredUnits??=[]).push(old);
   // Persist a defeated pet before its visible slot is reused.
@@ -3041,7 +3045,8 @@ const clsMult=(k,s)=>chain(k).reduce((m,c)=>m*(CLS[c].m[s]||1),1);
 const clsSkills=(k,lv)=>chain(k).flatMap(c=>CLS[c].sk.filter(([l])=>lv>=l).map(x=>x[1]));
 const clsSkillsAt=(k,lv)=>chain(k).flatMap(c=>CLS[c].sk.filter(([l])=>lv===l).map(x=>x[1]));
 const clsPas=k=>chain(k).flatMap(c=>CLS[c].pas);
-const clsSum=k=>Math.max(1,...chain(k).map(c=>CLS[c].sum||1));
+const basePetLimit=k=>Math.max(1,...chain(k).map(c=>CLS[c].sum||1));
+const clsSum=k=>basePetLimit(k)+1;
 const clsWeapon=k=>CLS[baseOf(k)].w;
 const isMerchant=()=>S.P&&baseOf(S.P.cls)==='merchant';
 const priceOf=it=>it.fixedPrice??Math.round(it.price*(isMerchant()?.85:1)*(typeof WorldTales!=='undefined'&&S.zone?1+WorldTales.modifier('price'):1));
@@ -3563,7 +3568,7 @@ function humanUnit(name,cls,lv,i){const eq=npcEq(cls,lv),focus=clsMult(cls,'patk
 
 function startBattle(enemies,kind,meta,pre){VQ.length=0;enemies=enemies.slice(0,4);
  const P=S.P,allies=[playerUnit()],used=[];
- party().filter(p=>p.hp>0).slice(0,Math.min(3,clsSum(P.cls))).forEach(p=>{allies.push(petUnit(p));used.push(p.uid)});
+ party().filter(p=>p.hp>0).slice(0,clsSum(P.cls)).forEach(p=>{allies.push(petUnit(p));used.push(p.uid)});
  enemies.forEach(e=>{if(e.sp)markFormSeen(e.sp,e.evo||0)});
  if(kind!=='npc')enemies.filter(e=>e.sp).slice(0,3).forEach((e,i)=>Sound.cry(e.sp,false,i*.18));
  S.battle={v:4,kind,meta,enemies,allies,round:0,queue:[],cur:null,log:[],target:0,atarget:allies.length>1&&baseOf(P.cls)==='summoner'?1:0,menu:'wait',over:null,used,fx:[]};
@@ -3901,11 +3906,11 @@ function battleAction(v){const b=B();if(!b)return;const [k,a,c]=v.split(':');
   BattleCommandFocus.commit();after();return}
  if(k==='swap'){if(b.over||u.side!=='ally'||u.hp<=0)return;const p=petBy(+a);if(!p||p.hp<=0||!S.P.carried.includes(p.uid)||b.allies.some(x=>x.uid===p.uid))return;
   const pets=b.allies.filter(x=>x.kind==='pet'&&x.hp>0),dead=b.allies.findIndex(x=>x.hp<=0&&x.kind!=='player'),sel=b.allies[b.atarget];let slot;
-  if(dead>=0)slot=dead;
-  else if(battleHasRoom(u)&&pets.length<Math.min(3,clsSum(S.P.cls)))slot=b.allies.length;
+  if(dead>=0&&pets.length<clsSum(S.P.cls))slot=dead;
+  else if(battleHasRoom(u)&&pets.length<clsSum(S.P.cls))slot=b.allies.length;
   else if(sel?.kind==='pet'&&sel.hp>0)slot=b.allies.indexOf(sel);
   else slot=b.allies.findIndex(x=>x.kind==='pet'&&x.hp>0);
-  if(slot<0){toast(ct('สนามเต็ม 4 ตำแหน่งแล้ว','All four battlefield positions are occupied','战场四个位置已满'));return;}
+  if(slot<0){toast(ct('ช่องลงสนามเต็มแล้ว','All battlefield positions are occupied','战场位置已满'));return;}
   const old=b.allies[slot],n=petUnit(p);if(old){const op=petBy(old.uid);if(op){op.hp=old.hp;op.mp=old.mp;op.ailments=Object.fromEntries(PERSISTENT_AILMENTS.filter(k=>old.status?.[k]).map(k=>[k,Math.max(k==='freeze'?1:2,old.status[k])]));}b.queue=b.queue.map(id=>String(id).replace(/\*$/,'')===old.id?id.replace(old.id,n.id):id);}
   b.allies[slot]=n;if(!old||old.hp<=0){b.queue=b.queue.filter(id=>String(id).replace(/\*$/,'')!==n.id);b.queue.push(n.id);}
   if(!b.used.includes(p.uid))b.used.push(p.uid);
@@ -3958,7 +3963,7 @@ const SUF=SoulbeastContent.SUF();
 function travelerUnits(zd){const P=S.P,lv=clamp(P.lv+R(-5,2),zd.lv[0],zd.boss.lv),tier=lv>=40?2:lv>=25?1:0;
  const cls=pick(Object.keys(CLS).filter(k=>tierOf(k)===tier)),h=humanUnit(CLS[cls].n+pick(SUF),cls,lv,0);
  ['hp','patk','matk','pdef','mdef','spd'].forEach(k=>h.st[k]=Math.round(h.st[k]*1.1));h.hp=h.st.hp;h.mp=h.st.mp;
- const np=clamp(+wsel({1:55,2:35,3:10})+(clsSum(cls)>1?1:0),1,3),es=[h];
+ const np=clamp(+wsel({1:55,2:35,3:10})+(basePetLimit(cls)>1?1:0),1,3),es=[h];
  for(let i=0;i<np;i++){const u=wildUnit(pick(Math.random()<.12?zd.rare:zd.sp),Math.max(1,lv-R(0,3)),i+1);u.name=`${u.name}ของ${CLS[cls].n}`;u.kind='npcpet';es.push(u)}return es}
 function travelerLoot(h){const P=S.P,z=S.zone?S.zone.id:Math.min(5,Math.ceil(h.lv/9)),out=[],tier=ZT(z),g=h.lv*40+R(0,h.lv*20);P.gold+=g;out.push(`ค่าหัวนักเดินทาง ${fmt(g)} เหรียญ`);
  const give=id=>{P.owned.push(id);out.push('ได้ '+(EQ[id].legend?'✦ ':'')+EQ[id].n)};
@@ -4150,7 +4155,7 @@ const handlers={
  dosurrender:()=>surrenderForest(),
  story:()=>{S.ui.storyReturn=S.screen;S.screen='story';render();document.querySelector('main')?.scrollTo(0,0)},
  storyback:()=>{S.screen=S.ui.storyReturn||(S.P?(S.zone?'zone':'town'):'start');delete S.ui.storyReturn;render()},
- clspick:v=>{S.ui.cls=v;render()},starterpick:v=>{const n=clsSum(S.ui.cls||'swordsman');let a=starterSel().filter(k=>k!==v);if(a.length===starterSel().length){a.push(v);if(a.length>n)a.shift()}if(!a.length)a=[v];S.ui.starters=a;render()},
+ clspick:v=>{S.ui.cls=v;render()},starterpick:v=>{const n=basePetLimit(S.ui.cls||'swordsman');let a=starterSel().filter(k=>k!==v);if(a.length===starterSel().length){a.push(v);if(a.length>n)a.shift()}if(!a.length)a=[v];S.ui.starters=a;render()},
  craft:v=>{const P=S.P,c=CRAFT[v];if(!canCraft(v)){toast('วัตถุดิบหรือเงินไม่พอ');return}c.mats.forEach(([k,n])=>{P.parts[k]-=n;if(!P.parts[k])delete P.parts[k]});P.gold-=c.gold;ExtraAudio.play('forge');const id=craftId(v);P.owned.push(id);save();render();toast(`หลอม ${EQ[id].n} สำเร็จ!`)},
  forgetab:v=>{S.ui.forge=+v;render()},
  newgame:()=>{const name=(document.getElementById('nm').value||'').trim()||'ผู้ผนึก',cls=S.ui.cls||'swordsman',gender=S.ui.gender==='female'?'female':'male',sts=starterSel();
@@ -4224,7 +4229,7 @@ document.getElementById('saveFile')?.addEventListener('change',e=>{const f=e.tar
 // Custom image importing has been removed. Official game artwork is used everywhere.
 
 /* ================= VIEWS ================= */
-function starterSel(){const n=clsSum(S.ui.cls||'swordsman');let a=(S.ui.starters||[]).filter(k=>STARTERS.includes(k)).slice(0,n);if(!a.length)a=STARTERS.slice(0,n);return a}
+function starterSel(){const n=basePetLimit(S.ui.cls||'swordsman');let a=(S.ui.starters||[]).filter(k=>STARTERS.includes(k)).slice(0,n);if(!a.length)a=STARTERS.slice(0,n);return a}
 const TOWN_ART=SoulbeastContent.TOWN_ART();
 const CAREER_GUIDE=SoulbeastContent.CAREER_GUIDE();
 function careerGuide(cls){return CAREER_GUIDE[cls]||CAREER_GUIDE[baseOf(cls)]||{pro:'เลือกอุปกรณ์และทีมให้เหมาะกับสายอาชีพ',con:'ควรตรวจทักษะและค่าสถานะก่อนเลื่อนขั้น'};}
@@ -4263,7 +4268,7 @@ function vStart(){const cl=S.ui.cls||'swordsman',gender=S.ui.gender==='female'?'
  <div class="card stack"><h3>เลือกอาชีพที่เหมาะกับคุณ</h3><p class="sub">อ่านข้อดีและข้อควรระวัง แล้วแตะอาชีพที่ต้องการ · ทุกสายมีแนวทางเล่นต่างกัน</p><div class="grid3 class-selection-grid">${BASES.map(k=>`<button class="pick ${cl===k?'on':''}" data-a="clspick" data-v="${k}">${portrait('cls:'+k,58,{gender})}<b>${CLS[k].n}</b><small>${WT[CLS[k].w].n}</small><span>${careerLines(k)}</span></button>`).join('')}</div>
   <div class="card" style="background:var(--panel2)"><b>${c.n}</b> <span class="sub">· ${c.d}</span><div class="lines" style="margin:6px 0 0;font-size:13px">${careerPanel(cl)}
   <div class="sub">เลื่อนขั้น Lv 25: ${childrenOf(cl).map(x=>CLS[x].n).join(' / ')} · Lv 40: ${childrenOf(cl).flatMap(childrenOf).map(x=>CLS[x].n).join(' / ')}</div></div></div></div>
- <div class="card stack"><h3>${clsSum(cl)>1?'อสูรคู่หูเริ่มต้น เลือกได้ 2 ตัว':'อสูรคู่หูตัวแรก'}</h3><p class="sub" style="margin:0" role="status" translate="no" data-starter-count>${ct("เลือกแล้ว","Selected","已选择")} ${sel.length}/${clsSum(cl)}</p><div class="grid3">${STARTERS.map(k=>`<button class="pick ${sel.includes(k)?'on':''}" aria-pressed="${sel.includes(k)}" data-a="starterpick" data-v="${k}">${portrait(k,48)}<b>${SP[k].n}</b><small>${SP[k].o}</small><span class="row wrap" style="gap:3px;justify-content:center">${tChips(SP[k].t)}</span></button>`).join('')}</div></div>
+ <div class="card stack"><h3>${basePetLimit(cl)>1?'อสูรคู่หูเริ่มต้น เลือกได้ 2 ตัว':'อสูรคู่หูตัวแรก'}</h3><p class="sub" style="margin:0" role="status" translate="no" data-starter-count>${ct("เลือกแล้ว","Selected","已选择")} ${sel.length}/${basePetLimit(cl)}</p><div class="grid3">${STARTERS.map(k=>`<button class="pick ${sel.includes(k)?'on':''}" aria-pressed="${sel.includes(k)}" data-a="starterpick" data-v="${k}">${portrait(k,48)}<b>${SP[k].n}</b><small>${SP[k].o}</small><span class="row wrap" style="gap:3px;justify-content:center">${tChips(SP[k].t)}</span></button>`).join('')}</div></div>
  <button class="btn pri full" data-a="newgame">เริ่มการเดินทาง</button>${soundPanel()}${CLOUD.info?vCloud():''}${vระบบออนไลน์Save(true)}${vBackup(true)}</div>`}
 function miniStatus(){const P=S.P,s=pStats();return `<div class="card mini">
  <div class="row">${portrait('player',36)}<div class="grow"><div class="row"><b class="grow"><span data-user-content>${esc(P.name)}</span></b><span class="num sub">${P.hp}/${s.hp}</span></div>${bar(P.hp,s.hp)}</div></div>
@@ -5529,10 +5534,10 @@ Sound.setChannelVolume=function(kind,value){if(!['music','effects'].includes(kin
 soundPanel=function(){const slider=(id,label,value,output)=>'<label class="row"><span>'+label+'</span><input id="'+id+'" type="range" min="0" max="100" step="1" value="'+Math.round(value*100)+'" style="flex:1;min-width:0" aria-label="'+label+'"><output id="'+output+'" style="min-width:3em;text-align:right">'+Math.round(value*100)+'%</output></label>';return '<div class="card stack"><div class="row"><h3 class="grow">'+ct('เสียงเกม','Game audio','游戏声音')+'</h3><button class="btn sm" data-a="soundtoggle" aria-pressed="'+Sound.enabled+'">'+(Sound.enabled?ct('🔊 เปิดอยู่','🔊 On','🔊 已开启'):ct('🔇 กดเพื่อเปิดเสียง','🔇 Enable audio','🔇 开启声音'))+'</button></div>'+slider('soundVolume',ct('เสียงรวม','Master volume','总音量'),Sound.volume,'soundPercent')+slider('soundMusicVolume',ct('เสียงเพลง','Music volume','音乐音量'),Sound.musicVolume,'soundMusicPercent')+slider('soundEffectsVolume',ct('เสียงเอฟเฟกต์','Effects volume','音效音量'),Sound.effectsVolume,'soundEffectsPercent')+'<small class="sub">'+ct('ปรับได้ทันที 0–100% เสียงรวมควบคุมทุกเสียง และจำระดับเสียงไว้ในเครื่องนี้','Changes apply immediately. Master volume controls all audio. Preferences are saved on this device.','即时调整0–100%。总音量控制所有声音，设置保存在此设备。')+'</small></div>';};
 document.addEventListener('input',event=>{const kinds={soundMusicVolume:['music','soundMusicPercent'],soundEffectsVolume:['effects','soundEffectsPercent']},entry=kinds[event.target?.id];if(!entry)return;Sound.setChannelVolume(entry[0],Number(event.target.value)/100);const output=document.getElementById(entry[1]);if(output)output.textContent=Math.round(Sound[entry[0]+'Volume']*100)+'%';});
 
-function campSelection(name){const cap=clsSum(S.P.cls),carried=carriedPets().map(p=>p.uid),field=name==='campGuardPets'?'guardPicks':'raidPicks';if(!Array.isArray(CAMP[field]))CAMP[field]=(name==='campGuardPets'&&CAMP.pets?.length?CAMP.pets:S.P.party||[]).slice(0,cap);CAMP[field]=CAMP[field].filter(id=>carried.includes(id)).slice(0,cap);return CAMP[field];}
+function campSelection(name){const cap=clsSum(S.P.cls),carried=carriedPets().map(p=>p.uid),field=name==='campGuardPets'?'guardPicks':'raidPicks';if(!Array.isArray(CAMP[field]))return (name==='campGuardPets'&&CAMP.pets?.length?CAMP.pets:S.P.party||[]).filter(id=>carried.includes(id)).slice(0,cap);CAMP[field]=CAMP[field].filter(id=>carried.includes(id)).slice(0,cap);return CAMP[field];}
 function campTeamPicker(name,label){const ids=campSelection(name),cap=clsSum(S.P.cls);return '<fieldset class="card stack"><legend>'+label+' · '+ids.length+'/'+cap+' ตัว</legend><small>เลือกจากอสูรที่พกในกระเป๋า ไม่เปลี่ยนทีมเดินป่า</small>'+carriedPets().map(p=>'<label class="row">'+portrait(p.sp,36,{form:p.form||0})+'<input type="checkbox" name="'+name+'" value="'+p.uid+'" '+(ids.includes(p.uid)?'checked':ids.length>=cap?'disabled':'')+'>'+esc(petName(p))+' · Lv '+p.lv+'</label>').join('')+(!carriedPets().length?'<p>ไม่มีอสูรในกระเป๋า</p>':'')+'</fieldset>';}
 const selectedCampView=vCampBase;vCampBase=function(){let h=selectedCampView();if(CAMP.room?.status==='active')return h;h=h.replace(/<label>ผู้เฝ้าค่าย[^<]*<\/label><select id="campPet">[\s\S]*?<\/select>/,campTeamPicker('campGuardPets','เลือกอสูรเฝ้าค่าย'));h=h.replace(/<label>อสูรสำหรับจู่โจม[^<]*<\/label><select id="campAttackPet">[\s\S]*?<\/select>/,campTeamPicker('campRaidPets','เลือกอสูรจู่โจม'));h=h.replace('จัดผู้ผนึกพร้อมอสูรเฝ้าค่าย นักอัญเชิญใช้ได้สูงสุด 3 ตัว: ตัวหลักที่เลือก และเสริมอัตโนมัติจากอสูรที่พักค่าย ระบบควบคุมเมื่อคุณไม่ออนไลน์','เลือกอสูรที่พกติดตัวไว้เฝ้าค่ายตามจำนวนที่อาชีพรองรับ ระบบจะควบคุมทีมเมื่อคุณออฟไลน์');h=h.replace('ผู้จู่โจมใช้อสูรตัวหลักที่เลือก นักอัญเชิญเสริมจากอสูรที่พกได้สูงสุด 3 ตัว ห้ามสลับ','เลือกอสูรที่พกติดตัวไว้จู่โจมตามจำนวนที่อาชีพรองรับ สลับตัวระหว่างสู้ไม่ได้');return h;};
-document.addEventListener('change',event=>{const el=event.target;if(!['campGuardPets','campRaidPets'].includes(el?.name))return;const field=el.name==='campGuardPets'?'guardPicks':'raidPicks',ids=campSelection(el.name),cap=clsSum(S.P.cls);if(el.checked&&!ids.includes(Number(el.value))&&ids.length<cap)ids.push(Number(el.value));if(!el.checked)CAMP[field]=ids.filter(id=>id!==Number(el.value));render();});
+document.addEventListener('change',event=>{const el=event.target;if(!['campGuardPets','campRaidPets'].includes(el?.name))return;const field=el.name==='campGuardPets'?'guardPicks':'raidPicks',ids=campSelection(el.name),cap=clsSum(S.P.cls);if(el.checked&&!ids.includes(Number(el.value))&&ids.length<cap)CAMP[field]=[...ids,Number(el.value)];if(!el.checked)CAMP[field]=ids.filter(id=>id!==Number(el.value));render();});
 handlers.campRegister=async()=>{const pets=[...campSelection('campGuardPets')];if(!pets.length)return toast('เลือกอสูรเฝ้าค่ายก่อน');await gsSave(true);await campCall('camp_register',{pets});await campCall('camp_list');};
 handlers.campBegin=async target=>{const pets=[...campSelection('campRaidPets')];if(!pets.length)return toast('เลือกอสูรจู่โจมก่อน');await gsSave(true);if(!CAMP.request)CAMP.request=crypto.randomUUID().replace(/-/g,'');await campCall('camp_begin',{target,pets,request:CAMP.request});};
 
@@ -8269,13 +8274,13 @@ const storyLimitFalseEligible=FalseBoss.eligible;
 FalseBoss.eligible=function(){return ForestStoryRun.can('falseBoss')&&storyLimitFalseEligible.call(this);};const ActivityPets={
  owner:null,picks:{},
  reset(){const owner=S.P?.code||S.P;if(this.owner!==owner){if(this.owner){CAMP.guardPicks=null;CAMP.raidPicks=null;}this.owner=owner;this.picks={};}},
- cap(mode){return mode==='pvp'?Math.min(3,clsSum(S.P.cls)):clsSum(S.P.cls);},
+ cap(){return clsSum(S.P.cls);},
  pets(){return carriedPets().filter(p=>SP[p.sp]&&!SP[p.sp].noseal);},
  locked(mode){return mode==='world'?WORLD.busy||!!WORLD.room:mode==='pvp'?PVP.busy||!!PVP.room:mode==='guildAttack'?GUILD_UI.busy||!!GUILD_UI.confirm||!!GUILD_UI.data?.war?.used||!!GUILD_UI.warRoom?.replaying:CAMP.busy||CAMP.room?.status==='active'||CAMP.room?.replaying||GUILD_UI.busy;},
  ids(mode){
   this.reset();if(mode==='campGuard'||mode==='campRaid')return campSelection(mode==='campGuard'?'campGuardPets':'campRaidPets');
   const cap=this.cap(mode),owned=new Set(this.pets().map(p=>p.uid));
-  if(!Array.isArray(this.picks[mode]))this.picks[mode]=(mode==='guildAttack'?[...new Set([...(S.P.party||[]),...owned])]:S.P.party||[]).slice(0,cap);
+  if(!Array.isArray(this.picks[mode]))return (S.P.party||[]).filter(id=>owned.has(id)).slice(0,cap);
   return this.picks[mode]=this.picks[mode].filter(id=>owned.has(id)).slice(0,cap);
  },
  toggle(mode,id){
@@ -8579,14 +8584,14 @@ if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floo
  const dungeonSlotGroup=battleSlotGroup;
  battleSlotGroup=function(u,b=B()){return b?.dungeonDuo&&u.side==='ally'?b.allies.filter(x=>x.owner===u.owner):dungeonSlotGroup(u,b)};
  const dungeonHasRoom=battleHasRoom,dungeonPlaceUnit=battlePlaceUnit;
- battleHasRoom=function(u,b=B()){if(!b?.dungeonDuo||u.side!=='ally')return dungeonHasRoom(u,b);const group=battleSlotGroup(u,b);return group.length<4||group.some(x=>x.hp<=0&&!['player','human'].includes(x.kind))};
- battlePlaceUnit=function(u,n){const b=B();if(!b?.dungeonDuo||u.side!=='ally')return dungeonPlaceUnit(u,n);const group=battleSlotGroup(u),old=group.find(x=>x.hp<=0&&!['player','human'].includes(x.kind));if(!old&&group.length>=4)return false;n.owner=u.owner;if(old){if(!old.temporary)(b.retiredUnits??=[]).push(old);const p=old.kind==='pet'&&S.P.pets.find(p=>p.uid===old.uid);if(p){p.hp=old.hp;p.mp=old.mp}b.queue=b.queue.filter(id=>String(id).replace(/\*$/,'')!==old.id);b.allies[b.allies.indexOf(old)]=n}else b.allies.push(n);b.queue.push(n.id);return true};
+ battleHasRoom=function(u,b=B()){if(!b?.dungeonDuo||u.side!=='ally')return dungeonHasRoom(u,b);const group=battleSlotGroup(u,b);return group.length<battleOwnerSlots(group)||group.some(x=>x.hp<=0&&!['player','human'].includes(x.kind))};
+ battlePlaceUnit=function(u,n){const b=B();if(!b?.dungeonDuo||u.side!=='ally')return dungeonPlaceUnit(u,n);const group=battleSlotGroup(u),old=group.find(x=>x.hp<=0&&!['player','human'].includes(x.kind));if(!old&&group.length>=battleOwnerSlots(group))return false;n.owner=u.owner;if(old){if(!old.temporary)(b.retiredUnits??=[]).push(old);const p=old.kind==='pet'&&S.P.pets.find(p=>p.uid===old.uid);if(p){p.hp=old.hp;p.mp=old.mp}b.queue=b.queue.filter(id=>String(id).replace(/\*$/,'')!==old.id);b.allies[b.allies.indexOf(old)]=n}else b.allies.push(n);b.queue.push(n.id);return true};
  const dungeonView=vBattle;
  vBattle=function(...args){let html=dungeonView(...args);const b=B();if(!b)return html;const empty=Array.from({length:Math.max(0,8-b.allies.length)},()=>'<div class="dungeon-empty-slot" aria-label="ช่องว่าง">◇</div>').join('');return html.replace(/(<section class="battle-side-summary"><small>)ทีมเรา(<\/small><div class="battle-side-units">)([\s\S]*?)(<\/div><\/section>)/,'$1ทีมเรา · '+b.allies.length+'/8$2$3'+empty+'$4')};
  const css=document.createElement('style');css.textContent='.battle-side-summary:last-child .battle-side-units{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:600px){.battle-side-summary:last-child .battle-side-units{grid-template-columns:repeat(2,minmax(0,1fr))}}.dungeon-empty-slot{display:grid;place-items:center;min-height:54px;border:1px dashed #b99b5b55;border-radius:6px;color:#b99b5b55;background:#0b1a2544}';document.head?.appendChild(css);
  const dungeonAction=battleAction;
  battleAction=function(v){const b=B();if(!b?.dungeonDuo||!String(v).startsWith('swap:'))return dungeonAction(v);const u=uById(b.cur);if(b.over||!u||u.side!=='ally'||u.hp<=0)return;if(u.owner!=='P'){toast('เปลี่ยนอสูรได้ในตาของผู้ผนึกหรืออสูรของคุณ');return}const p=petBy(Number(v.split(':')[1]));if(!p||p.hp<=0||!S.P.carried.includes(p.uid)||b.allies.some(x=>x.uid===p.uid))return;
-  const own=b.allies.filter(x=>x.owner==='P'),pets=own.filter(x=>x.kind==='pet'&&x.hp>0),capacity=Math.min(3,clsSum(S.P.cls)),dead=own.find(x=>x.hp<=0&&x.kind!=='player'),sel=b.allies[b.atarget];let slot=-1;
+  const own=b.allies.filter(x=>x.owner==='P'),pets=own.filter(x=>x.kind==='pet'&&x.hp>0),capacity=clsSum(S.P.cls),dead=own.find(x=>x.hp<=0&&x.kind!=='player'),sel=b.allies[b.atarget];let slot=-1;
   if(dead&&pets.length<capacity)slot=b.allies.indexOf(dead);else if(battleHasRoom(u)&&pets.length<capacity)slot=b.allies.length;else if(sel?.owner==='P'&&sel.kind==='pet'&&sel.hp>0)slot=b.allies.indexOf(sel);else slot=b.allies.findIndex(x=>x.owner==='P'&&x.kind==='pet'&&x.hp>0);
   if(slot<0){toast('ช่องทีมของคุณเต็มแล้ว');return}const old=b.allies[slot],n=petUnit(p);n.owner='P';if(old){const op=petBy(old.uid);if(op){op.hp=old.hp;op.mp=old.mp;op.ailments=Object.fromEntries(PERSISTENT_AILMENTS.filter(k=>old.status?.[k]).map(k=>[k,Math.max(k==='freeze'?1:2,old.status[k])]))}b.queue=b.queue.map(id=>String(id).replace(/\*$/,'')===old.id?id.replace(old.id,n.id):id)}b.allies[slot]=n;if(!old||old.hp<=0){b.queue=b.queue.filter(id=>String(id).replace(/\*$/,'')!==n.id);b.queue.push(n.id)}if(!b.used.includes(p.uid))b.used.push(p.uid);S.P.party=b.allies.filter(x=>x.kind==='pet'&&x.owner==='P').map(x=>x.uid);blog('เรียก '+petName(p)+' ออกจากผนึก!');b.menu='main';render();
  };
@@ -8598,9 +8603,9 @@ if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floo
   const friendPortrait=portrait;portrait=function(key,size,opts){return key==='dungeon-friend-portrait'?friendPortrait('npc:'+f.cls,size,{...opts,gender:f.gender}):friendPortrait(key,size,opts)};
   const firstRound=newRound,originalCheckEnd=checkEnd;let attached=false;
   checkEnd=function(){const b=B();if(!b?.dungeonDuo)return originalCheckEnd();if(b.over)return true;if(b.allies.filter(u=>['player','human'].includes(u.kind)&&!u.temporary).every(u=>u.hp<=0)){endBattle('lose');return true}if(b.enemies.every(u=>u.hp<=0)){endBattle('win');return true}return false};
-  newRound=function(...args){if(!attached&&B()){attached=true;const b=B(),host=S.P;let human,companions=[];try{S.P=f;human=playerUnit();const pets=[...new Set(f.party||[])].map(uid=>f.pets?.find(p=>p.uid===uid)).filter(p=>p&&SP[p.sp]&&p.hp>0).slice(0,Math.min(3,clsSum(f.cls)));companions=pets.map(p=>petUnit(p))}finally{S.P=host}
+  newRound=function(...args){if(!attached&&B()){attached=true;const b=B(),host=S.P;let human,companions=[];try{S.P=f;human=playerUnit();const pets=[...new Set(f.party||[])].map(uid=>f.pets?.find(p=>p.uid===uid)).filter(p=>p&&SP[p.sp]&&p.hp>0).slice(0,clsSum(f.cls));companions=pets.map(p=>petUnit(p))}finally{S.P=host}
    human.id='dungeon-friend';human.kind='human';human.owner='dungeon-friend';human.img='dungeon-friend-portrait';human.skills=human.skills.filter(id=>SK[id]&&!SK[id].gc&&!SK[id].summon);delete human.uid;
-   const hostPets=b.allies.filter(u=>u.kind==='pet').slice(0,Math.min(3,clsSum(host.cls)));b.allies=[b.allies[0],...hostPets,human];b.allies[0].owner='P';b.used=hostPets.map(p=>p.uid);for(const p of hostPets)p.owner='P';for(const [i,companion]of companions.entries()){companion.friendSourceUid=companion.uid;companion.id=i?'dungeon-friend-pet-'+i:'dungeon-friend-pet';companion.kind='npcpet';companion.owner='dungeon-friend';delete companion.uid;b.allies.push(companion)}b.dungeonDuo=true;blog(f.name+' และคู่หูเข้าร่วมทีมดันเจี้ยน');document.documentElement.dataset.dungeonSealers='2';
+   const hostPets=b.allies.filter(u=>u.kind==='pet').slice(0,clsSum(host.cls));b.allies=[b.allies[0],...hostPets,human];b.allies[0].owner='P';b.used=hostPets.map(p=>p.uid);for(const p of hostPets)p.owner='P';for(const [i,companion]of companions.entries()){companion.friendSourceUid=companion.uid;companion.id=i?'dungeon-friend-pet-'+i:'dungeon-friend-pet';companion.kind='npcpet';companion.owner='dungeon-friend';delete companion.uid;b.allies.push(companion)}b.dungeonDuo=true;blog(f.name+' และคู่หูเข้าร่วมทีมดันเจี้ยน');document.documentElement.dataset.dungeonSealers='2';
   }return firstRound(...args)};
  }
 }
@@ -8611,7 +8616,7 @@ if(['shadow','bandit'].includes(previewEncounter)||mineBoss){
  const now=Date.now(),contactAt=Number(params.get('encounterAt'));
  const encounterAt=contactAt<=now&&contactAt>=now-120_000?contactAt:now;
  S.zone=null;
- const catalog={zones:ZN,species:SP,classes:Object.keys(CLS).map(id=>({id,tier:tierOf(id),capacity:Math.min(3,clsSum(id))}))};
+ const catalog={zones:ZN,species:SP,classes:Object.keys(CLS).map(id=>({id,tier:tierOf(id),capacity:clsSum(id)}))};
  const plan=(previewEncounter==='bandit'?window.CountryBanditActors.restore(params.get('banditPlan'),{country:params.get('country')||cityProfile?.country||null,...(dungeonFloor?{floor:dungeonFloor.id}:{})}):null)||(previewEncounter==='shadow'?window.LivingBeasts.restore(params.get('beastPlan'),dungeonFloor?{scene:'dungeon',floor:dungeonFloor.id}:{scene:'country',country:params.get('country')||cityProfile?.country||null}):null)||(mineBoss?(previewEncounter==='mine-boss'?{kind:'wild',zoneId:1,zoneIds:[1],units:[{type:'boss',sp:dungeonFloor.boss,lv:dungeonFloor.bossLevel},...Array.from({length:3},()=>({type:'helper',sp:dungeonFloor.helper,lv:dungeonFloor.helperLevel}))]}:{kind:'wild',zoneId:1,zoneIds:[1],units:[{type:'wild',sp:dungeonFloor.mini,lv:dungeonFloor.miniLevel||Math.max(5,S.P.lv+2)}]}):dungeonFloor?window.DungeonEncounterRules.plan(S.P,previewEncounter,catalog,dungeonFloor,Math.random,encounterAt):window.hemantEncounterRules.plan(S.P,previewEncounter,catalog,Math.random,dungeonFloor?.encounterCountry||(dungeonFloor?.floor===2?'red':params.get('country')||cityProfile?.country||null),encounterAt));
  if(dungeonFloor?.floor===2||dungeonFloor?.battleZone){plan.zoneId=dungeonFloor.battleZone||3;plan.zoneIds=[plan.zoneId]}
  const enemies=plan.units.map((u,i)=>{if(u.type==='human'){const unit=humanUnit(pick(BANDITS),u.cls,u.lv,i);if(u.gender)unit.gender=u.gender;return u.nightAura?window.SoulBeastClock.applyNightAura(unit):unit}const unit=wildUnit(u.sp,u.lv,i);if(dungeonFloor&&previewEncounter==='shadow'){applyDungeonShadowAura(unit);if(u.nightAura)window.SoulBeastClock.applyNightAura(unit);}if(mineBoss){unit.mineGuardian=true;if(previewEncounter==='mine-mini')unit.name=dungeonFloor.miniName;if(u.type==='helper'&&dungeonFloor.helperForm!=null){const form={sp:u.sp,lv:u.lv,form:dungeonFloor.helperForm,pts:{}};unit.evo=form.form;unit.st=calcPet(form,1.1);unit.hp=unit.st.hp;unit.mp=unit.st.mp;unit.skills=petSkills(form);unit.atkType=unit.st.patk>=unit.st.matk?'p':'m'}if(u.type==='boss'||previewEncounter==='mine-mini'){if(dungeonFloor.floor===3&&u.type==='boss'){const form={sp:u.sp,lv:u.lv,form:dungeonFloor.bossForm,pts:{}};unit.st=calcPet(form,1.1);unit.hp=unit.st.hp;unit.mp=unit.st.mp;unit.skills=petSkills(form);unit.atkType=unit.st.patk>=unit.st.matk?'p':'m'}applyDungeonBossAura(unit);if(u.type==='boss'){unit.evo=dungeonFloor.bossForm;unit.name=dungeonFloor.bossName}}if(u.type==='helper'){unit.bossHelper=true;unit.dungeonMinion=true;unit.name=dungeonFloor.helperName}}if(u.type==='pet'){unit.kind='npcpet';unit.name+='ของโจร'}return unit});
@@ -8652,7 +8657,7 @@ save();
 // The original game's stat functions provide the exact maxima used in battle.
 function restoreDungeonTeam(){
  const host=S.P;let count=0;
- function restore(p){try{S.P=p;const st=pStats();p.hp=st.hp;p.mp=st.mp;count++;for(const uid of [...new Set(p.party||[])].slice(0,Math.min(3,clsSum(p.cls)))){const pet=p.pets?.find(x=>x.uid===uid);if(!pet||!SP[pet.sp])continue;const max=calcPet(pet);pet.hp=max.hp;pet.mp=max.mp;count++}}finally{S.P=host}}
+ function restore(p){try{S.P=p;const st=pStats();p.hp=st.hp;p.mp=st.mp;count++;for(const uid of [...new Set(p.party||[])].slice(0,clsSum(p.cls))){const pet=p.pets?.find(x=>x.uid===uid);if(!pet||!SP[pet.sp])continue;const max=calcPet(pet);pet.hp=max.hp;pet.mp=max.mp;count++}}finally{S.P=host}}
  restore(host);
  let team=null;try{team=JSON.parse(sessionStorage.getItem('soulbeast-dungeon-party-v1')||'null')}catch{}
  const hostId=host.code||host.walkId||(host.name+'|'+host.cls+'|'+host.country);
@@ -9815,7 +9820,8 @@ const formationStands={"swordsman-male":"https://zycmmtvubzyxduxqpuzl.supabase.c
 let formationCount=1, formationSelected='hero';
 function formationRoster(){
   const heroKey=S.P.cls+'-'+(S.P.gender==='female'?'female':'male');
-  return [{key:'hero',name:S.P.name,image:formationStands[heroKey]},...carriedPets().map(p=>({
+  normalizePack();
+  return [{key:'hero',name:S.P.name,image:formationStands[heroKey]},...party().map(p=>({
     key:String(p.uid),name:petName(p),image:formationStands[p.sp+':'+(p.form||0)]||formationStands[p.sp+':0']
   }))];
 }
@@ -9837,12 +9843,22 @@ function formationView(){
     }).join('');
     lines.push('<div class="hex-lane">'+cells+'</div>');
   }
-  return '<section class="card stack hex-editor"><button class="btn sm" data-a="teamtab" data-v="team">← กลับเมนูอสูร</button><h2>จัดตำแหน่งต่อสู้</h2><div class="row hex-tabs">'+tabs+'</div><p>ทีม '+formationCount+' คน · จัดได้คนละ '+6/formationCount+' แถว · เลือกตัวละคร แล้วแตะช่องที่ต้องการ</p><div class="hex-roster">'+labels+'</div><div class="hex-field"><div class="hex-sides"><b>ฝั่งศัตรู · ซ้าย</b><b>ทีมเรา · ขวา</b></div><div class="hex-deploy">'+lines.join('')+'</div></div></section>';
+  const cap=clsSum(S.P.cls), full=roster.length-1>=cap;
+  const reserve=carriedPets().filter(p=>!S.P.party.includes(p.uid));
+  const selection=roster.find(u=>u.key===formationSelected);
+  const bench=selection?.key!=='hero'?'<button class="btn sm" data-a="hexTogglePet" data-v="'+selection.key+'">พัก '+esc(selection.name)+'</button>':'';
+  const reserves=reserve.map(p=>'<button class="btn sm" data-a="hexTogglePet" data-v="'+p.uid+'" '+(full?'disabled':'')+'>ลงสนาม · '+esc(petName(p))+'</button>').join('');
+  return '<section class="card stack hex-editor"><button class="btn sm" data-a="teamtab" data-v="team">← กลับเมนูอสูร</button><h2>จัดตำแหน่งต่อสู้</h2><div class="row hex-tabs">'+tabs+'</div><p>ทีม '+formationCount+' คน · จัดได้คนละ '+6/formationCount+' แถว · เลือกตัวละคร แล้วแตะช่องที่ต้องการ</p><strong>อสูรลงสนาม '+(roster.length-1)+' / '+cap+' ตัว</strong><div class="hex-roster">'+labels+'</div><div class="hex-field"><div class="hex-sides"><b>ฝั่งศัตรู · ซ้าย</b><b>ทีมเรา · ขวา</b></div><div class="hex-deploy">'+lines.join('')+'</div></div>'+bench+(reserve.length?'<strong>อสูรสำรองที่พกมา</strong>'+(full?'<small>เลือกอสูรในสนามแล้วกดพัก เพื่อเปิดที่ให้ตัวสำรอง</small>':'')+'<div class="row">'+reserves+'</div>':'')+'</section>';
 }
 const formationTeamView=vTeam;
 vTeam=function(){if(S.ui.team==='hexFormation')return formationView();return formationTeamView();};
 handlers.hexCount=v=>{const n=Number(v);if([1,2,3].includes(n))formationCount=n;render();};
 handlers.hexSelect=k=>{formationSelected=k;render();};
+handlers.hexTogglePet=id=>{
+  const pet=carriedPets().find(p=>String(p.uid)===id);
+  if(!pet || (!S.P.party.includes(pet.uid) && S.P.party.length>=clsSum(S.P.cls)))return;
+  toggleActive(id);
+};
 handlers.hexPlace=v=>{
   const [row,depth]=v.split(',').map(Number),keys=formationRoster().map(u=>u.key);
   if(!keys.includes(formationSelected)||row<0||row>=6/formationCount||depth<0||depth>2)return;

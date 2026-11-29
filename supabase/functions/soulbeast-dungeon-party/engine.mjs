@@ -952,7 +952,8 @@ const clsMult=(k,s)=>chain(k).reduce((m,c)=>m*(CLS[c].m[s]||1),1);
 const clsSkills=(k,lv)=>chain(k).flatMap(c=>CLS[c].sk.filter(([l])=>lv>=l).map(x=>x[1]));
 const clsSkillsAt=(k,lv)=>chain(k).flatMap(c=>CLS[c].sk.filter(([l])=>lv===l).map(x=>x[1]));
 const clsPas=k=>chain(k).flatMap(c=>CLS[c].pas);
-const clsSum=k=>Math.max(1,...chain(k).map(c=>CLS[c].sum||1));
+const basePetLimit=k=>Math.max(1,...chain(k).map(c=>CLS[c].sum||1));
+const clsSum=k=>basePetLimit(k)+1;
 const clsWeapon=k=>CLS[baseOf(k)].w;
 const isMerchant=()=>S.P&&baseOf(S.P.cls)==='merchant';
 const priceOf=it=>Math.round(it.price*(isMerchant()?.85:1));
@@ -1054,10 +1055,14 @@ function effectiveElement(u,sk){
 function attackHasElement(u,sk,el){const value=effectiveElement(u,sk);return Array.isArray(value)?value.includes(el):value===el;}
 function attackMultiplier(u,sk,t){return typeMult(effectiveElement(u,sk),t.types)*(attackHasElement(u,sk,'ground')&&hasPas(t,'levitate')?.25:1);}
 // Four positions per sealer (world raid) or side. Dead positions are reused.
+function battleOwnerSlots(group){
+ const leader=group.find(unit=>!unit.temporary&&(unit.kind==='player'||unit.kind==='human')&&CLS[unit.cls]);
+ return leader?Math.max(4,1+clsSum(leader.cls)):4;
+}
 function battleSlotGroup(u,b=B()){if(!b)return [];const list=u.side==='ally'?b.allies:b.enemies;return ['world','dungeonParty'].includes(b.kind)&&u.side==='ally'?list.filter(x=>x.owner===u.owner):list;}
-function battleHasRoom(u,b=B()){return !!b&&battleSlotGroup(u,b).filter(x=>x.hp>0).length<4;}
+function battleHasRoom(u,b=B()){return !!b&&battleSlotGroup(u,b).filter(x=>x.hp>0).length<battleOwnerSlots(battleSlotGroup(u,b));}
 function battlePlaceUnit(u,n){
- const b=B(),list=sideOf(u),group=battleSlotGroup(u);if(group.filter(x=>x.hp>0).length>=4)return false;
+ const b=B(),list=sideOf(u),group=battleSlotGroup(u);if(group.filter(x=>x.hp>0).length>=battleOwnerSlots(group))return false;
  const old=group.find(x=>x.hp<=0);if(old){
   if(!old.temporary)(b.retiredUnits??=[]).push(old);
   // Persist a defeated pet before its visible slot is reused.
@@ -1316,7 +1321,7 @@ function pvpTeam_(raw,seat,mode){
  const worldParty=['world','raid','guildwar'].includes(mode)?[...(raw.party||[])]:null;carryNormalize_(raw);if(worldParty)raw.party=worldParty;const lv=Number(raw.lv),cls=String(raw.cls||'');if(!Number.isInteger(lv)||lv<1||lv>60||!pvpOwn_(CLS,cls))pvpFail_('bad character');if((tierOf(cls)===1&&lv<25)||(tierOf(cls)===2&&lv<40))pvpFail_('bad class');
  const eq={};for(const [slot] of SLOTS){const id=raw.eq&&raw.eq[slot];if(!id)continue;if(!pvpOwn_(EQ,id)||EQ[id].slot!==slot||EQ[id].lv>lv)pvpFail_('bad equipment');eq[slot]=id}if(!eq.weapon)pvpFail_('bad weapon');
  const p={worldPower:num_(raw.worldPower,1e9),name:String(raw.name||'ผู้ผนึก').slice(0,20),cls,lv,pts:pvpPts_(raw.pts,5*(lv-1)),eq,pets:[],party:[],gold:num_(raw.gold,1e9)};
- const saved=Array.isArray(raw.pets)?raw.pets:[],ids=Array.isArray(raw.party)?[...new Set(raw.party)]:[];if(ids.length>(['world','raid','guildwar'].includes(mode)?raidPetLimit_(raw):Math.min(3,clsSum(cls))))pvpFail_('too many pets');
+ const saved=Array.isArray(raw.pets)?raw.pets:[],ids=Array.isArray(raw.party)?[...new Set(raw.party)]:[];if(ids.length>(['world','raid','guildwar'].includes(mode)?raidPetLimit_(raw):clsSum(cls)))pvpFail_('too many pets');
  for(const uid of ids){if(!raw.carried.includes(uid))pvpFail_('pet at camp');const pet=saved.find(x=>x.uid===uid);if(!pet||!pvpOwn_(SP,pet.sp)||SP[pet.sp].noseal)pvpFail_('bad pet');if(SP[pet.sp].legendary&&!(Number(raw.cleared)>0)&&raw.gachaLegendPets?.[pet.uid]!==pet.sp)pvpFail_('legend locked');const pl=Number(pet.lv);if(!Number.isInteger(pl)||pl<1||pl>60)pvpFail_('bad pet level');p.pets.push({uid,sp:pet.sp,lv:pl,form:formFor(pet.sp,pl),pts:pvpPts_(pet.pts,3*(pl-1)),hp:1,mp:1})}
  S={P:p,battle:null};p.hp=pStats().hp;p.mp=pStats().mp;const hero=playerUnit();hero.id='p'+seat;hero.owner=seat;hero.side=seat?'enemy':'ally';
  const team=[hero];p.pets.forEach((pet,i)=>{const stats=calcPet(pet);pet.hp=stats.hp;pet.mp=stats.mp;const u=petUnit(pet);u.id='p'+seat+'pet'+i;u.owner=seat;u.side=seat?'enemy':'ally';team.push(u)});return {team,name:p.name,cls,lv,gold:p.gold}
@@ -1723,7 +1728,7 @@ function raidPetLimit_(raw){return clsSum(raw.cls);}
 function campInputPets_(raw,input){carryNormalize_(raw);const ids=Array.isArray(input)?input:[Number(input)];if(!ids.length||ids.length>raidPetLimit_(raw)||new Set(ids).size!==ids.length||ids.some(id=>!Number.isInteger(id)||!raw.carried.includes(id)))pvpFail_('camp pets selection');return ids;}
 function campDefenseIds_(raw,c){carryNormalize_(raw);return [...new Set(Array.isArray(c.pets)?c.pets:[c.pet])].filter(id=>raw.carried.includes(id)).slice(0,raidPetLimit_(raw));}
 function activityPetIds_(raw,ids,cap,allowEmpty=false){carryNormalize_(raw);if(!Array.isArray(ids)||(!allowEmpty&&!ids.length)||ids.length>cap||new Set(ids).size!==ids.length||ids.some(id=>!Number.isSafeInteger(id)||!raw.carried.includes(id)||!raw.pets.some(p=>p.uid===id)))pvpFail_('camp pets selection');return ids.slice();}
-function activityPvpTeam_(raw,seat,ids){if(ids===undefined)return pvpTeam_(raw,seat);const p=JSON.parse(JSON.stringify(raw));p.party=activityPetIds_(p,ids,Math.min(3,clsSum(p.cls)),true);return pvpTeam_(p,seat);}
+function activityPvpTeam_(raw,seat,ids){if(ids===undefined)return pvpTeam_(raw,seat);const p=JSON.parse(JSON.stringify(raw));p.party=activityPetIds_(p,ids,clsSum(p.cls),true);return pvpTeam_(p,seat);}
 function guildCombatTeam_(raw,seat,ids){if(ids!==undefined){const p=JSON.parse(JSON.stringify(raw));p.party=activityPetIds_(p,ids,raidPetLimit_(p));return pvpTeam_(p,seat,'guildwar');}const p=JSON.parse(JSON.stringify(raw));carryNormalize_(p);p.party=[...new Set([...p.party,...p.carried])].slice(0,raidPetLimit_(p));return pvpTeam_(p,seat,'guildwar');}
 campTeam_=function(raw,input,seat){const p=JSON.parse(JSON.stringify(raw)),ids=campInputPets_(p,input);p.party=ids;p.carried=ids;return pvpTeam_(p,seat,'raid');};
 
@@ -3872,7 +3877,7 @@ function cwDispatch(d){
   if(d.action==='country_entry'){const target=String(d.target||'');if(!cwTopology.canEnter(cwState(),m.country,target))pvpFail_('country enemy base');return {ok:true,target,owner:m.country};}
   if(m.deadUntil)pvpFail_('country dead until tomorrow');
   if(d.item!=null||d.useItem!=null||d.skill!=null||d.hp!=null||d.mp!=null||d.team!=null)pvpFail_('country automatic only');
-  if(d.action==='country_team'){const atCapital=cwNodes.get(m.location)?.type==='capital';if(!atCapital&&(m.team.some(u=>u.kind==='pet')||!Array.isArray(d.petIds)||!d.petIds.length))pvpFail_('country capital only');if(m.capitalGuard||m.capitalWounded)pvpFail_('country guard healing locked');const source=cwClone(auth.P);if(d.petIds!==undefined){if(!Array.isArray(d.petIds)||!d.petIds.every(Number.isSafeInteger)||new Set(d.petIds).size!==d.petIds.length)pvpFail_('country bad pets');carryNormalize_(source);if(d.petIds.length>Math.min(3,clsSum(source.cls)))pvpFail_('too many pets');if(d.petIds.some(id=>!source.carried.includes(id)||!source.pets.some(p=>p.uid===id)))pvpFail_('pet at camp');source.party=d.petIds.slice();}const team=pvpTeam_(source,0);team.team[0].gender=auth.P.gender;m.team=atCapital?team.team:[m.team[0],...team.team.slice(1)];m.name=auth.P.name;cwRecord(m);cwPut(m);return cwView(code);}
+  if(d.action==='country_team'){const atCapital=cwNodes.get(m.location)?.type==='capital';if(!atCapital&&(m.team.some(u=>u.kind==='pet')||!Array.isArray(d.petIds)||!d.petIds.length))pvpFail_('country capital only');if(m.capitalGuard||m.capitalWounded)pvpFail_('country guard healing locked');const source=cwClone(auth.P);if(d.petIds!==undefined){if(!Array.isArray(d.petIds)||!d.petIds.every(Number.isSafeInteger)||new Set(d.petIds).size!==d.petIds.length)pvpFail_('country bad pets');carryNormalize_(source);if(d.petIds.length>clsSum(source.cls))pvpFail_('too many pets');if(d.petIds.some(id=>!source.carried.includes(id)||!source.pets.some(p=>p.uid===id)))pvpFail_('pet at camp');source.party=d.petIds.slice();}const team=pvpTeam_(source,0);team.team[0].gender=auth.P.gender;m.team=atCapital?team.team:[m.team[0],...team.team.slice(1)];m.name=auth.P.name;cwRecord(m);cwPut(m);return cwView(code);}
   if(d.action!=='country_action')pvpFail_('bad country action');
   if(m.lastActionDay===campDate_())pvpFail_('country daily limit');
   const state=cwState(),origin=m.location,target=String(d.target||''),kind=String(d.kind||'');
@@ -4022,8 +4027,8 @@ function partySkillTargets(b,sk){
 }
 const partyCombat = {
  summon(b,raw,code,uid,friend){const previous=S;try{S={P:raw,battle:b};const hero=b.allies.find(u=>u.id===b.partyPending?.actor&&u.ownerCode===code&&u.kind==='player'&&u.hp>0),pet=raw.pets?.find(p=>p.uid===uid);if(!hero||!pet||!raw.carried?.includes(uid)||pet.hp<=0||b.allies.some(u=>u.ownerCode===code&&u.kind==='pet'&&u.uid===uid))throw Error('invalid_summon');
-  const own=b.allies.filter(u=>u.ownerCode===code),pets=own.filter(u=>u.kind==='pet'&&u.hp>0),selected=own.find(u=>u.id===friend&&u.kind==='pet');
-  let old=own.find(u=>u.kind==='pet'&&u.hp<=0);if(!old&&(pets.length>=Math.min(3,clsSum(raw.cls))||own.length>=4))old=selected||pets[0];if(!old&&own.length>=4)throw Error('invalid_summon');
+  const own=b.allies.filter(u=>u.ownerCode===code),pets=own.filter(u=>u.kind==='pet'&&u.hp>0),selected=pets.find(u=>u.id===friend);
+  let old=pets.length<clsSum(raw.cls)&&own.find(u=>u.kind==='pet'&&u.hp<=0);if(!old&&(pets.length>=clsSum(raw.cls)||own.length>=battleOwnerSlots(own)))old=selected||pets[0];if(!old&&own.length>=battleOwnerSlots(own))throw Error('invalid_summon');
   const n=petUnit(pet);Object.assign(n,{id:hero.id+'_pet_'+uid+'_'+(b.summonSerial=(b.summonSerial||0)+1),side:'ally',owner:hero.owner,ownerCode:code,hp:pet.hp,mp:pet.mp,status:structuredClone(pet.ailments||{})});
   if(old){b.retiredUnits??=[];b.retiredUnits.push(old);b.allies[b.allies.indexOf(old)]=n;b.queue=b.queue.map(id=>String(id).replace(/\*$/,'')===old.id?String(id).replace(old.id,n.id):id);if(old.hp<=0)b.queue.push(n.id);}else{b.allies.push(n);b.queue.push(n.id);}
   raw.party=b.allies.filter(u=>u.ownerCode===code&&u.kind==='pet').map(u=>u.uid);blog(hero.name+' เรียก '+n.name+' ออกจากผนึก');return {summoned:n.id,actor:hero.id};
