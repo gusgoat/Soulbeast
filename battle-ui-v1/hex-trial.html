@@ -4520,6 +4520,10 @@ return {names,reward:balancePartyReward};})();
    document.addEventListener('click',e=>{
      if(!e.target.closest('#reset,#raidSound,#raidResult,#detail,[data-unit],.battle-card')){e.preventDefault();e.stopImmediatePropagation();}
    },true);
+   window.addEventListener('message',e=>{
+     if(!livePacket?.stream||e.source!==parent||e.origin!==location.origin||e.data?.type!=='hex-arena-update'||e.data.id!==livePacket.id)return;
+     if(e.data.replay.turns>=livePacket.replay.turns){livePacket.replay=e.data.replay;livePacket.finished=e.data.finished;}
+   });
    window.addEventListener('message',async e=>{
      if(livePacket||e.origin!==location.origin||e.source!==parent||e.data?.type!=='hex-world-room')return;
      livePacket=e.data;
@@ -4535,7 +4539,7 @@ return {names,reward:balancePartyReward};})();
          void raidAudio.warm('dodge');
        }catch(error){console.warn('World raid audio',error);}
        liveRun=openRaid(livePacket.replay.input);s=liveRun.state;
-       $('mode').value='worldBoss';planning=false;busy=true;auto=true;mode='walk';
+       $('mode').value=livePacket.stream?'custom':'worldBoss';if(livePacket.stream)$('side').value=livePacket.viewerTeam?'left':'right';planning=false;busy=true;auto=true;mode='walk';
        $('board').classList.remove('planning');$('battleCards').hidden=false;$('combat').hidden=false;
        document.querySelector('.tools').hidden=false;
        for(const id of ['throneWall','throneFloor'])$(id).setAttribute('href',art.throneStage);
@@ -4548,8 +4552,19 @@ return {names,reward:balancePartyReward};})();
        render();
        const version=epoch;
        $('log').textContent='กำลังเตรียมเอฟเฟกต์การต่อสู้…';
-       await warmRaidSkills(openRaid,version);
-       while(version===epoch&&s.winner===null&&liveTurns<livePacket.replay.turns){
+       if(livePacket.stream){$('reset').hidden=true;}
+       else await warmRaidSkills(openRaid,version);
+       while(version===epoch&&s.winner===null&&(livePacket.stream||liveTurns<livePacket.replay.turns)){
+         if(livePacket.stream){
+           if(liveTurns>=livePacket.replay.turns){
+             if(livePacket.finished)return;
+             await sleep(100);continue;
+           }
+           for(const event of livePacket.replay.patches||[])if(event.turn===liveTurns)for(const [id,patch] of event.changes){
+             const unit=s.units.find(u=>u.id===id);if(unit)Object.assign(unit,patch);
+           }
+           if(liveTurns+2<livePacket.replay.turns){liveRun.step();liveTurns++;continue;}
+         }
          const actor=H.current(s);
          const action=liveRun.step();
          liveTurns++;
@@ -4564,7 +4579,7 @@ return {names,reward:balancePartyReward};})();
          render();
          await sleep(action?750:550);
        }
-       if(version===epoch)liveResult();
+       if(version===epoch&&!livePacket.stream)liveResult();
      }catch(error){console.error(error);liveResult();}
    });
    parent.postMessage({type:'hex-world-ready'},location.origin);

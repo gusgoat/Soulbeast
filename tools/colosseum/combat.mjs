@@ -1,27 +1,14 @@
+import {openArenaBoard} from './hex-combat.mjs';
 import '../../content/beast-names.js';
 import '../hemant-walk-demo/war-engine.generated.js?v=colosseum-walk-tools-1';
 import rareArt from './rare-art.mjs';
 import {personalCombatBonus} from './arena.mjs';
 const core=globalThis.SoulbeastColosseumEngine();
-const ACT_MS=12_000, SHOW_MS=850;
+const SHOW_MS=850;
 const BOT_ACT_MS=500;
 const BASE_AURA_STATS=['patk','matk','pdef','mdef'];
 const units=b=>[...b.allies,...b.enemies];
 const find=(b,id)=>units(b).find(u=>u.id===id);
-const enemies=(b,u)=>units(b).filter(t=>t.side!==u.side&&t.hp>0);
-const allies=(b,u)=>units(b).filter(t=>t.side===u.side&&t.hp>0);
-const activeSkill=(b,u,id)=>{
- const sk=core.skill(id);
- return !!sk&&(u.skills.includes(id)||id==='rest'||id==='defend')&&!sk.gc&&!core.cooldown(u,id)&&core.cost(u,sk)<=u.mp&&
-  (!sk.rev||sideOf(b,u).some(core.canRevive));
-};
-const sideOf=(b,u)=>u.side==='ally'?b.allies:b.enemies;
-const isSupport=sk=>sk.t==='heal'||sk.t==='buff';
-function skillTargets(b,u,sk){
- if(sk.tg==='self'||sk.tg==='team'||sk.t==='rest')return [u];
- if(sk.rev)return sideOf(b,u).filter(core.canRevive);
- return isSupport(sk)?allies(b,u):enemies(b,u);
-}
 const statIcons={
  patk:['⚔','พลังโจมตีกายภาพ'],matk:['⚚','พลังโจมตีเวท'],pdef:['⬟','ป้องกันกายภาพ'],mdef:['◇','ป้องกันเวท'],
  acc:['⊕','แม่นยำ'],crit:['✦','คริติคอล'],eva:['➶','หลบหลีก'],spd:['➟','ความเร็ว'],
@@ -60,19 +47,6 @@ function battleBadges(u){
   badges.push({icon:icon+(up?'↑':'↓'),label:label+(up?'เพิ่มขึ้น':'ลดลง')+' '+Math.round(Math.abs(amount)*100)+'%',down:!up});
  }
  return badges;
-}
-const bladeWaves=new Set(['gl_quake','ms_gladiator20','wl_split','ms_swordsman60','ms_swordsman30','ke_thousand','ms_merchant30','ws_mace3','bs_hammer','ms_godhammer','te_judge','sb_thunder','ws_axe3','s_cyclops','ground_m2','fairy_m2','sw_charge','ws_sword5','pa_hammer']);
-function actionVisual(u,id,skill){
- if(['heal','buff'].includes(skill.t))return {kind:skill.t};
- if(['rest','form','revert','summon'].includes(skill.t)||skill.summon)return {kind:'buff'};
- const name=id+' '+skill.n;
- if(bladeWaves.has(id)||/คลื่น.*(?:ดาบ|ขวาน|ค้อน)|(?:ดาบ|ขวาน|ค้อน).*คลื่น|blade.*wave|sword.*wave|crescent/.test(name))return {kind:'blade'};
- if(/^(?:ar_|ra_|sn_|wd_|ws_bow|ms_archer|bow_)/.test(id)||(id==='attack'&&u.cls==='archer'))return {kind:'bow'};
- if(/breath|beam|lance|ne_soul|wk_curse|sm_bind|en_mind|ga_transmute|(?:steel|normal|grass|fire|dragon)_m2/.test(id))return {kind:'spell',flight:'beam'};
- if(/music|song|sound|note|melody|sonic|เพลง|ดนตรี|เสียง|โน้ต|โน๊ต/.test(name))return {kind:'spell',flight:'music'};
- if(/shuriken|ดาวกระจาย/.test(name))return {kind:'spell',flight:'shuriken'};
- const ranged=['m','status','debuff'].includes(skill.t)||(skill.t==='auto'&&u.atkType==='m');
- return {kind:ranged?'spell':'melee'};
 }
 export const rareSpecies=core.rareBeasts().filter(id=>Object.hasOwn(rareArt,id));
 export const careerInfo=cls=>core.career(cls);
@@ -146,7 +120,7 @@ export function makeCombat(id,teams,shadow,now,auraOwners=new Map(),teamSiege=fa
  const roster=teams.flat();
  const b={id,kind:shadow?'hunt':'pvp',round:0,turns:0,turn:0,cur:null,queue:[],deadline:0,
   teams:teams.map(t=>t.map(p=>p.id)),roster:roster.map(p=>p.id),botOwners:roster.map(p=>Boolean(p.bot)),beastId:shadow?.id,
-  allies:[],enemies:[],log:[],fx:[],effects:[],fallen:[],finished:false,releasedAt:0,autoOwners:new Set(),autoVersion:0,
+  allies:[],enemies:[],log:[],fx:[],effects:[],fallen:[],finished:false,releasedAt:0,autoOwners:new Set(roster.map(p=>p.id)),autoVersion:0,
   colosseumOwnerSlots:teamSiege,baseAuraOwners:auraOwners,colosseumFalls:new Map(),
   scoreOwners:new Map(roster.map(p=>[p.id,p])),
   colosseumHuntBonus:new Set(teamSiege&&shadow?roster.flatMap((p,index)=>p.baseCls==='swordsman'?[index]:[]):[]),
@@ -177,14 +151,19 @@ export function makeCombat(id,teams,shadow,now,auraOwners=new Map(),teamSiege=fa
  }
  syncCombatBonuses(b);
  for(const p of roster)if(auraOwners.has(p.id))b.log.push(`◆ ${p.name} · ออร่าฐาน โจมตีและป้องกัน +${auraOwners.get(p.id)}%`);
- core.bind(b);next(b,now);return b;
+ b.board=openArenaBoard(b,teams);
+ const actor=b.board.game.H.current(b.board.game.state);
+ b.cur=actor.nativeId;b.round=1;b.turn=1;b.openAt=now+SHOW_MS;b.deadline=b.openAt+BOT_ACT_MS;
+ return b;
 }
 function checkEnd(b,now){
  for(const hero of units(b).filter(u=>u.kind==='player'&&u.hp<=0&&!b.fallen.includes(u.sealer))){
+  const pets=units(b).filter(u=>u.owner===hero.owner&&u!==hero&&u.hp>0);
+  if(pets.length){for(const pet of pets)pet.pendingOwnerLoss=hero.id;continue;}
   b.fallen.push(hero.sealer);
-  for(const u of units(b).filter(x=>x.owner===hero.owner&&x!==hero))u.hp=0;
  }
- const alive=t=>t.some(u=>u.hp>0&&['player','beast'].includes(u.kind));
+ for(const pet of units(b))if(pet.pendingOwnerLoss&&find(b,pet.pendingOwnerLoss)?.hp>0){delete pet.pendingOwnerLoss;delete pet.rescueStarted;}
+ const alive=t=>t.some(u=>u.hp>0&&(u.pendingOwnerLoss||['player','beast'].includes(u.kind)));
  if(!alive(b.allies)||!alive(b.enemies)||b.turns>=100){
   b.finished=true;b.cur=null;b.deadline=0;b.releasedAt=now+1500;
   b.log.push(!alive(b.allies)&&!alive(b.enemies)?'ทั้งสองฝั่งล้มลง':!alive(b.allies)?'ฝั่งขวาชนะ':!alive(b.enemies)?'ฝั่งซ้ายชนะ':'ครบจำนวนเทิร์น การต่อสู้จบลง');
@@ -193,98 +172,38 @@ function checkEnd(b,now){
  return false;
 }
 export function settleCombat(b,now){
- if(b.finished||checkEnd(b,now))return;
- if(find(b,b.cur)?.hp<=0){
-  core.bind(b);
-  next(b,now);
- }
+ if(!b.finished)checkEnd(b,now);
 }
-function openTurn(b,u,now){
- b.turn++;b.openAt=now+SHOW_MS;
- b.deadline=b.openAt+(u.owner===-1?300:b.botOwners[u.owner]?BOT_ACT_MS:ACT_MS);
-}
-function next(b,now){
- for(let guard=0;guard<50;guard++){
-  if(checkEnd(b,now))return;
-  if(!b.queue.length){
-   b.round++;
-   b.queue=units(b).filter(u=>u.hp>0).sort((a,c)=>core.openingOrder(a,c,b)||core.speed(c)-core.speed(a)||a.id.localeCompare(c.id)).map(u=>u.id);
-  }
-  const u=find(b,b.queue.shift());if(!u||u.hp<=0)continue;
-  if(core.turnStart(u)){b.turns++;continue;}
-  b.cur=u.id;openTurn(b,u,now);
-  return;
- }
- b.turns=100;checkEnd(b,now);
-}
-export function setCombatAuto(b,player,enabled){
- if(b.finished||typeof enabled!=='boolean'||!b.roster.includes(player)||b.autoOwners.has(player)===enabled)return;
- if(enabled)b.autoOwners.add(player);
- else b.autoOwners.delete(player);
- b.autoVersion++;
-}
+// Older clients can still submit this message. Arena combat always stays automatic.
+export function setCombatAuto(){return false;}
 function actionDeadline(b,u){
  return b.autoOwners.has(b.roster[u?.owner])?b.openAt+BOT_ACT_MS:b.deadline;
 }
-export function combatAction(b,player,command,now){
- if(b.finished||b.autoOwners.has(player)||command.turn!==b.turn||now<b.openAt||now>=b.deadline)return false;
- core.bind(b);
- const u=find(b,b.cur), target=find(b,command.target);
- if(!u||b.roster[u.owner]!==player||u.charging||!activeSkill(b,u,command.skill)||(command.target!=null&&!target))return false;
- return perform(b,u,command.skill,target,now,true);
-}
-function perform(b,u,id,target,now,active=false){
- const charged=u.charging;
- if(charged){id=charged.id;target=find(b,charged.tid);u.charging=null;u.pendingStealthChargeCrit=!!charged.stealthCrit;}
- const sk=core.skill(id);if(!sk)return false;
- const support=isSupport(sk);
- const list=skillTargets(b,u,sk);
- if(target&&!list.includes(target)&&!charged)return false;
- const aim=list.includes(target)?target:list[0];
- if(sk.rev&&!aim)return false;
- const friend=support?aim:u;
- const before=b.onContribution&&active?new Map(units(b).map(target=>[target.id,{hp:target.hp,buffs:target.buffs.length,statuses:Object.keys(target.status).length}])):null;
- b.effects=[];b.fx=[];
- if(!core.act(u,id,support?enemies(b,u)[0]:aim,friend,!!charged))return false;
- if(before&&units(b).some(target=>{
-  const previous=before.get(target.id);
-  if(!previous)return false;
-  if(target.side!==u.side)return target.hp<previous.hp||Object.keys(target.status).length>previous.statuses;
-  return target.owner!==u.owner&&(target.hp>previous.hp||target.buffs.length>previous.buffs);
- }))b.onContribution(b.roster[u.owner]);
- syncCombatBonuses(b);
- b.last={actor:u.id,target:aim?.id,skill:sk.n,skillId:id,all:!!sk.all||sk.tg==='team',...actionVisual(u,id,sk),element:sk.el,n:(b.last?.n||0)+1};
- if(!core.takeFreeForm(u)){b.turns++;next(b,now);}
- else if(!checkEnd(b,now))openTurn(b,u,now);
- b.log=b.log.slice(-18);
- return true;
-}
+export function combatAction(){return false;}
 export function advanceCombat(b,now){
- if(b.finished||now<b.openAt)return;
- core.bind(b);
- const u=find(b,b.cur);if(!u)return;
- if(!u.charging&&now<actionDeadline(b,u))return;
- const move=core.auto(u);
- const sk=core.skill(move.id);
- const target=sk&&(sk.tg==='self'||sk.tg==='team'||sk.t==='rest')?u:sk&&isSupport(sk)?move.friend:move.target;
- const active=b.autoOwners.has(b.roster[u.owner]);
- if(u.charging&&perform(b,u,u.charging.id,undefined,now,active))return;
- if((u.owner>=0||move.id!=='rest')&&activeSkill(b,u,move.id)&&perform(b,u,move.id,target,now,active))return;
- if(perform(b,u,'defend',u,now,active))return;
- b.turns++;next(b,now);
+ if(b.finished||now<b.deadline)return;
+ const board=b.board,{H,state}=board.game;
+ const turn=board.step();b.turns++;b.turn++;
+ const actor=turn?.actor,action=turn?.action;
+ if(action){
+   const skill=H.presentation(actor,action.id),native=board.native.get(actor.nativeId);
+   const target=state.units.find(v=>v.id===action.target);
+   b.last={actor:native?.id||actor.id,target:target?.nativeId,skill:skill.name,skillId:action.id,n:(b.last?.n||0)+1};
+   b.log.push(actor.name+' ใช้ '+skill.name);b.log=b.log.slice(-18);
+ }
+ b.fx=[];b.effects=[];b.round=state.round;
+ if(checkEnd(b,now))return;
+ if(state.winner!==null){b.finished=true;b.cur=null;b.releasedAt=now+1500;return;}
+ b.cur=H.current(state).nativeId||H.current(state).id;b.openAt=now+SHOW_MS;b.deadline=b.openAt+BOT_ACT_MS;
 }
 export function combatView(b,player){
  core.bind(b);
  const cur=find(b,b.cur);
  const auto=b.autoOwners.has(player);
- const commands=!b.finished&&!auto&&cur&&b.roster[cur.owner]===player&&!cur.charging?[...new Set([...cur.skills,'rest','defend'])].filter(id=>activeSkill(b,cur,id)).map(id=>{
-  const sk=core.skill(id);
-  return {id,name:sk.n,t:sk.t,tg:sk.tg,el:sk.el,rev:!!(sk.rev||sk.revAll),all:!!sk.all,mp:core.cost(cur,sk),
-   targets:skillTargets(b,cur,sk).map(u=>u.id)};
- }):[];
+ const commands=[];
  const show=u=>({id:u.id,owner:u.owner,name:u.name,kind:u.kind,cls:u.cls,baseCls:careerInfo(u.cls)?.base,sp:u.sp,lv:u.lv,hp:u.hp,mp:u.mp,maxHp:u.st.hp,maxMp:u.st.mp,
-  gender:u.gender,evo:u.evo,form:u.form,types:u.types,statuses:Object.keys(u.status||{}),badges:battleBadges(u),baseAura:u.baseAura,personalPoints:u.personalPoints});
- return {id:b.id,teams:b.teams,roster:b.roster,allies:b.allies.map(show),enemies:b.enemies.map(show),commands,boss:b.boss,
+  pendingOwnerLoss:u.pendingOwnerLoss,gender:u.gender,evo:u.evo,form:u.form,types:u.types,statuses:Object.keys(u.status||{}),badges:battleBadges(u),baseAura:u.baseAura,personalPoints:u.personalPoints});
+ return {id:b.id,hex:{input:b.board.input,turns:b.turns,patches:b.board.patches},teams:b.teams,roster:b.roster,allies:b.allies.map(show),enemies:b.enemies.map(show),commands,boss:b.boss,
   round:b.round,turn:b.turn,cur:b.cur,deadline:actionDeadline(b,cur),openAt:b.openAt,finished:b.finished,last:b.last,auto,
   fx:b.fx,effects:b.effects,log:b.log.slice(-5)};
 }

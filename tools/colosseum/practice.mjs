@@ -5,7 +5,7 @@ import {fogZone, insideFogSafe, walkInArena} from './survival-arena.mjs';
 export function startPractice(match, profile, now, character=null) {
  const player = match.join(profile,character);
  player.ready = true;
- for (let i = 1; i < 10; i++) match.addBot(match.solo?0:i%2,player.lv);
+ for (let i = 1; i < (match.solo?10:6); i++) match.addBot(match.solo?0:i%2,player.lv);
  match.practice = true;
  match.start(now);
  return player;

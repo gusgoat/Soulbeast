@@ -20,7 +20,8 @@ export function rankedGroup(entries,mode,now){
  const waiting=entries.filter(e=>e.peer?.ws.readyState===1).sort(byAge);
  for(const first of waiting){
   const eligible=compatiblePlayers(first,waiting,now);
-  if(eligible.length>=10)return eligible.slice(0,10);
+  const capacity=mode==='team'?6:10;
+  if(eligible.length>=capacity)return eligible.slice(0,capacity);
   if(now-first.enteredAt<RANKED_FILL_MS)continue;
   const count=mode==='team'?eligible.length-eligible.length%2:eligible.length;
   if(count>0)return eligible.slice(0,count);

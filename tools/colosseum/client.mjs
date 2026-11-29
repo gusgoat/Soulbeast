@@ -8,7 +8,7 @@ import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=walk-pacing-
 import {teamResults} from './ranking.mjs?v=team-balance-2';
 import {SHIELDS,shieldFor,shieldUrl} from './ranking.mjs?v=shields-2';
 import {premadeRankTotal} from './matchmaking.mjs?v=rank-team-1';
-import {battlePresentation} from './battle-presentation.mjs?v=trap-sfx-20261121';
+import {battlePresentation} from './battle-presentation.mjs?v=arena-hex-1-trap-sfx-20261121';
 import {siegeAudio} from './siege-audio.mjs?v=trap-sfx-20261121';
 import {clientAnnouncer} from './client-announcer.mjs?v=team-warp-1';
 import {killCallouts} from './match-announcer.mjs?v=team-warp-1';
@@ -92,9 +92,9 @@ if(accountContext && selectedCharacter){
 }
 const channel=testArena?'soulbeast-colosseum-test-session':'soulbeast-colosseum-session';
 const endpoint=(path,base)=>new URL((testArena?'/test':'')+path,base);
-const field=(await import('./connected-field.mjs?v=covered-field-paint-1')).createConnectedField(
+const field=(await import('./connected-field.mjs?v=auto-team-3')).createConnectedField(
  (turn,skill,target)=>send({type:'combat',turn,skill,target}),
- enabled=>send({type:'combatAuto',enabled}));
+ enabled=>send({type:'combatAuto',enabled}),presentation);
 const practiceType=type=>type==='practice'||type==='survivalPractice';
 const onlineEnabled=!gameWeb||/^https:\/\//i.test(serverURL);
 function practiceSocket(){
@@ -226,7 +226,12 @@ async function connect(payload){
  socket.onerror=()=>{};
  if(useWorker){store(null);send({type:payload.type,character:selectedCharacter,rating:selectedRating});}
 }
+let autoRequested='';
 function receiveBattle(next){
+ if(!next||next.auto)autoRequested='';
+ else if(me?.phase==='battle'&&!next.finished&&next.roster.includes(me.id)&&autoRequested!==next.id+':'+next.turn){
+  autoRequested=next.id+':'+next.turn;send({type:'combatAuto',enabled:true});
+ }
  if(presentation.busy){
   const queued=battleUpdates.at(-1);
   if(battleUpdates.length&&queued?.id===next?.id&&queued?.last?.n===next?.last?.n)
@@ -243,7 +248,7 @@ function receiveBattle(next){
  if(next?.id!==battle?.id||next?.turn!==battle?.turn||next?.auto!==battle?.auto||next?.finished){
   selected=null;pendingTurn=null;
  }
- presentation.holdHp(battle,next);
+ if(!next?.hex)presentation.holdHp(battle,next);
  battle=next;battleKey='';
  if(battle)renderBattle();
  else hideBattle();
@@ -313,8 +318,8 @@ function showRankQueue(message){
  $('entry').hidden=$('room').hidden=true;
  $('rank-queue').hidden=false;
  $('notice').textContent='';
- $('rank-queue-title').textContent=message.mode==='team'?'ค้นหาแมตช์ทีม 5 ต่อ 5':'ค้นหาแมตช์เอาตัวรอด 10 คน';
- const count=message.count+' / 10 ผู้เล่นที่เข้ากลุ่มได้';
+ $('rank-queue-title').textContent=message.mode==='team'?'ค้นหาแมตช์ทีม 3 ต่อ 3':'ค้นหาแมตช์เอาตัวรอด 10 คน';
+ const count=message.count+' / '+(message.mode==='team'?6:10)+' ผู้เล่นที่เข้ากลุ่มได้';
  if($('rank-queue-count').textContent!==count)$('rank-queue-count').textContent=count;
  const elapsed=message.elapsed;
  $('rank-queue-detail').textContent=elapsed<240_000?'ขยายช่วงระดับโล่ใน '+clock(240_000-elapsed):
@@ -345,8 +350,8 @@ function updateModeOptions(){
  $('ranked-premade').hidden=survival;
  $('ranked-premade-hint').hidden=survival;
  $('create-private').textContent=survival?'สร้างห้องเอาตัวรอด':'สร้างห้องทีม';
- $('practice-label').textContent=survival?'ทดลองเอาตัวรอด 10 คน':'ทดลอง 5 ต่อ 5 กับบอท';
- $('practice-detail').textContent=survival?'คุณ 1 คน · คู่แข่งบอท 9 ตัว':'เล่นคนเดียว · เพื่อนบอท 4 · คู่แข่งบอท 5';
+ $('practice-label').textContent=survival?'ทดลองเอาตัวรอด 10 คน':'ทดลอง 3 ต่อ 3 กับบอท';
+ $('practice-detail').textContent=survival?'คุณ 1 คน · คู่แข่งบอท 9 ตัว':'เล่นคนเดียว · เพื่อนบอท 2 · คู่แข่งบอท 3';
  for(const section of $('rules').querySelectorAll('[data-rules-mode]')){
   section.hidden=section.dataset.rulesMode!==selectedMode();
  }
@@ -551,9 +556,9 @@ function renderLobby(){
  const p=own();
  if(state.premade){
   const box=node('div',null,'roster'),list=node('ul');
-  box.append(node('h2',`ทีมของคุณ · ${state.players.length}/5`),list);
+  box.append(node('h2',`ทีมของคุณ · ${state.players.length}/3`),list);
   list.append(...state.players.map(lobbySeat));
-  if(state.canManageBots)box.append(addBotButton(0,state.players.length>=5,'เพิ่มบอท'));
+  if(state.canManageBots)box.append(addBotButton(0,state.players.length>=3,'เพิ่มบอท'));
   $('rosters').replaceChildren(box);$('rosters').classList.add('survival');
  }else if(state.mode==='survival'){
   const box=node('div',null,'roster'), list=node('ul');
@@ -565,13 +570,13 @@ function renderLobby(){
  $('rosters').classList.remove('survival');
  $('rosters').replaceChildren(...TEAMS.map((name,i)=>{
   const list=state.players.filter(u=>u.side===i), box=node('div',null,'roster');box.style.setProperty('--team',COLORS[i]);
-  box.append(node('h2',`${name} · ${list.length}/5`));
+  box.append(node('h2',`${name} · ${list.length}/3`));
   const ul=node('ul');
   ul.append(...list.map(lobbySeat));
   box.append(ul);
-  if(state.canManageBots)box.append(addBotButton(i,list.length>=5));
+  if(state.canManageBots)box.append(addBotButton(i,list.length>=3));
   if(p.side!==i){
-   const btn=node('button',`ย้ายไปทีม${name}`,'secondary');btn.disabled=list.length>=5;btn.onclick=()=>send({type:'team',side:i});box.append(btn);
+   const btn=node('button',`ย้ายไปทีม${name}`,'secondary');btn.disabled=list.length>=3;btn.onclick=()=>send({type:'team',side:i});box.append(btn);
   }
   return box;
  }));
@@ -722,7 +727,7 @@ function renderBattle(){
  if(!battle||(!viewingBattle()&&panel.hidden))return;
  const spectating=state?.phase==='match'&&watch?.phase==='battle';
  if(spectating && !battle.teams.some(team=>team.includes(watch.id))){panel.hidden=true;field.close();return;}
- if(spectating||onlineField&&inCombat&&!watch){
+ if(spectating||(battle.hex||onlineField)&&inCombat&&!watch){
   if(field.show(battle,watch||me,state.mode,()=>performance.now()+offset,!!spectating)){panel.hidden=true;return;}
   if(spectating){
    if(!panel.querySelector('.retry-spectator-field')){
@@ -735,7 +740,8 @@ function renderBattle(){
  }
  field?.close();
  const b=battle,effectKey=`${b.id}:${b.last?.n??0}`,playEffect=panel.dataset.last!==effectKey&&!!b.last;
- const can=inCombat&&!playEffect&&!presentation.busy&&!battleUpdates.length&&b.commands.length>0&&now>=b.openAt&&now<b.deadline&&pendingTurn!==b.turn;
+ const can=false; // Commands are chosen by the arena server.
+
  const position=watch||me,inFog=!insideFogSafe(state.zone,position.x,position.y);
  const key=`${b.id}:${b.turn}:${b.last?.n}:${b.finished}:${b.auto}:${can}:${selected?.id}:${pendingTurn}:${inFog}`;
  if(battleKey===key)return;
@@ -803,13 +809,6 @@ function renderBattle(){
   soundButton.setAttribute('aria-pressed',String(presentation.enabled));
  };
  const actions=node('div',null,'battle-control-buttons');
- if(!b.finished&&!watch){
-  const autoButton=node('button',b.auto?'อัตโนมัติ: เปิด':'สู้อัตโนมัติ','secondary battle-auto');
-  autoButton.setAttribute('aria-label','สู้อัตโนมัติ');
-  autoButton.setAttribute('aria-pressed',String(b.auto));
-  autoButton.onclick=()=>send({type:'combatAuto',enabled:!b.auto});
-  actions.append(autoButton);
- }
  actions.append(logButton,soundButton);
  if(!solo){
   const scores=node('button','ตารางคะแนน','secondary');
@@ -829,18 +828,6 @@ function renderBattle(){
   else log.append(node('p',b.finished?recent:b.last?`${known.find(u=>u.id===b.last.actor)?.name??''} · ${b.last.skill}`:recent));
   footer.append(log);
  }
- const cmds=node('div',null,'commands');
- if(!b.finished&&b.commands.length){
-  if(selected){
-   const prompt=node('p',`${selected.name} · แตะการ์ดที่เรืองแสงเพื่อเลือกเป้าหมาย`,'battle-prompt');
-   const back=node('button','กลับไปเลือกท่า','secondary');
-   back.onclick=()=>{selected=null;renderBattle();};
-   cmds.append(prompt,back);
-  }else for(const skill of b.commands)cmds.append(skillButton(skill,can,()=>{
-   if(skill.targets.length<=1)act(skill.id,skill.targets[0]);else{selected=skill;renderBattle();}
-  }));
- }
- if(cmds.childElementCount)footer.append(cmds);
  if(state.ranked&&!watch&&!b.finished){
   const leave=node('button','ออกจากแมตช์จัดอันดับ','secondary battle-rank-leave');
   leave.onclick=abandonRanked;

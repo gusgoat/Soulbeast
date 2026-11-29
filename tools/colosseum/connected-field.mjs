@@ -1,3 +1,4 @@
+import {createArenaHexView} from './hex-view.mjs?v=arena-hex-1';
 // Present the current encounter. The Colosseum match owns turns, targeting and results.
 export function encounterView(b, me, mode, now, pending, spectator=false) {
   const ownSide = b.teams[1].includes(me.id) ? 1 : 0;
@@ -5,23 +6,18 @@ export function encounterView(b, me, mode, now, pending, spectator=false) {
     ...u, side: side === ownSide ? 'ally' : 'enemy',
     status: Object.fromEntries((u.statuses || []).map(name => [name, 1])),
   })));
-  const current = units.find(u => u.id === b.cur);
-  const skills = (spectator?[]:b.commands).map(s => {
-    const friendly = units.some(u => u.side === 'ally' && s.targets.includes(u.id));
-    return {id:s.id, n:s.name, t:s.t || (friendly?'heal':'p'), tg:s.tg,
-      rev:s.rev, all:s.all, element:s.el || current?.types?.[0] || 'normal',
-      available:true, cost:s.mp};
-  });
+  const skills=[];
   return {battle:'colosseum:'+b.id, revision:b.turn, current:b.cur, round:b.round,
     turn:b.round, clockKey:b.id+':'+b.turn, seconds:Math.max(0,Math.ceil((b.deadline-now)/1000)),
     units, skills, queue:[], context:{mode:'colosseum',online:true,stage:'colosseum-1',
       modeLabel:mode==='survival'?'โคลอสเซียมเดี่ยว':'โคลอสเซียมทีม',autoHospital:false},
-    auto:b.auto, autoAllowed:!spectator&&!b.finished, autoPet:false, petAutoAllowed:false,
+    auto:true, autoAllowed:false, autoPet:false, petAutoAllowed:false,
     waiting:spectator || !skills.length || pending || now<b.openAt || now>=b.deadline || b.finished,
     speed:1, items:[], seals:[], summons:[], captureTargets:[], canEscape:false, log:b.log};
 }
 
-export function createConnectedField(submit, toggleAuto) {
+export function createConnectedField(submit,toggleAuto,sound) {
+  const hex=createArenaHexView(sound);let hexSpectating=false;
   const unitStamps=new WeakMap();
   function unitStamp(battle){
     if(!unitStamps.has(battle)){
@@ -46,6 +42,7 @@ export function createConnectedField(submit, toggleAuto) {
     deactivate();frame?.remove();frame=null;ready=false;
   }
   function close() {
+    hex.close();
     if(!latest)return;
     if(latestBattle.finished && awaitingSequence!==null){
       if(!releaseRequested){
@@ -96,22 +93,18 @@ export function createConnectedField(submit, toggleAuto) {
     if(m.type!=='ordinary-command' || m.revision!==latest.revision || !Number.isSafeInteger(m.request) || m.request<=lastRequest)return;
     lastRequest=m.request;
     if(m.command==='speed'){speed=m.speed===2?2:1;publish();return;}
-    if(readOnly)return;
-    if(m.command==='auto'){toggleAuto(!latest.auto);return;}
-    if(m.command!=='skill'||latest.waiting || pendingTurn===latest.revision)return;
-    const skill=latestBattle.commands.find(s=>s.id===m.id);
-    if(!skill || latestTime()>=latestBattle.deadline)return;
-    const target=skill.targets.length===1?skill.targets[0]:[m.friend,m.target].find(id=>skill.targets.includes(id));
-    if(!target)return;
-    if(submit(latest.revision,skill.id,target)){
-      pendingTurn=latest.revision;latest.waiting=true;publish();
-    }
+
   });
   return {close,
-    get showsBattle(){return !!frame && !frame.inert;},
-    get coversArena(){return !!frame && !frame.inert && !readOnly;},
-    warm(){if(!warmFailed)prepare();},reset(){dispose();failed=null;warmFailed=false;},rejected(){pendingTurn=null;key=null;},
+    get showsBattle(){return hex.active||!!frame && !frame.inert;},
+    get coversArena(){return hex.active?!hexSpectating:!!frame && !frame.inert && !readOnly;},
+    warm(){if(!hex.active&&!warmFailed)prepare();},reset(){dispose();failed=null;warmFailed=false;},rejected(){pendingTurn=null;key=null;},
     show(b,me,mode,time,spectator=false){
+      if(b?.hex){
+        if(frame)dispose();hexSpectating=!!spectator;
+        return hex.show(b,me,hexSpectating,"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/aa6dc164a90f1c08dcfaca1d1956a397ea855ac77ed03ef233a41b8476834146.webp");
+      }
+      hex.close();
       if(!b || b.id===failed){close();return false;}
       if(latest && (latest.battle!=='colosseum:'+b.id||viewerId!==me.id||readOnly!==spectator))dispose();
       if(b.finished && !latest)return true;

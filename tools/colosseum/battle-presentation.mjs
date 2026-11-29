@@ -346,6 +346,6 @@ export function battlePresentation(layer,{sound=localStorage.getItem(prefsKey)!=
  addEventListener('pointerdown',unlock,{passive:true});
  addEventListener('keydown',unlock);
  document.addEventListener('visibilitychange',syncMusic);
- return {action,setTrapAudio:value=>{trapAudio=!!value;},setActive,setMusicScene,setSiegeAudio,duckMusic,playSiege:key=>play(key,true),syncPoses,toggle,walk,holdHp,hp:unit=>heldHp.get(unit.id)?.value??unit.hp,
+ return {effectsBus:()=>enabled&&context?.state==='running'?gain:null,action,setTrapAudio:value=>{trapAudio=!!value;},setActive,setMusicScene,setSiegeAudio,duckMusic,playSiege:key=>play(key,true),syncPoses,toggle,walk,holdHp,hp:unit=>heldHp.get(unit.id)?.value??unit.hp,
   get busy(){return playing;},get enabled(){return enabled;}};
 }

@@ -78,7 +78,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
  function queueStatus(entry,now){
   const waiting=[...rankedQueue.values()].filter(e=>e.mode===entry.mode&&e.peer?.ws.readyState===WebSocket.OPEN);
   const count=compatiblePlayers(entry,waiting,now).length;
-  send(entry.peer,{type:'rankQueue',mode:entry.mode,count:Math.min(count,10),elapsed:now-entry.enteredAt});
+  send(entry.peer,{type:'rankQueue',mode:entry.mode,count:Math.min(count,entry.mode==='team'?6:10),elapsed:now-entry.enteredAt});
  }
  function processQueues(now){
   for(const [account,entry] of rankedQueue){
@@ -102,7 +102,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
        entry.player=player;
       }
       const level=Math.round(group.reduce((sum,p)=>sum+Number(p.character.lv),0)/group.length);
-      while(room.players.filter(p=>p.side===side).length<(room.solo?10:5))room.addBot(side,level);
+      while(room.players.filter(p=>p.side===side).length<(room.solo?10:3))room.addBot(side,level);
      }
      room.start(now);
      rooms.set(room.code,room);
@@ -438,7 +438,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
      rooms.set(key,room);assign(peer,room,p);
     }else if(m.type==='joinPublic'){
      const room=[...rooms.values()].filter(r=>r.isPublic&&r.phase==='lobby'&&r.solo===(m.mode==='survival')&&
-      r.players.length<10&&r.players.every(p=>p.connected)).sort((a,b)=>b.players.length-a.players.length||a.created-b.created)[0];
+      r.players.length<(r.solo?10:6)&&r.players.every(p=>p.connected)).sort((a,b)=>b.players.length-a.players.length||a.created-b.created)[0];
      if(!room)throw Error('ยังไม่มีห้องสาธารณะที่ว่างในโหมดนี้ ลองสร้างห้องสาธารณะเพื่อรอผู้เล่นคนอื่น');
      assign(peer,room,room.join(m,character));
     }else if(m.type==='join'){
