@@ -3037,7 +3037,7 @@ function loadSkillBook(data, skills, coverage) {
   }
   return book;
 }
-function makeRaidRules(seed){
+function makeRaidRules(seed,combatRevision){
   const Math=Object.create(globalThis.Math);
   Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   // Keep saved formations in their original axial coordinates. The added top row is r = -1.
@@ -3386,7 +3386,15 @@ function makeRaidRules(seed){
     }
   }
   const current = s => s.units.find(u=>u.id===s.order[s.cursor]);
-  const movementBudget = s => taunter(s,current(s))?0:s.afterSkill?s.bonusSteps:allowance(effectiveSpeed(current(s)));
+  function openingSteps(u) {
+    const swordsman=legacy.actors[u.originalActor||u.characterId]?.base==='swordsman';
+    return allowance(effectiveSpeed(u))+Number(combatRevision>=2&&swordsman);
+  }
+  function movementBudget(s) {
+    const u=current(s);
+    if(taunter(s,u))return 0;
+    return s.afterSkill?s.bonusSteps:openingSteps(u);
+  }
   const visibleTo=(u,team)=>!u.away&&(!u.hiddenTurns||u.team===team);
   const occupies=u=>u.hp>0&&u.away!=='flying_p2';
   function taunter(s,u,at=u.pos){
@@ -3946,6 +3954,8 @@ function makeRaidRules(seed){
       if(sk.cooldown)actor.cooldowns[id]=s.round+sk.cooldown+1;
     }
     s.lastHits=[];
+    s.lastDodges=[];
+    s.damageEvents=[];
     if(sk.tactic==='scatter')s.scattered=scatter(s,affected,area);
     if(terrainCast&&sk.terrain==='build'){
       const beast=catalog.trialBeasts[actor.characterId];
@@ -3971,11 +3981,12 @@ function makeRaidRules(seed){
     const offensive=!!sk.power&&!sk.heal;
     if(offensive){
       for(const wall of walls)hitWall(s,wall,damage(sk,actor,wall));
-      const totals=new Map();
+      const totals=new Map(),criticals=new Set();
       for(const original of affected){
         const discovered=original.hiddenTurns&&['arc','triangle','ring','burst'].includes(sk.shape);
         const recipient=discovered?original:protector(s,original);
         if(modifier(recipient,'eva')>0&&Math.random()<modifier(recipient,'eva')){
+          s.lastDodges.push(recipient.id);
           if(hasPassive(recipient,'wukong_magic_hair'))recipient.magicHair=true;
           continue;
         }
@@ -3989,13 +4000,24 @@ function makeRaidRules(seed){
         }[id];
         if(boosted)amount=Math.round(amount*Math.sqrt(boosted/sk.base));
         if(id==='wukong_seventy_two_forms'&&s.units.some(t=>t.hp&&t.cloneOwner===actor.id))amount=Math.round(amount*1.25);
+        if(combatRevision>=2&&amount>0&&!recipient.noCritical){
+          const chance=(actor.criticalRate??5)*(1+modifier(actor,'crit'))+(sk.raw?.cb||0);
+          if(chance>0&&Math.random()*100<chance){
+            amount=Math.round(amount*(actor.deadly?2:1.5));
+            criticals.add(recipient.id);
+          }
+        }
         if(amount>0){(recipient.attackers??=new Set()).add(actor.id);delete recipient.status.sleep;}
         if(discovered)delete original.hiddenTurns;
         s.lastHits.push({original,recipient,amount});
         totals.set(recipient,(totals.get(recipient)||0)+amount);
       }
       let lost=0;
-      for(const [recipient,amount] of totals){lost+=loseHp(s,recipient,amount,actor.team);}
+      for(const [recipient,amount] of totals){
+        const actual=loseHp(s,recipient,amount,actor.team);
+        lost+=actual;
+        if(actual>0)s.damageEvents.push({id:recipient.id,amount:actual,crit:criticals.has(recipient.id)});
+      }
       if(sk.id)affected=[...totals.keys()].filter(t=>totals.get(t)>0);
       if(sk.drain)actor.hp=Math.min(actor.max,actor.hp+Math.round(lost*sk.drain));
       if(sk.hitsBurrow)for(const unit of affected)if(unit.away==='ground_p1')delete unit.away;
@@ -4204,16 +4226,17 @@ function makeRaidRules(seed){
     return best;
   }
   function breaksStealth(sk){return !!sk.taunt||sk.tactic==='scatter'||!!sk.debuff||!!sk.power&&!sk.heal;}
-  return {roll:Math.random,shuffleRaid:ids=>shuffle(ids,Math.random),reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
+  return {roll:Math.random,shuffleRaid:ids=>shuffle(ids,Math.random),reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
 }
 // The service and the replay use this exact synchronous ruleset and seed.
 export function openRaid(input) {
-  const H=makeRaidRules(input.seed), members=input.members;
+  const H=makeRaidRules(input.seed,input.version||1), members=input.members;
   const state=H.create('worldBoss',false,[members.map(m=>({leader:m.units[0].art,beasts:m.units.slice(1).map(u=>u.art)}))]);
   const seatDamage=members.map(()=>0);
   for(const u of state.units.filter(u=>!u.team)){
     const {seat,slot}=u.partySlot, member=members[seat], actual=member.units[slot];
     u.level=actual.level;u.name=actual.name;
+    u.criticalRate=actual.crit;u.deadly=actual.deadly;u.noCritical=actual.noCritical;
     u.max=u.hp=actual.hp;u.maxMp=u.mp=actual.mp;u.speed=actual.speed;
     u.strength=Math.max(.2,actual.attack/48);
     u.defense=Math.max(.5,1+actual.defense/160);
@@ -4222,6 +4245,7 @@ export function openRaid(input) {
     u.pos=H.cell(cell.depth,H.firstRow+seat*(H.rows/members.length)+cell.row);
   }
   const boss=state.units.find(u=>u.immortalWorld);
+  boss.criticalRate=input.bossCrit;
   boss.strength=Math.max(1,input.bossAttack/48);
   boss.defense=Math.max(1,1+input.bossDefense/160);
   state.order=[...state.units].sort((a,b)=>b.speed-a.speed).map(u=>u.id);
@@ -4256,7 +4280,9 @@ export function openRaid(input) {
             target=valid.find(v=>sk.heal?v.hp<v.max*.75:v.team!==u.team)||(!sk.heal&&valid[0]);
           }
           if(target&&H.act(state,id,target)){
-            action={id,actor:u.id,target:target.id,point:target.pos||target,areaImpact};break;
+            action={id,actor:u.id,target:target.id,point:target.pos||target,areaImpact,
+              hits:[...new Set(state.lastHits.filter(h=>h.amount>0).map(h=>h.recipient.id))],
+              dodges:[...new Set(state.lastDodges)],damageEvents:state.damageEvents};break;
           }
         }
       }

@@ -9882,7 +9882,7 @@ handlers.hexPlace=v=>{
     const frame=document.createElement('iframe');
     frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101b25;z-index:2147483000';
     frame.title='บอสโลก · สนามหกเหลี่ยม';frame.allow='autoplay';
-    frame.src=new URL('../../battle-ui-v1/hex-trial.html?liveWorld=1&v=raid-sound-1',location.href).href;
+    frame.src=new URL('../../battle-ui-v1/hex-trial.html?liveWorld=1&v=raid-contact-2',location.href).href;
     viewer={id:room.id,frame};document.body.append(frame);
   }
   window.addEventListener('message',e=>{
@@ -9890,10 +9890,12 @@ handlers.hexPlace=v=>{
     const r=WORLD.room;
     if(r?.id!==viewer.id||!r.hexReplay)return;
     if(e.data?.type==='hex-world-ready'){
+      const child=e.source;
+      child.worldRaidEffectsBus=()=>viewer?.frame.contentWindow===child&&Sound.enabled&&!document.hidden&&Sound.ctx?audioBus('effects'):null;
       const toggle=viewer.frame.contentDocument.getElementById('raidSound');
       const label=()=>{toggle.textContent=Sound.enabled?(Sound.ctx?.state==='running'?'เสียง เปิด':'แตะเพื่อเปิดเสียง'):'เสียง ปิด';toggle.setAttribute('aria-pressed',String(Sound.enabled&&Sound.ctx?.state==='running'));};
       toggle.onclick=async()=>{
-        if(Sound.enabled&&Sound.ctx?.state==='running'){Sound.enabled=false;Sound.save();Sound.mute();}
+        if(Sound.enabled&&Sound.ctx?.state==='running'){child.stopWorldRaidAudio?.();Sound.enabled=false;Sound.save();Sound.mute();}
         else{Sound.enabled=true;Sound.save();await Sound.unlock();}
         label();
       };
@@ -9901,10 +9903,6 @@ handlers.hexPlace=v=>{
       const w=r.reward||{},loot=Object.entries(w.loot||{}).map(([k,n])=>(EQ[k]?.n||CON[k]?.n||k)+' ×'+n);
       e.source.postMessage({type:'hex-world-room',id:r.id,replay:r.hexReplay,damage:r.battle.damageTotal,score:r.sharedScore,
         result:['เหรียญ '+fmt(w.gold||0),'EXP '+fmt(w.xp||0),'พลังพิชิต '+fmt(w.power||0),...loot]},location.origin);
-    }else if(e.data?.type==='hex-world-skill'&&e.data.id===r.id&&Sound.enabled&&!document.hidden){
-      const {original,skill,character}=e.data,unit=[...r.battle.allies,...r.battle.enemies].find(u=>u.name===e.data.actor);
-      const source=unit||{kind:'pet',sp:character};
-      Sound.skill(SK[skill]?skill:(original||'attack'),source);
     }else if(e.data?.type==='hex-world-done'&&e.data.id===r.id&&r.status==='finished'){
       closed.add(r.id);remove();handlers.wbClear();save();parent.postMessage({type:'town-return'},location.origin);
     }
