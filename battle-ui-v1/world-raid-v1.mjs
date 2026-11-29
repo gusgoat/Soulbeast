@@ -3758,7 +3758,8 @@ function makeRaidRules(seed,combatRevision){
       if(!nearest)return;
       t.pos=nearest;
     }
-    t.hp=Math.max(1,Math.round(t.max*ratio));t.status={};
+    delete t.ownerLoss;t.hp=Math.max(1,Math.round(t.max*ratio));
+    if(combatRevision>=3)for(const pet of s.units)if(pet.pendingOwnerLoss===t.id){delete pet.pendingOwnerLoss;delete pet.rescueStarted;}t.status={};
   }
   const modifier=(u,key)=>(u.mods?.[key]?.value||0);
   function formChange(u,form){
@@ -3802,6 +3803,7 @@ function makeRaidRules(seed,combatRevision){
     const pos=cells.find(p=>distance(u.pos,p)===1&&!s.blocked.has(key(p))&&!s.units.some(v=>!v.sealed&&footprint(v).some(c=>key(c)===key(p))));
     if(!pos)return;
     if(raw.summon==='enemySpirit'){model.spiritUsed=true;unit.hp=Math.ceil(unit.max/2);unit.mp=Math.ceil(unit.maxMp/2);}
+    if(combatRevision>=3)unit.owner=human(u)?u.id:u.owner;
     unit.pos=pos;unit.id='summon-'+s.units.length;unit.team=u.team;unit.temporary=raw.life||3;
     if(raw.summon==='hair'){
       unit.cloneOwner=u.id;u.magicHair=false;
@@ -3832,7 +3834,7 @@ function makeRaidRules(seed,combatRevision){
     do{
       fired=false;
       for(const u of s.units){
-        if(u.hp||u.sealed||u.deathTriggered)continue;
+        if(u.hp||u.sealed||u.deathTriggered||u.ownerLoss)continue;
         if(hasPassive(u,'velkar_undying_oath')){
           u.deathTriggered=true;u.undying=2;u.hp=u.max;u.status={};
           u.undyingStarted=false;fired=true;
@@ -3890,6 +3892,38 @@ function makeRaidRules(seed,combatRevision){
     return cells.filter(p=>distanceToCell(parts,p)===1&&!s.blocked.has(key(p))&&
       !s.units.some(v=>!v.sealed&&!(v.bossHelper&&!v.hp)&&footprint(v).some(c=>key(c)===key(p))));
   }
+  function revivePlan(s) {
+    const actor=current(s);
+    if(combatRevision<3||actor.hp<=0||actor.away||s.afterSkill||actor.strike)return;
+    const owner=s.units.find(u=>u.id===actor.pendingOwnerLoss&&!u.hp);
+    if(!owner)return;
+    const spells=actor.kit.filter(id=>(skills[id]?.raw?.rev||skills[id]?.raw?.revAll)&&available(s,actor,id));
+    if(!spells.length)return;
+    const positions=[actor.pos,...Array.from(routes(s).values()).filter(path=>path.length).sort((a,b)=>a.length-b.length).map(path=>path.at(-1))];
+    for(const at of positions)for(const id of spells){
+      if(!skills[id].shape){
+        if(targets(s,id,at).includes(owner))return {id,at,v:owner};
+      }else for(const p of aimCells(s,id,at))for(let rotation=0;rotation<(skills[id].shape==='triangle'?6:1);rotation++){
+        if(areaPreview(s,id,p,rotation,at)?.targets.includes(owner))return {id,at,v:p,rotation};
+      }
+    }
+  }
+  function settleRescueTurns(s,endingActor) {
+    if(combatRevision<3)return;
+    const owners=new Map(s.units.filter(human).map(u=>[u.id,u]));
+    for(const pet of s.units){
+      const owner=owners.get(pet.owner);
+      if(!owner||pet.team!==owner.team||!pet.hp||pet.sealed||owner.hp>0){
+        delete pet.pendingOwnerLoss;delete pet.rescueStarted;continue;
+      }
+      if(endingActor===pet&&pet.rescueStarted===owner.id){
+        pet.hp=0;pet.ownerLoss=true;
+        delete pet.pendingOwnerLoss;delete pet.away;delete pet.hiddenTurns;delete pet.undying;delete pet.strike;
+      }else pet.pendingOwnerLoss=owner.id;
+    }
+    if(endingActor)delete endingActor.rescueStarted;
+  }
+
   function next(s) {
     if(s.winner!==null)return;
     const actor=current(s),team=actor.team;
@@ -3907,6 +3941,7 @@ function makeRaidRules(seed,combatRevision){
     if(actor.temporary&&!--actor.temporary){actor.hp=0;actor.sealed=true;}
     if(actor.undying&&actor.undyingStarted&&!--actor.undying)actor.hp=0;
     deathPassives(s);
+    settleRescueTurns(s,actor);
     if(s.raid){
       const boss=s.units.find(u=>u.immortalWorld);
       if(boss.calledLegends&&!s.units.some(u=>u.bossHelper&&u.hp>0))boss.helpersFellAt??=boss.bossTurns||0;
@@ -3917,6 +3952,8 @@ function makeRaidRules(seed,combatRevision){
       s.cursor=(s.cursor+1)%s.order.length;
       if(s.cursor===0)s.round++;
     }while(current(s).hp<=0);
+    const rescuer=current(s);
+    if(rescuer.pendingOwnerLoss)rescuer.rescueStarted=rescuer.pendingOwnerLoss;
     if(current(s).immortalWorld)startWorldBossTurn(current(s));
     if(current(s).undying)current(s).undyingStarted=true;
     current(s).previousAttackers=current(s).attackers||new Set();
@@ -4042,6 +4079,7 @@ function makeRaidRules(seed,combatRevision){
     }
     legacyEffects(s,sk,actor,affected);
     deathPassives(s);
+    settleRescueTurns(s,null);
     if(returning||sk.raw?.summon){next(s);return true;}
     s.bonusSteps=postSteps(actor);
     if(s.bonusSteps&&s.units.some(t=>t.team!==actor.team&&t.hp>0)){
@@ -4084,6 +4122,7 @@ function makeRaidRules(seed,combatRevision){
     }
   }
   function plan(s) {
+    const rescue=revivePlan(s);if(rescue)return rescue;
     const actor=current(s),enemies=s.units.filter(v=>v.team!==actor.team&&v.hp>0&&visibleTo(v,actor.team));
     if((actor.dungeonBoss||actor.dungeonMinion)&&!s.afterSkill){
       const action=dungeonAction(s,actor,enemies);
@@ -4226,7 +4265,7 @@ function makeRaidRules(seed,combatRevision){
     return best;
   }
   function breaksStealth(sk){return !!sk.taunt||sk.tactic==='scatter'||!!sk.debuff||!!sk.power&&!sk.heal;}
-  return {roll:Math.random,shuffleRaid:ids=>shuffle(ids,Math.random),reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
+  return {roll:Math.random,shuffleRaid:ids=>shuffle(ids,Math.random),revivePlan,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
 }
 // The service and the replay use this exact synchronous ruleset and seed.
 export function openRaid(input) {
@@ -4260,16 +4299,18 @@ export function openRaid(input) {
       const enemies=state.units.filter(v=>v.team!==u.team&&v.hp&&H.visibleTo(v,u.team));
       const options=[...H.routes(state).values()].map(path=>path.at(-1)||u.pos);
       const near=p=>enemies.reduce((d,v)=>Math.min(d,H.separation(u,v,p)),Infinity);
-      const at=options.reduce((best,p)=>near(p)<near(best)?p:best,u.pos);
+      const rescue=H.revivePlan(state);
+      const at=rescue?.at||options.reduce((best,p)=>near(p)<near(best)?p:best,u.pos);
       if(H.key(at)!==H.key(u.pos))H.move(state,at);
       if(H.current(state)===u&&!state.afterSkill){
-        const ids=u.immortalWorld
+        const ids=rescue?[rescue.id]:u.immortalWorld
           ? ['boss_legend_call',...(H.roll()<.25?['wb_storm']:[]),...H.shuffleRaid(['wb_lance','wb_claw','wb_flame']),'wb_storm']
           : [...H.shuffleRaid(u.kit.filter(id=>id!=='slash')),'slash'];
         for(const id of ids){
           if(!H.available(state,u,id))continue;
           const sk=H.skills[id];let target=null,areaImpact=null;
-          if(sk.shape){
+          if(rescue){target=rescue.v;if(sk.shape)areaImpact=H.areaPreview(state,id,target,rescue.rotation||0);}
+          else if(sk.shape){
             const aims=H.aimCells(state,id);
             for(const p of aims){
               const impact=H.areaPreview(state,id,p,0);
@@ -4279,7 +4320,7 @@ export function openRaid(input) {
             const valid=H.targets(state,id);
             target=valid.find(v=>sk.heal?v.hp<v.max*.75:v.team!==u.team)||(!sk.heal&&valid[0]);
           }
-          if(target&&H.act(state,id,target)){
+          if(target&&H.act(state,id,target,rescue?.rotation||0)){
             action={id,actor:u.id,target:target.id,point:target.pos||target,areaImpact,
               hits:[...new Set(state.lastHits.filter(h=>h.amount>0).map(h=>h.recipient.id))],
               dodges:[...new Set(state.lastDodges)],damageEvents:state.damageEvents};break;

@@ -1,8 +1,8 @@
 // Both the server and the field construct the same board from this immutable encounter input.
-import {makeRaidRules,raidActors} from './world-raid-v1.mjs?v=teams-1';
+import {makeRaidRules,raidActors} from './world-raid-v1.mjs?v=rescue-1';
 
 export function openEncounter(input){
-  const H=makeRaidRules(input.seed,2),sides=input.sides;
+  const H=makeRaidRules(input.seed,input.version||2),sides=input.sides;
   if(!Array.isArray(sides)||sides.length!==2)throw Error('invalid encounter');
   const entries=sides.map(members=>{
     if(!Array.isArray(members)||!members.length||members.length>3)throw Error('party size');
@@ -51,13 +51,15 @@ export function openEncounter(input){
         const p=route.at(-1),d=near(p);
         if(d<score){best=p;score=d;}
       }
+      const rescue=H.revivePlan(state);if(rescue)best=rescue.at;
       if(best!==before)path=H.move(state,best)||[];
       if(H.current(state)===actor&&state.winner===null&&!state.afterSkill){
-        for(const id of [...H.shuffleRaid(actor.kit.filter(k=>k!=='slash')),'slash']){
+        for(const id of rescue?[rescue.id]:[...H.shuffleRaid(actor.kit.filter(k=>k!=='slash')),'slash']){
           if(!H.available(state,actor,id))continue;
           const skill=H.skills[id];
           let v,areaImpact,rotation=0;
-          if(skill.shape){
+          if(rescue){v=rescue.v;rotation=rescue.rotation||0;if(skill.shape)areaImpact=H.areaPreview(state,id,v,rotation);}
+          else if(skill.shape){
             const candidates=skill.shape==='field'||skill.shape==='ring'?[actor.pos]:
               skill.helpful?state.units.filter(u=>u.team===actor.team).map(u=>u.pos):foes.map(u=>u.pos);
             for(const p of candidates){
