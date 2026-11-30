@@ -1,11 +1,11 @@
-function personalGrant(record){if(!record)return;return {version:2,...pick(record,['id','code','floor','issuedAt','enemies','traps','seq','state','spent','stateRevision','suspended','actionsVersion','chests','spring','bossDefeated'])};}
+function personalGrant(record){if(!record)return;return {version:2,...pick(record,['id','code','floor','hexVersion','hexFormations','issuedAt','enemies','traps','seq','state','spent','stateRevision','suspended','actionsVersion','chests','spring','bossDefeated'])};}
 import {soloStart} from './dungeon-party-solo-start.mjs';
 import {visiblePartyTraps} from './dungeon-party-traps.mjs';
 const pick=(value,keys)=>Object.fromEntries(keys.filter(k=>value?.[k]!==undefined).map(k=>[k,structuredClone(value[k])]));
 export function partyBattleSnapshot(run){
  if(!run)return null;
  const b=run.battle;
- return {...pick(run,['id','kind','enemyId','participants','status','result','settled','nextTurnAt','finishedAt','waiting','rewards','loading','presentation','effectSequence','effectActor','effectSkill','localCombatVersion']),
+ return {...pick(run,['id','kind','enemyId','participants','status','result','settled','nextTurnAt','finishedAt','waiting','rewards','loading','presentation','effectSequence','effectActor','effectSkill','localCombatVersion','hex']),
   battle:b?{...pick(b,['round','turns','cur','queue']),
    allies:(b.allies||[]).map(publicUnit),enemies:(b.enemies||[]).map(publicUnit),
    log:(b.log||[]).slice(-20),effects:(b.effects||[]).slice(-32)}:null};

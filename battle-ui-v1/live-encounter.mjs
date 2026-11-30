@@ -25,7 +25,7 @@ export function openEncounter(input){
     for(const [i,entry] of side.entries()){
       const {seat,slot,unit}=entry,u=units[i],rows=H.rows/sides[team].length,first=H.firstRow+seat*rows;
       Object.assign(u,{name:unit.name,nativeId:unit.id,partySlot:{seat,slot,first,last:first+rows-1},level:unit.level,
-        max:unit.maxHp,hp:unit.hp,maxMp:unit.maxMp,mp:unit.mp,speed:unit.speed,
+        types:unit.types,max:unit.maxHp,hp:unit.hp,maxMp:unit.maxMp,mp:unit.mp,speed:unit.speed,
         criticalRate:unit.crit,deadly:unit.deadly,noCritical:unit.noCritical,
         strength:Math.max(.2,unit.attack/48),defense:Math.max(.5,1+unit.defense/160),reserve:[],bag:{}});
       if(H.human(u))owners.set(seat,u);else if(owners.has(seat))u.owner=owners.get(seat).id;
@@ -82,7 +82,7 @@ export function openEncounter(input){
           }
         }
       }
-      if(H.current(state)===actor&&state.winner===null)H.next(state);
+      if(H.current(state)===actor&&state.winner===null&&!(input.version>=4&&H.skills[action?.id]?.raw?.pas==='class10_parry'))H.next(state);
     }
     return {actor,action,path,before};
   }

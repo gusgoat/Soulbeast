@@ -1,6 +1,7 @@
 // Shared, deterministic personal encounters. No network or account persistence.
 import {createEngine,createWorkbook,createUtilities} from './engine.mjs';
-import {simulateSolo} from './solo-combat.mjs';
+import {startDungeonHex} from './dungeon-hex.mjs';
+import {simulateSolo} from './solo-combat.mjs?v=dungeon-hex-1';
 import './source/tools/town-walk-demo/game-clock.js';
 import './source/tools/labyrinth-demo/traps.js';
 
@@ -31,11 +32,14 @@ export function createPersonalStart(grant,state,enemyId,sequence,auto=false){
   return spec.nightAura?globalThis.SoulBeastClock.applyNightAura(u):u;
  });
  const time=grant.issuedAt+sequence;
- return {personalVersion:PERSONAL_VERSION,run:{id,kind:'solo',enemyId,participants:[grant.code],status:'active',wallets:{[grant.code]:built.gold},nextTurnAt:time+350,startedAt:time,loading:{pending:[grant.code],deadline:time+90000},battle:{kind:'dungeonParty',allies:built.team,enemies,round:0,turns:0,queue:[],cur:null,log:[],fx:[],effects:[]}},code:grant.code,kind:enemy.kind,auto:!!auto,member:{...copy(state.member),exploring:false},player};
+ const start={personalVersion:PERSONAL_VERSION,run:{id,kind:'solo',enemyId,participants:[grant.code],status:'active',wallets:{[grant.code]:built.gold},nextTurnAt:time+350,startedAt:time,loading:{pending:[grant.code],deadline:time+90000},battle:{kind:'dungeonParty',allies:built.team,enemies,round:0,turns:0,queue:[],cur:null,log:[],fx:[],effects:[]}},code:grant.code,kind:enemy.kind,auto:!!auto,member:{...copy(state.member),exploring:false},player};
+ if(grant.hexVersion===1)startDungeonHex(start.run,[{code:grant.code,save:{P:player}}],{[grant.code]:grant.hexFormations},engine);
+ return start;
 }
 export async function replayPersonal(grant,state,receipt){
  if(!Array.isArray(receipt.events)||!receipt.events.length||receipt.events.length>PERSONAL_EVENT_LIMIT)throw Error('invalid_personal_result');
- const start=createPersonalStart(grant,state,receipt.enemy,receipt.seq,receipt.auto);
+ if(receipt.hexVersion&&grant.hexVersion!==1)throw Error('unknown_hex_version');
+ const start=createPersonalStart(receipt.hexVersion===1?grant:{...grant,hexVersion:0},state,receipt.enemy,receipt.seq,receipt.auto);
  const sim=simulateSolo(start);for(const event of receipt.events)await sim.apply(event);
  if(sim.run.status!=='finished'||sim.run.presentation||sim.run.result!==receipt.result)throw Error('invalid_personal_result');
  await sim.reward();

@@ -4025,7 +4025,10 @@ function partySkillTargets(b,sk){
  const taunt=enemies.find(u=>u.taunt>0);
  return taunt?[taunt]:enemies;
 }
+function savePartyCapture(raw,t){const pet=mkPet(t.sp,t.lv,t.evo),st=calcPet(pet);pet.hp=Math.max(1,Math.round(st.hp*t.hp/t.st.hp));pet.mp=st.mp;raw.pets.push(pet);raw.carried??=[];raw.caught??={};raw.party??=[];if(raw.carried.length<(baseOf(raw.cls)==='summoner'?8:5)){raw.carried.push(pet.uid);if(raw.party.length<clsSum(raw.cls))raw.party.push(pet.uid);}raw.caught[t.sp]=1;}
 const partyCombat = {
+ canHexCapture(t,raw){return t.kind==='beast'&&!t.boss&&!t.dungeonBoss&&!t.bossHelper&&!t.owner&&!t.temporary&&!SP[t.sp]?.noseal&&!SP[t.sp]?.legendary&&!SP[t.sp]?.solar&&Array.isArray(raw.pets)&&raw.pets.length<MAXPETS;},
+ keepHexCapture(raw,t){const previous=S;try{S={P:raw};savePartyCapture(raw,t);}finally{S=previous;}},
  summon(b,raw,code,uid,friend){const previous=S;try{S={P:raw,battle:b};const hero=b.allies.find(u=>u.id===b.partyPending?.actor&&u.ownerCode===code&&u.kind==='player'&&u.hp>0),pet=raw.pets?.find(p=>p.uid===uid);if(!hero||!pet||!raw.carried?.includes(uid)||pet.hp<=0||b.allies.some(u=>u.ownerCode===code&&u.kind==='pet'&&u.uid===uid))throw Error('invalid_summon');
   const own=b.allies.filter(u=>u.ownerCode===code),pets=own.filter(u=>u.kind==='pet'&&u.hp>0),selected=pets.find(u=>u.id===friend);
   let old=pets.length<clsSum(raw.cls)&&own.find(u=>u.kind==='pet'&&u.hp<=0);if(!old&&(pets.length>=clsSum(raw.cls)||own.length>=battleOwnerSlots(own)))old=selected||pets[0];if(!old&&own.length>=battleOwnerSlots(own))throw Error('invalid_summon');
@@ -4205,7 +4208,7 @@ const partyCombat = {
        if(hasPas(u,'sealer'))chance*=1.5;chance=it.seal===Infinity?1:clamp(chance,.01,.97);
        inv[cmd.seal]--;blog(u.name+' ขว้าง '+it.n+' ใส่ '+t.name);vfx('buff',t.id,{c:'#6dcfc1'});
        if(Math.random()<chance){
-        const saved=S.P;S.P=raw;try{const pet=mkPet(t.sp,t.lv,t.evo),st=calcPet(pet);pet.hp=Math.max(1,Math.round(st.hp*t.hp/t.st.hp));pet.mp=st.mp;raw.pets.push(pet);raw.carried??=[];raw.caught??={};raw.party??=[];if(raw.carried.length<(baseOf(raw.cls)==='summoner'?8:5)){raw.carried.push(pet.uid);if(raw.party.length<clsSum(raw.cls))raw.party.push(pet.uid);}raw.caught[t.sp]=1;}finally{S.P=saved;}
+        const saved=S.P;S.P=raw;try{savePartyCapture(raw,t);}finally{S.P=saved;}
         t.captured=true;t.hp=0;blog('ผนึก '+t.name+' สำเร็จ!');
        }else blog('ผนึกไม่สำเร็จ');skill='seal:'+cmd.seal;
       }else if(cmd.item){

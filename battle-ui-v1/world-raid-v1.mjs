@@ -3933,7 +3933,11 @@ function makeRaidRules(seed,combatRevision){
     if(actor.haste&&--actor.haste.turns===0)delete actor.haste;
     if(actor.command&&--actor.command===0)delete actor.command;
     if(actor.weakened&&--actor.weakened===0)delete actor.weakened;
-    for(const [k,m] of Object.entries(actor.mods))if(--m.turns<=0)delete actor.mods[k];
+    for(const [k,m] of Object.entries(actor.mods)){
+      if(k==='class10_parry'&&actor.parryCastThisTurn)continue;
+      if(--m.turns<=0)delete actor.mods[k];
+    }
+    delete actor.parryCastThisTurn;
     for(const k of Object.keys(actor.status)){
       if(k==='poison'||k==='burn')loseHp(s,actor,Math.ceil(actor.max*.06),1-actor.team);
       if(--actor.status[k]<=0)delete actor.status[k];
@@ -3993,7 +3997,10 @@ function makeRaidRules(seed,combatRevision){
     s.lastHits=[];
     s.lastDodges=[];
     s.damageEvents=[];
-    if(sk.tactic==='scatter')s.scattered=scatter(s,affected,area);
+    if(combatRevision>=4&&sk.raw?.pas==='class10_parry'){
+      actor.mods.class10_parry={value:1,turns:sk.raw.tn||3};actor.parryCastThisTurn=true;return true;
+    }
+    if(sk.tactic==='scatter')s.scattered=scatter(s,affected.filter(t=>combatRevision<4||!t.mods.class10_parry),area);
     if(terrainCast&&sk.terrain==='build'){
       const beast=catalog.trialBeasts[actor.characterId];
       const wall={name:beast?.title||'กำแพง',wall:true,art:beast?.element==='grass'?'tree':'ruins',width:58,parts:[v],hp:80,max:80,defense:1};
@@ -4050,16 +4057,25 @@ function makeRaidRules(seed,combatRevision){
         totals.set(recipient,(totals.get(recipient)||0)+amount);
       }
       let lost=0;
+      const parried=new Set();
       for(const [recipient,amount] of totals){
+        if(combatRevision>=4&&recipient.mods.class10_parry&&amount>0){
+          delete recipient.mods.class10_parry;parried.add(recipient);
+          const restored=Math.min(amount,recipient.max-recipient.hp);
+          recipient.hp+=restored;s.damageEvents.push({id:recipient.id,amount:restored,parry:true,crit:false});continue;
+        }
         const actual=loseHp(s,recipient,amount,actor.team);
         lost+=actual;
         if(actual>0)s.damageEvents.push({id:recipient.id,amount:actual,crit:criticals.has(recipient.id)});
       }
       if(sk.id)affected=[...totals.keys()].filter(t=>totals.get(t)>0);
+      if(parried.size){
+        affected=affected.filter(t=>!parried.has(t));s.lastHits=s.lastHits.filter(h=>!parried.has(h.recipient));
+      }
       if(sk.drain)actor.hp=Math.min(actor.max,actor.hp+Math.round(lost*sk.drain));
       if(sk.hitsBurrow)for(const unit of affected)if(unit.away==='ground_p1')delete unit.away;
       if(sk.radialPush)s.pushed=pushOutward(s,v,affected);
-      if(sk.tactic==='push'&&v.hp>0){
+      if(sk.tactic==='push'&&v.hp>0&&!parried.has(v)){
         const near=footprint(v).find(p=>distance(actor.pos,p)===1);
         if(near){
           const dest={q:v.pos.q+near.q-actor.pos.q,r:v.pos.r+near.r-actor.pos.r};
@@ -4067,7 +4083,12 @@ function makeRaidRules(seed,combatRevision){
         }
       }
       delete actor.charged;
-    }else for(const t of affected){
+    }else {
+      if(combatRevision>=4)affected=affected.filter(t=>{
+        if(t.team===actor.team||!t.mods.class10_parry)return true;
+        delete t.mods.class10_parry;return false;
+      });
+      for(const t of affected){
       if(!t.hp&&(sk.raw?.revAll||sk.raw?.rev))revive(s,t,.5);
       if(sk.debuff&&!sk.raw)t.weakened=sk.turns;
       else if(sk.command){t.command=sk.turns;t.commandScale=sk.scale*actor.strength;}
@@ -4076,6 +4097,7 @@ function makeRaidRules(seed,combatRevision){
       else if(sk.charge)t.charged=Math.min(2.5,Math.max(1.5,sk.charge));
       else if(sk.speedBonus)t.haste={speedBonus:sk.speedBonus,turns:sk.turns};
       else if(sk.heal)t.hp=Math.min(t.max,t.hp+Math.round(sk.healFraction?t.max*sk.healFraction:sk.power*actor.strength));
+    }
     }
     legacyEffects(s,sk,actor,affected);
     deathPassives(s);
@@ -4274,7 +4296,7 @@ export function openRaid(input) {
   const seatDamage=members.map(()=>0);
   for(const u of state.units.filter(u=>!u.team)){
     const {seat,slot}=u.partySlot, member=members[seat], actual=member.units[slot];
-    u.level=actual.level;u.name=actual.name;
+    u.level=actual.level;u.name=actual.name;u.types=actual.types;
     u.criticalRate=actual.crit;u.deadly=actual.deadly;u.noCritical=actual.noCritical;
     u.max=u.hp=actual.hp;u.maxMp=u.mp=actual.mp;u.speed=actual.speed;
     u.strength=Math.max(.2,actual.attack/48);
@@ -4327,7 +4349,7 @@ export function openRaid(input) {
           }
         }
       }
-      if(H.current(state)===u&&state.winner===null)H.next(state);
+      if(H.current(state)===u&&state.winner===null&&!(input.version>=4&&H.skills[action?.id]?.raw?.pas==='class10_parry'))H.next(state);
     }
     const seat=u.partySlot?.seat??state.units.find(v=>v.id===u.owner)?.partySlot?.seat;
     if(seat!==undefined)seatDamage[seat]+=state.raid.damage-old;

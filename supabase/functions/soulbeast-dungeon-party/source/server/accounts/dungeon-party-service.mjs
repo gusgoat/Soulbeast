@@ -50,7 +50,13 @@ export function dungeonPartyService({transaction,combat,now=()=>Date.now(),uuid=
    }
    if(room.personal?.[actor]?.actionsVersion===3&&(['chest','heal'].includes(action)||action==='inventory'&&data.op))throw Error('personal_action_required');
    if(room.personal?.[actor]?.suspended&&(['chest','heal'].includes(action)||action==='inventory'&&data.op))throw Error('already_fighting');
-   if(data.personalVersion===2)await ensurePersonal(room,me,combat,uuid,now,data.personalActions);
+   if(data.personalVersion===2){
+    const grant=await ensurePersonal(room,me,combat,uuid,now,data.personalActions);
+    if(grant&&data.hexVersion===1&&!grant.hexVersion){
+     grant.hexVersion=1;grant.hexFormations=structuredClone(me.save.P.hexFormations||{});
+     room.revision=(room.revision||0)+1;
+    }
+   }
    async function finishBattle(battle){
     if(battle.presentation)return;
     await evacuateDeadMembers(room,combat.evacuate);

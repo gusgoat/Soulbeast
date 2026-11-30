@@ -30,7 +30,7 @@ export function dungeonView(packet,floor,speed,locked){
 
 export function partyField({frame,floor,receive,fallback}){
  const channel=crypto.randomUUID(),post=(type,data)=>frame.contentWindow.postMessage({type,channel,...data},location.origin);
- let packet,view,visible=false,speed=1,lastSequence=null,animating=null,acked=null,locked=null,lastRequest=0,timer,ackTimer,stamp;
+ let format,packet,view,visible=false,speed=1,lastSequence=null,animating=null,acked=null,locked=null,lastRequest=0,timer,ackTimer,stamp;
  const emit=(type,extra)=>receive({type:'party-battle-'+type,battle:packet?.run.id,...extra});
  function watch(ms){clearTimeout(timer);timer=setTimeout(()=>fallback(visible?'action timed out':'field timed out'),ms);}
  function acknowledge(){
@@ -47,9 +47,21 @@ export function partyField({frame,floor,receive,fallback}){
   if(packet?.run.id!==run.id){
    clearTimeout(ackTimer);visible=false;locked=null;stamp=null;view=null;animating=null;lastSequence=null;acked=null;watch(30000);
   }
+  const desired=run.hex?'hex':'legacy';
+  if(format!==desired){
+   format=desired;packet=next;view=null;stamp=null;visible=false;animating=null;acked=null;
+   frame.src=desired==='hex'?hexUrl:legacyUrl;watch(30000);return;
+  }
   const before=view;
   if(locked&&(locked.turn!==run.waiting?.turn||locked.actor!==run.waiting?.actor))locked=null;
   packet=next;view=dungeonView(next,floor,speed,!!locked);
+  if(run.hex){
+   const seq=run.presentation?.sequence,active=Number.isSafeInteger(seq)&&run.presentation.pending?.includes(next.code);
+   const key=[run.id,run.hex.revision,run.status,run.loading?.pending?.includes(next.code),seq,!!active,run.waiting?.ownerCode,next.auto,!!locked,view.over?.lines.join('/')].join('|');
+   Object.assign(view,{hex:run.hex,floor,canChoose:!view.waiting&&!next.auto,locked:!!locked,endsAt:(run.waiting?.deadline||0)-(next.clockOffset||0),presenting:!!active,sequence:seq});
+   if(key!==stamp){stamp=key;if(active&&seq!==lastSequence){lastSequence=seq;animating=seq;}publish();}
+   acknowledge();return;
+  }
   const seq=run.effectSequence??run.presentation?.sequence;
   if(visible&&before&&Number.isSafeInteger(seq)&&seq!==lastSequence&&b.effects?.length){
    lastSequence=seq;animating=seq;watch(18000);
@@ -70,7 +82,7 @@ export function partyField({frame,floor,receive,fallback}){
  function message(m){
   if(m?.type==='ordinary-ready'){clearTimeout(timer);emit('ready');return;}
   if(m?.type==='ordinary-render-error'&&(!m.channel||m.channel===channel)){fallback('renderer error');return;}
-  if(!packet||m?.channel!==channel||m.battle!==view.battle)return;
+  if(!packet||!view||m?.channel!==channel||m.battle!==view.battle)return;
   if(m.type==='ordinary-field-ready'){clearTimeout(timer);visible=true;emit('visible');acknowledge();return;}
   if(m.type==='ordinary-presented'&&m.sequence===animating){clearTimeout(timer);animating=null;acknowledge();return;}
   if(m.type!=='ordinary-command'||!Number.isSafeInteger(m.request)||m.request<=lastRequest||m.revision!==view.revision)return;
@@ -81,7 +93,8 @@ export function partyField({frame,floor,receive,fallback}){
   const w=packet.run.waiting;
   if(view.waiting||packet.auto||!visible||!w||w.ownerCode!==packet.code)return;
   let data;
-  if(m.command==='skill'){
+  if(m.command==='hex'&&packet.run.hex&&typeof m.id==='string'&&m.id.length<=70){data={skill:'hex:'+m.id,target:m.target,friend:m.friend};}
+  else if(m.command==='skill'){
    const c=w.choices.find(c=>c.id===m.id&&!c.disabled);if(!c)return;
    const selected=[m.friend,m.target].find(id=>c.targets?.includes(id));
    if(c.targets?.length&&!selected&&c.targets.length!==1){post('ordinary-notice',{message:'เลือกเป้าหมายที่สกิลนี้ใช้ได้'});return;}
@@ -96,7 +109,9 @@ export function partyField({frame,floor,receive,fallback}){
   locked={request:m.request,turn:w.turn,actor:w.actor};show(packet);
   emit('command',{...data,...locked});
  }
- return {show,message,setFloor(next){floor=next;},waitForRenderer(){watch(30000);},start(){frame.dataset.loadingOwner='field';frame.src='../../battle-ui-v1/test-effects.html?connected=ordinary&ui=colosseum-v3&entry=dungeon';},
+ const hexUrl='../../battle-ui-v1/hex-trial.html?liveDungeon=1&v=party-hex-1';
+ const legacyUrl='../../battle-ui-v1/test-effects.html?connected=ordinary&ui=colosseum-v3&entry=dungeon';
+ return {show,message,setFloor(next){floor=next;},waitForRenderer(){watch(30000);},start(){frame.dataset.loadingOwner='field';format='hex';frame.src=hexUrl;},
   stop(){clearTimeout(timer);clearTimeout(ackTimer);},
   replied(request,ok){if(request===locked?.request&&!ok){locked=null;show(packet);post('ordinary-notice',{message:'คำสั่งยังไม่สำเร็จ กรุณาลองอีกครั้ง'});}}};
 }

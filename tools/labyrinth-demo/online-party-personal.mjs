@@ -1,4 +1,4 @@
-import {createPersonalStart,personalState,personalTrap,personalAction,personalInventory} from '../../supabase/functions/soulbeast-dungeon-party/personal-combat.mjs?v=instant-party-3';
+import {createPersonalStart,personalState,personalTrap,personalAction,personalInventory} from '../../supabase/functions/soulbeast-dungeon-party/personal-combat.mjs?v=dungeon-hex-1';
 
 // A receipt stays durable until its exact sequence has been acknowledged. Neither
 // collision nor the next local battle waits for the network worker.
@@ -47,7 +47,7 @@ export function personalParty({roomId,code,send,receive=()=>{},changed=()=>{},re
   },
   complete({start,sim,events}){
    if(data.active?.run.id!==start.run.id)throw Error('personal_sequence');
-   const receipt={...base('battle'),enemy:start.run.enemyId,events:clone(events),result:sim.run.result,auto:start.auto};
+   const receipt={...base('battle'),hexVersion:start.run.hex?.version,enemy:start.run.enemyId,events:clone(events),result:sim.run.result,auto:start.auto};
    const spent={...data.spent};if(sim.run.result==='win')spent[receipt.enemy]=true;
    const before=data.spent;data.spent=spent;
    try{append(receipt,personalState(sim.member.save.P,sim.member,data.state.traps,data.state.chests));}catch(error){data.spent=before;throw error;}

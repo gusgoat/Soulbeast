@@ -1,5 +1,5 @@
 import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
-import {personalParty} from './online-party-personal.mjs?v=instant-party-3';
+import {personalParty} from './online-party-personal.mjs?v=party-hex-1';
 import {partyAudio} from './online-party-audio.mjs?v=trap-sfx-20261121';
 import {partyMenu} from './online-party-menu.mjs?v=instant-party-3';
 import {partyArt} from './online-party-art.mjs?v=field-size-1';
@@ -7,7 +7,7 @@ import {connectDungeonParty,partyMotion} from '../../client/dungeon-party.mjs?v=
 import {partyScene} from './online-party-scene.mjs?v=instant-party-3';
 import {localPartyWorld} from './online-party-local.mjs?v=instant-party-3';
 import {mountPartyVitals} from './online-party-view.mjs?v=party-controls-2-20261107';
-import {partyRunController} from './online-party-controller.mjs?v=party-transition-1';
+import {partyRunController} from './online-party-controller.mjs?v=party-hex-1';
 import {bindWalkJoystick} from '../colosseum/walk-joystick.mjs?v=1';
 const $=id=>document.getElementById(id),canvas=$('world'),ctx=canvas.getContext('2d'),vitals=mountPartyVitals();
 const base=new URL('../../',import.meta.url),images=new Map(),keys=new Set(),peers=new Map();
@@ -19,7 +19,7 @@ let personal,bossReadyPending=false,bossReadyId=null;
 let controller,connection,maze,nav,config,world={},traps=[],me=null,position=null,last=performance.now(),frameId,ready=false,seenBattle='';
 let partyRanks={},partyRankPoll=0,partyRankPending=false;
 let nextPulse=0,nextContact=0,contactPending=false,nextSave=0,saving=false,savePending=false,heartbeatTimer,localCombat;
-const combatReady=import('./online-party-solo.mjs?v=instant-party-3').then(({localPartyCombat})=>{
+const combatReady=import('./online-party-solo.mjs?v=party-hex-1').then(({localPartyCombat})=>{
  localCombat=localPartyCombat({publish:run=>drawBattle(run,true),finish:data=>controller.command('soloFinish',{...data,deferAccountSave:true}),completePersonal:data=>personal.complete(data),report:failure});
  if(controller?.state?.battle?.localCombatVersion)syncLocal(controller.state);
 });
@@ -155,7 +155,7 @@ function warmBattleFrame(force=false){
  if(connection?.environment==='live'||(connection?.environment==='test'&&(new URLSearchParams(location.search).get('battleUi')==='new'||sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))){
   $('retryPartyField').onclick=()=>warmBattleFrame(true);
   $('oldPartyField').onclick=legacy;
-  import('./online-party-field.mjs?v=dungeon-entry-1').then(({partyField})=>{
+  import('./online-party-field.mjs?v=party-hex-1').then(({partyField})=>{
    if(warmFloor!==floor)return;
    field=partyField({frame:battleFrame,floor:config.floor,receive:receiveBattle,fallback:failed});
    field.start();if(shownBattle)field.waitForRenderer();

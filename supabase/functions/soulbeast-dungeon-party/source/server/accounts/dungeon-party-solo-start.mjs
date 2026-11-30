@@ -2,7 +2,7 @@
 const pick=(value,keys)=>Object.fromEntries(keys.filter(k=>value?.[k]!==undefined).map(k=>[k,value[k]]));
 export function soloStart(room,run,member){
  const p=member.save.P;
- return {run:pick(run,['id','kind','enemyId','participants','status','wallets','nextTurnAt','startedAt','loading','battle']),
+ return {run:pick(run,['id','kind','enemyId','participants','status','wallets','nextTurnAt','startedAt','loading','battle','hex']),
   code:member.code,kind:room.dungeon.enemies[run.enemyId].kind,auto:run.initialAuto,
   member:pick(member,['hp','mp','maxHp','maxMp','ailments','exploring']),
   player:{...pick(p,['cls','lv','uid','gold','hp','mp','party','carried','items','caught','ailments']),

@@ -26,7 +26,7 @@ export async function ensurePersonal(room,member,combat,uuid,now,actionsVersion=
  return p;
 }
 export function rebasePersonal(room,member){const p=room.personal?.[member.code];if(p&&p.floor===room.floor){p.state=personalState(member.save.P,member,p.state.traps,p.state.chests);p.stateRevision++;room.revision=(room.revision||0)+1;}}
-const fingerprint=data=>createHash('sha256').update(JSON.stringify({grant:data.grant,seq:data.seq,kind:data.kind,enemy:data.enemy,events:data.events,result:data.result,auto:!!data.auto,trap:data.trap,arm:data.arm,position:data.position,op:data.op,data:data.data,chest:data.chest})).digest('hex');
+const fingerprint=data=>createHash('sha256').update(JSON.stringify({grant:data.grant,seq:data.seq,kind:data.kind,hexVersion:data.hexVersion,enemy:data.enemy,events:data.events,result:data.result,auto:!!data.auto,trap:data.trap,arm:data.arm,position:data.position,op:data.op,data:data.data,chest:data.chest})).digest('hex');
 export async function finishPersonal(room,actor,data,{combat,now,snapshot}){
  const p=room.personal?.[actor],archive=room.personalArchive?.[data.grant],digest=fingerprint(data);
  const previous=(p?.id===data.grant?p:archive)?.receipts?.[data.seq];

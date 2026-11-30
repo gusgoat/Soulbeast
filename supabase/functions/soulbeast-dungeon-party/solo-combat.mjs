@@ -1,5 +1,5 @@
 import {createEngine,createWorkbook,createUtilities} from './engine.mjs';
-import {partyCombatRuntime} from './source/server/accounts/dungeon-party-combat-runtime.mjs';
+import {partyCombatRuntime} from './source/server/accounts/dungeon-party-combat-runtime.mjs?v=dungeon-hex-1';
 import {partyRewardAdapter} from './source/server/accounts/dungeon-party-rewards.mjs';
 import {partyBattleSnapshot} from './source/server/accounts/dungeon-party-snapshot.mjs';
 
@@ -21,8 +21,8 @@ function rng(id){
  };
 }
 const commandKeys=['skill','item','seal','escape','swap','target','friend'];
-export function soloChoice(input){
- return [2,...commandKeys.map(k=>input[k]??null)];
+export function soloChoice(input,elapsed){
+ return [2,...commandKeys.map(k=>input[k]??null),...(elapsed===undefined?[]:[elapsed])];
 }
 // Only these events are replayed: load/presentation acknowledgment, a due
 // tick, a validated command, and toggling auto. No client stats are applied.
@@ -46,7 +46,11 @@ export function simulateSolo(start){
     time=Math.max(time,run.waiting?.deadline??run.nextTurnAt);
     await combat.advance(room,run);return;
    }
-   if(event[0]===2&&event.length===8&&run.waiting){
+   if(event[0]===2&&(event.length===8||run.hex&&event.length===9)&&run.waiting){
+    if(event.length===9){
+     const elapsed=event[8];if(!Number.isSafeInteger(elapsed)||elapsed<0||elapsed>15000)throw Error('invalid_solo_event');
+     time=Math.min(run.waiting.deadline,time+elapsed);
+    }
     const data={...ready,actor:run.waiting.actor,turn:run.waiting.turn};
     for(const [i,key] of commandKeys.entries()){
      const val=event[i+1];if(val===null)continue;

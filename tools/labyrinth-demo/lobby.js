@@ -9,7 +9,7 @@ const online=Boolean(context?.code&&['live','test'].includes(context.environment
 if(online){
  const link=document.createElement('a');
  link.href=context.environment==='test'?'online-party-lobby.html?world=test':'online-party-lobby.html';
- link.textContent='สร้างหรือเข้าร่วมปาร์ตี้ออนไลน์ (2–4 คน)';
+ link.textContent='สร้างหรือเข้าร่วมปาร์ตี้ออนไลน์ (2–3 คน)';
  $('clearFriend').after(link);
 }
 

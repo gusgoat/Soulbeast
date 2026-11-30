@@ -107,9 +107,56 @@ body.in-battle{background:#060d14}
 .hex-cutscene{position:absolute;top:0;left:0;right:0;overflow:hidden;pointer-events:none;z-index:7}.hex-cutscene>div{min-height:0;max-height:100%}
 </style><style>@keyframes companion-rescue {0%,100%{opacity:1}50%{opacity:.45}}
 .awaiting-owner-revive> :first-child{animation:companion-rescue 1.3s ease-in-out infinite}
-@media(prefers-reduced-motion:reduce){.awaiting-owner-revive> :first-child{animation:none;filter:drop-shadow(0 0 3px #ffb864)}}</style></head><body><main>
+@media(prefers-reduced-motion:reduce){.awaiting-owner-revive> :first-child{animation:none;filter:drop-shadow(0 0 3px #ffb864)}}</style><style>
+.hex-unit{position:relative;isolation:isolate;aspect-ratio:5/3;min-height:82px;max-height:132px;padding:0;border:0!important;border-radius:5px;background:transparent;overflow:hidden;box-shadow:none;text-align:left}
+.hex-unit::before{content:"";position:absolute;inset:5% 2.4%;border-radius:6px;background:#07121e;z-index:-3;pointer-events:none}
+#battleCards .card-background{position:absolute;inset:0;width:100%;height:100%;opacity:.5;object-fit:cover;z-index:-2;clip-path:inset(5% 2.4% round 6px)}
+.hex-unit::after{content:"";position:absolute;inset:5% 2.4%;border-radius:6px;background:linear-gradient(90deg,transparent 22%,#07121db3 43%,#07121ddb);z-index:-1;pointer-events:none}
+#battleCards .card-picture{position:absolute;bottom:7%;left:4%;width:42%;height:82%;object-fit:cover;object-position:center;mask-image:linear-gradient(90deg,#000 82%,transparent),linear-gradient(0deg,transparent,#000 15%);mask-composite:intersect;z-index:0}
+#battleCards .card-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:3;pointer-events:none}
+#battleCards .card-elements{display:flex;gap:2px;align-items:center;min-height:clamp(13px,3.8vw,18px);margin-bottom:3px;flex-shrink:0}
+#battleCards .element-icon{display:inline-flex;width:clamp(13px,3.8vw,18px);height:clamp(13px,3.8vw,18px);padding:1px;border-radius:50%;border:1px solid var(--element);color:var(--element);background:#071322ed;box-shadow:0 1px 3px #000}
+#battleCards .element-icon svg{width:100%;height:100%}
+#battleCards .hex-card-data{position:absolute;left:46%;right:7%;top:10%;bottom:10%;display:flex;flex-direction:column;min-width:0;z-index:1}
+#battleCards .hex-card-data .unit-top{min-height:13px;white-space:nowrap;align-items:baseline;gap:3px;margin-bottom:3px;flex-shrink:0}
+#battleCards .hex-card-data .unit-top b{flex:1 1 0;min-width:0;font-size:clamp(7px,2.1vw,10px);color:#fff0cb;white-space:nowrap;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+#battleCards .card-level{flex:0 0 auto;font-size:clamp(7px,2.1vw,10px);line-height:1.2;color:#d4d7dc;margin:0;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+#battleCards .hex-card-data .health{display:block;height:4px;min-height:4px;margin:0;border-radius:3px;background:#3e3540;border:0}
+#battleCards .hex-card-data .health i,.hex-unit.enemy .hex-card-data .health i{background:linear-gradient(90deg,#a0aa39,#dfd85b)}
+#battleCards .hex-card-data .health.mana i,.hex-unit.enemy .hex-card-data .health.mana i{background:linear-gradient(90deg,#357ec2,#8ecff8)}
+#battleCards .card-meter-label{font-size:clamp(6px,1.95vw,9px);line-height:1.3;text-align:right;white-space:nowrap;color:#eceddc;margin-bottom:2px;font-variant-numeric:tabular-nums}
+#battleCards .card-status{margin-top:auto;display:flex;gap:2px;align-items:center;min-height:13px;border-top:1px solid #a0aec52b;padding-top:2px}
+#battleCards .card-status small{font-size:clamp(6px,1.8vw,8px);color:#a2a9b8}
+#battleCards .card-status img{width:clamp(11px,3.2vw,15px);height:clamp(11px,3.2vw,15px);object-fit:cover;border:1px solid #b5b2a86e;border-radius:3px}
+.hex-unit .card-actor{position:absolute;left:-1%;top:6%;bottom:5%;width:53%;pointer-events:none}
+.hex-unit .card-actor .um-body{position:absolute;inset:0;z-index:1;display:block;transform-origin:50% 80%;animation:um-breathe 4s ease-in-out infinite}
+.hex-unit .card-actor .card-picture{position:absolute;inset:3%;width:94%;height:94%;object-fit:contain;object-position:50% 50%;mask-image:none}
+.hex-unit .card-actor .um-aura{position:absolute;inset:-4%;background:var(--um-power) center/140% 100% no-repeat;opacity:.24;rotate:-35deg;animation:um-aura 4.2s ease-in-out infinite;pointer-events:none;border-radius:50%;mask-image:radial-gradient(ellipse,#000 40%,transparent 70%)}
+.hex-unit .card-actor .um-embers{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.hex-unit .card-actor .um-embers i{position:absolute;left:calc(8% + var(--i)*11%);top:95%;width:2px;height:100%;opacity:0;animation:um-ember 3.6s linear infinite;animation-delay:calc(var(--i)*-.47s)}
+.hex-unit .card-actor .um-embers i::after{content:"";position:absolute;left:0;top:0;width:2px;height:3px;border-radius:50%;background:var(--um-particle-color);box-shadow:0 0 4px var(--um-particle-color)}
+@keyframes um-breathe{0%,100%{transform:scale(1)}50%{transform:translateY(-1%) scale(1.016,1.025)}}
+@keyframes um-aura{0%,100%{opacity:.15;scale:.94}50%{opacity:.35;scale:1.08}}
+@keyframes um-ember{0%{transform:translate(0,0);opacity:0}15%{opacity:.9}85%{opacity:.5}100%{transform:translate(8px,-95%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hex-unit .card-actor .um-body,.hex-unit .card-actor .um-aura,.hex-unit .card-actor .um-embers i{animation:none!important}}
+#battleCards .hex-unit{width:100%;min-width:0;color:#fff0cb;font-family:Tahoma,system-ui,sans-serif}
+.hex-unit .hex-card-data{gap:0;justify-content:flex-start}
+.hex-unit .unit-top{display:flex;align-items:baseline}
+.hex-unit .health{overflow:hidden}.hex-unit .health i{display:block;height:100%;border-radius:inherit}
+.hex-unit .card-meter-label{font-weight:600}
+.hex-unit .card-actor[data-phase=down] .um-aura,.hex-unit .card-actor[data-phase=down] .um-embers{display:none}
+.hex-unit .card-actor[data-phase=down] .um-body{animation:none}
+.hex-unit .um-aura{background:radial-gradient(ellipse,var(--um-particle-color),transparent 67%)}
+.hex-unit .card-actor[data-floating=true][data-phase=idle] .um-body{animation:hex-card-hover 3.2s ease-in-out infinite}
+@keyframes hex-card-hover{0%,100%{transform:translateY(1%)}50%{transform:translateY(-5%)}}
+.hex-unit .card-status{position:static;display:flex;align-items:center;margin-top:auto;overflow:hidden}
+.hex-unit .status-icon{flex:0 0 auto}
+@media(prefers-reduced-motion:reduce){.hex-unit .um-body,.hex-unit .um-aura,.hex-unit .um-embers i{animation:none!important}}
+@media(max-height:620px){#battleCards .hex-unit{min-height:0;max-height:85px}}
+
+</style></head><body><main>
 <header><h1>สนามทดลองหกเหลี่ยม</h1><label>สนาม <select id="mode"><option value="normal">ปะทะ 3 ต่อ 3</option><option value="party">ปาร์ตี้ทดลอง · 2–3 คนต่อฝั่ง</option><option value="custom">จัดทีมเอง · 1–8 ต่อฝั่ง</option><option value="worldBoss">บอสโลก · ร่วมสู้ 1–3 คน</option><optgroup label="บอสดันเจี้ยน"><option value="dungeon-1">ชั้น 1 · วินเทอร์ฟาง เวนดิโกหิวโหย</option><option value="dungeon-2">ชั้น 2 · เคอร์เบอรัส</option><option value="dungeon-3">ชั้น 3 · เรดวิง มังกรตะวันตก</option><option value="dungeon-4">ชั้น 4 · เนวารอส ลิชน้ำแข็งนิรันดร์</option><option value="dungeon-5">ชั้น 5 · วาลดริเซีย ราชินีแวมไพร์</option><option value="dungeon-6">ชั้น 6 · ไตรเซฟาลอส มังกรสามเศียร</option><option value="dungeon-7">ชั้น 7 · เพนทาไพโรส มังกรห้าเศียรสุริยัน</option></optgroup><option value="boss">ท้าบอสจอมมาร</option></select></label></header>
-<section class="panel" id="pushReview" hidden><h2>เอฟเฟกต์สกิลผลัก</h2><div class="controls"><select id="pushFighter" aria-label="ตัวละครและสกิลผลัก"></select><button id="pushReplay">เล่นซ้ำ</button></div><p class="hint" id="pushDetail"></p><a href="?teams=8&amp;preset=tactics">กลับสนามทดลอง 8 ต่อ 8</a></section><section id="teamSetup" hidden><div id="teams"></div><a href="?preview=push" style="color:#eed6a6">ดูเอฟเฟกต์สกิลผลัก</a><details id="beast-specialties"><summary>รายชื่ออสูรและสกิลพิเศษ</summary><div id="specialtyList"></div></details></section><section class="field"><output id="raidScore" hidden></output><button type="button" id="rotateAim" hidden>↻ หมุนทิศ</button><svg class="board" id="board" viewBox="0 0 610 365" preserveAspectRatio="xMidYMax meet" role="group" aria-label="สนามรบหกเหลี่ยม"><defs><linearGradient id="portalPillar" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#d5fffb" stop-opacity=".9"/><stop offset=".22" stop-color="#74dfff" stop-opacity=".72"/><stop offset=".63" stop-color="#a685ff" stop-opacity=".44"/><stop offset="1" stop-color="#9d83ff" stop-opacity="0"/></linearGradient><linearGradient id="portalThread" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#fff"/><stop offset="1" stop-color="#afffff" stop-opacity="0"/></linearGradient></defs><defs><linearGradient id="throneCeiling" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="black"/><stop offset=".14" stop-color="white"/></linearGradient><mask id="throneWallMask" maskUnits="userSpaceOnUse" x="0" y="-232" width="610" height="407"><rect x="0" y="-232" width="610" height="407" fill="url(#throneCeiling)"/></mask></defs><g id="throneGround" pointer-events="none" hidden><image id="throneWall" mask="url(#throneWallMask)" x="0" y="-232" width="610" height="407"/><svg x="0" y="64" width="610" height="302" viewBox="0 620 1280 233" preserveAspectRatio="none" overflow="hidden"><image id="throneFloor" width="1280" height="853"/></svg></g><g id="tiles"></g><g id="sprites" aria-hidden="true"></g><g id="gaps" aria-hidden="true" pointer-events="none"></g></svg><div id="battleCards" hidden><button type="button" class="fighter-card" id="card0" aria-haspopup="dialog"><img alt=""><span class="card-data"><b></b><em></em><span data-stat="HP"></span><span data-stat="MP"></span><small></small></span></button><button type="button" class="fighter-card" id="card1" aria-haspopup="dialog"><img alt=""><span class="card-data"><b></b><em></em><span data-stat="HP"></span><span data-stat="MP"></span><small></small></span></button></div></section>
+<section class="panel" id="pushReview" hidden><h2>เอฟเฟกต์สกิลผลัก</h2><div class="controls"><select id="pushFighter" aria-label="ตัวละครและสกิลผลัก"></select><button id="pushReplay">เล่นซ้ำ</button></div><p class="hint" id="pushDetail"></p><a href="?teams=8&amp;preset=tactics">กลับสนามทดลอง 8 ต่อ 8</a></section><section id="teamSetup" hidden><div id="teams"></div><a href="?preview=push" style="color:#eed6a6">ดูเอฟเฟกต์สกิลผลัก</a><details id="beast-specialties"><summary>รายชื่ออสูรและสกิลพิเศษ</summary><div id="specialtyList"></div></details></section><section class="field"><output id="raidScore" hidden></output><button type="button" id="rotateAim" hidden>↻ หมุนทิศ</button><svg class="board" id="board" viewBox="0 0 610 365" preserveAspectRatio="xMidYMax meet" role="group" aria-label="สนามรบหกเหลี่ยม"><defs><linearGradient id="portalPillar" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#d5fffb" stop-opacity=".9"/><stop offset=".22" stop-color="#74dfff" stop-opacity=".72"/><stop offset=".63" stop-color="#a685ff" stop-opacity=".44"/><stop offset="1" stop-color="#9d83ff" stop-opacity="0"/></linearGradient><linearGradient id="portalThread" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#fff"/><stop offset="1" stop-color="#afffff" stop-opacity="0"/></linearGradient></defs><defs><linearGradient id="throneCeiling" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="black"/><stop offset=".14" stop-color="white"/></linearGradient><mask id="throneWallMask" maskUnits="userSpaceOnUse" x="0" y="-232" width="610" height="407"><rect x="0" y="-232" width="610" height="407" fill="url(#throneCeiling)"/></mask></defs><g id="throneGround" pointer-events="none" hidden><image id="throneWall" mask="url(#throneWallMask)" x="0" y="-232" width="610" height="407"/><svg x="0" y="64" width="610" height="302" viewBox="0 620 1280 233" preserveAspectRatio="none" overflow="hidden"><image id="throneFloor" width="1280" height="853"/></svg></g><g id="tiles"></g><g id="sprites" aria-hidden="true"></g><g id="gaps" aria-hidden="true" pointer-events="none"></g></svg><div id="battleCards" hidden><button type="button" class="hex-unit" id="card0" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button><button type="button" class="hex-unit" id="card1" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button></div></section>
 <section class="panel" id="partySetup" aria-label="จัดทีมปาร์ตี้" hidden></section><section id="formation" class="panel"><h2>จัดทัพก่อนสู้</h2><p class="hint" id="placement" role="status">เลือกตัวละครแล้วแตะช่อง หรือลากไปวางในสามคอลัมน์ริมขวา</p><div id="roster"></div><label class="controls"><input type="checkbox" id="fastTrial"> ทดลอง SPD 229 · เทพอสูรสายฟ้าเดิน 4+4 ช่อง · มือปืนเดิน 4+5 ช่อง</label><div class="controls deploy-actions"><label>ฝั่งตอนสู้ <select id="side"><option value="left">ซ้าย</option><option value="right">ขวา</option></select></label><button id="start">เริ่มต่อสู้</button></div></section>
 <section id="combat" class="panel" hidden><div class="head"><strong id="turn"></strong><span class="queue" id="queue" aria-label="ลำดับตา"></span></div><div class="actor"><h2 id="actor"></h2><output id="commandSeconds" aria-label="เวลาสั่งการ" hidden></output><output id="stepsLeft" aria-live="polite"></output><span class="stats" id="stats"></span></div><div id="controlsScroll">
 <div id="homeActions">
@@ -515,7 +562,7 @@ const HexBattle = (() => {
     }
   }
   const current = s => s.units.find(u=>u.id===s.order[s.cursor]);
-  const combatRevision = 3;
+  const combatRevision = 4;
   function openingSteps(u) {
     const swordsman=legacy.actors[u.originalActor||u.characterId]?.base==='swordsman';
     return allowance(effectiveSpeed(u))+Number(combatRevision>=2&&swordsman);
@@ -1063,7 +1110,11 @@ const HexBattle = (() => {
     if(actor.haste&&--actor.haste.turns===0)delete actor.haste;
     if(actor.command&&--actor.command===0)delete actor.command;
     if(actor.weakened&&--actor.weakened===0)delete actor.weakened;
-    for(const [k,m] of Object.entries(actor.mods))if(--m.turns<=0)delete actor.mods[k];
+    for(const [k,m] of Object.entries(actor.mods)){
+      if(k==='class10_parry'&&actor.parryCastThisTurn)continue;
+      if(--m.turns<=0)delete actor.mods[k];
+    }
+    delete actor.parryCastThisTurn;
     for(const k of Object.keys(actor.status)){
       if(k==='poison'||k==='burn')loseHp(s,actor,Math.ceil(actor.max*.06),1-actor.team);
       if(--actor.status[k]<=0)delete actor.status[k];
@@ -1123,7 +1174,10 @@ const HexBattle = (() => {
     s.lastHits=[];
     s.lastDodges=[];
     s.damageEvents=[];
-    if(sk.tactic==='scatter')s.scattered=scatter(s,affected,area);
+    if(combatRevision>=4&&sk.raw?.pas==='class10_parry'){
+      actor.mods.class10_parry={value:1,turns:sk.raw.tn||3};actor.parryCastThisTurn=true;return true;
+    }
+    if(sk.tactic==='scatter')s.scattered=scatter(s,affected.filter(t=>combatRevision<4||!t.mods.class10_parry),area);
     if(terrainCast&&sk.terrain==='build'){
       const beast=catalog.trialBeasts[actor.characterId];
       const wall={name:beast?.title||'กำแพง',wall:true,art:beast?.element==='grass'?'tree':'ruins',width:58,parts:[v],hp:80,max:80,defense:1};
@@ -1180,16 +1234,25 @@ const HexBattle = (() => {
         totals.set(recipient,(totals.get(recipient)||0)+amount);
       }
       let lost=0;
+      const parried=new Set();
       for(const [recipient,amount] of totals){
+        if(combatRevision>=4&&recipient.mods.class10_parry&&amount>0){
+          delete recipient.mods.class10_parry;parried.add(recipient);
+          const restored=Math.min(amount,recipient.max-recipient.hp);
+          recipient.hp+=restored;s.damageEvents.push({id:recipient.id,amount:restored,parry:true,crit:false});continue;
+        }
         const actual=loseHp(s,recipient,amount,actor.team);
         lost+=actual;
         if(actual>0)s.damageEvents.push({id:recipient.id,amount:actual,crit:criticals.has(recipient.id)});
       }
       if(sk.id)affected=[...totals.keys()].filter(t=>totals.get(t)>0);
+      if(parried.size){
+        affected=affected.filter(t=>!parried.has(t));s.lastHits=s.lastHits.filter(h=>!parried.has(h.recipient));
+      }
       if(sk.drain)actor.hp=Math.min(actor.max,actor.hp+Math.round(lost*sk.drain));
       if(sk.hitsBurrow)for(const unit of affected)if(unit.away==='ground_p1')delete unit.away;
       if(sk.radialPush)s.pushed=pushOutward(s,v,affected);
-      if(sk.tactic==='push'&&v.hp>0){
+      if(sk.tactic==='push'&&v.hp>0&&!parried.has(v)){
         const near=footprint(v).find(p=>distance(actor.pos,p)===1);
         if(near){
           const dest={q:v.pos.q+near.q-actor.pos.q,r:v.pos.r+near.r-actor.pos.r};
@@ -1197,7 +1260,12 @@ const HexBattle = (() => {
         }
       }
       delete actor.charged;
-    }else for(const t of affected){
+    }else {
+      if(combatRevision>=4)affected=affected.filter(t=>{
+        if(t.team===actor.team||!t.mods.class10_parry)return true;
+        delete t.mods.class10_parry;return false;
+      });
+      for(const t of affected){
       if(!t.hp&&(sk.raw?.revAll||sk.raw?.rev))revive(s,t,.5);
       if(sk.debuff&&!sk.raw)t.weakened=sk.turns;
       else if(sk.command){t.command=sk.turns;t.commandScale=sk.scale*actor.strength;}
@@ -1206,6 +1274,7 @@ const HexBattle = (() => {
       else if(sk.charge)t.charged=Math.min(2.5,Math.max(1.5,sk.charge));
       else if(sk.speedBonus)t.haste={speedBonus:sk.speedBonus,turns:sk.turns};
       else if(sk.heal)t.hp=Math.min(t.max,t.hp+Math.round(sk.healFraction?t.max*sk.healFraction:sk.power*actor.strength));
+    }
     }
     legacyEffects(s,sk,actor,affected);
     deathPassives(s);
@@ -2404,10 +2473,10 @@ function create(layer,skill,actor,facing,speed,area=true,trialId){
       if(event.crit)vfx.outcome(layer,{k:'hit',crit:true,motionLanded:true},anchor(at),profile);
       const label=document.createElement('strong');
       label.className='hex-damage-number';label.dataset.amount=String(event.amount);label.dataset.critical=String(event.crit);
-      label.textContent=(event.crit?'คริติคอล\n':'')+event.amount.toLocaleString('th-TH');
+      label.textContent=event.parry?'ปัดป้อง\n+'+event.amount.toLocaleString('th-TH'):(event.crit?'คริติคอล\n':'')+event.amount.toLocaleString('th-TH');
       Object.assign(label.style,{position:'absolute',top:Math.max(22,at.y-28)+'px',left:Math.max(42,Math.min(width-42,at.x))+'px',
         transform:'translate(-50%,-60%)',zIndex:2,pointerEvents:'none',whiteSpace:'pre',textAlign:'center',
-        color:event.crit?'#ffd098':'#fff4dc',font:'bold '+(event.crit?23:21)+'px system-ui',lineHeight:'1.05',textShadow:'0 2px 3px #24100b,1px 0 2px #24100b,-1px 0 2px #24100b'});
+        color:event.parry?'#8ef5a3':event.crit?'#ffd098':'#fff4dc',font:'bold '+(event.crit?23:21)+'px system-ui',lineHeight:'1.05',textShadow:'0 2px 3px #24100b,1px 0 2px #24100b,-1px 0 2px #24100b'});
       layer.append(label);
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches)label.animate([{translate:'0 4px'},{translate:'0 -13px'}],{duration:700,fill:'forwards',easing:'ease-out'});
       later(()=>label.remove(),1150);
@@ -2905,7 +2974,8 @@ function installBattleSprites(getSpeed,repaintFlightShadows){
 }
 
 
-return {installBattleSprites,spriteDuration,spriteCatalog};})();</script><script>function createSignatureCutscenes(board,catalog){
+const cardHoverIds=new Set([...idleHoverIds,"hawk","moon","scarab","obsidian-scarab","sphinx","wisp"]);
+return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHoverIds.has(id)||!!spriteCatalog[id]?.idleProcedural?.hoverAmplitude};})();</script><script>function createSignatureCutscenes(board,catalog){
   let stop;
   const jobSignatures=new Set(Object.entries(catalog)
     .filter(([actorId])=>HexBattle.legacy.actors[actorId]?.base)
@@ -3025,7 +3095,9 @@ return {installBattleSprites,spriteDuration,spriteCatalog};})();</script><script
  const where=p=>String.fromCharCode(65+(H.edgeColumn(H.column(p),p.r,rightView())))+(p.r-H.firstRow+1);
  const tiles=new Map(),sprites=new Map();
  let s,mode='walk',auto=false,petAuto=false,busy=false,epoch=0,timer,paths=new Map(),valid=[],positions,range;
- const automatic=(u=H.current(s))=>!!(u.team||auto||(petAuto&&!H.human(u)));
+ const liveDungeon=new URLSearchParams(location.search).has('liveDungeon');
+ let dungeonClient;
+ const automatic=(u=H.current(s))=>liveDungeon?!dungeonClient?.manual():!!(u.team||auto||(petAuto&&!H.human(u)));
  let aim=null,rotation=0;
  const trialSkills=[];
  const deliveryText=sk=>sk.delivery==='sky'?'ตกจากฟ้า':sk.delivery==='projectile'?'ต้องมีแนวยิง':'';
@@ -3657,6 +3729,7 @@ return {names,reward:balancePartyReward};})();
    }
    const special={immune_p:3,immune_m:4,thorns2:9,reflect50:9,counter50:22,class10_parry:22,omni:10,poisonTouch2:11,mpsave:12,regen:13,guardian:14};
    for(const [k,m] of Object.entries(u.mods)){
+     if(k==='class10_parry'){add(m.turns,22,'ตั้งสมาธิปัดป้อง'+turns(m.turns));continue;}
      const icon=k+(m.value>0?'-up':'-down');
      add(m.turns,statusImages[icon]?icon:special[k]??(k.startsWith('enchant_')?5:2),(statusNames[k]||k)+' '+(m.value>0?'+':'')+Math.round(100*m.value)+'%'+turns(m.turns));
    }
@@ -3671,7 +3744,7 @@ return {names,reward:balancePartyReward};})();
      if(detail){const row=document.createElement('span');row.append(icon,label);container.append(row);}else container.append(icon);
    }
  }
- function renderRaid(){if(liveRaid){renderLiveRaid();return;}
+ function renderRaid(){if(liveDungeon)return;if(liveRaid){renderLiveRaid();return;}
    const raid=s.raid,hud=$('raidScore'),result=$('raidResult');
    hud.hidden=!raid;result.hidden=!raid||s.winner===null;
    if(!raid)return;
@@ -3709,19 +3782,41 @@ return {names,reward:balancePartyReward};})();
    }
    if(!$('detail').open)$('detail').showModal();
  }
+const hexCardArt={"frames": {"white": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/580c5f885b0f0ad8a62d6927fba010a19d381d46390f3df1a06f8e9cf8606ba6/assets/ui/battle-frames-v3/frame-white-5x3.png", "green": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/9e5faaba97954eaa7a25c80f835b52809fd3e8e78c89a02070e468348dd81009/assets/ui/battle-frames-v3/frame-green-5x3.png", "blue": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/f66749e0a63acd25328b7432ef09232ff09e77c1fea1fa0fb61810388c7e5f93/assets/ui/battle-frames-v3/frame-blue-5x3.png", "purple": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/a4688ed407beabe56e5e1332dc6467329b3ada6298fd68b917794e421e1dd442/assets/ui/battle-frames-v3/frame-purple-5x3.png", "gold": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/df398ff36ae0a5368cdac20ebe02e21a9181292ceb470edb47c6e27adae1398d/assets/ui/battle-frames-v3/frame-gold-5x3.png", "red": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/0133b1b8b40f97314130a30a80ebde4c8efdb224c1bad2d420c33220cf7a2397/assets/ui/battle-frames-v3/frame-red-5x3.png", "black": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/afb5cb65ecace7628dad7cd9393140204af12e288373507228dc289dd417028f/assets/ui/battle-frames-v3/frame-black-5x3.png"}, "hero": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/abd600bae0d7d568c396306e92e07b601a3d5f99e9565e107cc2b2e709b2103a.webp", "beast": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/b20718bbf4c12c6ea958c4da174b7ff962ad6a44114f0cf989e58f85e6966f71.webp", "heroFrame": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/2c3f76ca95f3378082d4c4591ef34dd296b73b089cbfa43d6238bbfefc03c322.webp"};
+const hexCardElements={definitions:{normal:{n:"\u0E1B\u0E01\u0E15\u0E34",c:"#b3b28a"},fire:{n:"\u0E44\u0E1F",c:"#ee8130"},water:{n:"\u0E19\u0E49\u0E33",c:"#6f9cf3"},grass:{n:"\u0E1E\u0E37\u0E0A",c:"#7ac74c"},electric:{n:"\u0E44\u0E1F\u0E1F\u0E49\u0E32",c:"#f7d02c"},ice:{n:"\u0E19\u0E49\u0E33\u0E41\u0E02\u0E47\u0E07",c:"#96d9d6"},fighting:{n:"\u0E15\u0E48\u0E2D\u0E2A\u0E39\u0E49",c:"#e0564e"},poison:{n:"\u0E1E\u0E34\u0E29",c:"#c060be"},ground:{n:"\u0E14\u0E34\u0E19",c:"#e2bf65"},flying:{n:"\u0E25\u0E21",c:"#a98ff3"},psychic:{n:"\u0E08\u0E34\u0E15",c:"#f95587"},bug:{n:"\u0E41\u0E21\u0E25\u0E07",c:"#a6b91a"},rock:{n:"\u0E2B\u0E34\u0E19",c:"#c4ad4a"},ghost:{n:"\u0E1C\u0E35",c:"#9a7cc4"},dragon:{n:"\u0E21\u0E31\u0E07\u0E01\u0E23",c:"#8a62ff"},dark:{n:"\u0E21\u0E37\u0E14",c:"#a08470"},steel:{n:"\u0E40\u0E2B\u0E25\u0E47\u0E01",c:"#b7b7ce"},fairy:{n:"\u0E40\u0E17\u0E1E",c:"#e58fbc"}},shapes:{normal:'<circle cx="16" cy="16" r="7"/>',fire:'<path d="M18 3c2 9-5 9-2 15 3-2 4-5 4-7 9 9 5 19-4 19S3 20 9 13c0 5 2 5 3 6-2-7 6-9 6-16Z"/>',water:'<path d="M16 3C11 11 5 16 5 22a11 11 0 0 0 22 0C27 16 21 11 16 3Z"/>',electric:'<path d="M18 2 5 19h10l-2 11 14-19H17Z"/>',ice:'<path d="M16 3v26M5 9l22 14M5 23 27 9M12 5l4 4 4-4M12 27l4-4 4 4"/>',grass:'<path d="M27 4C4 3 1 15 10 24c10 9 20-3 17-20ZM8 27 24 9"/>',fighting:'<path d="M8 17V9h4V5h4v4h4V7h4v6h3v10l-7 6H10l-5-7v-8h3"/>',poison:'<path d="M6 13a10 10 0 0 1 20 0v7l-4 3v5H10v-5l-4-3Z"/><circle cx="12" cy="15" r="2"/><circle cx="21" cy="15" r="2"/>',ground:'<path d="m2 25 9-16 6 10 5-15 9 21ZM2 29h28"/>',flying:'<path d="M3 19C8 6 21 1 29 5c-2 11-9 18-22 19l5-6-9 1ZM6 28l16-16"/>',psychic:'<path d="M16 27C-4 10 15-4 25 6c11 13-10 20-14 10-3-9 10-9 9-2"/>',bug:'<ellipse cx="16" cy="18" rx="7" ry="11"/><path d="M12 8 8 3m12 5 4-5M9 13H3m20 0h6M9 21H3m20 0h6M16 10v18"/>',rock:'<path d="m3 20 5-13 13-3 9 15-9 11-13-2Zm5-13 7 12 15 0M15 19l-7 9m7-9 6-15"/>',ghost:'<path d="M5 28V14a11 11 0 0 1 22 0v14l-6-3-5 4-5-4Z"/><circle cx="12" cy="15" r="2"/><circle cx="21" cy="15" r="2"/>',dragon:'<path d="m4 27 5-10-4-5 9-2 1-7 7 4-2 7 9 4-5 4-7-2-2 8Zm17-16 7-5-1 10"/>',dark:'<path d="M24 4A13 13 0 1 0 28 24C9 29 4 10 24 4Z"/>',steel:'<path d="m9 3 14 0 8 13-8 13H9L1 16Z"/><circle cx="16" cy="16" r="6"/>',fairy:'<path d="m16 2 4 10 10 4-10 4-4 10-4-10-10-4 10-4Z"/>'}};
+const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female":[],"archdruid-male":[],"archer-female":[],"archer-male":[],"archmage-female":[],"archmage-male":[],"artillery-female":[],"artillery-male":[],"assassin-female":[],"assassin-male":[],"bard-female":[],"bard-male":[],"beastking-female":[],"beastking-male":[],"berserker-female":[],"berserker-male":[],"biochem-female":[],"biochem-male":[],"blacksmith-female":[],"blacksmith-male":[],"bloodwar-female":[],"bloodwar-male":[],"bounty-female":[],"bounty-male":[],"cannoneer-female":[],"cannoneer-male":[],"demolisher-female":[],"demolisher-male":[],"dirge-female":[],"dirge-male":[],"druid-female":[],"druid-male":[],"elementalist-female":[],"elementalist-male":[],"enchanter-female":[],"enchanter-male":[],"eternal-female":[],"eternal-male":[],"feral-female":[],"feral-male":[],"gladiator-female":[],"gladiator-male":[],"goldalch-female":[],"goldalch-male":[],"grove-female":[],"grove-male":[],"gunner-female":[],"gunner-male":[],"gunsaint-female":[],"gunsaint-male":[],"kensei-female":[],"kensei-male":[],"maestro-female":[],"maestro-male":[],"mage-female":[],"mage-male":[],"marksman-female":[],"marksman-male":[],"mastersmith-female":[],"mastersmith-male":[],"masterthief-female":[],"masterthief-male":[],"mechanic-female":[],"mechanic-male":[],"merchant-female":[],"merchant-male":[],"necro-female":[],"necro-male":[],"ninja-female":[],"ninja-male":[],"packlord-female":[],"packlord-male":[],"paladin-female":[],"paladin-male":[],"ranger-female":[],"ranger-male":[],"rogue-female":[],"rogue-male":[],"ronin-female":[],"ronin-male":[],"sage-female":[],"sage-male":[],"samurai-female":[],"samurai-male":[],"sbsummon-female":[],"sbsummon-male":[],"sbwar-female":[],"sbwar-male":[],"sealmaster-female":[],"sealmaster-male":[],"shogun-female":[],"shogun-male":[],"sniper-female":[],"sniper-male":[],"soullink-female":[],"soullink-male":[],"soulsage-female":[],"soulsage-male":[],"spellblade-female":[],"spellblade-male":[],"spiritlord-female":[],"spiritlord-male":[],"stormcaller-female":[],"stormcaller-male":[],"summoner-female":[],"summoner-male":[],"swordsman-female":[],"swordsman-male":[],"tamer-female":[],"tamer-male":[],"templar-female":[],"templar-male":[],"thief-female":[],"thief-male":[],"trickster-female":[],"trickster-male":[],"warlock-female":[],"warlock-male":[],"warlord-female":[],"warlord-male":[],"wildgod-female":[],"wildgod-male":[],"wildlord-female":[],"wildlord-male":[],"abyss-emperor":["ghost"],"abyss-turtle":["dark"],"abyssarch":["dark","fire"],"aegis-dragon":["dragon","steel"],"aerelion":["psychic","flying"],"amabie":["water","psychic"],"amabie-seer":["water","psychic"],"ammit":["dark","ground"],"astral-dragon":["dragon","psychic"],"aurora-whale":["water","psychic"],"aurorion":["dragon","ice"],"baihu":["steel","fighting"],"baku":["psychic","normal"],"banshee":["ghost","fairy"],"basilisk":["poison","dark"],"basilisk-king":["poison","dark"],"basilisk-stone":["poison","dark"],"bastion-golem":["rock"],"behemoth":["ground","steel"],"bloom-jade-mare":["grass","fairy"],"bunyip":["water","ground"],"bunyip-death":["water","ground"],"celestial-deer":["fairy"],"cerberus":["dark","fire"],"cerberus-final":["dark","fire"],"cerberus-orthros":["dark","fire"],"chimera":["fire","poison"],"coral-crab":["water"],"cosmic-tortoise":["rock","water"],"crocodile":["steel"],"crow-emperor":["flying"],"cyclops":["rock","electric"],"cyclops-smith":["rock","electric"],"dawn-valkyrie":["fairy","fighting"],"demon-knight":["fighting"],"demonlord":["dark","fire"],"desert-witch":["psychic"],"dragon":["fire","dragon"],"dragon-young":["fire","dragon"],"dragon-young-evolved":["fire","dragon"],"dusk-panther":["dark","ghost"],"eagle":["flying"],"eclipse-wolf":["dark","ice"],"ember-jackal":["fire","dark"],"erawan":["fairy","normal"],"fallen-seraph":["fairy"],"fenrir":["dark","ice"],"fire-imp":["fire"],"frost-lich":["ice"],"gargoyle":["rock","flying"],"gargoyle-demon":["rock","flying"],"gargoyle-stone":["rock","flying"],"garuda":["flying","fairy"],"glacier-bear":["ice"],"goblin":["dark"],"golem":["rock","steel"],"golem-adamant":["rock","steel"],"golem-steel":["rock","steel"],"griffin":["flying","normal"],"griffin-king":["flying","normal"],"griffin-war":["flying","normal"],"harpy":["flying","dark"],"hydra":["poison","dragon"],"ice-wolf":["ice"],"ifrit":["fire","dark"],"infinite-sea-serpent":["water","ice"],"iron-armadillo":["steel"],"jackalope":["normal","flying"],"jade-bull":["fairy"],"jade-moon-hare":["fairy","ice"],"jiangshi":["ghost","fighting"],"jiangshi-century":["ghost","fighting"],"jiangshi-king":["ghost","fighting"],"jormungandr":["poison","water"],"jorogumo":["bug","poison"],"jorogumo-maiden":["bug","poison"],"jorogumo-queen":["bug","poison"],"kappa":["water","fighting"],"kappa-king":["water","fighting"],"kappa-warrior":["water","fighting"],"kelpie":["water","ghost"],"kelpie-haunt":["water","ghost"],"kelpie-spirit":["water","ghost"],"kinnaree":["fairy","flying"],"kinnaree-queen":["fairy","flying"],"kitsune":["fire","psychic"],"kitsune-nine":["fire","psychic"],"kitsune-six":["fire","psychic"],"kodama":["grass"],"kodama-ancient":["grass"],"kodama-sacred":["grass"],"kraken":["water","dark"],"lamassu":["rock","fairy"],"lunar-stag":["fairy"],"mandrake":["grass","poison"],"mandrake-queen":["grass","poison"],"mandrake-screamer":["grass","poison"],"manticore":["ground","poison"],"mermaid":["water"],"minotaur":["fighting","normal"],"mist-serpent":["water"],"moon-cat":["psychic"],"moon-tortoise":["rock"],"moss-treant":["grass"],"mummy":["ghost","ground"],"mummy-king":["ghost"],"myriapod":["poison","ground"],"naga":["water","dragon"],"naga-great":["water","dragon"],"naga-king":["water","dragon"],"nekomata":["normal","ghost"],"nekomata-evolved":["normal","ghost"],"nidhogg":["dragon","dark"],"night-horse":["ghost"],"nilmangkorn":["water","dragon"],"nilmangkorn-royal":["water","dragon"],"nilmangkorn-war":["water","dragon"],"nue":["dark","electric"],"nue-dark":["dark","electric"],"nue-king":["dark","electric"],"obsidian-rhino":["ground"],"obsidian-scarab":["rock","bug"],"pegasus":["flying","electric"],"phoenix":["fire","flying"],"pixie":["fairy"],"pixie-flower":["fairy"],"pixie-titania":["fairy"],"primordial-ouroboros":["dragon","dark"],"prism-owl":["psychic","flying"],"qilin":["fairy","fire"],"raiju":["electric"],"raiju-deity":["electric"],"raiju-thunder":["electric"],"rajasi":["fighting","fire"],"rajasi-gold":["fighting","fire"],"redcap":["dark","fighting"],"redcap-coldblood":["dark","fighting"],"redcap-king":["dark","fighting"],"roc":["flying","normal"],"roc-king":["flying","normal"],"salamander":["fire","rock"],"salamander-lord":["fire","rock"],"sand-colossus":["ground"],"scarab":["bug","ground"],"scarab-gold":["bug","ground"],"scarab-khepri":["bug","ground"],"scorpion-pharaoh":["poison"],"selestia":["fairy","psychic"],"silver-fox":["ice"],"solar-aureolith":["electric","rock"],"solar-cryostag":["grass","ice"],"solar-ferroth":["dark","steel"],"solar-heliotheon":["fairy","steel"],"solar-mortivar":["dark","poison"],"solar-pentadrake":["fire","dragon"],"solar-raijaku":["electric","flying"],"solar-sovereign":["fire","fairy"],"solar-thalassyr":["water","dragon"],"sphinx":["ground","psychic"],"stone-lion":["rock"],"storm-drake":["dragon"],"storm-wyvern":["electric"],"sun-devourer":["fire"],"tanuki":["normal","psychic"],"tanuki-shifter":["normal","psychic"],"tanuki-thousand":["normal","psychic"],"tempest-lynx":["electric","flying"],"tengu":["flying","fighting"],"tengu-dai":["flying","fighting"],"tengu-karasu":["flying","fighting"],"thorn-queen":["grass"],"thunder-gorilla":["electric"],"thunderbird":["electric","flying"],"thunderbird-lord":["electric","flying"],"thunderbird-storm":["electric","flying"],"tricephalos":["dragon","fire"],"unicorn":["fairy","psychic"],"vampire-queen":["dark"],"void-mantis":["bug"],"void-phoenix":["ghost","flying"],"wendigo":["ice","ghost"],"wendigo-hungry":["ice","ghost"],"wisp":["fire","ghost"],"wisp-death-lantern":["fire","ghost"],"wisp-ghostfire":["fire","ghost"],"wyvern":["dragon","flying"],"wyvern-storm":["dragon","flying"],"yeti":["ice","fighting"],"yeti-king":["ice","fighting"],"yeti-mountain":["ice","fighting"],"yggwarden":["grass","rock"],"zombie":["poison"],"bear":["ground"],"gdragon":["dragon","grass"],"hawk":["flying"],"moon":["fairy","psychic"],"saber":["normal","fighting"],"treant":["grass"],"wolf":["dark"],"demonlord-story":["dark","fire"]};
+
  function drawCards(){
    const active=H.current(s);
    for(let i=0;i<2;i++){
      const team=rightView()?1-i:i,side=s.units.filter(v=>v.team===team&&unitOnScreen(v));
      const u=side.find(v=>v.id===picked[team])||(active.team===team&&side.includes(active)?active:side.find(v=>v.hp)||side[0]);
      const card=$('card'+i);card.hidden=!u;if(!u)continue;
-     card.style.setProperty('--frame','url("'+art[team?'leftCard':'rightCard']+'")');
-     card.querySelector('img').src=art[u.characterId+(!u.hp?'-down':'')];
-     card.querySelector('b').textContent=u.name;card.querySelector('em').textContent='Lv. '+u.level;
-     for(const [stat,current,max] of [['HP',u.hp,u.max],['MP',u.mp,u.maxMp]]){
-       const bar=card.querySelector('[data-stat='+stat+']');bar.style.setProperty('--fill',100*current/max+'%');bar.textContent=stat+' '+(stat==='HP'&&u.immortalWorld?'∞':current+' / '+max);
+     const def=H.legacy.actors[u.characterId]||{},species=def.species||u.characterId;
+     const tier=H.beastTier(species,def.stage||0),hero=H.human(u);
+     const color=u.immortalWorld||u.dungeonBoss?'black':tier===9?'red':tier===8?'gold':tier===7?'purple':['white','green','blue'][Math.min(2,def.stage||0)];
+     const img=(sel,src)=>{const el=card.querySelector(sel);if(src&&el.getAttribute('src')!==src)el.src=src;};
+     img('.card-frame',hero?hexCardArt.heroFrame:hexCardArt.frames[color]);img('.card-background',hero?hexCardArt.hero:hexCardArt.beast);
+     img('.card-picture',art[u.characterId+(!u.hp?'-down':'')]||art[u.characterId]);
+     const portrait=card.querySelector('.card-actor');
+     portrait.dataset.phase=u.hp?'idle':'down';portrait.dataset.floating=String(HexMotion.cardHovers(u.characterId)||hexBalanceData.trialBeasts[u.characterId]?.ability==='flying_p2');
+     portrait.style.setProperty('--um-particle-color',hero?'#eac56b':'#a98ff3');
+     const types=u.types?.length?u.types:hexCardTypes[u.characterId]?.length?hexCardTypes[u.characterId]:hexBalanceData.beastElements[species]||['normal'];
+     const elements=card.querySelector('.card-elements'),tag=types.join('/');
+     if(elements.dataset.types!==tag){elements.dataset.types=tag;elements.replaceChildren();
+       for(const id of new Set(types.length?types:['normal'])){
+         const d=hexCardElements.definitions[id];if(!d)continue;
+         const badge=document.createElement('span');badge.className='element-icon';badge.style.setProperty('--element',d.c);
+         badge.title='ธาตุ'+d.n;badge.setAttribute('aria-label',badge.title);badge.setAttribute('role','img');
+         badge.innerHTML='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">'+hexCardElements.shapes[id]+'</svg>';elements.append(badge);
+       }
      }
-     showStatusIcons(card.querySelector('small'),u,false);card.onclick=()=>inspect(u);
+     card.querySelector('b').textContent=u.name;card.querySelector('.card-level').textContent='Lv. '+u.level;
+     for(const [stat,current,max,bar] of [['HP',u.hp,u.max,'.health i'],['MP',u.mp,u.maxMp,'.mana i']]){
+       card.querySelector(bar).style.width=Math.min(100,100*current/Math.max(1,max))+'%';
+       card.querySelector('[data-meter='+stat+']').textContent=stat+' '+(stat==='HP'&&u.immortalWorld?'∞':current+' / '+max);
+     }
+     showStatusIcons(card.querySelector('.card-status>span'),u,false);card.onclick=()=>inspect(u);
    }
    if($('detail').open){const unit=s.units.find(v=>v.id===detailId);if(unit&&unitOnScreen(unit))inspect(unit);else $('detail').close();}
  }
@@ -3771,6 +3866,11 @@ return {names,reward:balancePartyReward};})();
  function commitCommand(p,target){
    if(!command||busy||automatic()||planning||H.current(s).team)return false;
    const c=command;
+   if(liveDungeon){
+     if(c.type==='deploy')return dungeonClient.act('deploy/'+c.id,H.key(p),c.old?.id);
+     const t=target||H.supplyTargets(s,c.id).find(v=>H.footprint(v).some(q=>same(p,q)));
+     return t&&dungeonClient.act('supply/'+c.id,t.id);
+   }
    if(c.type==='deploy'){
      if(!H.deployCompanion(s,c.id,p,c.old))return false;
      resetSprites();$('log').textContent=c.old?'เปลี่ยนอสูรแล้ว':'เรียกอสูรแล้ว';
@@ -3928,6 +4028,7 @@ return {names,reward:balancePartyReward};})();
  function syncCommandClock(manual){
    const badge=$('commandSeconds');
    clearTimeout(tickId);tickId=0;
+   if(liveDungeon){dungeonClient?.clock();return;}
    if(liveRaid||planning||!s||s.winner!==null){badge.hidden=true;expiresAt=0;timedState=null;return;}
    const now=performance.now(),actor=H.current(s);
    if(timedState!==s||timedActor!==actor||timedRound!==s.round){
@@ -3955,6 +4056,7 @@ return {names,reward:balancePartyReward};})();
 
  function ready(){panelPage='home';command=null;busy=false;aim=null;mode='walk';render();schedule()}
  async function walk(at,version){
+   if(liveDungeon){dungeonClient.act('move',H.key(at));return;}
    const actor=H.current(s),origin=actor.pos,path=H.move(s,at);
    if(!path)return;
    const contacts=s.bumped;
@@ -3992,6 +4094,7 @@ return {names,reward:balancePartyReward};})();
    return node;
  }
  async function cast(id,target,version,aimCell){
+   if(liveDungeon){dungeonClient.act(id,target.id||H.key(target));return;}
    const actor=H.current(s),sk=H.presentation(actor,id),affected=sk.area?H.targets(s,id):[target];
    const tileTarget=Number.isInteger(target?.q);
    if(!(tileTarget?H.terrainCells(s,id).some(p=>same(p,target)):H.targets(s,id).includes(target)))return;
@@ -4150,6 +4253,7 @@ return {names,reward:balancePartyReward};})();
    if(version===epoch)ready();
  }
  function schedule(){
+   if(liveDungeon)return;
    clearTimeout(timer);if(s.winner!==null||busy||!automatic())return;
    const version=epoch;
    timer=setTimeout(async()=>{
@@ -4168,6 +4272,7 @@ return {names,reward:balancePartyReward};})();
    },550);
  }
  function returnAt(p){
+   if(liveDungeon)return dungeonClient.act('land',H.key(p));
    const u=H.current(s),from=spriteCenter(u),id=u.away;
    if(!H.land(s,p))return false;
    faceToward(u,from.x,spriteCenter(u).x);
@@ -4300,6 +4405,7 @@ return {names,reward:balancePartyReward};})();
    render();
  };
  async function castArea(id,p,angle,version){
+   if(liveDungeon){dungeonClient.act(id,H.key(p),String(angle));return;}
    const actor=H.current(s);
    const impact=H.areaPreview(s,id,p,angle);
    if(!impact)return;
@@ -4336,8 +4442,9 @@ return {names,reward:balancePartyReward};})();
    if(s.lastHits.length)$('log').textContent=actor.name+' ใช้ '+H.presentation(actor,id).name+' · '+hitLog();
    if(H.skills[id].radialPush&&s.pushed.length)$('log').textContent+=' · ผลักออก 1 ช่อง '+s.pushed.map(u=>u.name).join('、');
  }
- $('pass').onclick=()=>{if(!busy&&!automatic()&&s.winner===null){$('log').textContent=H.current(s).name+' จบตา';H.next(s);ready()}};
+ $('pass').onclick=()=>{if(liveDungeon)return dungeonClient.act('pass');if(!busy&&!automatic()&&s.winner===null){$('log').textContent=H.current(s).name+' จบตา';H.next(s);ready()}};
  for(const id of ['auto','petAuto'])$(id).onclick=()=>{
+   if(liveDungeon)return dungeonClient.toggle();
    if(id==='auto')auto=!auto;else petAuto=!petAuto;
    if(!busy){panelPage='home';command=null;mode='walk';aim=null;}
    render();schedule();
@@ -4590,6 +4697,45 @@ return {names,reward:balancePartyReward};})();
  else if(new URLSearchParams(location.search).has('worldBoss'))$('mode').value='worldBoss';
  else if(new URLSearchParams(location.search).has('party'))$('mode').value='party';
  else if(new URLSearchParams(location.search).get('teams')==='8')$('mode').value='custom';
- $('reset').onclick=reset;$('mode').onchange=reset;$('fastTrial').onchange=reset;$('side').onchange=()=>{if(planning&&custom())reset()};if(liveRaid)attachLiveRaid();else reset();
+ $('reset').onclick=reset;$('mode').onchange=reset;$('fastTrial').onchange=reset;$('side').onchange=()=>{if(planning&&custom())reset()};if(liveDungeon){
+  import('./dungeon-field.mjs?v=1').then(({attachDungeonField})=>{
+   dungeonClient=attachDungeonField({
+    open(floor){
+     epoch++;resetSprites();planning=false;busy=false;mode='walk';panelPage='home';command=null;aim=null;
+     $('mode').value='custom';$('side').value='right';document.body.classList.add('in-battle');
+     for(const name of ['formation','teamSetup','partySetup','reset','throneGround','raidScore','raidResult','petAuto'])$(name).hidden=true;
+     $('board').classList.remove('planning');$('combat').hidden=false;$('battleCards').hidden=false;
+     document.querySelector('.field').style.backgroundImage='url("'+(art['dungeonStage'+floor]||art.stage)+'")';
+     for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
+     import('./world-raid-audio.mjs?v=raid-contact-2').then(sound=>{
+      raidAudio=sound.createRaidAudio(()=>document.hidden?null:window.worldRaidEffectsBus?.());
+      raidAudio.group=sound.groupFor;dodgeMotion=sound.dodgeAt;
+     }).catch(console.warn);
+    },
+    state(next){s=next;panelPage='home';command=null;aim=null;mode='walk';},
+    refresh(){if(s){auto=dungeonClient.auto();render();}},
+    clock(left,show){$('commandSeconds').hidden=!show;$('commandSeconds').textContent=left+' วิ';},
+    notice(text){$('hint').textContent=text;},
+    async play(event){
+     const u=s.units.find(v=>v.id===event.actor);if(!u)return;
+     for(const p of event.path||[]){
+      const sprite=players.get(u.id)?.sprite;if(sprite)sprite.dataset.movement='approach';
+      faceToward(u,spriteCenter(u).x,mid(p).x);u.displayPos=p;drawActors();await sleep(130);
+     }
+     delete u.displayPos;const sprite=players.get(u.id)?.sprite;if(sprite)delete sprite.dataset.movement;
+     if(event.path?.length)u.pos=event.path.at(-1);
+     const a=event.action;if(!a)return;
+     if(a.area)a.areaImpact={area:new Set(a.area.area),targets:a.area.targets.map(id=>s.units.find(v=>v.id===id)).filter(Boolean)};
+     await showRaidSkill(u,a,epoch);
+    },
+    result(over,done){
+     const result=$('raidResult');result.hidden=false;result.replaceChildren();
+     const title=document.createElement('strong');title.textContent=over.title;result.append(title);
+     for(const line of over.lines){const text=document.createElement('p');text.textContent=line;result.append(text);}
+     result.append(menuButton('กลับดันเจี้ยน',done));
+    }
+   });
+  }).catch(error=>{console.error(error);parent.postMessage({type:'ordinary-render-error'},location.origin);});
+ }else if(liveRaid)attachLiveRaid();else reset();
 })();
 </script></body></html>
