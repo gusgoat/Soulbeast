@@ -8,3 +8,6 @@
 !tools/labyrinth-demo/traps.js
 !content/
 !content/beast-names.js
+!battle-ui-v1/
+!battle-ui-v1/live-encounter.mjs
+!battle-ui-v1/world-raid-v1.mjs
