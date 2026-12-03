@@ -5,11 +5,11 @@ import {connectAccounts,accountRealtimeConfig,gameSessionId} from './account-cli
 const contextKey = 'soulbeast-online-walk-v1';
 const playerKey = 'soulbeast-walk-preview-player-v1';
 
+const canonical = value => Array.isArray(value) ? value.map(canonical) :
+ value && typeof value === 'object'
+  ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]))
+  : value;
 function saveComparable(player) {
- const canonical = value => Array.isArray(value) ? value.map(canonical) :
-  value && typeof value === 'object'
-   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]))
-   : value;
  const {gsAt, cpin, walkId, ...data} = player;
  return JSON.stringify(canonical(data));
 }
@@ -53,6 +53,7 @@ export function connectOnlineWalk(accountStorage,{client:providedClient}={}) {
   if (!latest || latest.code !== context.code || latest.environment !== context.environment || latest.owner !== context.owner) throw Error('login_required');
   Object.assign(context, latest);
   if (!latest.request) delete context.request;
+  if (!latest.statResetRequest) delete context.statResetRequest;
  }
  let stoppedAt = null,nextRetryAt=0;
  const saveVersion = () => context.revision + ':' + (context.reloadId || '');
@@ -253,6 +254,60 @@ export function connectOnlineWalk(accountStorage,{client:providedClient}={}) {
    return {player:JSON.parse(sessionStorage.getItem(playerKey)),outcome:result.outcome,already:result.already};
   });
  }
+ const statResetPending = () => {
+  syncRevision();
+  return !!context.statResetRequest;
+ };
+ async function buyStatReset() {
+  return lock(async () => {
+   syncRevision();
+   let request=context.statResetRequest;
+   if(!request){
+    await saveWalk();
+    request={item:'statReset',expectedSaveAt:context.revision,_sbRequest:crypto.randomUUID()};
+    context.statResetRequest=request;
+    sessionStorage.setItem(contextKey,JSON.stringify(context));
+   }
+   const clear=()=>{
+    syncRevision();
+    delete context.statResetRequest;
+    sessionStorage.setItem(contextKey,JSON.stringify(context));
+   };
+   let result;
+   try{result=await send('walk_coupon_buy',request);}
+   catch(error){
+    if(['save_conflict','no allocated stat points','not enough coupons','bad stat points','invalid_coupon_item','finish other battle'].includes(error.code||error.message))clear();
+    throw error;
+   }
+   syncRevision();
+   const snapshot=JSON.parse(result.data),revision=Number(result.accountSaveAt);
+   if(snapshot.P?.code!==context.code||!Number.isFinite(revision)||revision<=0)throw Error('bad data');
+   if(revision>context.revision){
+    const current=JSON.parse(sessionStorage.getItem(playerKey)||'null');
+    if(current?.code!==context.code)throw Error('character_not_owned');
+    const base=context.snapshot.P;
+    const changedStats=current.free!==base.free||JSON.stringify(canonical(current.pts))!==JSON.stringify(canonical(base.pts));
+    const merged=mergeWalkPlayer(base,changedStats?{...current,pts:base.pts,free:base.free}:current,snapshot.P);
+    if(changedStats||!merged.ok){
+     backup(current,'stat-reset-conflict');
+     delete context.request;
+    }
+    const player={...(merged.ok?merged.player:snapshot.P),gsAt:revision};
+    const cleanSnapshot={...snapshot,P:{...snapshot.P,gsAt:revision}};
+    context.snapshot=cleanSnapshot;
+    context.revision=revision;
+    sessionStorage.setItem(playerKey,JSON.stringify(player));
+    if(context.owner){
+     try{(accountStorage??localStorage).setItem('soulbeast_account_save_v1:'+context.environment+':'+context.owner+':'+context.code,JSON.stringify(cleanSnapshot));}catch{}
+    }
+    result.recoveryConflict=changedStats||!merged.ok;
+   }
+   delete context.statResetRequest;
+   sessionStorage.setItem(contextKey,JSON.stringify(context));
+   status('saved');
+   return result;
+  });
+ }
  const social = (action, extra = {}) => {
   const draw = action === 'gacha_draw';
   const towerMutation = action.startsWith('tower_') && action !== 'tower_status';
@@ -315,7 +370,7 @@ export function connectOnlineWalk(accountStorage,{client:providedClient}={}) {
    identity:async()=>client.request('/rest/v1/rpc/'+(context.environment==='live'?'sb_walk_live_identity':'sb_walk_test_identity'),{p_code:context.code},await client.sessions.token())
   });
  };
- return {flush, reloadWalk, heartbeat, walkRanks, invitations, island, social, socialTarget, pollWalkChallenge, walkRealtimeTest, openWalkRealtime, colosseumRankMail, dismissedMail};
+ return {flush, reloadWalk, heartbeat, walkRanks, invitations, island, social, socialTarget, pollWalkChallenge, walkRealtimeTest, openWalkRealtime, colosseumRankMail, dismissedMail, buyStatReset, statResetPending};
 }
 
 export function mountDungeonInvitations(connection, peers) {
