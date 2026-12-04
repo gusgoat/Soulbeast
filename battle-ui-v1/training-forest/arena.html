@@ -291,12 +291,17 @@ function readLabOptions(query){
   overflow-wrap: anywhere;
   background: linear-gradient(105deg, #253743, #112232 75%);
 }
+#skills button {
+  padding: 1px 5px;
+  font-size: clamp(11px, 2.65vw, 13px);
+  line-height: 1.25;
+}
 #skills button:has(.skill-icon) {
   display: grid;
   grid-template-columns: var(--icon-size) minmax(0, 1fr);
-  grid-template-rows: 1fr 1fr;
+  grid-template-rows: auto auto;
   align-items: end;
-  gap: 1px 8px;
+  gap: 1px 5px;
 }
 #skills .skill-icon, #subActions .supply-choice img {
   display: block;
@@ -308,10 +313,13 @@ function readLabOptions(query){
   background: radial-gradient(ellipse, #354553, #101922 78%);
 }
 #skills .skill-icon { grid-row: 1 / 3; align-self: center; float: none; margin: 0; }
-#skills small { align-self: start; color: #c2cdd2; font-size: 11px; line-height: 1.25; }
+#skills small { align-self: start; color: #c2cdd2; font-size: 10px; line-height: 1.25; }
 #subActions .supply-choice { gap: 8px; }
+@media(max-width:375px) {
+  #skills { grid-template-columns: 1fr; }
+}
 @media(max-width:350px) {
-  #skills, #subActions:has(.supply-choice) { grid-template-columns: 1fr; }
+  #subActions:has(.supply-choice) { grid-template-columns: 1fr; }
 }
 </style><style>#combat.forest-ended>:not(#forest-outcome){display:none!important}#combat.forest-ended{display:block!important;overflow:auto}#labBack,#labControls,#reset,#labRepeat,#labNext{display:none!important}</style><style>#forest-outcome {
   --trim: #d6ad67;
