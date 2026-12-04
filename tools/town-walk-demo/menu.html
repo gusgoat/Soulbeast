@@ -31,6 +31,49 @@
 .hex-figure { transform:scaleX(-1); pointer-events:none }
 .hex-spot .hex-figure { position:absolute; width:94%; height:108%; left:3%; bottom:12%; z-index:1; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 2px 2px #14191e) }
 @media(max-width:420px){.hex-roster{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style><style>#forest-outcome {
+  --trim: #d6ad67;
+  position: relative;
+  box-sizing: border-box;
+  margin: 2px auto;
+  padding: 10px clamp(12px, 4vw, 24px) 12px;
+  max-width: 620px;
+  color: #f4ead5;
+  text-align: center;
+  border: 1px solid var(--trim);
+  border-radius: 4px;
+  background: radial-gradient(ellipse at 50% 0%, #5c512f68, transparent 67%), linear-gradient(115deg, #192e39, #11212e 52%, #192c35);
+  box-shadow: inset 0 0 0 3px #101c25, inset 0 0 0 4px #a184514d;
+}
+#forest-outcome.forest-defeat { --trim: #c99483; background: radial-gradient(ellipse at top, #55363d, #1c222c 75%); }
+#forest-outcome.forest-full { position: fixed; inset: 0; max-width: none; margin: 0; z-index: 2147483001; display: grid; align-content: center; justify-items: center; overflow: auto; }
+#forest-outcome h2 {
+  display: flex; align-items: center; justify-content: center; gap: 14px;
+  margin: 0 0 8px; color: #ffe4a8; font: bold clamp(19px, 4.6vw, 26px)/1.25 Georgia, serif;
+  text-shadow: 0 2px 3px #060907;
+}
+#forest-outcome h2::before, #forest-outcome h2::after {
+  content: ""; width: clamp(32px, 12vw, 82px); height: 7px;
+  background: linear-gradient(90deg, transparent, var(--trim));
+  clip-path: polygon(0 45%, 80% 37%, 89% 0, 100% 50%, 89% 100%, 80% 63%, 0 55%);
+}
+#forest-outcome h2::after { transform: rotate(180deg); }
+#forest-outcome ul {
+  display: flex; flex-wrap: wrap; gap: 4px 7px; justify-content: center;
+  margin: 0 auto 9px; padding: 0; list-style: none;
+}
+#forest-outcome li {
+  padding: 3px 9px; border: 1px solid #8a77534d; border-radius: 3px;
+  background: #0b1720b3; font-size: clamp(12px, 3vw, 15px); line-height: 1.35; overflow-wrap: anywhere;
+}
+#forest-outcome button {
+  cursor: pointer; min-height: 44px; padding: 6px 24px; max-width: 100%; border-radius: 5px;
+  color: #2c1b0e; font-weight: bold; border: 1px solid #f2d496;
+  background: linear-gradient(#f5db9a, #d7ac62 52%, #bd8d46);
+  box-shadow: inset 0 0 0 2px #73522d6b, 0 2px 5px #040a0c99;
+}
+#forest-outcome button:focus-visible { outline: 2px solid #fff0c1; outline-offset: 2px; }
+#forest-outcome button:disabled { opacity: .65; }
 </style></head>
 <body style="margin:0;height:100%">
 <title>ตำนานผนึกอสูร</title>
@@ -9479,12 +9522,15 @@ function ordinaryBattleContext(battle,floor){
    session.panel?.remove();
    const doc=container.ownerDocument,panel=doc.createElement('section');
    session.panel=panel;panel.id='forest-outcome';
-   panel.style.cssText='background:#142533;color:#fff0cf;border:1px solid #bd994f;border-radius:8px;padding:12px 16px;box-sizing:border-box;overflow:auto;max-height:100%;';
-   if(container===document.body)panel.style.cssText+='position:fixed;inset:0;z-index:2147483001;display:grid;align-content:center;justify-items:center;gap:6px;';
+   if(container===document.body)panel.classList.add('forest-full');
+   if(session.b.over?.res==='lose')panel.classList.add('forest-defeat');
    const heading=doc.createElement('h2');heading.textContent=title;panel.append(heading);
-   for(const line of lines){const row=doc.createElement('div');row.textContent=line;panel.append(row);}
+   if(lines.length){
+     const rewards=doc.createElement('ul');
+     for(const line of lines){const row=doc.createElement('li');row.textContent=line;rewards.append(row);}
+     panel.append(rewards);
+   }
    const button=doc.createElement('button');button.type='button';button.textContent=label;
-   button.style.cssText='margin-top:10px;padding:8px 16px;color:#fff2d5;background:#563f22;border:1px solid #cba860;border-radius:7px;cursor:pointer;';
    button.onclick=()=>onClick(button);panel.append(button);container.append(panel);button.focus({preventScroll:true});return button;
  }
  function showForestOutcome(session){
@@ -9499,7 +9545,11 @@ function ordinaryBattleContext(battle,floor){
    if(b.over.res==='lose')queueMicrotask(()=>confirm.click());
  }
  function openTrainingHex(b){
-   if(forestHexSession?.b===b)return;
+   if(forestHexSession?.b===b){
+     forestHexSession.el.hidden=false;
+     if(b.over&&!forestHexSession.panel)showForestOutcome(forestHexSession);
+     return;
+   }
    closeTrainingHex();
    const el=document.createElement('iframe'),session={b,el,settled:false,started:false};
    forestHexSession=session;b.trainingForestHex=true;closing=false;saveError='';
@@ -9568,7 +9618,7 @@ function ordinaryBattleContext(battle,floor){
      Sound.enabled=result.prefs.sound;Sound.save();
      pendingForestOpening=null;b.trainingForestHex=true;
      endBattle(result.winner===0?'win':'lose');
-     showForestOutcome(session);
+     if(forestHexSession===session&&S.screen==='battle'&&!session.panel)showForestOutcome(session);
    }
    el.title='สนามต่อสู้ป่าฝึกหัด';el.allow='autoplay';el.id='training-forest-hex';
    el.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#121c21;z-index:2147483000';
@@ -9583,7 +9633,7 @@ function ordinaryBattleContext(battle,floor){
      }
      catch(error){console.error('Training forest entry',error);fallback();}
    };
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=c710ad29b80d&mode=forest&scene=training-1&play=match'+(b.kind==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=3e0c8d904edf&mode=forest&scene=training-1&play=match'+(b.kind==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
@@ -9692,7 +9742,8 @@ function ordinaryBattleContext(battle,floor){
   el.src='/Soulbeast/battle-ui-v1/test-effects.html?connected=ordinary&ui=dungeon-solo-context-20261123-1'+'&entry='+entry;document.body.append(el);return el;
  }
  function mount(){
-  const b=B();if(trainingBattle(b)){if(!S.ui.trapNotice)openTrainingHex(b);return;}
+  const b=B();if(forestHexSession&&forestHexSession.b===b&&S.screen==='story'&&S.ui.cinema?.after&&S.ui.cinema.back==='battle'){forestHexSession.el.hidden=true;return;}
+  if(trainingBattle(b)){if(!S.ui.trapNotice)openTrainingHex(b);return;}
   closeTrainingHex();
   if(!useStage(b)||S.screen!=='battle'){
    if(frame)removeStage();pendingForestOpening=null;battle=null;
