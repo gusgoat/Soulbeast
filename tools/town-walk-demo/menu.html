@@ -9580,6 +9580,16 @@ function ordinaryBattleContext(battle,floor){
    const input={allies:b.allies.map(describe),enemies:b.enemies.map(describe),reserve:reserves.map(describe),
      items:{...S.P.items},gold:S.P.gold,captureLimit:MAXPETS,captureCount:S.P.pets.length,captureSlots:Math.max(0,MAXPETS-S.P.pets.length),
      speed:BattleSpeed.value,auto:S.ui.autoTeam,petAuto:S.ui.autoPet,sound:Sound.enabled};
+   input.bossVoice=(id,cue)=>{
+     window.SoulbeastFallenVoiceReady?.then(()=>{
+       if(forestHexSession===session)window.SoulbeastForestBossVoice?.(b,id,cue);
+     });
+   };
+   input.soundChanged=enabled=>{
+     if(forestHexSession!==session)return;
+     Sound.enabled=enabled;Sound.save();
+     if(!enabled)window.SoulbeastGameVoice?.clear();
+   };
    function fallback(){
      if(session.started||forestHexSession!==session)return;
      clearTimeout(session.timer);
@@ -9647,7 +9657,7 @@ function ordinaryBattleContext(battle,floor){
      }
      catch(error){console.error('Training forest entry',error);fallback();}
    };
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=d655fedb4f86&mode=forest&scene='+scene+'&play=match'+(b.kind==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=7949a0f7f0bf&mode=forest&scene='+scene+'&play=match'+(b.kind==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
@@ -10314,5 +10324,5 @@ handlers.hexPlace=v=>{
 
 }
 
-</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=boss-portrait-1"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=training-forest-fallen-2"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=live-gacha-20261123"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=live-gacha-20261123"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script></body>
+</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=boss-portrait-1"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=forest-demon-voice-1"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=live-gacha-20261123"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=live-gacha-20261123"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script></body>
 </html>

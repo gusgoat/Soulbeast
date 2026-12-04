@@ -29,6 +29,10 @@
    return battleCues.get(b);
   };
   const demon=b=>['boss','warpBoss'].includes(b?.kind)&&b.enemies?.find(u=>u.sp==='demonlord'&&!u.immortalWorld);
+  window.SoulbeastForestBossVoice=(battle,unitId,cue)=>{
+   if(B()!==battle||battle.over||S.screen!=='battle'||demon(battle)?.id!==unitId)return;
+   if(cue==='crush'||cue==='enough')once(battleKeys(battle),cue,()=>bossVoice(cue,()=>B()===battle&&S.screen==='battle'&&!battle.over));
+  };
   function battleVoice(){
    const battle=B();
    if(S.screen!=='battle'||!battle)return;
