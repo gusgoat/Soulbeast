@@ -7432,9 +7432,23 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    }
    const boss=input.enemies.find(e=>e.boss);
    const spec=boss?{id:actorId(boss),name:boss.name,level:boss.lv,helpers:[]}:null;
-   if(spec&&input.enemies.length!==1)throw Error('Unexpected training boss party');
+   if(spec){
+     const minions=input.enemies.filter(e=>e!==boss);
+     lists[1]=[boss,...minions];
+     spec.helpers=minions.map(e=>({id:actorId(e),level:e.lv}));
+     if(lab.scene==='moon-1'&&lab.forestStage){
+       const stage=lab.forestStage,definition=stage.bosses.find(v=>v.id===spec.id);
+       const encounter=selectForestBoss({...stage,bosses:[definition||spec]},'boss');
+       spec.stageBoost=encounter.stageBoost;spec.statScales=encounter.statScales;
+       spec.equalLevelHelper=encounter.equalLevelHelper;
+     }
+   }
    s=H.create('custom',false,teams,(u,skills,scale,encounter)=>{
      const raw=findRaw(u);
+     // The additional laboratory minion belongs to the encounter, not to the walking game's reward roster.
+     if(!raw&&u.team===1&&spec?.equalLevelHelper){
+       prepareManualFighter(u,skills,scale,encounter);u.liveSealable=false;return;
+     }
      if(u.forestBoss){prepareManualFighter(u,skills,scale,encounter);u.sourceId=raw.id;u.status={...raw.status};u.liveSealable=raw.sealable;}
      else apply(u,raw);
      if(u.sourceId==='P'){
@@ -7444,7 +7458,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
        });
      }
    },spec);
-   const participants=new Set(s.units);
+   const participants=new Set(s.units.filter(u=>u.sourceId!=null));
    for(const u of s.units)for(const r of u.reserve||[])participants.add(r);
    const hero=s.units.find(u=>u.sourceId==='P');
    hero.bag=Object.fromEntries(Object.keys(H.legacy.supplies).map(k=>[k,input.items[k]||0]));
