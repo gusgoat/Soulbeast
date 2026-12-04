@@ -223,7 +223,7 @@ const ForestWalk = (() => {
   function prepareFootprints(zone, walk) {
     if (walk.map !== "footprints" || walk.phase !== "pending" || walk.footprintPack?.length) return false;
     const dwelling = ZN[zone.id - 1];
-    const weights = dwelling.train ? {1:65, 2:30, 3:5} : {2:33, 3:14, 4:8};
+    const weights = forestPackWeights(dwelling);
     // chooseFork advances the depth on contact. Use that same floor's pool when preparing the map.
     walk.footprintPack = wildGroup(dwelling, weights, zone.depth + 1).map(({sp, lv, evo}) => ({sp, lv, evo}));
     return true;
@@ -457,7 +457,7 @@ const ForestWalk = (() => {
       state.encounterAvatar = window.sealerSprites?.create();
       state.encounterAvatar?.sync(walk.enemies[0]);
     }
-    modules ||= Promise.all(["forest-25d.js", "wells.js", "well-effects.js", "footstep-audio.js"].map(file => import(new URL(file + (file === "forest-25d.js" ? "?v=field-size-1" : "?v=binding-release-1"), assets).href)));
+    modules ||= Promise.all(["forest-25d.js", "wells.js", "well-effects.js", "footstep-audio.js"].map(file => import(new URL(file + (file === "forest-25d.js" ? "?v=forest-pack-5" : "?v=binding-release-1"), assets).href)));
     try {
       const [{openForest}, {WELLS}, {createWellEffects, startWellAudio}, {createFootstepAudio}] = await modules;
       if (current !== state) return;

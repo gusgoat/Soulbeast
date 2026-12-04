@@ -7433,7 +7433,10 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    }
    reset();
    const lists=[input.allies,input.enemies];
-   const teams=lists.map(list=>list.map(raw=>({id:actorId(raw),level:raw.lv,start:raw.start,owner:raw.kind==='pet'?0:-1,reserve:[]})));
+   const teams=lists.map(list=>list.map(raw=>({
+     id:actorId(raw),level:raw.lv,start:raw.start,reserve:[],
+     owner:raw.kind==='pet'?0:raw.kind==='npcpet'?list.findIndex(u=>u.id===raw.owner):-1
+   })));
    const reserve=input.reserve;
    const findRaw=u=>lists[u.team][Number(u.id.split('-').at(-1))];
    function apply(u,raw){
