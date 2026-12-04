@@ -5,7 +5,7 @@
 <div id="toast" role="status"></div><div id="joystick" aria-label="จอยสติ๊กเดินและวิ่ง"><i></i><b>✦</b></div><button id="action" hidden></button><footer>เลื่อนจอยเล็กน้อยเพื่อเดิน · เลื่อนสุดเพื่อวิ่ง<br>WASD / ลูกศร · Shift วิ่ง · E สำรวจ · M แผนที่</footer>
 <section id="mapPanel" class="overlay" hidden><article class="mapCard"><div class="row"><div><small>ชั้นที่ 1 · เหมืองสายแร่</small><h2>แผนที่เขาวงกต</h2></div><button id="closeMap">กลับฉากเดิน</button></div><canvas id="atlas" width="574" height="798"></canvas><p>รูปคน: ผู้ผนึก　ประตู: ทางเข้า/ชั้นถัดไป　ข้าวหลามตัด: บอส　หีบ: สมบัติที่พบ<br>ห้องลับจะแสดงเมื่อเปิดทางเข้าแล้วเท่านั้น</p></article></section>
 <section id="dialog" class="overlay" hidden><article class="dialogCard"><img id="dialogArt" alt=""><div><small id="dialogKicker"></small><h2 id="mineDialogTitle"></h2><p id="mineDialogText"></p><div id="choices"></div></div></article></section>
-<dialog id="townDialog"><h2 id="dialogTitle"></h2><p id="dialogText"></p><div id="dialogChoices"></div><button id="closeDialog">กลับไปเดินต่อ</button></dialog><section id="gameMenu" hidden><iframe id="menuFrame" title="เมนูเกมและการต่อสู้"></iframe></section>
+<dialog id="townDialog"><h2 id="dialogTitle"></h2><p id="dialogText"></p><div id="dialogChoices"></div><button id="closeDialog">กลับไปเดินต่อ</button></dialog><section id="gameMenu" hidden><iframe id="menuFrame" allow="autoplay" title="เมนูเกมและการต่อสู้"></iframe></section>
 <iframe class="walk-hud hud-top" id="hudTop" title="แถบสถานะผู้ผนึก" src="../town-walk-demo/hud.html?edge=top&v=quest-editorial-2"></iframe><iframe class="walk-hud hud-bottom" id="hudBottom" title="เมนูหลัก" src="../town-walk-demo/hud.html?edge=bottom&v=quest-editorial-2"></iframe>
 <template id="partyControls"><button id="leaveParty" type="button">ออกจากดันเจี้ยน</button><button id="retry" hidden>เชื่อมต่ออีกครั้ง</button><button id="returnHome" hidden>กลับเมืองหลวง</button><section id="partyEncounter" hidden aria-labelledby="partyEncounterTitle">
  <div class="party-encounter-card">
@@ -24,7 +24,7 @@ if(room){
  document.querySelector('header').append(document.getElementById('leaveParty'));
  await import('./online-party-run.mjs?v=party-hex-1');
 }else{
- for(const src of ['/Soulbeast/tools/labyrinth-demo/party-presence.js', '../town-walk-demo/walk-presence.js?v=walk-db-load-1', '/Soulbeast/tools/town-walk-demo/social-scene.js?v=walk-db-load-1', 'world.js?v=covered-field-paint-1'])await new Promise((resolve,reject)=>{
+ for(const src of ['/Soulbeast/tools/labyrinth-demo/party-presence.js', '../town-walk-demo/walk-presence.js?v=walk-db-load-1', '/Soulbeast/tools/town-walk-demo/social-scene.js?v=walk-db-load-1', 'world.js?v=solo-dungeon-hex-1'])await new Promise((resolve,reject)=>{
   const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=reject;document.body.append(script);
  });
 }

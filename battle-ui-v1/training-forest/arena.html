@@ -892,7 +892,7 @@ const HexBattle = (() => {
         return {id:spec.id,level:spec.level??5,start,owner:-1,forestBoss:spec};
       });
       const helpers=bossEncounter.helpers??[];
-      const helperSlots=helpers.length<2?[[1,4]]:bossEncounter.equalLevelHelper?[[0,4],[2,4]]:[[1,firstRow],[1,4]];
+      const helperSlots=helpers.length<2?[[1,4]]:bossEncounter.equalLevelHelper?[[0,4],[2,4]]:[[1,firstRow],[1,4],[2,0]];
       helpers.forEach((helper,i)=>enemies.push({...helper,start:helperSlots[i]}));
       if(bossEncounter.equalLevelHelper)enemies.push({...bossEncounter.equalLevelHelper,start:[1,firstRow]});
       teams=[teams[0],enemies];
@@ -7474,12 +7474,19 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    }
    s=H.create('custom',false,teams,(u,skills,scale,encounter)=>{
      const raw=findRaw(u);
-     if(!input.island&&u.team===1&&(u.forestBoss||lab.forestStage)){
+     if(!input.nativeMapStats&&u.team===1&&(u.forestBoss||lab.forestStage)){
        prepareManualFighter(u,skills,scale,encounter);
        // Extra equal-level helpers are tactical units without a separate walking-game reward.
        u.liveSealable=!!raw?.sealable;
        if(raw){u.sourceId=raw.id;u.status={...raw.status};}
      }else apply(u,raw);
+     if(input.dungeonBossFloor&&u.team===1){
+       const floor=hexDungeonFloors.find(f=>f.floor===input.dungeonBossFloor);
+       for(const skill of (raw.boss?floor.boss:floor.helper).skills){
+         const id=skill==='attack'?'slash':H.skills['original_'+skill]?'original_'+skill:skill;
+         if(H.skills[id]&&!u.kit.includes(id))u.kit.push(id);
+       }
+     }
      if(u.sourceId==='P'){
        u.reserve=reserve.map((r,i)=>{
          const companion=H.create('custom',false,[[{id:actorId(r),level:r.lv,owner:-1}],['jackalope']]).units[0];
