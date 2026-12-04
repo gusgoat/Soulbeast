@@ -9566,7 +9566,7 @@ function ordinaryBattleContext(battle,floor){
        start:cell?[cell.depth,cell.row-1]:undefined};
    }
    const input={allies:b.allies.map(describe),enemies:b.enemies.map(describe),reserve:reserves.map(describe),
-     items:{...S.P.items},gold:S.P.gold,captureSlots:Math.max(0,MAXPETS-S.P.pets.length),
+     items:{...S.P.items},gold:S.P.gold,captureLimit:MAXPETS,captureCount:S.P.pets.length,captureSlots:Math.max(0,MAXPETS-S.P.pets.length),
      speed:BattleSpeed.value,auto:S.ui.autoTeam,petAuto:S.ui.autoPet,sound:Sound.enabled};
    function fallback(){
      if(session.started||forestHexSession!==session)return;
@@ -9635,7 +9635,7 @@ function ordinaryBattleContext(battle,floor){
      }
      catch(error){console.error('Training forest entry',error);fallback();}
    };
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=83468925b0e9&mode=forest&scene='+scene+'&play=match'+(b.kind==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=4f7a5cb5ce8a&mode=forest&scene='+scene+'&play=match'+(b.kind==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 

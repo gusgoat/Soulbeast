@@ -1776,9 +1776,9 @@ const classicStatus={
 
   const supplyBook=legacy.supplies;
   const human=u=>!!legacy.actors[u.originalActor||u.characterId]?.base;
-  function validSupply(s,id,t){
+  function validSupply(s,id,t,reach=4){
     const u=current(s),item=supplyBook[id];
-    if(!item||!human(u)||u.hp<=0||u.away||u.strike||s.afterSkill||s.winner!==null||taunter(s,u)||!s.units.includes(t)||t.sealed||item.seal&&!visibleTo(t,u.team)||separation(u,t)>4||!u.bag?.[id]||u.level<(item.lv||1))return false;
+    if(!item||!human(u)||u.hp<=0||u.away||u.strike||s.afterSkill||s.winner!==null||taunter(s,u)||!s.units.includes(t)||t.sealed||item.seal&&!visibleTo(t,u.team)||separation(u,t)>reach||!u.bag?.[id]||u.level<(item.lv||1))return false;
     if(item.seal){
       if(t.liveSealable===false||s.captureSlots===0)return false;
       const a=legacy.actors[t.characterId];
@@ -1788,7 +1788,7 @@ const classicStatus={
     if(item.rev)return t.hp<=0&&!!reviveCell(s,t);
     return t.hp>0&&!!(item.hp&&t.hp<t.max||item.mp&&t.mp<t.maxMp||item.cure&&Object.keys(t.status).some(k=>item.cure.includes(k)||id==='allcure'));
   }
-  function supplyTargets(s,id){return s.units.filter(t=>validSupply(s,id,t));}
+  function supplyTargets(s,id,reach=4){return s.units.filter(t=>validSupply(s,id,t,reach));}
   function useSupply(s,id,t,rng=Math.random){
     if(!validSupply(s,id,t))return false;
     const u=current(s),item=supplyBook[id];u.bag[id]--;
@@ -1798,7 +1798,7 @@ const classicStatus={
       const status=Object.keys(t.status),bonus=status.some(k=>['sleep','para','freeze'].includes(k))?1.5:status.length?1.15:1;
       const chance=item.seal*(1-.85*t.hp/t.max)*.55/(legacy.actors[t.characterId].rarity*(t.forestBoss?2.5:1))*levelFactor*bonus;
       caught=rng()<Math.max(.01,Math.min(.97,chance*(elementalPassive(u,'sealer')?1.5:1)));
-      if(caught){t.capturedFraction=t.hp/t.max;if(s.captureSlots!==undefined)s.captureSlots--;t.sealed=true;t.hp=0;}
+      if(caught){t.capturedFraction=t.hp/t.max;if(s.captureSlots!==undefined)s.captureSlots--;if(s.captureCount!==undefined)s.captureCount++;t.sealed=true;t.hp=0;}
     }else{
       if(item.rev)revive(s,t,item.rev,true);
       if(item.hp)t.hp=Math.min(t.max,t.hp+darkHeal(s,t,item.hp));
@@ -6267,6 +6267,16 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    const units=H.ownedCompanions(s,owner).filter(available);
    return {units,places:available(null)?H.deploymentCells(s):[]};
  }
+ function sealPrompt(id){
+   const count=Number.isInteger(s.captureLimit)?'ค่ายอสูร '+s.captureCount+'/'+s.captureLimit+' ตัว · ':'';
+   if(s.captureSlots===0)return count+'ค่ายเต็ม ต้องมีที่ว่าง 1 ตัวจึงจะผนึกได้';
+   if(!id)return count+'ไม่มีผนึกที่ใช้ได้ในกระเป๋า';
+   if(H.supplyTargets(s,id).length)return count+'เลือกผนึก แล้วแตะอสูรในระยะ 4 ช่อง';
+   const u=H.current(s),foes=H.supplyTargets(s,id,Infinity);
+   if(!foes.length)return count+'ไม่มีอสูรที่ผนึกได้ในขณะนี้';
+   const distance=Math.min(...foes.map(t=>H.separation(u,t)));
+   return count+'อสูรที่ใกล้ที่สุดอยู่ห่าง '+distance+' ช่อง · เดินให้ห่างไม่เกิน 4 ช่องก่อนผนึก';
+ }
  function chooseSupply(id){
    command={type:'supply',id};mode='walk';panelPage='target';render();
  }
@@ -6278,10 +6288,14 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    $('homeActions').hidden=!home;$('skillList').hidden=panelPage!=='skills';$('subActions').hidden=home||panelPage==='skills';$('menuBack').hidden=home&&(!manual||mode==='walk'||held);
    if(s.afterSkill)$('homeActions').hidden=false;
    const list=$('subActions');list.replaceChildren();list.classList.toggle('companion-bag',panelPage==='companions');
+   if(panelPage==='seals'){
+     const availableSeal=Object.keys(H.legacy.supplies).find(id=>H.legacy.supplies[id].seal&&u.level>=(H.legacy.supplies[id].lv||1)&&u.bag?.[id]>0);
+     $('hint').textContent=sealPrompt(availableSeal);
+   }
    if(['items','seals'].includes(panelPage)){
      for(const [id,item] of Object.entries(H.legacy.supplies)){
        if(!!item.seal!==(panelPage==='seals')||u.level<(item.lv||1))continue;
-       const button=menuButton(item.n+' ×'+(u.bag[id]||0),()=>chooseSupply(id),!H.supplyTargets(s,id).length);
+       const button=menuButton(item.n+' ×'+(u.bag[id]||0),()=>chooseSupply(id),item.seal?!manual||!u.bag[id]:!H.supplyTargets(s,id).length);
        const icon=document.createElement('img');icon.src='bag-icons/'+id+'.webp';icon.alt='';
        button.className='supply-choice';button.prepend(icon);list.append(button);
      }
@@ -6304,7 +6318,9 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    if(!command)return;
    const supply=command.type==='supply';
    const {units,places}=supply?{units:H.supplyTargets(s,command.id),places:[]}:companionTargets(u,command.id);
-   if(supply)$('hint').textContent='เลือกเป้าหมายภายใน 4 ช่องจากผู้ผนึก';
+   if(supply)$('hint').textContent=H.legacy.supplies[command.id].seal
+     ? (units.length?'แตะอสูรที่ไฮไลต์เพื่อผนึก':sealPrompt(command.id))
+     :'เลือกเป้าหมายภายใน 4 ช่องจากผู้ผนึก';
    else{
      const options=[];
      if(units.length)options.push('แตะอสูรบนสนามที่ต้องการนำออก');
@@ -7462,7 +7478,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    for(const u of s.units)for(const r of u.reserve||[])participants.add(r);
    const hero=s.units.find(u=>u.sourceId==='P');
    hero.bag=Object.fromEntries(Object.keys(H.legacy.supplies).map(k=>[k,input.items[k]||0]));
-   hero.coins=input.gold;s.captureSlots=input.captureSlots;
+   hero.coins=input.gold;s.captureSlots=input.captureSlots;s.captureLimit=input.captureLimit;s.captureCount=input.captureCount;
    s.economyMode='walking-forest'; // Native reward settlement owns the encounter loot.
    requestedSpeed=input.speed===2?2:1;
    selected=hero;auto=!!input.auto;petAuto=!!input.petAuto;
