@@ -9469,12 +9469,41 @@ function ordinaryBattleContext(battle,floor){
  let pendingForestOpening=null;
  forestFieldOwns=b=>!!S.zone&&S.screen==='battle'&&!b?.towerRun&&useStage(b)&&!ordinaryBattleContext(b,typeof dungeonFloor==='undefined'?null:dungeonFloor);
  let forestHexSession=null;
- const trainingBattle=b=>!!b&&!b.over&&!b.towerRun&&Number(S.zone?.id)===7&&forestFieldOwns(b);
+ const trainingBattle=b=>!!b&&S.screen==='battle'&&(b.trainingForestHex||Number(S.zone?.id)===7&&forestFieldOwns(b));
+ function closeTrainingHex(){
+   if(!forestHexSession)return;
+   clearTimeout(forestHexSession.timer);
+   forestHexSession.panel?.remove();forestHexSession.el.remove();forestHexSession=null;
+ }
+ function forestPanel(session,container,title,lines,label,onClick){
+   session.panel?.remove();
+   const doc=container.ownerDocument,panel=doc.createElement('section');
+   session.panel=panel;panel.id='forest-outcome';
+   panel.style.cssText='background:#142533;color:#fff0cf;border:1px solid #bd994f;border-radius:8px;padding:12px 16px;box-sizing:border-box;overflow:auto;max-height:100%;';
+   if(container===document.body)panel.style.cssText+='position:fixed;inset:0;z-index:2147483001;display:grid;align-content:center;justify-items:center;gap:6px;';
+   const heading=doc.createElement('h2');heading.textContent=title;panel.append(heading);
+   for(const line of lines){const row=doc.createElement('div');row.textContent=line;panel.append(row);}
+   const button=doc.createElement('button');button.type='button';button.textContent=label;
+   button.style.cssText='margin-top:10px;padding:8px 16px;color:#fff2d5;background:#563f22;border:1px solid #cba860;border-radius:7px;cursor:pointer;';
+   button.onclick=()=>onClick(button);panel.append(button);container.append(panel);button.focus({preventScroll:true});return button;
+ }
+ function showForestOutcome(session){
+   const {b,el}=session,combat=session.started&&el.contentDocument?.getElementById('combat');
+   if(combat){combat.hidden=false;combat.classList.add('forest-ended');}
+   const confirm=forestPanel(session,combat||document.body,b.over.title,b.over.lines,b.over.res==='lose'?'ไปโรงพยาบาล':'รับผลและเดินต่อ',async button=>{
+     if(button.disabled||forestHexSession!==session)return;
+     button.disabled=true;
+     await finishBattle(b);
+     if(forestHexSession===session&&saveError){button.textContent=saveError;button.disabled=false;}
+   });
+   if(b.over.res==='lose')queueMicrotask(()=>confirm.click());
+ }
  function openTrainingHex(b){
    if(forestHexSession?.b===b)return;
-   if(forestHexSession)forestHexSession.el.remove();
+   closeTrainingHex();
    const el=document.createElement('iframe'),session={b,el,settled:false,started:false};
-   forestHexSession=session;
+   forestHexSession=session;b.trainingForestHex=true;closing=false;saveError='';
+   if(b.over){showForestOutcome(session);return;}
    const reserves=carriedPets().filter(p=>!b.allies.some(u=>u.uid===p.uid)).map(petUnit);
    const positions=hexFormation(1,S.P.hexFormations,formationRoster().map(u=>u.key));
    function describe(u){
@@ -9490,8 +9519,11 @@ function ordinaryBattleContext(battle,floor){
      speed:BattleSpeed.value,auto:S.ui.autoTeam,petAuto:S.ui.autoPet,sound:Sound.enabled};
    function fallback(){
      if(session.started||forestHexSession!==session)return;
-     el.remove();forestHexSession=null;failedBattles.add(b);pendingForestOpening=null;
-     if(B()===b&&!b.over){render();advance();}
+     clearTimeout(session.timer);
+     el.onload=null;el.onerror=null;el.remove();
+     forestPanel(session,document.body,'โหลดสนามหกเหลี่ยมไม่สำเร็จ',[],'ลองโหลดสนามอีกครั้ง',()=>{
+       if(forestHexSession===session&&B()===b){closeTrainingHex();openTrainingHex(b);}
+     });
    }
    function finish(result){
      if(forestHexSession!==session||B()!==b||b.over||session.settled)return;
@@ -9536,14 +9568,14 @@ function ordinaryBattleContext(battle,floor){
      Sound.enabled=result.prefs.sound;Sound.save();
      pendingForestOpening=null;b.trainingForestHex=true;
      endBattle(result.winner===0?'win':'lose');
-     el.remove();forestHexSession=null;render();
+     showForestOutcome(session);
    }
    el.title='สนามต่อสู้ป่าฝึกหัด';el.allow='autoplay';el.id='training-forest-hex';
    el.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#121c21;z-index:2147483000';
    el.onload=()=>{
      if(forestHexSession!==session)return;
      try{
-       el.contentWindow.startTrainingForest(input,finish);session.started=true;
+       el.contentWindow.startTrainingForest(input,finish);session.started=true;clearTimeout(session.timer);
        Music.stop();ExtraAudio.stop();Sound.stopAmb();
        window.WalkLoading?.ready();
        if(parent!==window)parent.postMessage({type:'walk-battle-present',href:location.href,token:crypto.randomUUID()},location.origin);
@@ -9551,12 +9583,12 @@ function ordinaryBattleContext(battle,floor){
      }
      catch(error){console.error('Training forest entry',error);fallback();}
    };
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=97357de52e8c&mode=forest&scene=training-1&play=match'+(b.kind==='boss'?'&encounter=boss':'');
-   document.body.append(el);setTimeout(fallback,45000);
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=c710ad29b80d&mode=forest&scene=training-1&play=match'+(b.kind==='boss'?'&encounter=boss':'');
+   session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
  deferForestOpening=b=>{
-  if(trainingBattle(b)){if(!S.ui.trapNotice)openTrainingHex(b);else battleLater(advance,150);return true;}
+  if(trainingBattle(b)){if(!S.ui.trapNotice)openTrainingHex(b);return true;}
   if(!forestFieldOwns(b)||(battle===b&&fieldReady))return false;
   if(pendingForestOpening!==b){pendingForestOpening=b;render();}
   return true;
@@ -9661,7 +9693,7 @@ function ordinaryBattleContext(battle,floor){
  }
  function mount(){
   const b=B();if(trainingBattle(b)){if(!S.ui.trapNotice)openTrainingHex(b);return;}
-  if(forestHexSession&&forestHexSession.b!==b){forestHexSession.el.remove();forestHexSession=null;}
+  closeTrainingHex();
   if(!useStage(b)||S.screen!=='battle'){
    if(frame)removeStage();pendingForestOpening=null;battle=null;
    if(S.screen==='arena'&&!TOWER_UI.exitRun){if(!towerWarm)towerWarm=createFrame('dungeon');}else discardWarm();
@@ -10217,5 +10249,5 @@ handlers.hexPlace=v=>{
 
 }
 
-</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=boss-portrait-1"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=training-forest-fallen-1"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=live-gacha-20261123"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=live-gacha-20261123"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script></body>
+</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=boss-portrait-1"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=training-forest-fallen-2"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=live-gacha-20261123"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=live-gacha-20261123"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script></body>
 </html>

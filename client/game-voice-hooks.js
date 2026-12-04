@@ -42,7 +42,7 @@
      systemVoice('boss-defeated',valid);
     });
    }
-   if(document.getElementById('ordinary-battle-stage')&&!battle.towerRun&&!battle.dungeonDuo&&!(typeof dungeonFloor!=='undefined'&&dungeonFloor)){
+   if((battle.trainingForestHex||document.getElementById('ordinary-battle-stage'))&&!battle.towerRun&&!battle.dungeonDuo&&!(typeof dungeonFloor!=='undefined'&&dungeonFloor)){
     prepareFallenScenes();
    }else if(battle.over?.res==='lose'&&battle.over.lines?.some(line=>line.includes('ชาวบ้านช่วยพากลับมาที่โรงพยาบาล'))){
     once(key,'fallen',()=>systemVoice('fallen',valid));
