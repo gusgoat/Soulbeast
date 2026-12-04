@@ -7447,26 +7447,29 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      u.mp=Math.round(u.maxMp*raw.mp/Math.max(1,raw.st.mp));
    }
    const boss=input.enemies.find(e=>e.boss);
-   const spec=boss?{id:actorId(boss),name:boss.name,level:boss.lv,helpers:[]}:null;
-   if(spec){
-     const minions=input.enemies.filter(e=>e!==boss);
-     lists[1]=[boss,...minions];
-     spec.helpers=minions.map(e=>({id:actorId(e),level:e.lv}));
-     if(lab.scene==='moon-1'&&lab.forestStage){
-       const stage=lab.forestStage,definition=stage.bosses.find(v=>v.id===spec.id);
-       const encounter=selectForestBoss({...stage,bosses:[definition||spec]},'boss');
-       spec.stageBoost=encounter.stageBoost;spec.statScales=encounter.statScales;
-       spec.equalLevelHelper=encounter.equalLevelHelper;
+   let spec=null;
+   if(boss){
+     const stage=lab.forestStage,bosses=input.enemies.filter(e=>e.boss),helpers=input.enemies.filter(e=>!e.boss);
+     lists[1]=[...bosses,...helpers];
+     const id=actorId(boss);
+     const definition=stage?.bosses.find(v=>v.id===id||H.legacy.actors[v.id]?.species===boss.sp);
+     const preset=stage&&selectForestBoss({...stage,bosses:[definition||{id}]},'boss');
+     spec={...preset,id:definition?.id||id,name:boss.name,level:boss.lv,helpers:helpers.map((e,i)=>({
+       id:actorId(e),level:preset?.helpers[i]?.level??e.lv,commander:!!preset?.helpers[i]?.commander
+     }))};
+     if(bosses[1]){
+       if(bosses[1].sp===boss.sp)spec.pair=true;
+       else spec.partner={id:actorId(bosses[1]),name:bosses[1].name};
      }
    }
    s=H.create('custom',false,teams,(u,skills,scale,encounter)=>{
      const raw=findRaw(u);
-     // The additional laboratory minion belongs to the encounter, not to the walking game's reward roster.
-     if(!raw&&u.team===1&&spec?.equalLevelHelper){
-       prepareManualFighter(u,skills,scale,encounter);u.liveSealable=false;return;
-     }
-     if(u.forestBoss){prepareManualFighter(u,skills,scale,encounter);u.sourceId=raw.id;u.status={...raw.status};u.liveSealable=raw.sealable;}
-     else apply(u,raw);
+     if(u.team===1&&(u.forestBoss||lab.forestStage)){
+       prepareManualFighter(u,skills,scale,encounter);
+       // Extra equal-level helpers are tactical units without a separate walking-game reward.
+       u.liveSealable=!!raw?.sealable;
+       if(raw){u.sourceId=raw.id;u.status={...raw.status};}
+     }else apply(u,raw);
      if(u.sourceId==='P'){
        u.reserve=reserve.map((r,i)=>{
          const companion=H.create('custom',false,[[{id:actorId(r),level:r.lv,owner:-1}],['jackalope']]).units[0];

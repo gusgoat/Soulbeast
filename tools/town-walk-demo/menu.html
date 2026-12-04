@@ -9512,7 +9512,7 @@ function ordinaryBattleContext(battle,floor){
  let pendingForestOpening=null;
  forestFieldOwns=b=>!!S.zone&&S.screen==='battle'&&!b?.towerRun&&useStage(b)&&!ordinaryBattleContext(b,typeof dungeonFloor==='undefined'?null:dungeonFloor);
  let forestHexSession=null;
- const forestScenes={7:'training-1',1:'moon-1'};
+ const forestScenes={7:'training-1',1:'moon-1',2:'immortal-1',3:'desert-1',4:'dragon-1',5:'heaven-1',6:'castle-throne',8:'darkforest-1'};
  const trainingBattle=b=>!!b&&S.screen==='battle'&&(b.trainingForestHex||forestScenes[S.zone?.id]&&forestFieldOwns(b));
  function closeTrainingHex(){
    if(!forestHexSession)return;
@@ -9622,7 +9622,7 @@ function ordinaryBattleContext(battle,floor){
      if(forestHexSession===session&&S.screen==='battle'&&!session.panel)showForestOutcome(session);
    }
    const scene=forestScenes[S.zone.id];
-   el.title=scene==='moon-1'?'สนามต่อสู้ป่าแสงจันทร์':'สนามต่อสู้ป่าฝึกหัด';el.allow='autoplay';el.id='training-forest-hex';
+   el.title='สนามต่อสู้'+(ZN.find(z=>z.id===Number(S.zone.id))?.n||'ในป่า');el.allow='autoplay';el.id='training-forest-hex';
    el.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#121c21;z-index:2147483000';
    el.onload=()=>{
      if(forestHexSession!==session)return;
@@ -9635,7 +9635,7 @@ function ordinaryBattleContext(battle,floor){
      }
      catch(error){console.error('Training forest entry',error);fallback();}
    };
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=4f7a5cb5ce8a&mode=forest&scene='+scene+'&play=match'+(b.kind==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=49317f490298&mode=forest&scene='+scene+'&play=match'+(b.kind==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
