@@ -6,7 +6,7 @@
   const battleCues=new WeakMap();
   const fallenByBattle=new WeakMap();
   function waitForFallen(battle){
-   if(battle?.over?.res!=='lose'||!battle.over.lines?.some(line=>line.includes('ชาวบ้านช่วยพากลับมาที่โรงพยาบาล')))return;
+   if(battle?.over?.res!=='lose'||(!battle.trainingForestHex&&!battle.over.lines?.some(line=>line.includes('ชาวบ้านช่วยพากลับมาที่โรงพยาบาล'))))return;
    if(!fallenByBattle.has(battle)){
     const scene=fallenSequence();
     fallenByBattle.set(battle,fallenVoice(()=>S.screen==='battle'&&B()===battle,scene.update).finally(scene.close));

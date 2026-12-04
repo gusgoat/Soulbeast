@@ -9534,7 +9534,7 @@ function ordinaryBattleContext(battle,floor){
      S.ui.autoTeam=S.P.lv>=10&&result.prefs.auto;S.ui.autoPet=S.P.lv>=10&&result.prefs.petAuto;
      BattleSpeed.value=result.prefs.speed;S.P.walkBattlePrefs={autoTeam:S.ui.autoTeam,autoPet:S.ui.autoPet,speed:BattleSpeed.value};
      Sound.enabled=result.prefs.sound;Sound.save();
-     pendingForestOpening=null;
+     pendingForestOpening=null;b.trainingForestHex=true;
      endBattle(result.winner===0?'win':'lose');
      el.remove();forestHexSession=null;render();
    }
@@ -10217,5 +10217,5 @@ handlers.hexPlace=v=>{
 
 }
 
-</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=boss-portrait-1"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=fallen-end-1"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=live-gacha-20261123"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=live-gacha-20261123"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script></body>
+</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=boss-portrait-1"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=training-forest-fallen-1"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=live-gacha-20261123"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=live-gacha-20261123"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script></body>
 </html>
