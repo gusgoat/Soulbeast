@@ -7438,6 +7438,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      return match[0];
    }
    reset();
+   if(input.backdrop)$('labScenery').setAttribute('href',input.backdrop);
    const lists=[input.allies,input.enemies];
    const teams=lists.map(list=>list.map(raw=>({
      id:actorId(raw),level:raw.lv,start:raw.start,reserve:[],
