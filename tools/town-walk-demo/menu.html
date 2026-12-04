@@ -9542,7 +9542,13 @@ function ordinaryBattleContext(battle,floor){
    el.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#121c21;z-index:2147483000';
    el.onload=()=>{
      if(forestHexSession!==session)return;
-     try{el.contentWindow.startTrainingForest(input,finish);session.started=true;Music.stop();ExtraAudio.stop();Sound.stopAmb();}
+     try{
+       el.contentWindow.startTrainingForest(input,finish);session.started=true;
+       Music.stop();ExtraAudio.stop();Sound.stopAmb();
+       window.WalkLoading?.ready();
+       if(parent!==window)parent.postMessage({type:'walk-battle-present',href:location.href,token:crypto.randomUUID()},location.origin);
+       if(Tutorial.pending?.battle===b)Tutorial.release();
+     }
      catch(error){console.error('Training forest entry',error);fallback();}
    };
    el.onerror=fallback;el.src='../../battle-ui-v1/training-forest/arena.html?v=97357de52e8c&mode=forest&scene=training-1&play=match'+(b.kind==='boss'?'&encounter=boss':'');
