@@ -9551,7 +9551,7 @@ function ordinaryBattleContext(battle,floor){
      }
      catch(error){console.error('Training forest entry',error);fallback();}
    };
-   el.onerror=fallback;el.src='../../battle-ui-v1/training-forest/arena.html?v=97357de52e8c&mode=forest&scene=training-1&play=match'+(b.kind==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=97357de52e8c&mode=forest&scene=training-1&play=match'+(b.kind==='boss'?'&encounter=boss':'');
    document.body.append(el);setTimeout(fallback,45000);
  }
 
