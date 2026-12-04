@@ -3611,7 +3611,7 @@ function humanUnit(name,cls,lv,i){const eq=npcEq(cls,lv),focus=clsMult(cls,'patk
 
 function startBattle(enemies,kind,meta,pre,entry){VQ.length=0;if(S.zone&&['bandit','traveler'].includes(kind)&&enemies[0]?.cls){
    enemies=forestNpcTeam(ZN[S.zone.id-1],enemies,kind);
- }else enemies=enemies.slice(0,(S.zone&&kind==='wild'||entry==='country'||entry==='countryHex')?5:4);
+ }else enemies=enemies.slice(0,(S.zone&&kind==='wild'||entry==='country'||entry==='countryHex'||entry==='islandHex')?5:4);
  const P=S.P,allies=[playerUnit()],used=[];
  party().filter(p=>p.hp>0).slice(0,clsSum(P.cls)).forEach(p=>{allies.push(petUnit(p));used.push(p.uid)});
  enemies.forEach(e=>{if(e.sp)markFormSeen(e.sp,e.evo||0)});
@@ -3621,8 +3621,9 @@ function startBattle(enemies,kind,meta,pre,entry){VQ.length=0;if(S.zone&&['bandi
  S.screen='battle';if(pre)blog(pre);
  blog(kind==='npc'?`${enemies[0].name} ท้าประลองกับคุณ!`:kind==='traveler'?`นักเดินทางถอดผ้าคลุมออก... ${enemies[0].name} Lv ${enemies[0].lv} พุ่งเข้าโจมตี!`:kind==='bandit'?`${enemies[0].name} ตะโกนว่า "ทิ้งเงินไว้แล้วไปซะ!"`:kind==='boss'?`${enemies[0].name} ปรากฏตัว! บรรยากาศหนักอึ้ง`:enemies[0].rare?`★ ${enemies[0].name} ปรากฏตัวจากหมอก! อสูรหายาก`:enemies.length>1?`ฝูงอสูร ${enemies.length} ตัวพุ่งเข้าใส่!`:`${enemies[0].name} Lv ${enemies[0].lv} โผล่ออกมา!`);
  allU().forEach(u=>{if(hasPas(u,'intimidate')&&u.hp>0){foesOf(u).forEach(f=>f.buffs.push({st:'patk',amt:-.2,tn:4}));blog(`${u.name} ข่มขวัญ! ฝ่ายตรงข้ามโจมตีกายภาพลดลง`)}});
- if(entry==='countryHex'){
-   S.battle.countryMapHex=true;
+ if(entry==='countryHex'||entry==='islandHex'){
+   if(entry==='countryHex')S.battle.countryMapHex=true;
+   else S.battle.islandMapHex=true;
  }else newRound()}
 function blog(t){const b=B();b.log.push(t);if(b.log.length>60)b.log.shift()}
 const allU=()=>[...B().allies,...B().enemies];
@@ -9453,7 +9454,7 @@ if(params.get('walkScene')==='island'&&params.get('island')&&params.get('islandE
     if(reward?.gold)battle.over.lines.unshift('เงินรางวัล 10,000 เหรียญ · ผนึกนิรันดร์ ×1');
     persist();
     back.disabled=false;back.textContent=result==='lose'?'กลับเมืองหลวง':'กลับไปเดินบนเกาะ';
-    if(result==='lose'&&!usesFieldTutorial?.(battle))setTimeout(resultOnce,1800);
+    if(result==='lose'&&!battle.islandMapHex&&!usesFieldTutorial?.(battle))setTimeout(resultOnce,1800);
    };
    document.addEventListener('click',e=>{
     if(!e.target.closest('[data-a="bt"][data-v="done"]')||!B()?.over)return;
@@ -9468,7 +9469,8 @@ if(params.get('walkScene')==='island'&&params.get('island')&&params.get('islandE
    BattleScenery.resolve=function(b,...args){
     return {...scene.call(this,b,...args),key:'island-'+country,art:'assets/ui/country-war/battle-'+scenery+'-v1.webp',label:I.islands[country].name};
    };
-   S.zone=null;startBattle(enemies,kind==='bandit'?'bandit':kind==='portal'?'warpBoss':'wild',I.islands[country].gate);
+   for(const pet of enemies.filter(u=>u.kind==='npcpet'))pet.owner=enemies[0].id;
+   S.zone=null;startBattle(enemies,kind==='bandit'?'bandit':kind==='portal'?'warpBoss':'wild',I.islands[country].gate,undefined,(!WALK_ONLINE||hexWalkAccount())?'islandHex':undefined);
    if(['boss','portal'].includes(kind))B().noFlee=true;
    walkBattleReturns.set(B(),resultOnce);
    back.disabled=true;back.textContent='กำลังต่อสู้';back.onclick=resultOnce;
@@ -9515,7 +9517,8 @@ function ordinaryBattleContext(battle,floor){
 
 (()=>{
  const rolloutContext=(()=>{try{return JSON.parse(sessionStorage.getItem('soulbeast-online-walk-v1')||'null')}catch{return null}})();
- if(!rolloutContext?.code||!(rolloutContext.environment==='live'||(rolloutContext.environment==='test'&&sessionStorage.getItem('soulbeast-new-battle-test')!=='off')))return;
+ const offlineIsland=!WALK_ONLINE&&!!B()?.islandMapHex;
+ if(!offlineIsland&&(!rolloutContext?.code||!(rolloutContext.environment==='live'||(rolloutContext.environment==='test'&&sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))))return;
 
  const clone=v=>JSON.parse(JSON.stringify(v)),channel=crypto.randomUUID();
  let frame=null,battle=null,battleId='',revision=0,sequence=0,presenting=0,ready=false,fieldReady=false,closing=false,depth=0,forcedAuto=false,saveError='';
@@ -9544,11 +9547,12 @@ function ordinaryBattleContext(battle,floor){
  let pendingForestOpening=null;
  forestFieldOwns=b=>!!S.zone&&S.screen==='battle'&&!b?.towerRun&&useStage(b)&&!ordinaryBattleContext(b,typeof dungeonFloor==='undefined'?null:dungeonFloor);
  let forestHexSession=null;
- // Country encounters are created during menu bootstrap, before saved formations are initialized.
- let countryEntryReady=!B()?.countryMapHex;
- if(!countryEntryReady)queueMicrotask(()=>{countryEntryReady=true;mount();});
+ // Map encounters can start during bootstrap, before the formation roster is ready.
+ const mapBattle=b=>b?.countryMapHex||b?.islandMapHex;
+ let mapEntryReady=!mapBattle(B());
+ if(!mapEntryReady)queueMicrotask(()=>{mapEntryReady=true;mount();});
  const forestScenes={7:'training-1',1:'moon-1',2:'immortal-1',3:'desert-1',4:'dragon-1',5:'heaven-1',6:'castle-throne',8:'darkforest-1'};
- const trainingBattle=b=>!!b&&S.screen==='battle'&&(b.trainingForestHex||b.countryMapHex||forestScenes[S.zone?.id]&&forestFieldOwns(b));
+ const trainingBattle=b=>!!b&&S.screen==='battle'&&(b.trainingForestHex||mapBattle(b)||forestScenes[S.zone?.id]&&forestFieldOwns(b));
  function closeTrainingHex(){
    if(!forestHexSession)return;
    clearTimeout(forestHexSession.timer);
@@ -9581,7 +9585,7 @@ function ordinaryBattleContext(battle,floor){
    if(b.over.res==='lose')queueMicrotask(()=>confirm.click());
  }
  function openTrainingHex(b){
-   if(b.countryMapHex&&!countryEntryReady)return;
+   if(mapBattle(b)&&!mapEntryReady)return;
    if(forestHexSession?.b===b){
      forestHexSession.el.hidden=false;
      if(b.over&&!forestHexSession.panel)showForestOutcome(forestHexSession);
@@ -9625,7 +9629,7 @@ function ordinaryBattleContext(battle,floor){
    function finish(result){
      if(forestHexSession!==session||B()!==b||b.over||session.settled)return;
      const ctx=JSON.parse(sessionStorage.getItem('soulbeast-online-walk-v1')||'null');
-     if(ctx?.code!==rolloutContext.code||ctx.environment!==rolloutContext.environment){toast('บัญชีที่ใช้งานเปลี่ยนไป กรุณาเปิดเกมใหม่');return;}
+     if(ctx?.code!==rolloutContext?.code||ctx?.environment!==rolloutContext?.environment){toast('บัญชีที่ใช้งานเปลี่ยนไป กรุณาเปิดเกมใหม่');return;}
      const originals=[...b.allies,...b.enemies,...reserves], updates=new Map(result.units.map(u=>[u.id,u]));
      if(![0,1].includes(result.winner)||originals.some(u=>!updates.has(u.id)))throw Error('Incomplete forest battle result');
      const captures=[];
@@ -9667,9 +9671,11 @@ function ordinaryBattleContext(battle,floor){
      endBattle(result.winner===0?'win':'lose');
      if(forestHexSession===session&&S.screen==='battle'&&!session.panel)showForestOutcome(session);
    }
-   const scene=b.countryMapHex?'training-1':forestScenes[S.zone.id];
-   if(b.countryMapHex)input.backdrop=new URL(BattleScenery.resolve(b).art,document.baseURI).href;
-   el.title=b.countryMapHex?'สนามต่อสู้ในแผนที่ประเทศ':'สนามต่อสู้'+(ZN.find(z=>z.id===Number(S.zone.id))?.n||'ในป่า');el.allow='autoplay';el.id='training-forest-hex';
+   const mode=b.islandMapHex?'island':b.countryMapHex?'country':'forest';
+   const scene=b.islandMapHex?'immortal-1':b.countryMapHex?'training-1':forestScenes[S.zone.id];
+   if(mapBattle(b))input.backdrop=new URL(BattleScenery.resolve(b).art,document.baseURI).href;
+   input.island=!!b.islandMapHex;
+   el.title=b.islandMapHex?'สนามต่อสู้บนเกาะ':b.countryMapHex?'สนามต่อสู้ในแผนที่ประเทศ':'สนามต่อสู้'+(ZN.find(z=>z.id===Number(S.zone.id))?.n||'ในป่า');el.allow='autoplay';el.id='training-forest-hex';
    el.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#121c21;z-index:2147483000';
    el.onload=()=>{
      if(forestHexSession!==session)return;
@@ -9682,7 +9688,7 @@ function ordinaryBattleContext(battle,floor){
      }
      catch(error){console.error('Training forest entry',error);fallback();}
    };
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=17cf0b6c7ccb&scene='+scene+'&mode='+(b.countryMapHex?'country':'forest')+'&play=match'+(b.kind==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=cc1d109a26c4&scene='+scene+'&mode='+mode+'&play=match'+(b.kind==='boss'||b.islandMapHex&&b.enemies.some(u=>u.boss)?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
@@ -9840,9 +9846,9 @@ function ordinaryBattleContext(battle,floor){
    const fallen=b.over.res==='lose'&&!b.dungeonDuo&&!(typeof dungeonFloor!=='undefined'&&dungeonFloor)
     ? Promise.resolve(window.SoulbeastFallenVoiceReady).then(wait=>wait?.(b)) : null;
    const activeContext=JSON.parse(sessionStorage.getItem('soulbeast-online-walk-v1')||'null');
-   if(activeContext?.environment!==rolloutContext.environment||activeContext?.code!==rolloutContext.code)throw Error('battle_account_changed');
+   if(activeContext?.environment!==rolloutContext?.environment||activeContext?.code!==rolloutContext?.code)throw Error('battle_account_changed');
    save();
-   await (await getWalkAccountConnection()).flush(true);
+   if(rolloutContext)await (await getWalkAccountConnection()).flush(true);
    if(fallen)await fallen;
    if(B()!==b)return;
    const returnToMap=walkBattleReturns.get(b);
@@ -9906,7 +9912,7 @@ function ordinaryBattleContext(battle,floor){
   if(m.type==='ordinary-command')void command(m).catch(error=>{post('ordinary-notice',{message:'ดำเนินการไม่สำเร็จ กรุณาลองอีกครั้ง'});publish();console.error(error);});
  });
  // Only read-only diagnostics are exposed; commands still require the owned frame and nonce.
- window.ordinaryBattleDiagnostics=()=>({battle:battleId,revision,presenting,ready:ready&&fieldReady,transportReady:ready,fieldReady,active:!!frame,recoveryReason,recovery:recovery.inspect(),saveMode:rolloutContext.environment+'-account'});
+ window.ordinaryBattleDiagnostics=()=>({battle:battleId,revision,presenting,ready:ready&&fieldReady,transportReady:ready,fieldReady,active:!!frame,recoveryReason,recovery:recovery.inspect(),saveMode:rolloutContext?rolloutContext.environment+'-account':'local-island'});
  mount();
 })();
 

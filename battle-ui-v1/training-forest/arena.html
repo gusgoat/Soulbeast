@@ -7474,7 +7474,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    }
    s=H.create('custom',false,teams,(u,skills,scale,encounter)=>{
      const raw=findRaw(u);
-     if(u.team===1&&(u.forestBoss||lab.forestStage)){
+     if(!input.island&&u.team===1&&(u.forestBoss||lab.forestStage)){
        prepareManualFighter(u,skills,scale,encounter);
        // Extra equal-level helpers are tactical units without a separate walking-game reward.
        u.liveSealable=!!raw?.sealable;
