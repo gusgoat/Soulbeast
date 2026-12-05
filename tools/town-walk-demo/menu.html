@@ -9861,7 +9861,7 @@ function ordinaryBattleContext(battle,floor){
    const returnToMap=walkBattleReturns.get(b);
    if(returnToMap){returnToMap();return;}
    handlers.bt('done');mount();
-  }catch(error){closing=false;saveError='ยังบันทึกไม่สำเร็จ กรุณาลองบันทึกอีกครั้ง';post('ordinary-notice',{message:saveError});publish();}
+  }catch(error){closing=false;saveError=walkManualSaveFailure(error)+' · ลองบันทึกอีกครั้ง';post('ordinary-notice',{message:saveError});publish();}
  }
  async function command(m){
   const b=B();if(!useStage(b)||m.battle!==battleId||closing)return;

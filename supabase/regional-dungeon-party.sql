@@ -118,12 +118,12 @@ revoke all on function public.sb_regional_beast_victory(text,text,text,uuid,inte
 grant execute on function public.sb_regional_beast_victory(text,text,text,uuid,integer,uuid) to authenticated;
 -- Regional walking/battle clients persist through the authenticated character-save path.
 -- Only legacy party runs have a second (server combat) writer that requires this lock.
-create or replace function public.sb_dungeon_party_guard_save() returns trigger language plpgsql
-set search_path to 'public','pg_temp' as $guard$
+create or replace function public.sb_dungeon_party_guard_save() returns trigger language plpgsql security definer
+set search_path to pg_catalog as $guard$
 begin
  if new.name<>'Saves' or new.rows=old.rows then return new;end if;
  if exists(
-  select 1 from sb_dungeon_party_members m join sb_dungeon_party_rooms r on r.id=m.room_id
+  select 1 from public.sb_dungeon_party_members m join public.sb_dungeon_party_rooms r on r.id=m.room_id
   where r.game_env=new.environment and r.state='active' and r.expires_at>now()
    and not exists(select 1 from public.sb_regional_dungeon_runs regional where regional.room_id=r.id)
    and coalesce(current_setting('soulbeast.party_writer',true),'')<>r.id::text
@@ -133,5 +133,6 @@ begin
  return new;
 end $guard$;
 
+revoke all on function public.sb_dungeon_party_guard_save() from public,anon,authenticated;
 notify pgrst,'reload schema';
 commit;
