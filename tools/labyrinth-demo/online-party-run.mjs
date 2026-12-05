@@ -7,7 +7,7 @@ import {connectDungeonParty,partyMotion} from '../../client/dungeon-party.mjs?v=
 import {partyScene} from './online-party-scene.mjs?v=instant-party-3';
 import {localPartyWorld} from './online-party-local.mjs?v=instant-party-3';
 import {mountPartyVitals} from './online-party-view.mjs?v=party-controls-2-20261107';
-import {partyRunController} from './online-party-controller.mjs?v=party-hex-1';
+import {partyRunController} from './online-party-controller.mjs?v=party-nearby-1';
 import {bindWalkJoystick} from '../colosseum/walk-joystick.mjs?v=1';
 const $=id=>document.getElementById(id),canvas=$('world'),ctx=canvas.getContext('2d'),vitals=mountPartyVitals();
 const base=new URL('../../',import.meta.url),images=new Map(),keys=new Set(),peers=new Map();
@@ -173,6 +173,7 @@ addEventListener('message',event=>{
  if(field){field.message(event.data);return;}
  receiveBattle(event.data);
 });
+let returning=false;
 function receiveBattle(message){
  if(message?.type==='party-battle-ready'){battleFrameReady=true;$('partyFieldRecovery').hidden=true;sendBattle();return;}
  if(!shownBattle||$('battle').hidden||message?.battle!==shownBattle.id)return;
@@ -184,6 +185,14 @@ function receiveBattle(message){
   }
   tryOpeningAttack();return;}
  if(message.type==='party-battle-done'&&shownBattle.status!=='active'&&!shownBattle.presentation){
+  if(controller.state.proximityHex){
+   if(returning)return;
+   returning=true;
+   const id=shownBattle.id;
+   void controller.command('battleReturn',{battle:id}).then(ok=>{
+    if(ok){seenBattle=id;victory=null;queuedBattle=null;clearMovement();drawBattle(controller.state.battle);window.focus();}
+   }).finally(()=>{returning=false;});return;
+  }
   const next=queuedBattle;queuedBattle=null;victory=null;
   seenBattle=shownBattle.id;clearMovement();drawBattle(next);if(!next)window.focus();return;
  }
@@ -262,7 +271,7 @@ async function partyCommand(action,data={},rejected){try{
  return await personal.exclusive(()=>controller.command(action,data,rejected));}catch(error){failure(error);return false;}}
 let floorSyncPending=false,nextFloorSync=0;
 function ensureFloorGrant(state){
- if(!state||state.state!=='active'||state.departure||state.battle?.status==='active'||floorSyncPending||performance.now()<nextFloorSync)return;
+ if(!state||state.proximityHex||state.state!=='active'||state.departure||state.battle?.status==='active'||floorSyncPending||performance.now()<nextFloorSync)return;
  const grant=personal?.grant;
  if(grant?.floor===state.floor&&!(grant.suspended&&!state.bossGather&&state.dungeon?.boss==='defeated'))return;
  floorSyncPending=true;
@@ -289,6 +298,8 @@ function failure(error){
  if(['not_your_turn','stale_turn','invalid_skill','invalid_item','invalid_target','invalid_auto_mode'].includes(error.message)){
   notice('คำสั่งใช้ไม่ได้หรือเทิร์นเปลี่ยนแล้ว · เลือกคำสั่งใหม่');return;
  }
+ if(error.message==='already_fighting'){notice('รอให้สมาชิกที่กำลังต่อสู้รับผลก่อน');return;}
+ if(error.message==='boss_battle_active'){notice('เพื่อนกำลังสู้กับบอสอยู่');return;}
  if(error.message==='floor_quota_incomplete'){const a=Math.max(0,(world.rules?.shadows||0)-(world.kills?.shadow||0)),b=Math.max(0,(world.rules?.bandits||0)-(world.kills?.bandit||0));notice('ต้องปราบอสูรเงาอีก '+a+' ตัว และโจรป่าอีก '+b+' ตัว');return;}
  if(error.message==='login_required')freeze();$('retry').hidden=false;notice(error.message==='login_required'?'กรุณาเข้าสู่ระบบออนไลน์ก่อน':'กำลังเชื่อมต่อปาร์ตี้ใหม่ · เดินต่อได้ รอยืนยันกิจกรรม');
 }
@@ -324,7 +335,7 @@ try{
   $('battleError').hidden=true;
   if(!position&&member?.position)position={...member.position};
   if((state.bossGather||state.dungeon?.doorOpen||state.battle?.status==='active'||state.battle?.presentation)&&nextPulse!==Infinity)nextPulse=Math.min(nextPulse,performance.now()+controller.pollDelay);
-  ready=!!position&&personal.grant?.floor===state.floor;if(ready)window.WalkLoading.ready();$('retry').hidden=true;$('action').disabled=!ready;
+  ready=!!position&&(state.proximityHex||personal.grant?.floor===state.floor);if(ready)window.WalkLoading.ready();$('retry').hidden=true;$('action').disabled=!ready;
 
  }});
  exitGuard=roomBackExit({room:roomId,prompt:()=>'ออกจากดันเจี้ยนและปาร์ตี้เพื่อกลับหน้าปากถ้ำหรือไม่?',stopMoving:clearMovement,leave:async()=>{
@@ -378,7 +389,7 @@ try{
    const length=Math.hypot(dx,dy),tilt=Math.hypot(joystick.x,joystick.y);
    selfMoving=length>0&&!contactPending;
    selfRunning=selfMoving&&(tilt>0?tilt>.72:keys.has('Shift'));
-   if(selfMoving&&personal.available){
+   if(selfMoving&&(controller.state.proximityHex||personal.available)){
     selfSpriteDir=(-Math.atan2(dx,dy)/(Math.PI/4)+8)%8;
     selfDir=Math.round(selfSpriteDir)%8;
     selfPhase+=dt*(selfRunning?12:8);
@@ -390,7 +401,7 @@ try{
    controller.broadcast({...position,dir:selfDir,spriteDir:selfSpriteDir},selfMoving,selfRunning);
    localWorld.reconcile(world,connection.code,position,nav,{...(camera||position),width:innerWidth,height:innerHeight,flatten:maze.flatten});
    localWorld.update(dt,position,nav,world,maze.boss,now);
-   if(personal.available)localWorld.trigger(trapPlacements,position,nav,now);
+   if(controller.state.proximityHex||personal.available)localWorld.trigger(trapPlacements,position,nav,now);
    traps=[...localWorld.effects.values()];
    const trapRequest=localWorld.request();
    if(trapRequest?.action==='personalTrap'&&personal.available){try{const result=personal.trap(trapRequest.effect);trapRequest.effect.resolved=true;if(result?.hit)void DungeonFeedback.trap(result.type,result.damage?'เสีย '+result.damage+' HP':'');}catch(error){failure(error);}}
@@ -398,11 +409,11 @@ try{
     nextContact=now+750;void controller.command(trapRequest.action,{trap:trapRequest.trap,position:trapRequest.position});
    }
    const confirmed=position,bossPosition=localWorld.boss?.position||world.bossPosition||maze.boss;
-   if(personal.available&&!personal.grant.bossDefeated&&!trapRequest&&!contactPending&&confirmed&&now>=nextContact){const target=[...localWorld.enemies.entries()].find(([,e])=>e.state==='roaming'&&e.position&&(e.kind!=='shadow'||visuals.readyEnemy(e))&&nav.distance(confirmed,e.position)<38&&nav.clear(confirmed,e.position));
+   if((controller.state.proximityHex?world.boss!=='defeated':personal.available&&!personal.grant.bossDefeated)&&!trapRequest&&!contactPending&&confirmed&&now>=nextContact){const target=[...localWorld.enemies.entries()].find(([,e])=>e.state==='roaming'&&e.position&&(e.kind!=='shadow'||visuals.readyEnemy(e))&&nav.distance(confirmed,e.position)<38&&nav.clear(confirmed,e.position));
     if(target){
      nextContact=now+500;
      openEncounter('claim',{floor:controller.state.floor,enemy:target[0],enemyPosition:{...target[1].position},
-      ...(localCombat?{localCombatVersion:1}:{})});
+      ...(localCombat&&!controller.state.proximityHex?{localCombatVersion:1}:{})});
     }
     else if(world.doorOpen&&world.boss==='guarding'&&nav.distance(confirmed,bossPosition)<65&&nav.clear(confirmed,bossPosition)){
      nextContact=now+500;
@@ -428,7 +439,7 @@ const moveKeys=new Set(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','Arrow
 const moveKey=key=>key.length===1?key.toLowerCase():key;
 addEventListener('keydown',e=>{const key=moveKey(e.key);if(!menus.open&&moveKeys.has(key)){e.preventDefault();keys.add(key);}});
 addEventListener('keyup',e=>keys.delete(moveKey(e.key)));
-addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',()=>{if(document.hidden)freeze();else{ready=!!position&&personal?.state?.member.hp>0;personal?.background();void controller?.refresh();}});
+addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',()=>{if(document.hidden)freeze();else{ready=!!position&&(controller?.state?.proximityHex||personal?.state?.member.hp>0);personal?.background();void controller?.refresh();}});
 addEventListener('pagehide',()=>{freeze();personal?.close();clearInterval(heartbeatTimer);cancelAnimationFrame(frameId);vitals.remove();sceneAudio.dispose();void controller?.close();});
 const daylight=CountryDaylight.create('dungeon');
 function render(){

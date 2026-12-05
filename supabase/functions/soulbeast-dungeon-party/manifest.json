@@ -6,7 +6,7 @@
     },
     {
       "file": "source/tools/labyrinth-demo/online-party-rules.mjs",
-      "sha256": "4966a84eaacb031dfed7edf640fd33782c3ea38111b31d2c87c7600a816c10d8"
+      "sha256": "bda7edbab3b483483a51faa4962214f468d151f76270cb7ae88e5c603c7e8f68"
     },
     {
       "file": "source/server/accounts/dungeon-party-death.mjs",
@@ -18,7 +18,7 @@
     },
     {
       "file": "source/server/accounts/dungeon-party-snapshot.mjs",
-      "sha256": "796c2cdb19c52bcb1e9c21769d76e21707a44c0c0ee339341d313a4e27fa97ff"
+      "sha256": "e950c3015979b5fa41c18fe0f907a53338616db3ed769d3b688a24305e0b1f44"
     },
     {
       "file": "source/server/accounts/dungeon-party-world.mjs",
@@ -30,19 +30,19 @@
     },
     {
       "file": "source/server/accounts/dungeon-party-service.mjs",
-      "sha256": "56693146d15f76c7d1ff8051aae85c17701eb2ba51f96d1603eb0439ebdd2047"
+      "sha256": "c84c885e6a5e5b0b067ae9dee88c1062d1c995bbe0bc1c00962e15a92ceba2c8"
     },
     {
       "file": "source/server/accounts/dungeon-party-store.mjs",
-      "sha256": "e765f6d313e16b71b23099156e653a6fb9a0b691d62a0094eb1d1dc4e5f5eda9"
+      "sha256": "d351fe57065befbe57204212b3156d82ebe0bb6f823fd81ef784229246d0d872"
     },
     {
       "file": "source/server/accounts/dungeon-party-http.mjs",
-      "sha256": "4010b8cb232f0a96336dedd5573b6165ab3ff0db18d4789127493ec787d7c1e5"
+      "sha256": "0861e52a9b285dc66729a9e72a43054f41efec772948f7b525cbdcc1a9c7b1f1"
     },
     {
       "file": "source/server/accounts/dungeon-party-saves.mjs",
-      "sha256": "18bbebd39a824930ac5c17448eb583210cd86818ccddf52fa37e202331b36aae"
+      "sha256": "c9bc7f14c4573acc0e7f29d814a357e0af9d5f60f5ecfb63c9879f2874e53c59"
     },
     {
       "file": "source/tools/labyrinth-demo/progression.js",
@@ -74,7 +74,7 @@
     },
     {
       "file": "source/server/accounts/dungeon-party-combat-runtime.mjs",
-      "sha256": "f084aa1a4c3dba2f2a83c030764b946dc3f633a9fb43bd3b4f1f5b71df6b024e"
+      "sha256": "aa110b1d888bffaee9357c6b2da3765b47dae56a93ab7492c320485ff1f3605c"
     },
     {
       "file": "source/server/accounts/dungeon-party-respawn.mjs",

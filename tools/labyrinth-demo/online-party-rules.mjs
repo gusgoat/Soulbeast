@@ -17,8 +17,8 @@ export function openBossDoor(floor) {
  floor.doorOpen=true;
 }
 // Called under the room transaction lock, with server-generated battle identifiers.
-export function claimEnemy(floor,enemyId,actor,battleId) {
- if(floor.boss==='fighting')throw Error('boss_battle_active');
+export function claimEnemy(floor,enemyId,actor,battleId,independent=false) {
+ if(!independent&&floor.boss==='fighting')throw Error('boss_battle_active');
  const enemy=floor.enemies[enemyId];
  if(!enemy||enemy.state!=='roaming')throw Error('enemy_unavailable');
  if(Object.values(floor.enemies).some(e=>e.state==='fighting'&&e.actor===actor))throw Error('already_fighting');
@@ -34,12 +34,12 @@ export function settleEnemy(floor,enemyId,battleId,result) {
  enemy.actor=null;enemy.battle=null;
  return true;
 }
-export function beginBoss(floor,battleId) {
+export function beginBoss(floor,battleId,independent=false) {
  if(!floor.doorOpen||!doorReady(floor))throw Error('boss_door_closed');
  if(floor.boss!=='guarding')throw Error('boss_unavailable');
  // Boss contact interrupts all solo battles. Their old settlement tokens become invalid.
  // No kill/reward is granted for an interrupted fight.
- for(const enemy of Object.values(floor.enemies))if(enemy.state==='fighting') {
+ if(!independent)for(const enemy of Object.values(floor.enemies))if(enemy.state==='fighting') {
   enemy.state='roaming';enemy.actor=null;enemy.battle=null;
  }
  floor.boss='fighting';floor.bossBattle=battleId;

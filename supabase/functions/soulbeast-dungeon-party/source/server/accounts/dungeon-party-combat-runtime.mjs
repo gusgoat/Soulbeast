@@ -15,7 +15,7 @@ export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs
   const run={id,kind,enemyId,participants:members.map(m=>m.code),status:'active',wallets,
    nextTurnAt:now()+turnMs,startedAt:now(),loading:{pending:members.map(m=>m.code),deadline:now()+90000},
    battle:{kind:'dungeonParty',allies,enemies:structuredClone(enemies),round:0,turns:0,queue:[],cur:null,log:[],fx:[],effects:[]}};
-  if(members.length<=3&&members.every(m=>room.personal?.[m.code]?.hexVersion===1))startDungeonHex(run,members,null,engine);
+  if(members.length<=3&&(room.proximityHex||members.every(m=>room.personal?.[m.code]?.hexVersion===1)))startDungeonHex(run,members,null,engine);
   return run;
  }
  function sync(room,run) {
@@ -123,11 +123,11 @@ export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs
    if(!beginWhenReady(room,run))return;
    if(enabled&&!run.presentation&&run.waiting?.ownerCode===actor)finishStep(room,run,advanceStep(room,run),now());
   },
-  async createSolo(room,member,enemy,id) {
+  async createSolo(room,member,enemy,id,members=[member]) {
    const enemyId=Object.keys(room.dungeon.enemies).find(key=>room.dungeon.enemies[key]===enemy);
-   return start(room,[member],await soloEnemies(room,enemy),id,'solo',enemyId);
+   return start(room,members,await soloEnemies(room,enemy),id,members.length===1?'solo':'group',enemyId);
   },
-  async createBoss(room,enemies,id){return start(room,room.members.filter(m=>m.hp>0),enemies,id,'boss');},
+  async createBoss(room,enemies,id,members=room.members.filter(m=>m.hp>0)){return start(room,members,enemies,id,'boss');},
   async advance(room,run) {
    const time=now();
    if(releasePresentation(room,run,time)||run.status!=='active'||!beginWhenReady(room,run))return;

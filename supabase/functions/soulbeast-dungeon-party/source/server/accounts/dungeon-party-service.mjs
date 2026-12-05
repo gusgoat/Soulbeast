@@ -8,7 +8,7 @@ import {initializePartyWorld,advancePartyWorld,advancePartyBoss} from './dungeon
 import {movePartyMember} from './dungeon-party-movement.mjs';
 import {soloStart,applySoloResult} from './dungeon-party-solo-start.mjs';
 import {simulateSolo,SOLO_EVENT_LIMIT} from '../../../solo-combat.mjs';
-const snapshotActions=new Set(['claim','bossContact','battleCommand','battleAuto','battleReady','tick','soloFinish','trapArm','trapResolve']);
+const snapshotActions=new Set(['battleReturn','claim','bossContact','battleCommand','battleAuto','battleReady','tick','soloFinish','trapArm','trapResolve']);
 
 // Storage and combat are server adapters. The transaction must atomically persist
 // battle state, member vitals, progression and reward receipts.
@@ -50,7 +50,12 @@ export function dungeonPartyService({transaction,combat,now=()=>Date.now(),uuid=
    }
    if(room.personal?.[actor]?.actionsVersion===3&&(['chest','heal'].includes(action)||action==='inventory'&&data.op))throw Error('personal_action_required');
    if(room.personal?.[actor]?.suspended&&(['chest','heal'].includes(action)||action==='inventory'&&data.op))throw Error('already_fighting');
-   if(data.personalVersion===2){
+   if(action==='status'&&data.proximityHex===1&&!room.proximityHex&&room.startedSize<=3&&
+      !Object.keys(room.personal||{}).length&&!Object.keys(room.battles||{}).length){
+    room.proximityHex=true;room.revision=(room.revision||0)+1;
+   }
+   if(room.proximityHex&&action==='status'&&me.exploring&&now()-(me.proximitySeen??-Infinity)>=3000)me.proximitySeen=now();
+   if(!room.proximityHex&&data.personalVersion===2){
     const grant=await ensurePersonal(room,me,combat,uuid,now,data.personalActions);
     if(grant&&data.hexVersion===1&&!grant.hexVersion){
      grant.hexVersion=1;grant.hexFormations=structuredClone(me.save.P.hexFormations||{});
@@ -61,27 +66,39 @@ export function dungeonPartyService({transaction,combat,now=()=>Date.now(),uuid=
     if(battle.presentation)return;
     await evacuateDeadMembers(room,combat.evacuate);
     if(battle.status==='finished'&&!battle.settled){
-     const changed=battle.kind==='boss'?settleBoss(floor,battle.id,battle.result):settleEnemy(floor,battle.enemyId,battle.id,battle.result);
-     if(changed){if(battle.kind!=='boss'&&battle.result==='win'){floor.contributions??={};const own=floor.contributions[battle.participants[0]]??={shadow:0,bandit:0};own[floor.enemies[battle.enemyId].kind]++;}await combat.settle(room,battle);battle.settled=true;if(doorReady(floor))floor.doorOpen=true;
+     const outcome=battle.result==='draw'?'abandoned':battle.result;
+     const changed=battle.kind==='boss'?settleBoss(floor,battle.id,outcome):settleEnemy(floor,battle.enemyId,battle.id,outcome);
+     if(changed){if(battle.kind!=='boss'&&battle.result==='win'){floor.contributions??={};const own=floor.contributions[battle.initiator??battle.participants[0]]??={shadow:0,bandit:0};own[floor.enemies[battle.enemyId].kind]++;}await combat.settle(room,battle);battle.settled=true;if(doorReady(floor))floor.doorOpen=true;
+      if(room.proximityHex)for(const m of room.members)if(battle.participants.includes(m.code)){
+       m.pendingReturn=battle.id;m.exploring=false;
+      }
       if(battle.kind==='boss')for(const member of room.members)if(room.personal?.[member.code]?.actionsVersion===3){rebasePersonal(room,member);room.personal[member.code].suspended=false;room.personal[member.code].bossDefeated=floor.boss==='defeated';}
      }
     }
    }
+   async function encounterMembers(){
+    const engaged=new Set(Object.values(room.battles||{}).filter(b=>b.status==='active'||b.presentation).flatMap(b=>b.participants));
+    if(!me.exploring||me.pendingReturn||engaged.has(actor))throw Error('already_fighting');
+    const nav=await combat.navigation(room);
+    return room.members.filter(m=>m===me||(m.hp>0&&m.exploring&&!engaged.has(m.code)&&!m.pendingReturn&&m.position&&
+      now()-(m.proximitySeen??-Infinity)<=10000&&nav.distance(me.position,m.position)<=220&&nav.clear(me.position,m.position)));
+   }
    async function startSharedBoss(){
+     const members=room.proximityHex?await encounterMembers():room.members.filter(m=>m.hp>0);
      const id=uuid();
-     const interrupted=Object.values(floor.enemies).filter(e=>e.state==='fighting').map(e=>e.battle);
-     beginBoss(floor,id);
+     const interrupted=room.proximityHex?[]:Object.values(floor.enemies).filter(e=>e.state==='fighting').map(e=>e.battle);
+     beginBoss(floor,id,!!room.proximityHex);
      for(const oldId of interrupted){const old=room.battles[oldId];
       if(old?.status==='active'){await combat.interrupt(room,old);old.status='interrupted';}
      }
      // Build from each member's current server vitals, after interrupt processing.
      const enemies=scaleBossTeam(await combat.bossTeam(floor.floor),room.startedSize);
-     room.battles??={};room.battles[id]=await combat.createBoss(room,enemies,id);
+     room.battles??={};room.battles[id]=await combat.createBoss(room,enemies,id,members);
      for(const member of room.members)if(room.battles[id].participants.includes(member.code))member.lastBattleId=id;
      // Persistent transition lets a member returning from an iframe or a lost
      // socket switch battles too. Never depend solely on a broadcast arriving.
      room.battleTransition={revision:(room.revision||0)+1,battle:id,
-      interrupted,participants:room.members.map(member=>member.code),floor:floor.floor};
+      interrupted,participants:members.map(member=>member.code),floor:floor.floor};
 
      delete room.personalGather;return {battle:id,interrupted};
    }
@@ -90,6 +107,15 @@ export function dungeonPartyService({transaction,combat,now=()=>Date.now(),uuid=
    let result;
    if(room.personalGather&&action==='status'){const started=await startGatherIfReady();if(started)room.revision=(room.revision||0)+1;}
    switch(action){
+    case 'battleReturn':{
+     if(!room.proximityHex)throw Error('bad_party_action');
+     if(me.lastReturned===data.battle){result={returned:true};break;}
+     const run=room.battles?.[data.battle];
+     if(!run?.settled||!run.participants.includes(actor)||me.pendingReturn!==run.id)throw Error('battle_not_member');
+     me.exploring=me.hp>0;
+     delete me.pendingReturn;me.lastReturned=run.id;me.proximitySeen=now();
+     result={returned:true};break;
+    }
     case 'personalBossReady':{
      const p=room.personal?.[actor],g=room.personalGather;if(!p||!g||me.hp<=0||g.floor!==room.floor||data.gather!==g.id||data.grant!==p.id||data.afterSeq!==p.seq)throw Error('personal_sequence');
      p.suspended=true;g.ready[actor]=true;result=await startGatherIfReady()||{gathering:true};break;
@@ -147,9 +173,11 @@ export function dungeonPartyService({transaction,combat,now=()=>Date.now(),uuid=
      if(me.hp<=0)throw Error('player_defeated');
      // The movement server checks physical contact, not a client-supplied position.
      if(!(room.localExploration?localEnemyContact(room,me,data.enemy,data.enemyPosition,await combat.navigation(room)):combat.contact(room,actor,data.enemy)))throw Error('enemy_out_of_reach');
-     const id=uuid(),enemy=claimEnemy(floor,data.enemy,actor,id);
-     room.battles??={};room.battles[id]=await combat.createSolo(room,me,enemy,id);me.lastBattleId=id;
-     if(data.localCombatVersion===1){const run=room.battles[id];run.localCombatVersion=1;run.initialAuto=!!room.autoPlayers?.[actor];}
+     const members=room.proximityHex?await encounterMembers():[me];
+     const id=uuid(),enemy=claimEnemy(floor,data.enemy,actor,id,!!room.proximityHex);
+     room.battles??={};room.battles[id]=await combat.createSolo(room,me,enemy,id,members);
+     room.battles[id].initiator=actor;for(const m of members)m.lastBattleId=id;
+     if(!room.proximityHex&&data.localCombatVersion===1){const run=room.battles[id];run.localCombatVersion=1;run.initialAuto=!!room.autoPlayers?.[actor];}
      result={battle:id};break;
     }
     case 'openDoor':
@@ -162,6 +190,7 @@ export function dungeonPartyService({transaction,combat,now=()=>Date.now(),uuid=
      if(floor.boss==='fighting'){
       const active=Object.values(room.battles||{}).find(b=>b.kind==='boss'&&b.status==='active');
       if(!active)throw Error('boss_battle_missing');
+      if(room.proximityHex&&!active.participants.includes(actor))throw Error('boss_battle_active');
       result={battle:active.id,interrupted:[],joined:true};break;
      }
      if(room.members.some(m=>room.personal?.[m.code]?.floor===room.floor)){room.personalGather??={id:uuid(),floor:room.floor,ready:{}};result={gathering:true};break;}
@@ -207,6 +236,7 @@ export function dungeonPartyService({transaction,combat,now=()=>Date.now(),uuid=
     }
     case 'nextFloor':{
      if(floor.boss!=='defeated')throw Error('boss_not_defeated');
+     if(room.proximityHex&&(room.members.some(m=>m.pendingReturn)||Object.values(room.battles||{}).some(b=>b.status==='active'||b.presentation)))throw Error('already_fighting');
      if(!combat.atStairs(room,actor))throw Error('stairs_out_of_reach');
      // Progress is team-wide; no member can farm the next floor in a separate instance.
      if(room.members.some(m=>room.personal?.[m.code]?.actionsVersion===3)){room.personalGather??={id:uuid(),kind:'nextFloor',floor:room.floor,ready:{}};result={gathering:true};break;}

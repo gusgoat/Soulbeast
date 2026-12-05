@@ -2,7 +2,7 @@
 export function partyRunController({connection,roomId,scene,openMotion,onState=()=>{},onError=()=>{},onResult=()=>{},personalExploration=false,localExploration=false,getPosition=()=>null,canAdvanceBattle=()=>true}){
  let closed=false,busy=false,snapshot=null,motion=null,motionKey='',path=[],seq=0,pendingState=null,commands=[],reading=false,snapshotAt=0,soloKnown=null;
  async function refresh(next){
-  next??=await connection.run(roomId,'status',localExploration?{localExploration:true,...(personalExploration?{personalVersion:2,personalActions:3,hexVersion:1}:{})}:{});
+  next??=await connection.run(roomId,'status',localExploration?{localExploration:true,...(personalExploration?{personalVersion:2,personalActions:3,hexVersion:1,proximityHex:1}:{})}:{});
   if(closed)return;
   if(!next||next.id!==roomId)throw Error('invalid_party_snapshot');
   if(snapshot&&next.revision<snapshot.revision){
@@ -44,7 +44,8 @@ export function partyRunController({connection,roomId,scene,openMotion,onState=(
  async function readStatus(full=true){
   if(reading||closed)return false;reading=true;
   try{
-   const next=await connection.run(roomId,'status',{...(localExploration?{localExploration:true,...(personalExploration&&full?{personalVersion:2,personalActions:3,hexVersion:1}:{})}:{}),...(soloKnown&&snapshot?.battle?.id===soloKnown?{soloStart:false}:{})});
+   const position=snapshot?.proximityHex&&!snapshot.battle?.presentation&&snapshot.battle?.status!=='active'&&getPosition();
+   const next=await connection.run(roomId,'status',{...(position?{position,floor:snapshot.floor}:{}),...(localExploration?{localExploration:true,...(personalExploration&&full?{personalVersion:2,personalActions:3,hexVersion:1,proximityHex:1}:{})}:{}),...(soloKnown&&snapshot?.battle?.id===soloKnown?{soloStart:false}:{})});
    if(closed||snapshot&&next.revision<snapshot.revision)return false;
    if(!pendingState||next.revision>pendingState.revision)pendingState=next;
    if(!busy&&!commands.length)await drain();return true;
@@ -146,6 +147,7 @@ export function partyRunController({connection,roomId,scene,openMotion,onState=(
   get pollDelay(){
    const b=snapshot?.battle;
    if(b?.localCombatVersion||!(b?.status==='active'||b?.presentation)){
+    if(snapshot?.proximityHex)return 1000;
     if(snapshot?.bossGather)return 1000;
     if(snapshot?.dungeon?.doorOpen||snapshot?.dungeon?.boss==='defeated')return 3000;
     return personalExploration?60000:5000;

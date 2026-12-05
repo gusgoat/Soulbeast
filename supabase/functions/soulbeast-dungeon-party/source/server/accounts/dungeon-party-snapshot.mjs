@@ -21,11 +21,11 @@ export function partySnapshot(room,code,serverTime,includeSolo=false,includePers
  const member=room.members.find(m=>m.code===code);
  const mine=Object.values(room.battles||{}).filter(b=>b.participants?.includes(code));
  const recent=mine.find(b=>b.id===member.lastBattleId&&b.status==='finished');
- const run=mine.find(b=>b.status==='active')||recent||mine.filter(b=>b.status==='finished').sort((a,b)=>
-  (b.finishedAt??b.startedAt??0)-(a.finishedAt??a.startedAt??0)||(b.startedAt??0)-(a.startedAt??0))[0];
+ const run=mine.find(b=>b.status==='active')||(room.proximityHex?(member.lastReturned===recent?.id?null:recent):recent||mine.filter(b=>b.status==='finished').sort((a,b)=>
+  (b.finishedAt??b.startedAt??0)-(a.finishedAt??a.startedAt??0)||(b.startedAt??0)-(a.startedAt??0))[0]);
  return {
   ...(includePersonal?{personal:personalGrant(room.personal?.[code])}:{}),personalMode:!!room.personal?.[code],bossGather:room.personalGather?{id:room.personalGather.id,floor:room.personalGather.floor,ready:Object.keys(room.personalGather.ready),kind:room.personalGather.kind||'boss'}:null,
-  ...pick(room,['id','host','state','floor','startedSize','completed','localExploration']),revision:room.revision||0,serverTime,
+  ...pick(room,['id','host','state','floor','startedSize','completed','localExploration','proximityHex']),revision:room.revision||0,serverTime,
   members:room.members.map(m=>pick(m,['code','name','cls','level','gender','avatar','country','hp','mp','maxHp','maxMp','online','position','exploring','ailments'])),
   dungeon:floor?{floor:floor.floor,rules:structuredClone(floor.rules),kills:structuredClone(floor.kills),
    contributions:structuredClone(floor.contributions||{}),doorOpen:floor.doorOpen,boss:floor.boss,bossBattle:floor.bossBattle,
