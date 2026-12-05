@@ -39,12 +39,12 @@ export function connectDungeonParty({storage=localStorage,session=sessionStorage
 }
 // Each authenticated member owns its own private broadcast topic. Read access is
 // limited to the same active room, and movement never settles combat or rewards.
-export async function partyMotion(connection,room,receive,receiveState=()=>{},encounterNotice=()=>{}) {
+export async function partyMotion(connection,room,receive,receiveState=()=>{},encounterNotice=()=>{},regional=null) {
  const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2.76.1');
  const api=createClient(connection.config.url,connection.config.key,{accessToken:connection.token});
  await api.realtime.setAuth();
  let floor=room.floor;
- const channels=[],sequence=new Map();let publisher,ready=false,seq=0,nextSend=0,lastGait=null,closed=false;
+ const channels=[],sequence=new Map();let publisher,ready=false,seq=0,nextSend=0,lastGait=null,lastPosition=null,closed=false;
  const state=api.channel(`sb-party-state:${connection.environment}:${room.id}:${connection.code}`,{config:{private:true}})
   .on('broadcast',{event:'state'},({payload})=>{
    if(!closed&&payload?.id===room.id&&Number.isSafeInteger(payload.revision))receiveState(payload);
@@ -55,25 +55,38 @@ export async function partyMotion(connection,room,receive,receiveState=()=>{},en
   channels.push(channel);
   if(member.code===connection.code) {
    publisher=channel;channel.subscribe(status=>{ready=status==='SUBSCRIBED';if(ready)lastGait=null;});
-  }else channel.on('broadcast',{event:'regional-encounter'},()=>{if(!closed)encounterNotice(member.code)}).on('broadcast',{event:'motion'},({payload:p})=>{
-   if(closed||!p||p.floor!==floor||!Number.isSafeInteger(p.seq)||p.seq<0||
+  }else {
+   if(regional){
+    let lastSeq=-1,lastSession=null;
+    channel.on('broadcast',{event:'patrols'},({payload:p})=>{
+     if(closed||p?.floor!==floor||!Number.isSafeInteger(p.seq)||!Number.isFinite(p.sentAt)||typeof p.session!=='string')return;
+     if(lastSession===p.session&&lastSeq>=p.seq)return;
+     lastSession=p.session;lastSeq=p.seq;regional.patrols(member.code,p);
+    });
+   }
+   channel.on('broadcast',{event:'regional-encounter'},({payload})=>{if(!closed)encounterNotice(member.code,payload)}).on('broadcast',{event:'motion'},({payload:p})=>{
+   if(closed||!p||(!regional&&p.floor!==floor)||!Number.isSafeInteger(p.seq)||p.seq<0||
     !Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>20000||p.y>20000||
     !Number.isFinite(p.dir)||p.dir<0||p.dir>7||typeof p.session!=='string'||p.session.length>40)return;
    const prior=sequence.get(member.code);
    if(prior?.session===p.session&&p.seq<=prior.seq)return;
-   sequence.set(member.code,{session:p.session,seq:p.seq});receive(member.code,p);
+   sequence.set(member.code,{session:p.session,seq:p.seq});if(p.floor===floor)receive(member.code,p);else regional?.away(member.code);
   }).subscribe();
+  }
  }
  const session=crypto.randomUUID();
  const refresh=setInterval(()=>void api.realtime.setAuth().catch(()=>{}),60000);
  return {
   setFloor(next){if(next!==floor){floor=next;sequence.clear();lastGait=null;nextSend=0;}},
-  encounter(){if(publisher&&ready&&!closed)void publisher.send({type:'broadcast',event:'regional-encounter',payload:{}}).catch(()=>{})},
-  send(position,moving,running) {
+  patrols(rows){if(regional&&publisher&&ready&&!closed)void publisher.send({type:'broadcast',event:'patrols',payload:{rows,floor,session,seq:++seq,sentAt:performance.now()}}).catch(()=>{});},
+  encounter(payload={}){if(publisher&&ready&&!closed)void publisher.send({type:'broadcast',event:'regional-encounter',payload}).catch(()=>{})},
+  send(position,moving,running,wet=false) {
    if(!ready||closed)return;
    const time=performance.now(),gait=moving?(running?'run':'walk'):'idle';
    const interval=moving?100:1500;
-   if(gait!==lastGait){
+   const layer=position.atlasLevel||'road';
+   const jumped=regional&&lastPosition&&(layer!==lastPosition.layer||Math.hypot(position.x-lastPosition.x,position.y-lastPosition.y)>35);
+   if(gait!==lastGait||jumped){
     lastGait=gait;
     nextSend=time+interval;
    }else{
@@ -82,8 +95,9 @@ export async function partyMotion(connection,room,receive,receiveState=()=>{},en
     nextSend+=interval;
     if(nextSend-time<interval*.75)nextSend=time+interval;
    }
+   if(regional)lastPosition={x:position.x,y:position.y,layer};
    void publisher.send({type:'broadcast',event:'motion',payload:{session,seq:++seq,floor,
-    x:position.x,y:position.y,sentAt:time,dir:position.dir||0,spriteDir:position.spriteDir,moving:!!moving,running:!!running}}).catch(()=>{});
+    ...(regional?{layer,wet}:{}),x:position.x,y:position.y,sentAt:time,dir:position.dir||0,spriteDir:position.spriteDir,moving:!!moving,running:!!running}}).catch(()=>{});
   },
   async close(){closed=true;ready=false;clearInterval(refresh);await Promise.all(channels.map(c=>api.removeChannel(c)));}
  };

@@ -212,14 +212,12 @@ function regionalBeastsLeft(map){
  return regionalParty?(regionalParty.state.beastsLeft?.[map.index+1]??40):map.patrols.length;
 }
 function trimRegionalPatrols(map){
- const excess=map.patrols.length-regionalBeastsLeft(map);
- if(excess<=0)return;
- const cameraZoom=zoom*(map.scale||1);
- const unseen=map.patrols.filter(p=>p!==activeFight?.enemy&&!p.chasing&&
-  (Math.abs(p.x-hero.x)>viewW/cameraZoom+35||Math.abs(p.y-hero.y)>viewH/cameraZoom+35));
- unseen.sort((a,b)=>Math.hypot(b.x-hero.x,b.y-hero.y)-Math.hypot(a.x-hero.x,a.y-hero.y));
- const remove=new Set(unseen.slice(0,excess));
- map.patrols=map.patrols.filter(p=>!remove.has(p));
+ const floor=map.index+1,state=regionalParty.state;
+ const defeated=new Set(state.cleared[floor]?.patrols||[]);
+ // Kills recorded by older clients have no slot. Resolve them identically on every device.
+ let older=Math.max(0,40-regionalBeastsLeft(map)-defeated.size);
+ for(let slot=39;slot>=0&&older;slot--)if(!defeated.has(slot)){defeated.add(slot);older--;}
+ if(map.patrols.some(p=>defeated.has(p.slot)))map.patrols=map.patrols.filter(p=>!defeated.has(p.slot));
 }
 function applyPartyWins(map,state){
  const wins=state.cleared[map.index+1];
@@ -476,7 +474,7 @@ function startRegionalBattle(enemy){
   if(!regionalParty.fighting&&performance.now()>safeUntil){
    safeUntil=performance.now()+1200;resetInput();dungeonHud.syncHealth();
    void regionalParty.fightNear({kind:guard?room.site.group:'shadow',camp:room.site?.camp,floor:field.index+1,scene:regionalSceneKey(),
-    species:enemy.modelId,level:enemy.beastLevel,x:hero.x,y:hero.y,layer:hero.atlasLevel},{enemy,field,guard});
+    patrol:guard?undefined:enemy.slot,species:enemy.modelId,level:enemy.beastLevel,x:hero.x,y:hero.y,layer:hero.atlasLevel},{enemy,field,guard});
   }
   return;
  }
@@ -677,15 +675,20 @@ function update(dt){
  hero.moving=Math.hypot(hero.x-startX,hero.y-startY)>.004;
  if(regionalParty&&room){
   const sceneKey=room.regional?(room.index+1)*10:(room.site.index+1)*10+(room.site.camp||(room.site.group==='boss'?5:6));
-  regionalParty.move(sceneKey,hero);
+  regionalParty.move(sceneKey,hero,heroIsWet());
  }
  if(hero.moving&&room?.regional)room.travel.discover(hero);
  if(dt>0&&room?.regionalInterior&&room.site.group==='camp'&&room.guard&&room.progress.hp>0){
   chaseCampGuard(dt);if(activeFight||regionalParty?.fighting)return;
  }
  if(dt>0&&room?.regional&&!questJournal.open){
-  if(regionalParty)trimRegionalPatrols(room);
-  const enemy=moveRegionalPatrols(room,hero,dt,heroIsWet());
+  let enemy;
+  if(regionalParty){
+   trimRegionalPatrols(room);
+   const player={x:hero.x,y:hero.y,atlasLevel:hero.atlasLevel,wet:heroIsWet()};
+   regionalParty.patrols.step(regionalSceneKey(),room,player,players=>moveRegionalPatrols(room,hero,dt,player.wet,players));
+   enemy=room.patrols.find(p=>p.level===(hero.atlasLevel||'road')&&p.water===player.wet&&Math.hypot(p.x-hero.x,p.y-hero.y)<4.5);
+  }else enemy=moveRegionalPatrols(room,hero,dt,heroIsWet());
   if(enemy&&regionalBeastsLeft(room)>0&&performance.now()>safeUntil&&regionalActors.visible(enemy)){startRegionalBattle(enemy);return}
  }
  if(hero.moving)hero.phase+=dt*(hero.running?15:10);
@@ -1061,14 +1064,26 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
  if(regionalPlan){
   const id=previewOptions.get('room');
   if(id){
-   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=party-menu-2');
+   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=shared-walk-1');
    regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),onLeave:returnToCountry,
     eligible:nearRegionalFight,
-    onOpen:desc=>{resetInput();return regionalPlan.floors[desc.floor-1].source},
+    onOpen:(desc,title)=>{
+     resetInput();
+     if(!desc.run&&!desc.ready){
+      draw(performance.now());hint(title,3);
+      const p=room?.patrols?.find(p=>p.slot===desc.contact.patrol)||desc.contact;
+      const scale=zoom*(room?.scale||1),width=room?.width||mapWidth,height=room?.height||mapHeight;
+      const px=(viewW-Math.min(viewW,width*scale))/2+(p.x-originX)*scale;
+      const py=(viewH-Math.min(viewH,height*scale))/2+(p.y-originY)*scale;
+      ctx.save();ctx.strokeStyle='#ffe197';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(px,py,25,9,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+     }
+     return regionalPlan.floors[desc.floor-1].source;
+    },
     onReturn:async(session,result)=>{
      resetInput();dungeonHud.refresh();
-     if(result==='win'&&session.local&&!session.local.guard){
-      const {field,enemy}=session.local;field.patrols=field.patrols.filter(p=>p!==enemy);
+     if(result==='win'&&session.contact.kind==='shadow'){
+      const field=regionalFloors[session.floor-1];
+      if(field)field.patrols=field.patrols.filter(p=>Number.isInteger(session.contact.patrol)?p.slot!==session.contact.patrol:p!==session.local?.enemy);
      }
      await regionalParty.refresh();
      if(result==='lose')enterRegionalFloor(session.floor-1);

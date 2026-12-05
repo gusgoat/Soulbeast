@@ -70,13 +70,20 @@ function onRegionalShore(map,x,y,level){
  return [[8,0],[-8,0],[0,8],[0,-8],[9,9],[-9,9],[9,-9],[-9,-9]].some(([dx,dy])=>
   ['lower',level].some(layer=>map.depth(x+dx,y+dy,layer)>.06&&!map.healing?.(x+dx,y+dy,layer)));
 }
-function shuffleRegionalPool(pool){
+function regionalPatrolRandom(key){
+ let seed=2166136261;
+ for(const ch of key)seed=Math.imul(seed^ch.charCodeAt(0),16777619);
+ return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
+}
+function shuffleRegionalPool(pool,random=Math.random){
  for(let i=pool.length-1;i>0;i--){
-  const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];
+  const j=Math.floor(random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];
  }
  return pool;
 }
 function makeRegionalPatrols(map,source){
+ const partyId=previewOptions.get('room');
+ const random=partyId?regionalPatrolRandom(partyId+'/'+source):Math.random;
  const patrols=[], candidates=[[],[]];
  const habitat=regionalHabitats[source],range=regionalLevelRange(source);
  // Shuffle legal grid samples so winding paths and small pools both receive actors.
@@ -92,17 +99,17 @@ function makeRegionalPatrols(map,source){
  }
  function place(pool,count,kinds,shore=false){
   if(!kinds?.length)return;
-  shuffleRegionalPool(pool);
+  shuffleRegionalPool(pool,random);
   let bag=[];
   for(const gap of [32,15,1])for(const point of pool){
    if(!count)return;
    const {x,y,water}=point;
    if(patrols.some(p=>Math.hypot(p.x-x,p.y-y)<gap))continue;
-   const angle=Math.random()*2*Math.PI;
-   if(!bag.length)bag=shuffleRegionalPool([...kinds]);
+   const angle=random()*2*Math.PI;
+   if(!bag.length)bag=shuffleRegionalPool([...kinds],random);
    const modelId=bag.pop(),model=window.LivingBeastCatalog.models.find(m=>m.id===modelId);
-   patrols.push({...point,homeX:x,homeY:y,angle,timer:1+Math.random()*3,heading:0,moving:false,
-    modelId,beastLevel:regionalBeastLevel(model,range),shore,size:water?22:25});
+   patrols.push({...point,slot:patrols.length,homeX:x,homeY:y,angle,timer:1+random()*3,heading:0,moving:false,
+    modelId,beastLevel:regionalBeastLevel(model,range,undefined,random),shore,size:water?22:25});
    count--;
   }
  }
@@ -116,12 +123,23 @@ function regionalChaseSpeed(kind,map){
  const speed=kind==='water'?95:(kind==='bandit'?330:320)*.68425;
  return speed/(unitsPerPixel*(map.scale||1));
 }
-function moveRegionalPatrols(map,hero,dt,wet){
+function moveRegionalPatrols(map,hero,dt,wet,partyPlayers){
  let contact=null;
  for(const p of map.patrols){
-  const dx=hero.x-p.x,dy=hero.y-p.y,distance=Math.hypot(dx,dy);
-  if(distance>145)continue;
-  const sameGround=(hero.atlasLevel||'road')===p.level&&p.water===wet;
+  let target=hero,targetWet=wet;
+  if(partyPlayers){
+   let nearest=Infinity,nearestAny=Infinity,nearby=hero;
+   for(const player of partyPlayers){
+    const d=Math.hypot(player.x-p.x,player.y-p.y);
+    if(d<nearestAny){nearestAny=d;nearby=player;}
+    if((player.atlasLevel||'road')!==p.level||player.wet!==p.water)continue;
+    if(d<nearest){nearest=d;target=player;targetWet=player.wet;}
+   }
+   if(nearest>=56){target=nearby;targetWet=nearby.wet;}
+  }
+  const dx=target.x-p.x,dy=target.y-p.y,distance=Math.hypot(dx,dy);
+  if(distance>145){p.moving=false;p.chasing=false;continue;}
+  const sameGround=(target.atlasLevel||'road')===p.level&&p.water===targetWet;
   const chase=sameGround&&distance<(p.chasing?56:38)&&Math.hypot(p.x-p.homeX,p.y-p.homeY)<76;
   p.chasing=chase;p.timer-=dt;
   if(p.timer<=0){

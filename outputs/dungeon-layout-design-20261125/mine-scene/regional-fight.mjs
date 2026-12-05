@@ -1,7 +1,7 @@
 import {partyField} from '../../../tools/labyrinth-demo/online-party-field.mjs?v=party-menu-2';
 import {connectOnlineWalk} from '../../../client/online-walk.mjs?v=revision-retry-1';
 
-export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,onError}){
+export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,onError,encounterLabel,onUnavailable}){
  const walk=connectOnlineWalk(),dialog=document.getElementById('regionalBattle');
  let current=null,pending=false,scanning=false,queue=Promise.resolve(),closed=false;
  async function send(action,data={}){
@@ -36,7 +36,7 @@ export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,o
   if(m.type==='party-battle-ready'){s.rendererReady=true;if(s.next)render(s,s.next);return}
   if(m.type==='party-battle-done'&&s.next?.finished){
    if(s.returning)return;s.returning=true;
-   void (async()=>{await walk.reloadWalk();await send('return',{id:s.id});close(s);await onReturn(s,s.next.run.result)})()
+   void (async()=>{await walk.reloadWalk();await send('return',{id:s.id});close(s);notify('settled');await onReturn(s,s.next.run.result)})()
     .catch(()=>{s.returning=false;onError('ยังโหลดผลต่อสู้ไม่ได้ · กดกลับอีกครั้ง')});return;
   }
   const action={'party-battle-visible':'visible','party-battle-presented':'presented','party-battle-auto':'auto','party-battle-command':'command'}[m.type];
@@ -50,9 +50,14 @@ export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,o
   if(!desc.run&&!desc.ready&&desc.contact.owner!==connection.code&&!eligible(desc)){
    await send('decline',{id:desc.id});return;
   }
-  const s={...desc,local,flushed:!!desc.run||desc.ready,source:onOpen(desc),next:null};
+  const title=encounterLabel(desc);
+  const s={...desc,local,flushed:!!desc.run||desc.ready,source:onOpen(desc,title),next:null};
   current=s;
-  const label=document.createElement('p');label.textContent='กำลังรวมทีมเข้าสนามหกเหลี่ยม…';dialog.replaceChildren(label);if(!dialog.open)dialog.showModal();
+  if(!desc.run&&!desc.ready){
+   await new Promise(resolve=>setTimeout(resolve,750));
+   if(closed||current!==s)return;
+  }
+  const label=document.createElement('p');label.textContent=title+' · กำลังรวมทีมเข้าสนามหกเหลี่ยม…';dialog.replaceChildren(label);if(!dialog.open)dialog.showModal();
   async function tick(){
    if(current!==s||s.busy||s.returning||s.next?.finished)return;
    s.busy=true;try{await task(s,s.next?.run?'poll':'join')}
@@ -76,8 +81,8 @@ export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,o
  return {get busy(){return pending||!!current},find,
   async start(data,local){
    if(pending||current)return;pending=true;
-   try{const desc=await send('start',data);notify();await attach(desc,desc.contact?.owner===connection.code?local:null)}
-   catch(e){onError(e.message==='guard_unavailable'?'ค่ายหรือบอสนี้มีทีมเข้าต่อสู้แล้ว':'ยังเปิดสนามปาร์ตี้ไม่สำเร็จ · ลองอีกครั้ง')}
+   try{const desc=await send('start',data);notify('start');await attach(desc,desc.contact?.owner===connection.code?local:null)}
+   catch(e){if(e.message==='patrol_unavailable'){onError('อสูรตัวนี้มีสมาชิกเข้าปะทะแล้ว');void onUnavailable();return;}onError(e.message==='guard_unavailable'?'ค่ายหรือบอสนี้มีทีมเข้าต่อสู้แล้ว':'ยังเปิดสนามปาร์ตี้ไม่สำเร็จ · ลองอีกครั้ง')}
    finally{pending=false}
   },
   stop(){closed=true;clearInterval(timer);removeEventListener('message',message);if(current)close(current)}

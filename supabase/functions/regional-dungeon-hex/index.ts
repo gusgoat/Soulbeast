@@ -33,12 +33,21 @@ async function dispatch(tx,user,input){
  let f=await one(`select * from public.sb_regional_hex_fights where room_id=$1 and $2=any(invited) and not $2=any(returned)
   and expires_at>now() order by created_at desc limit 1 for update`,[room,code]);
  if(action==='start'&&!f){
-  const {floor,scene,kind,camp,species,level,x,y,layer}=data;
+  const {floor,scene,kind,camp,species,level,x,y,layer,patrol}=data;
   const plan=floors[membership.dungeon]?.[floor-1];
   const slot=kind==='shadow'?0:kind==='boss'?5:camp;
   if(!Number.isInteger(floor)||!plan||floor>membership.unlocked||!['shadow','camp','boss'].includes(kind)||
    !Number.isFinite(x)||!Number.isFinite(y)||!Number.isInteger(slot)||scene!==floor*10+slot||
    kind==='camp'&&(camp<1||camp>4)||kind==='shadow'&&(!Object.hasOwn(plan.fauna,species)||!Number.isInteger(level)||level<plan.min||level>plan.level))throw Error('bad_contact');
+  if(kind==='shadow'&&patrol!==undefined){
+   if(!Number.isInteger(patrol)||patrol<0||patrol>=40)throw Error('bad_contact');
+   const defeated=await one(`select 1 from public.sb_regional_dungeon_runs where room_id=$1 and (
+    cleared->$2::text->'patrols' @> jsonb_build_array($3::int) or jsonb_array_length(beast_wins->$2::text)>=40)`,[room,String(floor),patrol]);
+   if(defeated)throw Error('patrol_unavailable');
+   const taken=await one(`select 1 from public.sb_regional_hex_fights where room_id=$1 and floor=$2
+    and contact->>'patrol'=$3 and not finished and expires_at>now() limit 1`,[room,floor,String(patrol)]);
+   if(taken)throw Error('patrol_unavailable');
+  }
   if(kind==='boss')await tx.query("select public.sb_regional_dungeon_party($1,$2,'bossDoor',$3,$4,null,null,$5)",[environment,code,membership.dungeon,room,floor]);
   if(kind!=='shadow'){
    const taken=await one(`select 1 from public.sb_regional_dungeon_runs where room_id=$1 and (cleared->$2::text) ? $3
@@ -49,7 +58,7 @@ async function dispatch(tx,user,input){
   const available=await tx.query(`select code from public.sb_dungeon_party_members m where room_id=$1 and code=any($2::text[])
    and not exists(select from public.sb_regional_hex_fights f where f.room_id=m.room_id and m.code=any(f.invited)
     and not m.code=any(f.returned) and f.expires_at>now())`,[room,others]);
-  const contact={kind,camp,species,level,x,y,layer,owner:code};
+  const contact={kind,camp,species,level,x,y,layer,patrol:kind==='shadow'?patrol:undefined,owner:code};
   await tx.query('delete from public.sb_regional_hex_fights where room_id=$1 and expires_at<=now()',[room]);
   f=await one(`insert into public.sb_regional_hex_fights(id,room_id,floor,scene,contact,invited) values($1,$2,$3,$4,$5,$6) returning *`,
    [randomUUID(),room,floor,scene,contact,[code,...available.rows.map(x=>x.code)]]);
@@ -86,7 +95,16 @@ async function dispatch(tx,user,input){
    await saves.persist(tx,{environment,roomId:room,serverNow:Date.now()},team,team.members);
    if(run.result==='win'){
     const kind=f.contact.kind;
-    if(kind==='shadow')await tx.query('select public.sb_regional_beast_victory($1,$2,$3,$4,$5,$6)',[environment,code,membership.dungeon,room,f.floor,f.id]);
+    if(kind==='shadow'){
+     await tx.query('select public.sb_regional_beast_victory($1,$2,$3,$4,$5,$6)',[environment,code,membership.dungeon,room,f.floor,f.id]);
+     if(Number.isInteger(f.contact.patrol)){
+      await tx.query(`update public.sb_regional_dungeon_runs set cleared=jsonb_set(cleared,array[$2::text],
+       coalesce(cleared->$2::text,'{}'::jsonb) || jsonb_build_object('patrols',
+        coalesce(cleared->$2::text->'patrols','[]'::jsonb) || jsonb_build_array($3::int)))
+       where room_id=$1 and not (coalesce(cleared->$2::text->'patrols','[]'::jsonb) @> jsonb_build_array($3::int))`,
+       [room,String(f.floor),f.contact.patrol]);
+     }
+    }
     else await tx.query('select public.sb_regional_dungeon_party($1,$2,$3,$4,$5,null,null,$6,$7)',[environment,code,kind==='boss'?'bossWin':'campWin',membership.dungeon,room,f.floor,f.contact.camp??null]);
    }
    f.finished=true;for(const m of team.members)delete m.save;

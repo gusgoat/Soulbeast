@@ -52,11 +52,11 @@ function regionalBattleFloor(id,species){
   minLevel:index===0?1:floors[index-1].level+1,maxLevel:plan.level};
 }
 
-function regionalBeastLevel(model,range,requested){
+function regionalBeastLevel(model,range,requested,random=Math.random){
  const evo=window.LivingBeastCatalog.species[model.sp].ev[model.form-1];
  const max=range[1],min=Math.min(max,Math.max(range[0],evo?.[0]||1));
  if(Number.isInteger(requested)&&requested>=min&&requested<=max)return requested;
- return min+Math.floor(Math.random()*(max-min+1));
+ return min+Math.floor(random()*(max-min+1));
 }
 function regionalWildPack(source,contact,random=Math.random){
  const habitat=regionalHabitats[source];
