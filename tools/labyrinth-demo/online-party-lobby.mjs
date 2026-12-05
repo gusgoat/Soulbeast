@@ -3,8 +3,20 @@ import {partyClassFamily,partyClassNames,partyDuplicateFamilies} from '../../cli
 import {connectOnlineWalk} from '../../client/online-walk.mjs?v=revision-retry-1';
 import {connectDungeonParty,partySessionKey} from '../../client/dungeon-party.mjs?v=party-field-1';
 import {partyRules} from './online-party-rules.mjs';
+import {regionalPartyCommand} from '../../client/regional-dungeon-party.mjs';
+const selectedDungeon=new URL(location.href).searchParams.get('regional');
+const regional=['hemant','pana'].includes(selectedDungeon)?selectedDungeon:null;
+if(regional){
+ document.querySelector('h1').textContent=regional==='hemant'?'ปาร์ตี้ · นครน้ำแข็งใต้ขุนเขา':'ปาร์ตี้ · วิหารใต้ธารมรกต';
+ document.querySelector('[aria-labelledby="publicTitle"]').hidden=true;
+ document.querySelector('a.back').href='../hemant-walk-demo/index.html?country='+(regional==='hemant'?'blue':'green');
+}
+function lobbyCall(action,data){
+ if(!regional)return connection.call(action,data);
+ return regionalPartyCommand(connection,regional)(action==='publicStatus'?'status':action,data);
+}
 const $=id=>document.getElementById(id);
-const errors={party_duplicate_class_family:'ปาร์ตี้นี้มีสายอาชีพหลักของคุณแล้ว · สมาชิกต้องต่างกันทั้ง 9 สาย แม้เป็นคนละขั้นอาชีพ',party_class_unknown:'ไม่พบสายอาชีพหลัก กรุณาบันทึกตัวละครแล้วเข้าเกมใหม่',public_room_unavailable:'ยังไม่มีห้องสาธารณะที่ว่าง ลองสร้างห้องสาธารณะเพื่อรอผู้เล่นคนอื่น',login_required:'กรุณาเข้าสู่ระบบออนไลน์ก่อน',party_full:'ห้องนี้มีผู้ผนึกครบ 3 คนแล้ว',
+const errors={wrong_regional_dungeon:'ห้องนี้อยู่คนละดันเจี้ยน · กรุณาเข้าจากประเทศที่ตรงกับห้อง',party_duplicate_class_family:'ปาร์ตี้นี้มีสายอาชีพหลักของคุณแล้ว · สมาชิกต้องต่างกันทั้ง 9 สาย แม้เป็นคนละขั้นอาชีพ',party_class_unknown:'ไม่พบสายอาชีพหลัก กรุณาบันทึกตัวละครแล้วเข้าเกมใหม่',public_room_unavailable:'ยังไม่มีห้องสาธารณะที่ว่าง ลองสร้างห้องสาธารณะเพื่อรอผู้เล่นคนอื่น',login_required:'กรุณาเข้าสู่ระบบออนไลน์ก่อน',party_full:'ห้องนี้มีผู้ผนึกครบ 3 คนแล้ว',
  party_not_ready:'สมาชิกต้องออนไลน์และกดพร้อมทุกคน',party_host_only:'เฉพาะหัวหน้าห้องเท่านั้นที่เริ่มได้',
  save_conflict:'เซฟตัวละครมีการเปลี่ยนแปลง กรุณาเข้าเกมใหม่ก่อนเริ่มปาร์ตี้',party_already_active:'ตัวละครนี้อยู่ในปาร์ตี้แล้ว',party_unavailable:'ไม่พบห้องที่เปิดอยู่ในโลกนี้ · ตรวจรหัสและชื่อโลกให้ตรงกับหัวหน้าห้อง',
  ready_not_confirmed:'เซิร์ฟเวอร์ยังไม่ยืนยันสถานะพร้อม กรุณากดอีกครั้ง',party_started:'ห้องนี้เริ่มดันเจี้ยนแล้ว',party_size:'ต้องมีสมาชิกอย่างน้อย 2 คน',
@@ -36,7 +48,8 @@ function render(){
  $('start').hidden=room.host!==connection.code||room.state!=='waiting';
  $('start').disabled=partyDuplicateFamilies(room.members)||busy||room.state!=='waiting'||room.members.length<2||room.members.length>3||!room.members.every(m=>m.ready&&m.online);
  const size=room.startedSize||room.members.length;
- if(size>=2){const rule=partyRules(size);$('requirements').textContent=`ต่อชั้น: อสูรเงา ${rule.shadows} ตัว · โจรป่า ${rule.bandits} ตัว · พลังบอสและสมุน ×${rule.bossMultiplier.toFixed(1)}`;}
+ if(regional&&size>=2)$('requirements').textContent='ต่อชั้น · ต้องชนะโจร '+size+' ค่ายเพื่อเปิดประตูบอส';
+ else if(size>=2){const rule=partyRules(size);$('requirements').textContent=`ต่อชั้น: อสูรเงา ${rule.shadows} ตัว · โจรป่า ${rule.bandits} ตัว · พลังบอสและสมุน ×${rule.bossMultiplier.toFixed(1)}`;}
  else $('requirements').textContent='รอผู้ผนึกอีกอย่างน้อย 1 คน';
  $('requirements').textContent+=' · สมาชิกต้องไม่ซ้ำสายอาชีพหลักทั้ง 9 สาย';
  if(partyDuplicateFamilies(room.members)&&room.state==='waiting')$('requirements').textContent='มีสมาชิกสายอาชีพหลักซ้ำกัน · กรุณาจัดทีมใหม่ก่อนเริ่ม';
@@ -46,6 +59,9 @@ let returningRoom=history.state?.departedForParty;
 function resume(askBeforeLeaving=false){
  stopped=true;clearInterval(timer);
  history.replaceState({...history.state,departedForParty:room.id},'');
+ if(regional){
+  location.assign('../../outputs/dungeon-layout-design-20261125/mine-walk.html?dungeon='+regional+'&entry=country&room='+encodeURIComponent(room.id));return;
+ }
  location.assign('index.html?room='+encodeURIComponent(room.id)+(askBeforeLeaving===true?'#confirm-party-exit':''));
 }
 async function update(action='status',extra={}){
@@ -60,15 +76,22 @@ async function update(action='status',extra={}){
    await walkSave.flush(true);saving=false;
    $('status').textContent=action==='ready'?'กำลังยืนยันพร้อม…':'กำลังเริ่มดันเจี้ยน…';
   }
-  if(action==='leave'&&room?.state==='active'){
+  if(!regional&&action==='leave'&&room?.state==='active'){
    await connection.run(room.id,'leave');
    result={left:true};
    try{await connection.restoreWalk();}catch{refreshFailed=true;}
   }else{
-   try{result=await connection.call(action==='status'?'publicStatus':action,{room:room?.id,...extra});}
+   try{result=await lobbyCall(action==='status'?'publicStatus':action,{room:room?.id,...extra});}
    catch(error){
     if(error.message!=='party_already_active')throw error;
-    result=await connection.call('publicStatus');
+    result=await lobbyCall('publicStatus');
+   }
+  }
+  if(!regional&&result.id&&room?.id!==result.id){
+   const route=await regionalPartyCommand(connection,null)('describe',{room:result.id});
+   if(route.dungeon){
+    const next=new URL(location.href);next.searchParams.set('regional',route.dungeon);
+    stopped=true;location.replace(next.href);return;
    }
   }
   if(action==='ready'&&result.members?.find(m=>m.code===connection.code)?.ready!==extra.ready){
@@ -96,7 +119,7 @@ async function pollRoom(){
  const id=room.id,version=actionVersion;
  polling=true;
  try{
-  const latest=await connection.call('publicStatus',{room:id});
+  const latest=await lobbyCall('publicStatus',{room:id});
   if(stopped||busy||version!==actionVersion||room?.id!==id)return;
   if(latest.left){void update();return;}
   const wasWaiting=room.state==='waiting';

@@ -2,6 +2,7 @@ import {connectAccounts} from './account-client.mjs?v=admin-session-20261107';
 import {connectOnlineWalk} from './online-walk.mjs?v=room-recovery-1';
 import {connectDungeonParty,partySessionKey} from './dungeon-party.mjs?v=room-recovery-1';
 
+import {regionalPartyCommand} from './regional-dungeon-party.mjs';
 const root=new URL('../',import.meta.url);
 const arenaHost='https://soulbeast-colosseum.onrender.com';
 const contextKey='soulbeast-online-walk-v1';
@@ -79,7 +80,9 @@ function start(ctx){
  const current=()=>{const c=read(contextKey);return c?.code===ctx.code&&c?.owner===ctx.owner&&c?.environment===ctx.environment;};
  const lookup=async source=>{
   if(source==='arena')return (await arenaRequest(client,ctx,'/room-status')).rooms;
-  return client.request('/rest/v1/rpc/sb_walk_recover_rooms',{p_env:ctx.environment,p_code:ctx.code},await client.sessions.token());
+  const rooms=await client.request('/rest/v1/rpc/sb_walk_recover_rooms',{p_env:ctx.environment,p_code:ctx.code},await client.sessions.token());
+  for(const item of rooms)if(item.kind==='dungeon')item.regional=(await regionalPartyCommand(party,null)('describe',{room:item.id})).dungeon;
+  return rooms;
  };
  function open(){if(!dialog.open)dialog.showModal();}
  function label(text){const p=document.createElement('p');p.textContent=t(text);dialog.append(p);}
@@ -94,7 +97,11 @@ function start(ctx){
  }
  function resume(room){
   let url;
-  if(room.kind==='dungeon'){
+  if(room.regional){
+   url=new URL(room.state==='active'?'outputs/dungeon-layout-design-20261125/mine-walk.html':'tools/labyrinth-demo/online-party-lobby.html',root);
+   if(room.state==='active')url.search=new URLSearchParams({dungeon:room.regional,entry:'country',room:room.id});
+   else url.searchParams.set('regional',room.regional);
+  }else if(room.kind==='dungeon'){
    url=new URL('tools/labyrinth-demo/'+(room.state==='waiting'?'online-party-lobby.html':'index.html'),root);
    if(room.state==='active')url.searchParams.set('room',room.id);
   }else if(room.kind==='kingdom'){
@@ -114,7 +121,9 @@ function start(ctx){
   location.replace(url.href);
  }
  async function leave(room){
-  if(room.kind==='dungeon'){
+  if(room.regional){
+   await regionalPartyCommand(party,room.regional)('leave',{room:room.id});sessionStorage.removeItem(partySessionKey);
+  }else if(room.kind==='dungeon'){
    if(room.state==='active'){
     const {personalParty}=await import('../tools/labyrinth-demo/online-party-personal.mjs?v=instant-party-3');
     const ledger=personalParty({roomId:room.id,code:ctx.code,send:data=>party.run(room.id,'personalFinish',data)});

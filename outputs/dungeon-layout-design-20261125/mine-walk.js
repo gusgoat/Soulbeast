@@ -201,6 +201,38 @@ const scene=createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,fall
 const stops={entry:[119,752],falls:[715,502],bank:[698,529],stone:[924,633],wood:[976,253],well:[352,188],camp:[192,140],boss:[1529,217],fork:[1381,588]};
 let desertWorld=null,jungleWorld=null,atlasDoor=null;
 const regionalFloors=[];
+let regionalParty=null;
+function regionalDoor(map){
+ if(!regionalParty)return regionalCampGate(map,1);
+ const state=regionalParty.state,wins=state.cleared[map.index+1]||{};
+ const defeated=map.camps.filter(site=>wins[site.camp]).length,required=state.members.length;
+ return {defeated,required,open:required>0&&defeated>=required};
+}
+function regionalBeastsLeft(map){
+ return regionalParty?(regionalParty.state.beastsLeft?.[map.index+1]??40):map.patrols.length;
+}
+function trimRegionalPatrols(map){
+ const excess=map.patrols.length-regionalBeastsLeft(map);
+ if(excess<=0)return;
+ const cameraZoom=zoom*(map.scale||1);
+ const unseen=map.patrols.filter(p=>p!==activeFight?.enemy&&!p.chasing&&
+  (Math.abs(p.x-hero.x)>viewW/cameraZoom+35||Math.abs(p.y-hero.y)>viewH/cameraZoom+35));
+ unseen.sort((a,b)=>Math.hypot(b.x-hero.x,b.y-hero.y)-Math.hypot(a.x-hero.x,a.y-hero.y));
+ const remove=new Set(unseen.slice(0,excess));
+ map.patrols=map.patrols.filter(p=>!remove.has(p));
+}
+function applyPartyWins(map,state){
+ const wins=state.cleared[map.index+1];
+ if(!wins)return;
+ for(const site of [...map.camps,map.bossSite]){
+  if(!wins[site.camp||'boss'])continue;
+  const progress=mineGuardProgress.get(site)||{opened:false};
+  progress.hp=0;mineGuardProgress.set(site,progress);
+  if(room?.regionalInterior&&room.site===site&&room.guard&&!activeFight){
+   regionalActors.clear();room=makeMineRoom(site,art);target=null;
+  }
+ }
+}
 // Six ordinary stretches of walkable ground per authored floor, ordered west
 // to east across the northern and southern halves of the map.
 const regionalPadPositions={
@@ -236,6 +268,7 @@ function makeRegionalTravel(map){
 }
 function enterRegionalFloor(index,atBoss=false){
  regionalActors.clear();
+ if(regionalParty&&index+1>regionalParty.state.unlocked){hint('รอยืนยันผลต่อสู้ของทีม');return}
  const floorPlan=regionalPlan.floors[index];
  if(!regionalFloors[index]){
   if(floorPlan.source===1)scene.prepare();
@@ -257,6 +290,7 @@ function enterRegionalFloor(index,atBoss=false){
   }
  }
  room=regionalFloors[index];atlasDoor=null;
+ if(regionalParty)applyPartyWins(room,regionalParty.state);
  const p=atBoss?room.bossSite:room.spawn;
  Object.assign(hero,{x:p.x,y:p.y,atlasLevel:p.atlasLevel||p.level||'road',under:false});
  resetInput();target=null;update(0);hint(room.name);
@@ -348,6 +382,10 @@ function resetInput(){keys.clear();dx=dy=0;stick=null;pad.firstElementChild.styl
 function resize(){viewW=innerWidth;viewH=innerHeight;const d=Math.min(devicePixelRatio||1,2);world.width=Math.round(viewW*d);world.height=Math.round(viewH*d);ctx.setTransform(d,0,0,d,0,0)}
 const regionalCountry=regionalPlan===regionalDungeonPlans.hemant?'blue':'green';
 function leaveRegionalDungeon(){
+ if(regionalParty){void regionalParty.leave();return}
+ returnToCountry();
+}
+function returnToCountry(){
  const countryMap=new URL('../hemant-walk-demo/index.html',document.querySelector('script[src$="/hud-vitals.js"]').src);
  countryMap.search=new URLSearchParams({country:regionalCountry,region:'N',arrival:'dungeon'});
  location.assign(countryMap.href);
@@ -419,26 +457,28 @@ function startRegionalBattle(enemy){
  const kind=guard?({boss:'mine-boss',camp:'bandit',secret:'mine-mini'}[room.site.group]):'shadow';
  const url=new URL('menu.html',document.querySelector('script[src$="/hud-vitals.js"]').src);
  url.search=new URLSearchParams({dungeon:'regional-'+previewOptions.get('dungeon')+'-'+(field.index+1),
-  country:regionalCountry,city:regionalCountry+'-capital',encounter:kind,encounterAt:Date.now(),v:'regional-fauna-1'});
+  country:regionalCountry,city:regionalCountry+'-capital',encounter:kind,encounterAt:Date.now(),v:'regional-camp-2'});
  if(!guard){
   url.searchParams.set('species',enemy.modelId);
   url.searchParams.set('beastLevel',enemy.beastLevel);
  }
  const iframe=document.createElement('iframe');iframe.title='สนามต่อสู้หกเหลี่ยม';iframe.allow='autoplay';iframe.src=url.href;
- resetInput();dungeonHud.syncHealth();activeFight={iframe,field,enemy,guard};
+ resetInput();dungeonHud.syncHealth();activeFight={iframe,field,enemy,guard,battleId:regionalParty&&!guard?crypto.randomUUID():null};
  regionalBattle.replaceChildren(iframe);regionalBattle.showModal();
 }
 addEventListener('message',event=>{
  if(!activeFight||event.origin!==location.origin||event.source!==activeFight.iframe.contentWindow)return;
  const msg=event.data;
  if(msg?.type!=='town-return'&&msg?.type!=='country-encounter-result')return;
- const {field,enemy,guard}=activeFight;activeFight=null;
+ const {field,enemy,guard,battleId}=activeFight;activeFight=null;
  regionalBattle.close();regionalBattle.replaceChildren();resetInput();dungeonHud.refresh();
  if(msg.type==='country-encounter-result'&&msg.result==='win'){
   if(guard){
+   if(regionalParty&&['boss','camp'].includes(room.site.group))regionalParty.win(field.index+1,room.site.camp);
    room.progress.hp=0;regionalActors.clear();room=makeMineRoom(room.site,art);
    hint('ชนะผู้เฝ้าห้องแล้ว · เปิดหีบสมบัติได้');
   }else{
+   if(regionalParty)regionalParty.beastWin(field.index+1,battleId);
    field.patrols=field.patrols.filter(p=>p!==enemy);hint('ชนะอสูรแล้ว');
   }
  }else if(msg.result==='lose'){
@@ -539,6 +579,7 @@ function interact(){
   else{room=null;Object.assign(hero,returnPoint);returnPoint=null}
   resetInput();target=null;update(0);return;
  }
+ if(room?.regional&&target===room.bossSite&&!regionalDoor(room).open)return;
  if(target.camp||target.kind==='gate'||target.kind==='secretTemple'||target.kind==='secretGrove'||target.kind==='regionalRoom'){
   regionalActors?.clear();
   const origin={x:hero.x,y:hero.y,dir:hero.dir,heading:hero.heading,atlasLevel:hero.atlasLevel,under:false};
@@ -581,10 +622,15 @@ function update(dt){
   }
  }
  hero.moving=Math.hypot(hero.x-startX,hero.y-startY)>.004;
+ if(regionalParty&&room){
+  const sceneKey=room.regional?(room.index+1)*10:(room.site.index+1)*10+(room.site.camp||(room.site.group==='boss'?5:6));
+  regionalParty.move(sceneKey,hero);
+ }
  if(hero.moving&&room?.regional)room.travel.discover(hero);
  if(dt>0&&room?.regional&&!questJournal.open){
+  if(regionalParty)trimRegionalPatrols(room);
   const enemy=moveRegionalPatrols(room,hero,dt,heroIsWet());
-  if(enemy&&performance.now()>safeUntil&&regionalActors.visible(enemy)){startRegionalBattle(enemy);return}
+  if(enemy&&regionalBeastsLeft(room)>0&&performance.now()>safeUntil&&regionalActors.visible(enemy)){startRegionalBattle(enemy);return}
  }
  if(hero.moving)hero.phase+=dt*(hero.running?15:10);
  const trap=room?.trap;
@@ -626,7 +672,9 @@ function update(dt){
  const healingStatus='HP '+hero.hp+'/100 · '+(hero.hp<heroMaxHp()?'✚ กำลังฟื้น HP':'HP เต็มแล้ว');
  const beast=room?.guard?.modelId&&regionalActors?.status(room.guard);
  const modelStatus=room?.guard?.modelId?(beast?.error?' · เปิดโมเดล 3D ไม่สำเร็จ':beast?.model?'':' · กำลังโหลดบอส 3D'):'';
- const stats=regionalPlan?(soaking?(hero.hp<heroMaxHp()?'✚ กำลังฟื้น HP':'HP เต็มแล้ว'):regionalPlan.name+modelStatus):
+ const field=room?.regional?room:room?.regionalInterior?atlasDoor?.room:null;
+ const teamStats=field?'อสูรเหลือ '+regionalBeastsLeft(field)+'/40 · โจร '+regionalDoor(field).defeated+'/'+regionalDoor(field).required:'';
+ const stats=regionalPlan?(soaking?(hero.hp<heroMaxHp()?'✚ กำลังฟื้น HP':'HP เต็มแล้ว'):(teamStats||regionalPlan.name)+modelStatus):
   room?.jungleTerrain?(soaking?healingStatus:
   wet?'กำลังลุยน้ำ · ตามลูกศรทองไปบันไดขึ้นฝั่ง':
   terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:'HP '+hero.hp+'/100 · สำรวจค่าย '+jungleCamps.size+'/4'):
@@ -649,6 +697,11 @@ function update(dt){
   secretTemple:'สำรวจวิหาร',secretGrove:'เข้าโพรงต้นไม้'}[target?.kind]||'');
  action.disabled=false;
  if(target?.kind==='regionalRoom')button=(target.camp?'เข้า':'เข้า · ')+target.name;
+ if(room?.regional&&target===room.bossSite){
+  const gate=regionalDoor(room);
+  action.disabled=!gate.open;
+  if(!gate.open)button='ประตูบอสล็อก · กำจัดโจรในค่าย '+gate.defeated+'/'+gate.required;
+ }
  if(target?.kind==='countryExit'||target?.kind==='regionalNext'||target?.kind==='regionalPrevious'||room?.regionalInterior&&target?.kind==='exit')button=target.name;
  if(target?.kind==='regionalQuest')button='คุยกับ'+target.name;
  if(target?.kind==='regionalQuestObjective')button=target.verb;
@@ -683,11 +736,12 @@ function overview(){
   const quest=regionalQuests[room.plan.source];
   if(quest&&regionalQuestRun.step(room.plan.source)===quest.steps.length+1)points.push([[room.secretSite],'#a6f069']);
   for(const [sites,color] of points)for(const p of sites){
-   c.fillStyle=color;c.strokeStyle='#17292d';c.lineWidth=2;
+   c.fillStyle=p.group==='camp'&&mineGuardProgress.get(p)?.hp===0?'#a9b8ad':color;c.strokeStyle='#17292d';c.lineWidth=2;
    c.beginPath();c.arc(p.x,p.y,7,0,Math.PI*2);c.fill();c.stroke();
   }
+  regionalParty?.draw(c,(x,y)=>[x,y]);
   c.fillStyle='#fff';c.strokeStyle='#17292d';c.lineWidth=2;c.beginPath();c.arc(hero.x,hero.y,5,0,Math.PI*2);c.fill();c.stroke();
-  document.querySelector('#mapKey').textContent='ขาว · ตำแหน่งของคุณ | แดง · ค่ายโจร | ส้ม · หีบ | ทอง · ห้องบอส'+
+  document.querySelector('#mapKey').textContent='ขาว · ตำแหน่งของคุณ | แดง · ค่ายโจร | เทา · ค่ายที่ชนะแล้ว | ส้ม · หีบ | ทอง · ห้องบอส'+
    (room.secretSite?' | ม่วง · ห้องลับ | เขียว · จุดเควส':'')+(room.previous?' | ฟ้า · กลับชั้นก่อน':'')+
    ' · แท่นวาร์ปที่เปิดในรอบนี้ '+room.travel.available().length+'/6 · เหยียบแท่นเพื่อเปิดใช้งาน';
   return;
@@ -801,6 +855,7 @@ function draw(time){
  const v={x:originX,y:originY,w:sw,h:sh,offsetX,offsetY};
  if(room&&!room.mineField)scene.drawRoom(ctx,v,room,time,onlyShadow=>drawActor(time,onlyShadow));
  else scene.draw(ctx,v,time,onlyShadow=>drawActor(time,onlyShadow),room?.mineField?room:null);
+ regionalParty?.draw(ctx,(x,y)=>[offsetX+(x-originX)*cameraZoom,offsetY+(y-originY)*cameraZoom]);
  regionalActors?.sweep();
 }
 // Country shadow renderer on a small reusable surface. The map pass places this
@@ -939,9 +994,18 @@ async function loadSceneArt(){
  await Promise.all(Array.from({length:3},worker));
 }
 if(regionalPlan)document.querySelector('#area').textContent=regionalPlan.name+' · ชั้น 1';
-Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTimeout(resolve,2500))])]).then(()=>{
+Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTimeout(resolve,2500))])]).then(async()=>{
  if(!regionalPlan)scene.prepare();
- if(regionalPlan)enterRegionalFloor(0);
+ if(regionalPlan){
+  const id=previewOptions.get('room');
+  if(id){
+   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs');
+   regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),onLeave:returnToCountry,
+    onState:state=>regionalFloors.forEach(map=>applyPartyWins(map,state)),
+    onError:()=>hint('ยังซิงก์ห้องไม่ได้ · เกมจะลองส่งผลอีกครั้ง',5)});
+  }
+  enterRegionalFloor(regionalParty?regionalParty.state.unlocked-1:0);
+ }
  else if(jungleTerrain||junglePreview)enterJungle();
  else if(jungleSample||snowSample||castleSample||deepMineSample||volcanoSample){
   room=volcanoSample?makeVolcanoPreview(art,volcanoFull):deepMineSample?makeDeepMinePreview(art,deepMineFull):castleSample?makeCastleDetailWalk(art,castleFull):

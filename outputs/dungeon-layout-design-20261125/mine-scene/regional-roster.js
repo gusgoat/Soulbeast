@@ -60,10 +60,10 @@ function regionalBeastLevel(model,range,requested){
 }
 function regionalEncounterPlan(floor,kind,species,catalog,requestedLevel){
  if(!floor?.regional||!['bandit','shadow'].includes(kind))return null;
- const level=floor.minLevel+Math.floor(Math.random()*(floor.maxLevel-floor.minLevel+1));
  const local=regionalPatrolKinds[floor.floor],zone=floor.battleZone||1;
  let units;
  if(kind==='bandit'){
+  const level=floor.maxLevel;
   const classes=catalog.classes.filter(c=>c.tier===(level>=40?2:level>=25?1:0));
   const cls=classes[Math.floor(Math.random()*classes.length)];
   units=[{type:'human',cls:cls.id,lv:level},...Array.from({length:Math.min(2,cls.capacity)},()=>({type:'pet',sp:local,lv:level}))];

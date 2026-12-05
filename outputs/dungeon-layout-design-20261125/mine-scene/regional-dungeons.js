@@ -50,6 +50,11 @@ function makeRegionalFloor(map,plan,index,total,questRun){
  return map;
 }
 
+function regionalCampGate(map,playerCount){
+ const defeated=map.camps.filter(site=>mineGuardProgress.get(site)?.hp===0).length;
+ return {open:defeated>=playerCount,defeated,required:playerCount};
+}
+
 function makeRegionalRoom(site,art){
  const {group,plan,camp,index,total}=site,boss=group==='boss',secret=group==='secret';
  const width=group==='camp'?154:185,height=group==='camp'?101:121;
@@ -81,7 +86,7 @@ function makeRegionalRoom(site,art){
  if(guarded&&progress.hp){
   const spot=group==='camp'?mineRoomTreasure[camp-1].guard:[85,61];
   const size=boss?(plan.beast==='solar_thalassyr'?57:39):secret?29:13;
-  guard={key:'campGuard'+(camp||1),kind:'guard',name:boss?plan.boss+' Lv '+plan.level:secret?'ผู้พิทักษ์ห้องลับ':'โจรเฝ้าค่าย',
+  guard={key:'campGuard'+(camp||1),kind:'guard',name:boss?plan.boss+' Lv '+plan.level:secret?'ผู้พิทักษ์ห้องลับ':'โจรเฝ้าค่าย Lv '+plan.level,
    x:spot[0],y:spot[1],w:size};
   if(boss||secret)Object.assign(guard,{modelId:boss?plan.beast:'wendigo',h:guard.w,foot:boss?[8,4]:[5,3],castsShadow:false});
   props.push(guard);interactions.push(guard);
