@@ -76,9 +76,9 @@ function createRegionalQuestRun(dungeon,questPreview){
    setStep(source,quest.steps.length+2);return true;
   },
   rememberHealth(hp){if(data.hp!==hp){data.hp=hp;save();}},
-  useTonic(hp){
-   if(hp>=100||!wallet().tonics)return null;
-   data.used++;data.hp=Math.min(100,hp+30);save();return data.hp;
+  useTonic(hp,maximum=100){
+   if(hp>=maximum||!wallet().tonics)return null;
+   data.used++;save();return Math.min(maximum,hp+30);
   }
  };
 }

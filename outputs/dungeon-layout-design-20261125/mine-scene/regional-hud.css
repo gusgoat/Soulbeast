@@ -1,0 +1,20 @@
+#sealerStatus:not([hidden]){display:flex;align-items:center;gap:9px;margin:2px 0 4px}
+#sealerPortrait{width:44px;height:44px;object-fit:cover;border:2px solid #d3ae68;border-radius:50%;background:#192832}
+#sealerStatus b{display:block;font-size:14px}
+#sealerStatus label{display:flex;align-items:center;gap:5px;font:700 10px/14px Tahoma,sans-serif}
+#sealerStatus progress{width:110px;height:8px;border:0;border-radius:8px;overflow:hidden;appearance:none;background:#091621;color:#6fdb83}
+#sealerStatus progress::-webkit-progress-bar{background:#091621}
+#dungeonHp::-webkit-progress-value{background:linear-gradient(90deg,#35985a,#96eca2)}
+#dungeonMp::-webkit-progress-value{background:linear-gradient(90deg,#267bbc,#87dafa)}
+#dungeonHp::-moz-progress-bar{background:#6fdb83}#dungeonMp::-moz-progress-bar{background:#64b9f1}
+#dungeonNav:not([hidden]){position:fixed;inset:auto 0 0;display:flex;align-items:stretch;justify-content:center;gap:3px;background:#12232bef;border-top:1px solid #ad8c5a;padding:3px 5px max(3px,env(safe-area-inset-bottom))}
+#dungeonNav button{min-width:52px;min-height:45px;padding:2px 9px;font-size:12px}
+#dungeonNav img{display:block;width:25px;height:25px;object-fit:cover;border-radius:5px;margin:0 auto}
+#leaveDungeon{margin-left:8px}
+.regional-quests #pad,.regional-quests #action{bottom:calc(64px + env(safe-area-inset-bottom))}
+.regional-quests #hint{bottom:calc(68px + env(safe-area-inset-bottom))}
+#dungeonMenu{padding:6px;width:min(100vw,640px);max-width:100vw;height:min(100dvh,950px);max-height:100dvh}
+#dungeonMenu[open]{display:flex;flex-direction:column}
+#dungeonMenu iframe{min-height:0;flex:1;width:100%;border:0;background:#142027}
+#exitDungeonDialog{width:min(92vw,360px);padding:18px}#exitDungeonDialog .bar{margin:14px 0 0}
+@media(max-width:600px){.regional-quests header{right:auto!important;max-width:calc(100vw - 24px)!important}.regional-quests .controls{bottom:calc(120px + env(safe-area-inset-bottom))}.regional-quests #hint{bottom:calc(177px + env(safe-area-inset-bottom))}}

@@ -288,7 +288,7 @@ function recoverFromDungeonDefeat(floor){
  else if(floor===2){
   room=desertWorld;atlasDoor=null;Object.assign(hero,{x:room.exit.x,y:room.exit.y+3,under:false,atlasLevel:'road'});resetInput();
  }else visit('entry');
- hero.hp=65;hint(staysAtDoor?'พ่ายแพ้ · กลับมาที่ทางเข้าห้อง':floor===3?'พ่ายแพ้ · กลับมาที่ทางเข้าป่าดงดิบ':floor===2?'พ่ายแพ้ · กลับมาที่ทางเข้าทะเลทราย':'พ่ายแพ้ · กลับมาที่ปากเหมือง');
+ hero.hp=Math.max(1,Math.round(heroMaxHp()*.65));hint(staysAtDoor?'พ่ายแพ้ · กลับมาที่ทางเข้าห้อง':floor===3?'พ่ายแพ้ · กลับมาที่ทางเข้าป่าดงดิบ':floor===2?'พ่ายแพ้ · กลับมาที่ทางเข้าทะเลทราย':'พ่ายแพ้ · กลับมาที่ปากเหมือง');
 }
 function heroIsWet(){return room?((room.atlas||room.desertMap)?depthAt(hero.x,hero.y)>0:!!foamAt(hero.x,hero.y)):terrain(hero.x,hero.y)===2||hero.under}
 function visit(stop){const p=stops[stop];if(!p)return;room=null;returnPoint=null;healTimer=healPulse=0;target=null;resetInput();Object.assign(hero,{x:p[0],y:p[1],under:false});if(panel.open)panel.close()}
@@ -345,6 +345,14 @@ sceneryButton.onclick=()=>{
 function hint(msg,seconds=3){document.querySelector('#hint').textContent=msg;hintUntil=performance.now()+seconds*1000}
 function resetInput(){keys.clear();dx=dy=0;stick=null;pad.firstElementChild.style.transform=''}
 function resize(){viewW=innerWidth;viewH=innerHeight;const d=Math.min(devicePixelRatio||1,2);world.width=Math.round(viewW*d);world.height=Math.round(viewH*d);ctx.setTransform(d,0,0,d,0,0)}
+const regionalCountry=regionalPlan===regionalDungeonPlans.hemant?'blue':'green';
+function leaveRegionalDungeon(){
+ const countryMap=new URL('../hemant-walk-demo/index.html',document.querySelector('script[src$="/hud-vitals.js"]').src);
+ countryMap.search=new URLSearchParams({country:regionalCountry,region:'N',arrival:'dungeon'});
+ location.assign(countryMap.href);
+}
+const dungeonHud=regionalPlan?createDungeonHud(hero,regionalCountry,leaveRegionalDungeon,resetInput):null;
+function heroMaxHp(){return dungeonHud?.maxHp??100}
 const questButton=document.querySelector('#openQuest');
 if(regionalQuestRun){
  questButton.hidden=false;
@@ -390,12 +398,12 @@ function openQuestJournal(giver=null){
    const bag=document.createElement('section');details.append(bag);
    add(bag,'p','รางวัลรอบนี้ '+wallet.coins+' เหรียญ · ยาฟื้น HP '+wallet.tonics+' ขวด');
    const use=button(bag,'ใช้ยา · ฟื้น 30 HP',()=>{
-    const hp=regionalQuestRun.useTonic(hero.hp);
+    const hp=regionalQuestRun.useTonic(hero.hp,heroMaxHp());
     if(hp===null)return;
     hero.hp=hp;healPulse=.85;
-    hint('ใช้ยาฟื้นพลัง · HP '+hero.hp+'/100');render();update(0);
+    hint('ใช้ยาฟื้นพลัง · HP '+hero.hp+'/'+heroMaxHp());render();update(0);
    });
-   use.disabled=!wallet.tonics||hero.hp>=100;
+   use.disabled=!wallet.tonics||hero.hp>=heroMaxHp();
   }
  }
  render();if(!questJournal.open)questJournal.showModal();
@@ -403,8 +411,7 @@ function openQuestJournal(giver=null){
 function interact(){
  if(!target||panel.open||questJournal.open)return;
  if(target.kind==='countryExit'){
-  const country=regionalPlan===regionalDungeonPlans.hemant?'blue':'green';
-  location.assign('../../tools/hemant-walk-demo/index.html?country='+country+'&region=N&arrival=dungeon');
+  leaveRegionalDungeon();
   return;
  }
  if(target.kind==='regionalPrevious'||target.kind==='regionalNext'){
@@ -460,7 +467,7 @@ function interact(){
  if(target.kind==='sentry'&&target.hp>0){
   target.hp=Math.max(0,target.hp-25);
   if(target.hp){
-   hero.hp=Math.max(0,hero.hp-5);hint(target.name+' โต้กลับ · HP ผู้ผนึก '+hero.hp+'/100');
+   hero.hp=Math.max(0,hero.hp-5);hint(target.name+' โต้กลับ · HP ผู้ผนึก '+hero.hp+'/'+heroMaxHp());
    if(!hero.hp){target.hp=target.maxHp;recoverFromDungeonDefeat(2)}
   }else hint('กำจัด'+target.name+'แล้ว');
   update(0);return;
@@ -474,7 +481,7 @@ function interact(){
    room=makeMineRoom(room.site,art);
   }else{
    hero.hp=Math.max(0,hero.hp-(room.boss?8:4));
-   hint(room.guard.name+' โต้กลับ · HP ผู้ผนึก '+hero.hp+'/100');
+   hint(room.guard.name+' โต้กลับ · HP ผู้ผนึก '+hero.hp+'/'+heroMaxHp());
    if(!hero.hp){
     room.progress.hp=room.boss?100:room.regionalInterior&&room.site.group==='secret'?75:50;
     recoverFromDungeonDefeat(room.site.floor);
@@ -548,11 +555,12 @@ function update(dt){
  }
  const soaking=room?!!room.healing?.(hero.x,hero.y,hero.atlasLevel):wellRadius(hero.x,hero.y)<1;
  healPulse=Math.max(0,healPulse-dt);
- if(soaking&&hero.hp<100){
+ if(soaking&&hero.hp<heroMaxHp()){
   healTimer+=dt;
-  if(healTimer>=1){const ticks=Math.floor(healTimer);healTimer-=ticks;hero.hp=Math.min(100,hero.hp+3*ticks);healPulse=.85}
+  if(healTimer>=1){const ticks=Math.floor(healTimer);healTimer-=ticks;hero.hp=Math.min(heroMaxHp(),hero.hp+3*ticks);healPulse=.85}
  }else{healTimer=0;if(!soaking)healPulse=0}
- regionalQuestRun?.rememberHealth(hero.hp);
+ dungeonHud?.syncHealth();
+ if(!dungeonHud?.hasProfile)regionalQuestRun?.rememberHealth(hero.hp);
  const actorLevel=hero.atlasLevel||'road';
  let closest=null,dist=Infinity;
  const interactions=room?.regional?[...room.interactions,...regionalQuestTargets(room,regionalQuestRun)]:room?room.interactions:sites;
@@ -571,18 +579,18 @@ function update(dt){
  const sceneryLabel=room?.jungle?'บ่อฟื้น HP':room?.desertMap?'ชมโอเอซิส':'ชมน้ำตก';
  if(sceneryButton.textContent!==sceneryLabel)sceneryButton.textContent=sceneryLabel;
  sceneryButton.hidden=!!(regionalPlan||room?.jungleSample||room?.jungleTerrain||room?.snowSample||room?.castleSample||room?.deepMineSample||room?.volcanoSample)||!!room?.terrainOnly&&!room.dressed||((room?.desert||room?.jungle)&&!room.desertMap&&!room.atlas);
- const healingStatus='HP '+hero.hp+'/100 · '+(hero.hp<100?'✚ กำลังฟื้น HP':'HP เต็มแล้ว');
+ const healingStatus='HP '+hero.hp+'/100 · '+(hero.hp<heroMaxHp()?'✚ กำลังฟื้น HP':'HP เต็มแล้ว');
  const beast=room?.guard?.modelId&&regionalActors?.status(room.guard);
  const modelStatus=room?.guard?.modelId?(beast?.error?' · เปิดโมเดล 3D ไม่สำเร็จ':beast?.model?'':' · กำลังโหลดบอส 3D'):'';
- const stats=regionalPlan?(soaking?healingStatus:regionalPlan.name+' · HP '+hero.hp+'/100'+modelStatus):
+ const stats=regionalPlan?(soaking?(hero.hp<heroMaxHp()?'✚ กำลังฟื้น HP':'HP เต็มแล้ว'):regionalPlan.name+modelStatus):
   room?.jungleTerrain?(soaking?healingStatus:
   wet?'กำลังลุยน้ำ · ตามลูกศรทองไปบันไดขึ้นฝั่ง':
   terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:'HP '+hero.hp+'/100 · สำรวจค่าย '+jungleCamps.size+'/4'):
-  room?.secretGrove?'HP '+hero.hp+'/100':
+  room?.secretGrove?'HP '+hero.hp+'/'+heroMaxHp():
   room?.jungleSample?'สะพานรากไม้ · ใช้จอยหรือปุ่มลูกศร':
   room?.snowSample?(soaking?healingStatus:wet?'กำลังลุยน้ำ':terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:
    room.snowFull?'HP '+hero.hp+'/100 · สำรวจค่าย '+snowCamps.size+'/4':'ใช้จอยหรือปุ่มลูกศรเพื่อเดิน'):
-  room?.snow||room?.castle||room?.deepMineCamp||room?.volcanoCamp?'HP '+hero.hp+'/100':
+  room?.snow||room?.castle||room?.deepMineCamp||room?.volcanoCamp?'HP '+hero.hp+'/'+heroMaxHp():
   room?.castleSample?(soaking?healingStatus:wet?'กำลังลุยน้ำ':terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:
    room.castleFull?'HP '+hero.hp+'/100 · สำรวจค่าย '+castleCamps.size+'/4':'ทดลองขนาด 4 ส่วน · ใช้จอยหรือปุ่มลูกศร'):
   room?.deepMineSample?(soaking?healingStatus:wet?'กำลังลุยน้ำ · กลับขึ้นฝั่งทางบันได':terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:
@@ -591,7 +599,7 @@ function update(dt){
    room.volcanoFull?'HP '+hero.hp+'/100 · สำรวจค่าย '+volcanoCamps.size+'/4':'ทดลองขนาด 4 ส่วน · ใช้จอยหรือปุ่มลูกศร'):
   room?.atlas&&terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:
   room?.terrainOnly&&!room.dressed?'ใช้จอยหรือปุ่มลูกศรเพื่อเดิน':
-  'HP '+hero.hp+'/100'+(soaking?(hero.hp<100?' · ✚ กำลังฟื้น HP':' · HP เต็มแล้ว'):'')+' · สำรวจค่าย '+(room?.jungle?jungleCamps:room?.desert?desertCamps:camps).size+'/4';
+  'HP '+hero.hp+'/'+heroMaxHp()+(soaking?(hero.hp<heroMaxHp()?' · ✚ กำลังฟื้น HP':' · HP เต็มแล้ว'):'')+' · สำรวจค่าย '+(room?.jungle?jungleCamps:room?.desert?desertCamps:camps).size+'/4';
  const status=document.querySelector('#stats');if(status.textContent!==stats)status.textContent=stats;
  let button=target?.camp?'เข้า'+target.name:({exit:'กลับเหมือง',chest:chestOpened?'':'เปิดหีบ',gate:'เข้าห้องบอส',
   secretTemple:'สำรวจวิหาร',secretGrove:'เข้าโพรงต้นไม้'}[target?.kind]||'');
@@ -805,12 +813,12 @@ function drawActor(time,onlyShadow=false){
  ctx.restore();
 }
 let terrainEditor=null;
-function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open){update(dt);draw(t)}if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open&&!dungeonHud?.paused){update(dt);draw(t)}if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
 function aim(e){const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.40),y=(e.clientY-r.top-r.height/2)/(r.height*.40),len=Math.max(1,Math.hypot(x,y));dx=x/len;dy=y/len;pad.firstElementChild.style.transform='translate('+dx*27+'px,'+dy*27+'px)'}
 pad.onpointerdown=e=>{if(stick!==null)return;stick=e.pointerId;pad.setPointerCapture(stick);aim(e)};
 pad.onpointermove=e=>{if(stick===e.pointerId)aim(e)};
 pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(stick===e.pointerId)resetInput()};
-addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(panel.open||questJournal.open||terrainEditor?.active)return;if(['w','a','s','d','shift','arrowup','arrowdown','arrowleft','arrowright'].includes(key)){e.preventDefault();keys.add(key)}else if(key==='m'&&!e.repeat)showMap();else if(key==='e'&&!e.repeat&&!action.hidden)interact()});
+addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(panel.open||questJournal.open||dungeonHud?.paused||terrainEditor?.active)return;if(['w','a','s','d','shift','arrowup','arrowdown','arrowleft','arrowright'].includes(key)){e.preventDefault();keys.add(key)}else if(key==='m'&&!e.repeat)showMap();else if(key==='e'&&!e.repeat&&!action.hidden)interact()});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',resetInput);document.addEventListener('visibilitychange',resetInput);
 addEventListener('resize',resize);resize();
 const sceneArt={...sources,...window.mineSceneArt,
