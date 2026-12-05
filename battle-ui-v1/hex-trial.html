@@ -197,6 +197,57 @@ body.in-battle{background:#060d14}
  .regional-party .reward-list span{padding:2px 7px}
  .regional-party #raidResult button{min-height:34px;padding:3px 10px}
 }
+/* Keep the battlefield visible while scrolling through the illustrated choices. */
+.regional-party #skills button, .regional-party #subActions .supply-choice {
+  --icon-size: clamp(56px, 16vw, 78px);
+  padding: 4px 7px 4px 4px;
+  font-size: clamp(12px, 3vw, 15px);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  background: linear-gradient(105deg, #253743, #112232 75%);
+}
+.regional-party #skills button {
+  padding: 1px 5px;
+  font-size: clamp(11px, 2.65vw, 13px);
+  line-height: 1.25;
+}
+.regional-party #skills button:has(.skill-icon) {
+  display: grid;
+  grid-template-columns: var(--icon-size) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: end;
+  gap: 1px 5px;
+}
+.regional-party #skills .skill-icon, .regional-party #subActions .supply-choice img {
+  display: block;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  box-sizing: border-box;
+  border: 1px solid #aa925e;
+  border-radius: 5px;
+  background: radial-gradient(ellipse, #354553, #101922 78%);
+}
+.regional-party #skills .skill-icon { grid-row: 1 / 3; align-self: center; float: none; margin: 0; }
+.regional-party #skills small { align-self: start; color: #c2cdd2; font-size: 10px; line-height: 1.25; }
+.regional-party #subActions .supply-choice { gap: 8px; }
+@media(max-width:375px) {
+  .regional-party #skills { grid-template-columns: 1fr; }
+}
+@media(max-width:350px) {
+  .regional-party #subActions:has(.supply-choice) { grid-template-columns: 1fr; }
+}
+
+.regional-party #homeActions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.regional-party #homeActions button{height:clamp(43px,12.5vw,56px)}
+.regional-party #subActions .supply-choice,.regional-party #subActions .reserve-choice{
+ display:flex;align-items:center;gap:7px;text-align:start
+}
+.regional-party .supply-choice img{flex:none;object-fit:contain}
+.regional-party #subActions .reserve-choice{padding:4px;overflow-wrap:anywhere}
+.regional-party .reserve-choice .turn-portrait{
+ display:block;flex:0 0 44px;width:44px;height:44px;box-sizing:border-box;border-radius:4px;
+ background-image:url("training-forest/turn-portraits.webp");background-size:1600% 2100%;background-repeat:no-repeat
+}
 </style></head><body><main>
 <header><h1>สนามทดลองหกเหลี่ยม</h1><label>สนาม <select id="mode"><option value="normal">ปะทะ 3 ต่อ 3</option><option value="party">ปาร์ตี้ทดลอง · 2–3 คนต่อฝั่ง</option><option value="custom">จัดทีมเอง · 1–8 ต่อฝั่ง</option><option value="worldBoss">บอสโลก · ร่วมสู้ 1–3 คน</option><optgroup label="บอสดันเจี้ยน"><option value="dungeon-1">ชั้น 1 · วินเทอร์ฟาง เวนดิโกหิวโหย</option><option value="dungeon-2">ชั้น 2 · เคอร์เบอรัส</option><option value="dungeon-3">ชั้น 3 · เรดวิง มังกรตะวันตก</option><option value="dungeon-4">ชั้น 4 · เนวารอส ลิชน้ำแข็งนิรันดร์</option><option value="dungeon-5">ชั้น 5 · วาลดริเซีย ราชินีแวมไพร์</option><option value="dungeon-6">ชั้น 6 · ไตรเซฟาลอส มังกรสามเศียร</option><option value="dungeon-7">ชั้น 7 · เพนทาไพโรส มังกรห้าเศียรสุริยัน</option></optgroup><option value="boss">ท้าบอสจอมมาร</option></select></label></header>
 <section class="panel" id="pushReview" hidden><h2>เอฟเฟกต์สกิลผลัก</h2><div class="controls"><select id="pushFighter" aria-label="ตัวละครและสกิลผลัก"></select><button id="pushReplay">เล่นซ้ำ</button></div><p class="hint" id="pushDetail"></p><a href="?teams=8&amp;preset=tactics">กลับสนามทดลอง 8 ต่อ 8</a></section><section id="teamSetup" hidden><div id="teams"></div><a href="?preview=push" style="color:#eed6a6">ดูเอฟเฟกต์สกิลผลัก</a><details id="beast-specialties"><summary>รายชื่ออสูรและสกิลพิเศษ</summary><div id="specialtyList"></div></details></section><section class="field"><output id="raidScore" hidden></output><button type="button" id="rotateAim" hidden>↻ หมุนทิศ</button><svg class="board" id="board" viewBox="0 0 610 365" preserveAspectRatio="xMidYMax meet" role="group" aria-label="สนามรบหกเหลี่ยม"><defs><linearGradient id="portalPillar" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#d5fffb" stop-opacity=".9"/><stop offset=".22" stop-color="#74dfff" stop-opacity=".72"/><stop offset=".63" stop-color="#a685ff" stop-opacity=".44"/><stop offset="1" stop-color="#9d83ff" stop-opacity="0"/></linearGradient><linearGradient id="portalThread" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#fff"/><stop offset="1" stop-color="#afffff" stop-opacity="0"/></linearGradient></defs><defs><linearGradient id="throneCeiling" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="black"/><stop offset=".14" stop-color="white"/></linearGradient><mask id="throneWallMask" maskUnits="userSpaceOnUse" x="0" y="-232" width="610" height="407"><rect x="0" y="-232" width="610" height="407" fill="url(#throneCeiling)"/></mask></defs><g id="throneGround" pointer-events="none" hidden><image id="throneWall" mask="url(#throneWallMask)" x="0" y="-232" width="610" height="407"/><svg x="0" y="64" width="610" height="302" viewBox="0 620 1280 233" preserveAspectRatio="none" overflow="hidden"><image id="throneFloor" width="1280" height="853"/></svg></g><g id="tiles"></g><g id="sprites" aria-hidden="true"></g><g id="gaps" aria-hidden="true" pointer-events="none"></g></svg><div id="battleCards" hidden><button type="button" class="hex-unit" id="card0" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button><button type="button" class="hex-unit" id="card1" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button></div></section>
@@ -3140,6 +3191,8 @@ return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHov
  const tiles=new Map(),sprites=new Map();
  let s,mode='walk',auto=false,petAuto=false,busy=false,epoch=0,timer,paths=new Map(),valid=[],positions,range;
  const liveDungeon=new URLSearchParams(location.search).has('liveDungeon');
+ const regional=liveDungeon&&new URLSearchParams(location.search).has('regional');
+ const turnTiles={"swordsman-female":0,"swordsman-male":1,"samurai-female":2,"samurai-male":3,"kensei-female":4,"kensei-male":5,"shogun-female":6,"shogun-male":7,"spellblade-female":8,"spellblade-male":9,"sbsummon-female":10,"sbsummon-male":11,"sbwar-female":12,"sbwar-male":13,"gladiator-female":14,"gladiator-male":15,"paladin-female":16,"paladin-male":17,"templar-female":18,"templar-male":19,"eternal-female":20,"eternal-male":21,"berserker-female":22,"berserker-male":23,"warlord-female":24,"warlord-male":25,"bloodwar-female":26,"bloodwar-male":27,"archer-female":28,"archer-male":29,"ranger-female":30,"ranger-male":31,"sniper-female":32,"sniper-male":33,"wildlord-female":34,"wildlord-male":35,"bard-female":36,"bard-male":37,"maestro-female":38,"maestro-male":39,"dirge-female":40,"dirge-male":41,"mage-female":42,"mage-male":43,"sage-female":44,"sage-male":45,"archmage-female":46,"archmage-male":47,"elementalist-female":48,"elementalist-male":49,"warlock-female":50,"warlock-male":51,"necro-female":52,"necro-male":53,"enchanter-female":54,"enchanter-male":55,"merchant-female":56,"merchant-male":57,"blacksmith-female":58,"blacksmith-male":59,"mastersmith-female":60,"mastersmith-male":61,"mechanic-female":62,"mechanic-male":63,"alchemist-female":64,"alchemist-male":65,"biochem-female":66,"biochem-male":67,"goldalch-female":68,"goldalch-male":69,"gunner-female":70,"gunner-male":71,"marksman-female":72,"marksman-male":73,"gunsaint-female":74,"gunsaint-male":75,"bounty-female":76,"bounty-male":77,"artillery-female":78,"artillery-male":79,"cannoneer-female":80,"cannoneer-male":81,"demolisher-female":82,"demolisher-male":83,"druid-female":84,"druid-male":85,"feral-female":86,"feral-male":87,"wildgod-female":88,"wildgod-male":89,"packlord-female":90,"packlord-male":91,"grove-female":92,"grove-male":93,"archdruid-female":94,"archdruid-male":95,"stormcaller-female":96,"stormcaller-male":97,"thief-female":98,"thief-male":99,"rogue-female":100,"rogue-male":101,"masterthief-female":102,"masterthief-male":103,"trickster-female":104,"trickster-male":105,"assassin-female":106,"assassin-male":107,"ninja-female":108,"ninja-male":109,"ronin-female":110,"ronin-male":111,"summoner-female":112,"summoner-male":113,"tamer-female":114,"tamer-male":115,"beastking-female":116,"beastking-male":117,"sealmaster-female":118,"sealmaster-male":119,"soullink-female":120,"soullink-male":121,"soulsage-female":122,"soulsage-male":123,"spiritlord-female":124,"spiritlord-male":125,"kappa":126,"kappa-warrior":127,"kappa-king":128,"wisp":129,"wisp-ghostfire":130,"wisp-death-lantern":131,"mandrake":132,"mandrake-screamer":133,"mandrake-queen":134,"jackalope":135,"tanuki":136,"tanuki-shifter":137,"tanuki-thousand":138,"raiju":139,"raiju-thunder":140,"raiju-deity":141,"pixie":142,"pixie-flower":143,"pixie-titania":144,"kodama":145,"kodama-ancient":146,"kodama-sacred":147,"redcap":148,"redcap-coldblood":149,"redcap-king":150,"kitsune":151,"kitsune-six":152,"kitsune-nine":153,"tengu":154,"tengu-karasu":155,"tengu-dai":156,"griffin":157,"griffin-war":158,"griffin-king":159,"nilmangkorn":160,"nilmangkorn-war":161,"nilmangkorn-royal":162,"jorogumo":163,"jorogumo-maiden":164,"jorogumo-queen":165,"baku":166,"harpy":167,"kelpie":168,"kelpie-haunt":169,"kelpie-spirit":170,"nue":171,"nue-dark":172,"nue-king":173,"sphinx":174,"basilisk":175,"basilisk-stone":176,"basilisk-king":177,"cerberus":178,"cerberus-orthros":179,"cerberus-final":180,"manticore":181,"yeti":182,"yeti-mountain":183,"yeti-king":184,"golem":185,"golem-steel":186,"golem-adamant":187,"minotaur":188,"mummy":189,"scarab":190,"scarab-gold":191,"scarab-khepri":192,"dragon-young":193,"dragon-young-evolved":194,"dragon":195,"naga":196,"naga-king":197,"naga-great":198,"hydra":199,"thunderbird":200,"thunderbird-storm":201,"thunderbird-lord":202,"gargoyle":203,"gargoyle-stone":204,"gargoyle-demon":205,"jiangshi":206,"jiangshi-century":207,"jiangshi-king":208,"banshee":209,"behemoth":210,"ifrit":211,"nidhogg":212,"jormungandr":213,"chimera":214,"ammit":215,"qilin":216,"unicorn":217,"pegasus":218,"erawan":219,"baihu":220,"lamassu":221,"fenrir":222,"kraken":223,"phoenix":224,"garuda":225,"nekomata":226,"nekomata-evolved":227,"amabie":228,"amabie-seer":229,"kinnaree":230,"kinnaree-queen":231,"salamander":232,"salamander-lord":233,"cyclops":234,"cyclops-smith":235,"wendigo":236,"wendigo-hungry":237,"bunyip":238,"bunyip-death":239,"wyvern":240,"wyvern-storm":241,"roc":242,"roc-king":243,"rajasi":244,"rajasi-gold":245,"demonlord-story":246,"moon-tortoise":247,"iron-armadillo":248,"moss-treant":249,"coral-crab":250,"obsidian-rhino":251,"glacier-bear":252,"thunder-gorilla":253,"bastion-golem":254,"jade-bull":255,"abyss-turtle":256,"lunar-stag":257,"thorn-queen":258,"mist-serpent":259,"crow-emperor":260,"sand-colossus":261,"scorpion-pharaoh":262,"storm-wyvern":263,"frost-lich":264,"fallen-seraph":265,"sun-devourer":266,"vampire-queen":267,"abyss-emperor":268,"goblin":269,"silver-fox":270,"moon-cat":271,"eagle":272,"mermaid":273,"crocodile":274,"night-horse":275,"desert-witch":276,"mummy-king":277,"ice-wolf":278,"fire-imp":279,"stone-lion":280,"celestial-deer":281,"storm-drake":282,"demon-knight":283,"zombie":284,"void-mantis":285,"jade-moon-hare":286,"tempest-lynx":287,"bloom-jade-mare":288,"obsidian-scarab":289,"aurora-whale":290,"ember-jackal":291,"prism-owl":292,"dusk-panther":293,"primordial-ouroboros":294,"dawn-valkyrie":295,"astral-dragon":296,"cosmic-tortoise":297,"solar-sovereign":298,"infinite-sea-serpent":299,"void-phoenix":300,"eclipse-wolf":301,"aegis-dragon":302,"tricephalos":303,"aurorion":304,"abyssarch":305,"selestia":306,"aerelion":307,"myriapod":308,"yggwarden":309,"solar-pentadrake":310,"solar-mortivar":311,"solar-aureolith":312,"solar-heliotheon":313,"solar-ferroth":314,"solar-cryostag":315,"solar-raijaku":316,"solar-thalassyr":317,"demonlord":246,"fel-axe-drake":318,"tide-dragon-lancer":319,"violet-dread-rider":320,"crimson-wing-demon":321,"emerald-gorgon":322,"golden-staff-monkey":323};
  let dungeonClient;
  const automatic=(u=H.current(s))=>liveDungeon?!dungeonClient?.manual():!!(u.team||auto||(petAuto&&!H.human(u)));
  let aim=null,rotation=0;
@@ -3880,7 +3933,12 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    if(['items','seals'].includes(panelPage)){
      for(const [id,item] of Object.entries(H.legacy.supplies)){
        if(!!item.seal!==(panelPage==='seals')||u.level<(item.lv||1))continue;
-       list.append(menuButton(item.n+' ×'+(u.bag[id]||0),()=>chooseSupply(id),!H.supplyTargets(s,id).length));
+       const button=menuButton(item.n+' ×'+(u.bag[id]||0),()=>chooseSupply(id),!H.supplyTargets(s,id).length);
+       if(regional){
+        const icon=new Image();icon.alt='';icon.src='training-forest/bag-icons/'+id+'.webp';
+        button.className='supply-choice';button.prepend(icon);
+       }
+       list.append(button);
      }
    }
    if(panelPage==='companions'){
@@ -3890,9 +3948,18 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      const outgoing=H.ownedCompanions(s,u).filter(t=>t.hp>0);
      for(const old of [null,...outgoing]){
        for(const fresh of u.reserve||[]){
-         list.append(menuButton((old?'เปลี่ยน '+old.name+' → ':'เรียก ')+fresh.name,()=>{
+         const button=menuButton((old?'เปลี่ยน '+old.name+' → ':'เรียก ')+fresh.name,()=>{
            command={type:'deploy',old,id:fresh.id};panelPage='target';render();
-         },!H.swapOptions(s,old).includes(fresh)));
+         },!H.swapOptions(s,old).includes(fresh));
+         if(regional){
+          const icon=document.createElement('span'),tile=turnTiles[fresh.characterId];
+          icon.className='turn-portrait';icon.setAttribute('aria-hidden','true');
+          if(tile!==undefined)icon.style.backgroundPosition=(tile%16*100/15)+'% '+(Math.floor(tile/16)*100/20)+'%';
+          else if(art[fresh.characterId])Object.assign(icon.style,{backgroundImage:'url("'+art[fresh.characterId]+'")',backgroundSize:'contain',backgroundPosition:'center'});
+          else icon.style.backgroundImage='none';
+          button.className='reserve-choice';button.prepend(icon);
+         }
+         list.append(button);
        }
      }
    }
@@ -4742,7 +4809,6 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
  else if(new URLSearchParams(location.search).has('party'))$('mode').value='party';
  else if(new URLSearchParams(location.search).get('teams')==='8')$('mode').value='custom';
  $('reset').onclick=reset;$('mode').onchange=reset;$('fastTrial').onchange=reset;$('side').onchange=()=>{if(planning&&custom())reset()};if(liveDungeon){
-  const regional=new URLSearchParams(location.search).has('regional');
   if(regional){
    document.body.classList.add('regional-party');
    const speed=document.createElement('button');
