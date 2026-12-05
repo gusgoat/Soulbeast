@@ -149,7 +149,8 @@ if(process.argv.includes('--domain-root')){
  for(const {file} of staged){
   if(!/\.(?:html|css|js|mjs|json|webmanifest)$/i.test(file)||file.startsWith('supabase/'))continue;
   const target=resolve(output,file),original=readFileSync(target,'utf8');
-  const published=original.replace(legacyAsset,'$1/');
+  let published=original.replace(legacyAsset,'$1/');
+  if(file.endsWith('.html'))published=published.replace(/(<base\s+href=["'])\/Soulbeast\/(["'])/gi,'$1/$2');
   if(published!==original)writeFileSync(target,published);
  }
 }

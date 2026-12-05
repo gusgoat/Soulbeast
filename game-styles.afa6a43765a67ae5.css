@@ -770,11 +770,11 @@ dialog.production-shop{width:min(94vw,640px);max-height:86dvh;overflow:auto;padd
 [data-panel-art="supplies"]{--menu-panel-art:url('assets/ui/menu-theme/panel-supplies.webp')}
 [data-panel-art="skills"]{--menu-panel-art:url('assets/ui/menu-theme/panel-skills.webp')}
 .card:not(.unit-frame):not(.btn),.panel{position:relative;isolation:isolate;background:linear-gradient(90deg,#08132166,#08132199 58%,#08132166),var(--menu-panel-art) right bottom/100% auto no-repeat,#102131;border-radius:17px;border-color:#ac945c66;box-shadow:inset 0 1px 1px #e3d4a629,0 4px 12px #0005}
-.card:not(.unit-frame):not(.btn)::before,.panel::before{content:"";position:absolute;inset:-2px;border:12px solid transparent;border-image-source:url('assets/ui/menu-theme/frame-panel.png');border-image-slice:160;border-image-width:12px;border-image-repeat:stretch;pointer-events:none;z-index:1}
+.card:not(.unit-frame):not(.btn)::before,.panel::before{content:"";position:absolute;inset:-2px;border:12px solid transparent;border-image-source:url('assets/ui/menu-theme/frame-panel.png.webp');border-image-slice:160;border-image-width:12px;border-image-repeat:stretch;pointer-events:none;z-index:1}
 .card:not(.unit-frame):not(.btn)::after,.panel::after{display:none}
 /* Keep native buttons, focus rings and all hit targets; only the frame art changes. */
 .btn,.tabs button,.release-art-button,.coupon-shop-entry{position:relative;isolation:isolate}
-.btn::before,.tabs button::before,.release-art-button::before,.coupon-shop-entry::before{content:"";position:absolute;inset:-2px;width:auto;height:auto;transform:none;border:9px solid transparent;border-image-source:url('assets/ui/menu-theme/frame-button.png');border-image-slice:190 350 220 350;border-image-width:9px;border-image-repeat:stretch;pointer-events:none;z-index:1}
+.btn::before,.tabs button::before,.release-art-button::before,.coupon-shop-entry::before{content:"";position:absolute;inset:-2px;width:auto;height:auto;transform:none;border:9px solid transparent;border-image-source:url('assets/ui/menu-theme/frame-button.png.webp');border-image-slice:190 350 220 350;border-image-width:9px;border-image-repeat:stretch;pointer-events:none;z-index:1}
 .btn::after{display:none}
 .btn.sm::before,.top .btn::before,.battle-command-controls .btn::before{border-image-width:6px}
 .btn.danger::before{filter:sepia(.6) saturate(2) hue-rotate(315deg)}
