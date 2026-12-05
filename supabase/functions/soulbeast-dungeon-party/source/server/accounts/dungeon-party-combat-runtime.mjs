@@ -1,6 +1,6 @@
 // Uses the extracted current account engine; it never rolls rewards or writes
 // saves. The transaction adapter must persist member.save and settle rewards.
-import {startDungeonHex,dungeonStep} from '../../../dungeon-hex.mjs';
+import {startDungeonHex,dungeonStep,dungeonAutoTurn} from '../../../dungeon-hex.mjs';
 export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs=600,manual=true}) {
  if (!Number.isFinite(turnMs)||turnMs<100) throw Error('invalid_turn_interval');
  function start(room,members,enemies,id,kind,enemyId) {
@@ -57,6 +57,10 @@ export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs
   if(step.result){run.status='finished';run.result=step.result;run.finishedAt=time;}
   if(run.status==='finished')for(const m of room.members)if(run.participants.includes(m.code))m.exploring=m.hp>0;
  }
+ function waitingAuto(room,run){
+  const w=run.waiting;
+  return w && dungeonAutoTurn(room,run.hex?.state.units.find(u=>u.id===w.actor),w.ownerCode);
+ }
  function releasePresentation(room,run,time){
   const p=run.presentation;
   if(!p)return false;
@@ -66,7 +70,7 @@ export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs
   delete run.presentation;
   if(!run.waiting||p.remaining===undefined)return false;
   run.waiting.deadline=time+p.remaining;
-  if(room.autoPlayers?.[run.waiting.ownerCode])finishStep(room,run,advanceStep(room,run),time);
+  if(waitingAuto(room,run))finishStep(room,run,advanceStep(room,run),time);
   return true;
  }
  function beginWhenReady(room,run){
@@ -116,12 +120,13 @@ export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs
    const step=advanceStep(room,run,{...data,ownerCode:actor});
    finishStep(room,run,step,now());return {accepted:true};
   },
-  async setAuto(room,run,actor,enabled){
+  async setAuto(room,run,actor,enabled,scope='team'){
    if(typeof enabled!=='boolean')throw Error('invalid_auto_mode');
-   room.autoPlayers??={};room.autoPlayers[actor]=enabled;
+   const modes=scope==='pet'?(room.autoPets??={}):(room.autoPlayers??={});
+   modes[actor]=enabled;
    // Disabling auto never grants a fresh 12 seconds to an existing turn.
    if(!beginWhenReady(room,run))return;
-   if(enabled&&!run.presentation&&run.waiting?.ownerCode===actor)finishStep(room,run,advanceStep(room,run),now());
+   if(enabled&&!run.presentation&&run.waiting?.ownerCode===actor&&waitingAuto(room,run))finishStep(room,run,advanceStep(room,run),now());
   },
   async createSolo(room,member,enemy,id,members=[member]) {
    const enemyId=Object.keys(room.dungeon.enemies).find(key=>room.dungeon.enemies[key]===enemy);

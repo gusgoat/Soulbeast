@@ -81,10 +81,13 @@ export function startDungeonHex(run,members,formations,engine){
  run.hex={version:1,revision:0,state:pack(s)};
 }
 function illegal(){throw Error('invalid_hex_command');}
+export function dungeonAutoTurn(room,unit,owner){
+ return !!room.autoPlayers?.[owner] || !!(room.autoPets?.[owner] && unit && raidActors[unit.characterId]?.species);
+}
 export function dungeonStep(room,run,engine,command){
  const x=run.hex,b=run.battle,H=makeRaidRules(seedFor(run,x.revision+1),4),s=unpackDungeon(x.state);
  const round=s.round,actor=H.current(s),owner=actor.ownerCode||s.units.find(v=>v.id===actor.owner)?.ownerCode;
- const manual=!actor.team&&owner&&!room.autoPlayers?.[owner];
+ const manual=!actor.team&&owner&&!dungeonAutoTurn(room,actor,owner);
  const wait=()=>({actor:actor.id,ownerCode:owner,turn:x.revision,choices:[]});
  if(manual&&!command)return {waiting:wait()};
  if(command&&(!manual||command.ownerCode!==owner||command.actor!==actor.id||command.turn!==x.revision))throw Error('stale_turn');
@@ -153,5 +156,5 @@ export function dungeonStep(room,run,engine,command){
  b.effects=effect||path.length?[{k:'hex',id:actor.id}]:[];
  const result=escaped?'abandoned':s.winner===0?'win':s.winner===1?'lose':x.revision>=1000?'draw':null;
  const next=H.current(s),nextOwner=next.ownerCode||s.units.find(v=>v.id===next.owner)?.ownerCode;
- return {actor:actor.id,skill:id||'hex',result,sameTurn:actor===next&&s.round===round&&s.winner===null,waiting:!result&&!next.team&&nextOwner&&!room.autoPlayers?.[nextOwner]?{actor:next.id,ownerCode:nextOwner,turn:x.revision,choices:[]}:undefined};
+ return {actor:actor.id,skill:id||'hex',result,sameTurn:actor===next&&s.round===round&&s.winner===null,waiting:!result&&!next.team&&nextOwner&&!dungeonAutoTurn(room,next,nextOwner)?{actor:next.id,ownerCode:nextOwner,turn:x.revision,choices:[]}:undefined};
 }

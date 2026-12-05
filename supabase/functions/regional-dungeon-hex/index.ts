@@ -78,7 +78,7 @@ async function dispatch(tx,user,input){
  const before=JSON.stringify(f.game);
  if(!f.finished){
   if(action==='visible'||action==='presented')await combat.ready(team,run,code,{presentationVersion:2,turn:data.turn,sequence:data.sequence});
-  if(action==='auto')await combat.setAuto(team,run,code,data.enabled);
+  if(action==='auto')await combat.setAuto(team,run,code,data.enabled,data.scope==='pet'?'pet':'team');
   if(action==='command')await combat.choose(team,run,code,{...data.command,ownerCode:code,presentationVersion:2});
   await combat.advance(team,run);
   if(run.status==='finished'&&!run.presentation){
@@ -93,7 +93,8 @@ async function dispatch(tx,user,input){
   }
   if(f.finished||before!==JSON.stringify(f.game))await tx.query("update public.sb_regional_hex_fights set game=$2,finished=$3,expires_at=now()+interval '15 minutes' where id=$1",[f.id,f.game,f.finished]);
  }
- return {...descriptor,ready:true,run:partyBattleSnapshot(run),finished:f.finished,auto:!!team.autoPlayers?.[code],serverTime:Date.now()};
+ const partNames=Object.fromEntries(Object.keys(run.rewards?.[code]?.parts||{}).map(key=>[key,engine.partLabel(key)]));
+ return {...descriptor,ready:true,run:partyBattleSnapshot(run),finished:f.finished,auto:!!team.autoPlayers?.[code],autoPet:!!team.autoPets?.[code],partNames,serverTime:Date.now()};
 }
 Deno.serve(async req=>{
  const origin=req.headers.get('Origin')||'';if(origin&&!origins.has(origin))return new Response(null,{status:403});

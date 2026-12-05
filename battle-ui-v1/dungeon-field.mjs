@@ -54,5 +54,6 @@ export function attachDungeonField(ui){
  });
  post('ordinary-ready');
  return {manual:()=>!!latest?.canChoose&&!pending&&!playing,auto:()=>!!latest?.auto,clock,
-  act:(op,target,friend)=>send('hex',{id:op,target,friend}),toggle:()=>send('auto')};
+  act:(op,target,friend)=>send('hex',{id:op,target,friend}),petAuto:()=>!!latest?.autoPet,
+  toggle:(id='auto')=>send(id)};
 }

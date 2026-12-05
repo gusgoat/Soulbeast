@@ -1,4 +1,4 @@
-import {partyField} from '../../../tools/labyrinth-demo/online-party-field.mjs?v=party-hex-1';
+import {partyField} from '../../../tools/labyrinth-demo/online-party-field.mjs?v=party-menu-2';
 import {connectOnlineWalk} from '../../../client/online-walk.mjs?v=revision-retry-1';
 
 export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,onError}){
@@ -17,10 +17,10 @@ export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,o
   s.next=next;
   if(!s.field){
    s.frame=document.createElement('iframe');s.frame.title='สนามหกเหลี่ยมปาร์ตี้';s.frame.allow='autoplay';dialog.replaceChildren(s.frame);
-   s.field=partyField({frame:s.frame,floor:s.source,receive:m=>receive(s,m),fallback:()=>onError('กำลังเชื่อมสนามต่อสู้อีกครั้ง')});
+   s.field=partyField({frame:s.frame,floor:s.source,regional:true,receive:m=>receive(s,m),fallback:()=>onError('กำลังเชื่อมสนามต่อสู้อีกครั้ง')});
    s.field.start();
   }
-  if(s.rendererReady)s.field.show({run:next.run,code:connection.code,auto:next.auto,clockOffset:next.serverTime-Date.now()});
+  if(s.rendererReady)s.field.show({run:next.run,code:connection.code,auto:next.auto,autoPet:next.autoPet,regional:true,partNames:next.partNames,clockOffset:next.serverTime-Date.now()});
  }
  function task(s,action,data={}){
   const job=queue.then(async()=>{

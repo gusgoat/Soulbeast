@@ -4062,6 +4062,7 @@ const partyCombat = {
   for(const pet of raw.pets||[]){const ps=calcPet(pet);pet.hp=ps.hp;pet.mp=ps.mp;pet.ailments={};}
   return {hp:st.hp,mp:st.mp,maxHp:st.hp,maxMp:st.mp,ailments:{}};
  }finally{S=previous;}},
+ partLabel(key){const [sp,index]=key.split('|');return SP[sp]?.parts?.[index]?.[0]||key;},
  lootCatalog(){return {equipment:Object.entries(EQ).map(([id,g])=>({id,name:g.n,...g})),items:[['pot',1],['eth',1],['antidote',1],['seal1',1],['pot2',2],['eth2',3],['pot3',4]].map(([id,minFloor])=>({id,name:CON[id].n,minFloor}))};},
  victory(raw,units,used,lucky=0) {
   const previous=S;S={P:raw};

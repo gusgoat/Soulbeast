@@ -12,7 +12,11 @@ export function dungeonView(packet,floor,speed,locked){
   return {...s,id:c.id,n:c.name,t:c.type||s.t,rev:c.revive||s.rev,element:s.el,cost:c.mp,cooldown:c.cooldown,available:!c.disabled};
  });
  const ended=run.status!=='active'&&!run.presentation,r=run.rewards?.[code],lines=[];
- if(r){
+ if(r&&packet.regional){
+  lines.push('ได้ EXP '+r.xp+' · '+r.gold+' เหรียญ','คะแนนสะสม +'+(r.score||0));
+  for(const [key,count] of Object.entries(r.parts||{}))lines.push('ได้ '+(packet.partNames?.[key]||key)+(count>1?' ×'+count:''));
+  for(const level of r.levelUps||[])lines.push(level.name+' · Lv '+level.from+' → '+level.to);
+ }else if(r){
   lines.push('ได้รับ '+(r.gold||0)+' เหรียญ','ได้รับ EXP '+(r.xp||0));
   for(const [part,count] of Object.entries(r.parts||{}))lines.push(part+' ×'+count);
   for(const level of r.levelUps||[])lines.push(level.name+' · Lv '+level.from+' → '+level.to);
@@ -21,14 +25,14 @@ export function dungeonView(packet,floor,speed,locked){
   clockKey:[run.id,w?.turn,w?.actor,w?.deadline].join('/'),
   seconds:Math.max(0,Math.ceil(((w?.deadline||0)-Date.now()-(clockOffset||0))/1000)),
   context:{mode:'dungeon-party',online:true,stage:'dungeon-'+floor,autoHospital:false,returnLabel:'กลับดันเจี้ยน'},
-  auto:!!auto,autoAllowed:!ended,autoPet:false,petAutoAllowed:false,speed,
+  auto:!!auto,autoAllowed:!ended,autoPet:!!packet.autoPet,petAutoAllowed:!!packet.regional,speed,
   waiting:locked||run.status!=='active'||!!run.loading||!!run.presentation||!w||w.ownerCode!==code,
   units,skills,queue:b.queue||[],items:w?.items||[],seals:w?.seals||[],captureTargets:w?.captureTargets||[],
   summons:w?.summons||[],canEscape:!!w?.canEscape,log:b.log||[],
-  over:ended?{res:run.result,title:run.result==='win'?'ชนะการต่อสู้':run.result==='lose'?'พ่ายแพ้':'สิ้นสุดการต่อสู้',lines}:null};
+  over:ended?{res:run.result,title:run.result==='win'?(packet.regional?'ชัยชนะ':'ชนะการต่อสู้'):run.result==='lose'?'พ่ายแพ้':'สิ้นสุดการต่อสู้',lines}:null};
 }
 
-export function partyField({frame,floor,receive,fallback}){
+export function partyField({frame,floor,receive,fallback,regional=false}){
  const channel=crypto.randomUUID(),post=(type,data)=>frame.contentWindow.postMessage({type,channel,...data},location.origin);
  let format,packet,view,visible=false,speed=1,lastSequence=null,animating=null,acked=null,locked=null,lastRequest=0,timer,ackTimer,stamp;
  const emit=(type,extra)=>receive({type:'party-battle-'+type,battle:packet?.run.id,...extra});
@@ -57,7 +61,7 @@ export function partyField({frame,floor,receive,fallback}){
   packet=next;view=dungeonView(next,floor,speed,!!locked);
   if(run.hex){
    const seq=run.presentation?.sequence,active=Number.isSafeInteger(seq)&&run.presentation.pending?.includes(next.code);
-   const key=[run.id,run.hex.revision,run.status,run.loading?.pending?.includes(next.code),seq,!!active,run.waiting?.ownerCode,next.auto,!!locked,view.over?.lines.join('/')].join('|');
+   const key=[run.id,run.hex.revision,run.status,run.loading?.pending?.includes(next.code),seq,!!active,run.waiting?.ownerCode,next.auto,next.autoPet,speed,!!locked,view.over?.lines.join('/')].join('|');
    Object.assign(view,{hex:run.hex,floor,canChoose:!view.waiting&&!next.auto,locked:!!locked,endsAt:(run.waiting?.deadline||0)-(next.clockOffset||0),presenting:!!active,sequence:seq});
    if(key!==stamp){stamp=key;if(active&&seq!==lastSequence){lastSequence=seq;animating=seq;}publish();}
    acknowledge();return;
@@ -89,6 +93,7 @@ export function partyField({frame,floor,receive,fallback}){
   lastRequest=m.request;
   if(m.command==='speed'){speed=m.speed===2?2:1;show(packet);return;}
   if(m.command==='done'&&view.over){emit('done');return;}
+  if(m.command==='petAuto'&&regional&&!view.over){emit('auto',{scope:'pet',enabled:!packet.autoPet});return;}
   if(m.command==='auto'&&!view.over){emit('auto',{enabled:!packet.auto});return;}
   const w=packet.run.waiting;
   if(view.waiting||packet.auto||!visible||!w||w.ownerCode!==packet.code)return;
@@ -109,7 +114,7 @@ export function partyField({frame,floor,receive,fallback}){
   locked={request:m.request,turn:w.turn,actor:w.actor};show(packet);
   emit('command',{...data,...locked});
  }
- const hexUrl='../../battle-ui-v1/hex-trial.html?liveDungeon=1&v=party-hex-1';
+ const hexUrl='../../battle-ui-v1/hex-trial.html?liveDungeon=1'+(regional?'&regional=1&v=party-menu-2':'&v=party-hex-1');
  const legacyUrl='../../battle-ui-v1/test-effects.html?connected=ordinary&ui=colosseum-v3&entry=dungeon';
  return {show,message,setFloor(next){floor=next;},waitForRenderer(){watch(30000);},start(){frame.dataset.loadingOwner='field';format='hex';frame.src=hexUrl;},
   stop(){clearTimeout(timer);clearTimeout(ackTimer);},
