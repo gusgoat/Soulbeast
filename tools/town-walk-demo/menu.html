@@ -74,7 +74,7 @@
 }
 #forest-outcome button:focus-visible { outline: 2px solid #fff0c1; outline-offset: 2px; }
 #forest-outcome button:disabled { opacity: .65; }
-</style><script src="/Soulbeast/outputs/dungeon-layout-design-20261125/mine-scene/regional-roster.js?v=regional-wild-pack-1"></script></head>
+</style><script src="/Soulbeast/outputs/dungeon-layout-design-20261125/mine-scene/regional-roster.js?v=secret-guard-1"></script></head>
 <body style="margin:0;height:100%">
 <title>ตำนานผนึกอสูร</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -9679,6 +9679,9 @@ function ordinaryBattleContext(battle,floor){
    const scene=b.dungeonMapHex?'dungeon-'+dungeonFloor.floor:b.islandMapHex?'immortal-1':b.countryMapHex?'training-1':forestScenes[S.zone.id];
    if(mapBattle(b))input.backdrop=new URL(BattleScenery.resolve(b).art,document.baseURI).href;
    input.nativeMapStats=!!(b.islandMapHex||b.dungeonMapHex);
+   if(b.dungeonMapHex&&dungeonFloor.regional&&b.enemies.some(u=>u.boss)){
+     input.regionalBossStarts=regionalBossSpots(b.enemies.length-1).map(p=>[p.depth,p.row-1]);
+   }
    if(b.dungeonMapHex&&previewEncounter==='mine-boss')input.dungeonBossFloor=dungeonFloor.floor;
    el.title=b.dungeonMapHex?'สนามต่อสู้'+dungeonFloor.name:b.islandMapHex?'สนามต่อสู้บนเกาะ':b.countryMapHex?'สนามต่อสู้ในแผนที่ประเทศ':'สนามต่อสู้'+(ZN.find(z=>z.id===Number(S.zone.id))?.n||'ในป่า');el.allow='autoplay';el.id='training-forest-hex';
    el.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#121c21;z-index:2147483000';
@@ -9695,7 +9698,7 @@ function ordinaryBattleContext(battle,floor){
    };
    const encounter=b.enemies.some(u=>u.boss)?'boss':'normal';
    const dungeonQuery=b.dungeonMapHex?'&floor='+dungeonFloor.floor+'&encounter='+encounter:'';
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=0a56f5928096&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=secret-guard-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 

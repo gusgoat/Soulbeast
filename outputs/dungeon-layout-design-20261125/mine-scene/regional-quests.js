@@ -30,8 +30,9 @@ const regionalQuests={
    {x:629,y:282,level:'temple',location:'ลานวิหารกลาง',name:'ตราศิลา',key:'dressedPillar',h:13,verb:'แตะตราศิลา',stays:true}]}
 };
 
-function createRegionalQuestRun(dungeon,questPreview){
+function createRegionalQuestRun(dungeon,questPreview,room){
  const key='soulbeast-regional-quests-v1:'+dungeon+(questPreview?':preview':'');
+ const rollKey=source=>room?room.toLowerCase()+'/'+source:source;
  let data=null;
  try{data=JSON.parse(sessionStorage.getItem(key));}catch{}
  data??={};data.rolls??={};data.steps??={};data.used??=0;
@@ -46,16 +47,15 @@ function createRegionalQuestRun(dungeon,questPreview){
   return {coins,tonics:Math.max(0,tonics)};
  }
  return {
-  step,wallet,health:()=>data.hp??65,discovered:source=>data.rolls[source]==='quest'||step(source)>0,
+  step,wallet,health:()=>data.hp??65,discovered:source=>data.rolls[rollKey(source)]==='quest'||step(source)>0,
   outcome(site){
-   const source=site.plan.source;
+   const source=site.plan.source,id=rollKey(source);
    if(site.outcome)return site.outcome;
-   if(!data.rolls[source]){
-    const random=Math.random();
-    data.rolls[source]=questPreview?'quest':random<.35?'treasure':random<.65?'quest':random<.85?'sentry':'trap';
+   if(!data.rolls[id]){
+    data.rolls[id]=room?partySecretOutcome(room,source):questPreview?'quest':regionalSecretOutcome(Math.random());
     save();
    }
-   return data.rolls[source];
+   return data.rolls[id];
   },
   accept(source){if(step(source)!==0)return false;setStep(source,1);return true;},
   advance(point){

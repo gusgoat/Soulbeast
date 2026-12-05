@@ -16,7 +16,7 @@ export async function enterRegionalParty({id,dungeon,onState,onLeave,onError,eli
  const encounterLabel=desc=>{
   const owner=desc.contact.owner===connection.code?'คุณ':state.members.find(m=>m.code===desc.contact.owner)?.name||'เพื่อน';
   const name=window.LivingBeastCatalog?.models.find(m=>m.id===desc.contact.species)?.name;
-  return owner+' พบ '+(desc.contact.kind==='camp'?'โจรประจำค่าย':desc.contact.kind==='boss'?'บอสประจำชั้น':name||'อสูร');
+  return owner+' พบ '+(desc.contact.kind==='camp'?'โจรประจำค่าย':desc.contact.kind==='boss'?'บอสประจำชั้น':desc.contact.kind==='secret'?'ผู้พิทักษ์ห้องลับ':name||'อสูร');
  };
  const fight=regionalFight({connection,room:id,eligible,onOpen,onReturn,encounterLabel,onUnavailable:refresh,notify:kind=>motion?.encounter({kind}),onError});
  function fightNear(data,local){

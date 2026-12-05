@@ -111,9 +111,8 @@ function makeRegionalRoom(site,art){
   props.push(giver,{key:'gear',x:108,y:62,w:10});interactions.push(giver);
  }
  if(secret&&site.outcome==='trap'&&!progress.trapSpent)trap={x:93,y:63,radius:12,remaining:null};
- const chases=guard&&(boss||group==='camp');
- if(chases)Object.assign(guard,{slot:0,heading:0,moving:false});
+ if(guard)Object.assign(guard,{slot:0,heading:0,moving:false});
  return {name:boss?'ห้องบอส · '+plan.boss:site.name,regionalInterior:true,site,progress,guard,chest,trap,
-  guardPatrol:chases?{patrols:[guard]}:null,
+  guardPatrol:guard?{patrols:[guard]}:null,
   width,height,floor,field,props,exit,boss,falls:[],interactions,walkable:mineRoomWalkable(field,width,height,props.filter(p=>p!==guard),art)};
 }

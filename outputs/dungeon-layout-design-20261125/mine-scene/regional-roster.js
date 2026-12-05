@@ -67,6 +67,28 @@ function regionalWildPack(source,contact,random=Math.random){
 }
 globalThis.regionalWildPack=regionalWildPack;
 
+function regionalSecretOutcome(roll){
+ return roll<.35?'treasure':roll<.65?'quest':roll<.85?'sentry':'trap';
+}
+function partySecretOutcome(room,source){
+ if(!Object.values(regionalDungeonPlans).some(plan=>plan.floors.some(f=>f.source===source&&(f.secret||f.secretName))))return null;
+ let hash=2166136261;
+ for(const ch of source+'/'+room.toLowerCase())hash=Math.imul(hash^ch.charCodeAt(0),16777619);
+ return regionalSecretOutcome((hash>>>0)/4294967296);
+}
+globalThis.partySecretOutcome=partySecretOutcome;
+
+// Six rows. The guardian occupies both central rows with its three-cell footprint.
+function regionalBossSpots(helpers){
+ const spots=[{row:3,depth:1}];
+ for(let i=0;i<helpers;i++){
+  const flank=Math.floor(i/2);
+  spots.push({row:i%2?4+flank%2:1-flank%2,depth:[1,2,0][Math.floor(flank/2)%3]});
+ }
+ return spots;
+}
+globalThis.regionalBossSpots=regionalBossSpots;
+
 function regionalGuardIdentity(source,level,camp){
  const classes=level>=40?['shogun','dirge','archmage','ninja']:level>=25?['samurai','ranger','sage','assassin']:['swordsman','archer','mage','thief'];
  const index=(source+camp-1)%classes.length;

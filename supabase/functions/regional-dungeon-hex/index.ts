@@ -35,10 +35,11 @@ async function dispatch(tx,user,input){
  if(action==='start'&&!f){
   const {floor,scene,kind,camp,species,level,x,y,layer,patrol}=data;
   const plan=floors[membership.dungeon]?.[floor-1];
-  const slot=kind==='shadow'?0:kind==='boss'?5:camp;
-  if(!Number.isInteger(floor)||!plan||floor>membership.unlocked||!['shadow','camp','boss'].includes(kind)||
+  const slot=kind==='shadow'?0:kind==='boss'?5:kind==='secret'?6:camp;
+  if(!Number.isInteger(floor)||!plan||floor>membership.unlocked||!['shadow','camp','boss','secret'].includes(kind)||
    !Number.isFinite(x)||!Number.isFinite(y)||!Number.isInteger(slot)||scene!==floor*10+slot||
    kind==='camp'&&(camp<1||camp>4)||kind==='shadow'&&(!Object.hasOwn(plan.fauna,species)||!Number.isInteger(level)||level<plan.min||level>plan.level))throw Error('bad_contact');
+  if(kind==='secret'&&globalThis.partySecretOutcome(membership.id,plan.source)!=='sentry')throw Error('guard_unavailable');
   if(kind==='shadow'&&patrol!==undefined){
    if(!Number.isInteger(patrol)||patrol<0||patrol>=40)throw Error('bad_contact');
    const defeated=await one(`select 1 from public.sb_regional_dungeon_runs where room_id=$1 and (
@@ -51,7 +52,7 @@ async function dispatch(tx,user,input){
   if(kind==='boss')await tx.query("select public.sb_regional_dungeon_party($1,$2,'bossDoor',$3,$4,null,null,$5)",[environment,code,membership.dungeon,room,floor]);
   if(kind!=='shadow'){
    const taken=await one(`select 1 from public.sb_regional_dungeon_runs where room_id=$1 and (cleared->$2::text) ? $3
-    union all select 1 from public.sb_regional_hex_fights where room_id=$1 and floor=$2::integer and scene=$4 and not finished and expires_at>now()`,[room,String(floor),kind==='boss'?'boss':String(camp),scene]);
+    union all select 1 from public.sb_regional_hex_fights where room_id=$1 and floor=$2::integer and scene=$4 and not finished and expires_at>now()`,[room,String(floor),kind==='camp'?String(camp):kind,scene]);
    if(taken)throw Error('guard_unavailable');
   }
   const others=Array.isArray(data.near)?data.near.slice(0,2).filter(c=>typeof c==='string'&&c!==code):[];
@@ -80,7 +81,7 @@ async function dispatch(tx,user,input){
   const plan=floors[membership.dungeon][f.floor-1],units=encounterEnemies(engine,plan,f.contact);
   const enemy={kind:f.contact.kind==='shadow'?'shadow':'bandit',units};
   const team={members,proximityHex:true,autoPlayers:{},dungeon:{enemies:{target:enemy}}};
-  const run=f.contact.kind==='boss'?await combat.createBoss(team,units,f.id,members):await combat.createSolo(team,members[0],enemy,f.id,members);
+  const run=['boss','secret'].includes(f.contact.kind)?await combat.createBoss(team,units,f.id,members):await combat.createSolo(team,members[0],enemy,f.id,members);
   delete enemy.units;f.game={team,run};await tx.query('update public.sb_regional_hex_fights set invited=ready,game=$2 where id=$1',[f.id,f.game]);
  }
  const {team,run}=f.game;
@@ -105,7 +106,11 @@ async function dispatch(tx,user,input){
        [room,String(f.floor),f.contact.patrol]);
      }
     }
-    else await tx.query('select public.sb_regional_dungeon_party($1,$2,$3,$4,$5,null,null,$6,$7)',[environment,code,kind==='boss'?'bossWin':'campWin',membership.dungeon,room,f.floor,f.contact.camp??null]);
+    else if(kind==='secret'){
+     await tx.query(`update public.sb_regional_dungeon_runs set cleared=jsonb_set(cleared,array[$2::text],
+      coalesce(cleared->$2::text,'{}'::jsonb)||'{"secret":true}'::jsonb) where room_id=$1`,[room,String(f.floor)]);
+     await tx.query('update public.sb_dungeon_party_rooms set revision=revision+1 where id=$1',[room]);
+    }else await tx.query('select public.sb_regional_dungeon_party($1,$2,$3,$4,$5,null,null,$6,$7)',[environment,code,kind==='boss'?'bossWin':'campWin',membership.dungeon,room,f.floor,f.contact.camp??null]);
    }
    f.finished=true;for(const m of team.members)delete m.save;
   }

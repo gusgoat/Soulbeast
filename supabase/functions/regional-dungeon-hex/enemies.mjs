@@ -620,12 +620,16 @@ export const floors={
 };
 export function encounterEnemies(engine,plan,contact){
  const unit=(id,sp,lv,form)=>engine.beast(sp,lv,id,form);
- if(contact.kind==='boss'){
-  const boss=unit('boss',plan.boss,plan.level,0);
+ if(contact.kind==='boss'||contact.kind==='secret'){
+  const secret=contact.kind==='secret';
+  const boss=unit('boss',secret?'wendigo':plan.boss,plan.level,0);
+  if(secret)boss.name='ผู้พิทักษ์ห้องลับ';
   for(const k of ['patk','matk'])boss.st[k]=Math.round(boss.st[k]*1.8);
   for(const k of ['hp','pdef','mdef'])boss.st[k]=Math.round(boss.st[k]*2.2);
   boss.st.spd=Math.round(boss.st.spd*1.25);Object.assign(boss,{hp:boss.st.hp,boss:true,dungeonBoss:true});
-  return [boss,...Array.from({length:3},(_,i)=>Object.assign(unit('helper'+i,plan.helper,Math.max(1,plan.level-4),0),{bossHelper:true,dungeonMinion:true}))];
+  const units=[boss,...Array.from({length:secret?0:3},(_,i)=>Object.assign(unit('helper'+i,plan.helper,Math.max(1,plan.level-4),0),{bossHelper:true,dungeonMinion:true}))];
+  const spots=globalThis.regionalBossSpots(units.length-1);
+  return units.map((u,i)=>Object.assign(u,{regionalStart:spots[i]}));
  }
  if(contact.kind==='camp'){
   const guard=globalThis.regionalGuardIdentity(plan.source,plan.level,contact.camp);

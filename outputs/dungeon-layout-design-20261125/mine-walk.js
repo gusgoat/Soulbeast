@@ -9,7 +9,7 @@ const zoom=unitsPerPixel*.9;
 const sources={map:'floor-1-mine-camps-water-v4.png',idle:'player/idle',walk:'player/walk',run:'player/run'};
 const previewOptions=new URLSearchParams(location.search);
 const regionalPlan=Object.hasOwn(regionalDungeonPlans,previewOptions.get('dungeon'))?regionalDungeonPlans[previewOptions.get('dungeon')]:null;
-const regionalQuestRun=regionalPlan?createRegionalQuestRun(previewOptions.get('dungeon'),previewOptions.get('quests')==='1'):null;
+const regionalQuestRun=regionalPlan?createRegionalQuestRun(previewOptions.get('dungeon'),previewOptions.get('quests')==='1',previewOptions.get('room')):null;
 const dressedPreview=location.hash==='#desert-terrain'&&previewOptions.get('decor')==='1';
 const junglePreview=location.hash==='#jungle';
 const jungleSample=location.hash==='#jungle-four';
@@ -222,8 +222,8 @@ function trimRegionalPatrols(map){
 function applyPartyWins(map,state){
  const wins=state.cleared[map.index+1];
  if(!wins)return;
- for(const site of [...map.camps,map.bossSite]){
-  if(!wins[site.camp||'boss'])continue;
+ for(const site of [...map.camps,map.bossSite,map.secretSite]){
+  if(!site||!wins[site.camp||site.group])continue;
   const progress=mineGuardProgress.get(site)||{opened:false};
   progress.hp=0;mineGuardProgress.set(site,progress);
   if(room?.regionalInterior&&room.site===site&&room.guard&&!activeFight){
@@ -470,7 +470,7 @@ function startRegionalBattle(enemy){
  const guard=room.regionalInterior,field=guard?atlasDoor?.room:room;
  if(!field?.regional||guard&&room.progress.hp<=0)return;
  const kind=guard?({boss:'mine-boss',camp:'bandit',secret:'mine-mini'}[room.site.group]):'shadow';
- if(regionalParty&&kind!=='mine-mini'){
+ if(regionalParty){
   if(!regionalParty.fighting&&performance.now()>safeUntil){
    safeUntil=performance.now()+1200;resetInput();dungeonHud.syncHealth();
    void regionalParty.fightNear({kind:guard?room.site.group:'shadow',camp:room.site?.camp,floor:field.index+1,scene:regionalSceneKey(),
@@ -480,7 +480,7 @@ function startRegionalBattle(enemy){
  }
  const url=new URL('menu.html',document.querySelector('script[src$="/hud-vitals.js"]').src);
  url.search=new URLSearchParams({dungeon:'regional-'+previewOptions.get('dungeon')+'-'+(field.index+1),
-  country:regionalCountry,city:regionalCountry+'-capital',encounter:kind,encounterAt:Date.now(),v:'regional-camp-2'});
+  country:regionalCountry,city:regionalCountry+'-capital',encounter:kind,encounterAt:Date.now(),v:'secret-guard-1'});
  if(kind==='bandit')url.searchParams.set('camp',room.site.camp);
  if(!guard){
   url.searchParams.set('species',enemy.modelId);
@@ -588,7 +588,7 @@ function interact(){
   }else hint('กำจัด'+target.name+'แล้ว');
   update(0);return;
  }
- if(room?.regionalInterior&&target===room.guard){if(!room.guardPatrol)startRegionalBattle(target);return}
+ if(room?.regionalInterior&&target===room.guard)return;
  if(room&&target===room.guard&&room.progress.hp>0){
   // Local encounter for the stand-alone walking prototype.
   room.progress.hp=Math.max(0,room.progress.hp-25);
@@ -1072,7 +1072,7 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
  if(regionalPlan){
   const id=previewOptions.get('room');
   if(id){
-   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=shared-walk-1');
+   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=secret-guard-1');
    regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),onLeave:returnToCountry,
     eligible:nearRegionalFight,
     onOpen:(desc,title)=>{
