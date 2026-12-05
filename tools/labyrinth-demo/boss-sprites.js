@@ -18,7 +18,7 @@ function create(){
   const revision=++request;
   const floor=s.MineFloors?.all.find(entry=>entry.bossModel===id);
   const image=new Image();
-  if(floor?.bossArt)image.src='/Soulbeast/'+floor.bossArt;
+  if(floor?.bossArt)image.src=new URL('../../'+floor.bossArt,location.href).href;
   current={id,renderScale:scales[id]||1.5,image};
   await model?.sync(id);
   return revision===request?current:null;

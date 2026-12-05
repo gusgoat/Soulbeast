@@ -7,6 +7,8 @@ const regionalBeastKinds={fenrir:'walk',mist_serpent:'slither',dawn_valkyrie:'fl
 
 function createRegionalBeastActors(){
  const entries=new Map();
+ const sprites=window.LivingBeasts?.create({mode:'2d',cell:96,cacheSize:4});
+ const previews=new WeakMap(),painted=new WeakMap();
  let loading=0;
  function remove(owner,entry){
   entries.delete(owner);entry.cancelled=true;entry.model?.dispose();
@@ -18,12 +20,14 @@ function createRegionalBeastActors(){
  function shared(owner){
   for(const [other,entry] of entries)if(other.modelId===owner.modelId&&entry.model)return entry;
  }
- function draw(ctx,owner,x,y,size,heading,moving){
+ function drawModel(ctx,owner,x,y,size,heading,moving){
   const id=owner.modelId,kind=window.LivingBeastModels3D?.models[id]?.kind||regionalBeastKinds[id];
   let entry=entries.get(owner);
+  if(entry?.error&&performance.now()>=entry.retryAt){remove(owner,entry);entry=null;}
   if(!entry){
    const existing=shared(owner);
    if(loading||entries.size>=3||existing&&entries.size>=2){
+    if(existing)existing.seen=performance.now();
     return existing?.model.draw(ctx,x,y,size,heading,moving,false)??false;
    }
    entry={seen:performance.now(),model:null};entries.set(owner,entry);loading++;
@@ -33,12 +37,27 @@ function createRegionalBeastActors(){
      alwaysAnimate:kind==='flight'||kind==='hover',motionKind:kind,renderInterval:.09});
    }).then(model=>{
     if(entry.cancelled)model?.dispose();else entry.model=model;
-   }).catch(error=>{entry.error=error;console.warn('Dungeon beast GLB',id,error)}).finally(()=>loading--);
+   }).catch(error=>{entry.error=error;entry.retryAt=performance.now()+12000;console.warn('Dungeon beast GLB',id,error)}).finally(()=>loading--);
   }
   entry.seen=performance.now();
   return entry.model?.draw(ctx,x,y,size,heading,moving,false)??false;
  }
- return {draw,sweep,status:owner=>entries.get(owner)||shared(owner),clear(){for(const [owner,entry] of entries)remove(owner,entry);}};
+ function draw(ctx,owner,x,y,size,heading,moving){
+  const now=performance.now();
+  let drawn=drawModel(ctx,owner,x,y,size,heading,moving);
+  if(!drawn&&sprites){
+   let preview=previews.get(owner);
+   if(!preview){preview={beastModelId:owner.modelId,firstSeen:now};previews.set(owner,preview);}
+   if(now-preview.firstSeen>500){
+    preview.x=x;preview.y=y;
+    drawn=sprites.draw(ctx,preview,x,y,size,now/1000,{heading,moving});
+   }
+  }
+  if(drawn)painted.set(owner,now);else painted.delete(owner);
+  return drawn;
+ }
+ return {draw,sweep,visible:owner=>performance.now()-(painted.get(owner)??-Infinity)<250,
+  status:owner=>entries.get(owner)||shared(owner),clear(){for(const [owner,entry] of entries)remove(owner,entry);}};
 }
 
 function patrolGround(map,x,y,level,water){

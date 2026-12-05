@@ -17,12 +17,16 @@ function pump(){
   loader.loadAsync(url).then(resolve,reject).finally(()=>{active--;pump();});
  }
 }
-function retain(url){
+function retain(url,primary){
  let entry=cache.get(url);
  if(!entry){
-  const ready=new Promise((resolve,reject)=>waiting.push({url,resolve,reject}));
+  const ready=new Promise((resolve,reject)=>{
+   const job={url,resolve,reject};
+   if(primary)waiting.unshift(job);else waiting.push(job);
+  });
   entry={count:0,ready};
   cache.set(url,entry);
+  ready.catch(()=>{if(cache.get(url)===entry)cache.delete(url);});
   pump();
  }
  entry.count++;
@@ -76,7 +80,7 @@ function renderer(){
 }
 
 export async function createActor(url,{beast=false,primary=false,locomotionOnly=false,alwaysAnimate=false,motionKind='walk',phaseOffset=0,renderInterval=null,actorKey=''}={}){
- const raster=renderer(),ref=retain(url);
+ const raster=renderer(),ref=retain(url,primary);
  try{
   const model=await ref.ready;
   const asset=cloneSkeleton(model.scene);

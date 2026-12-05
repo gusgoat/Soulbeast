@@ -584,7 +584,7 @@ function update(dt){
  if(hero.moving&&room?.regional)room.travel.discover(hero);
  if(dt>0&&room?.regional&&!questJournal.open){
   const enemy=moveRegionalPatrols(room,hero,dt,heroIsWet());
-  if(enemy&&performance.now()>safeUntil&&regionalActors.status(enemy)?.model){startRegionalBattle(enemy);return}
+  if(enemy&&performance.now()>safeUntil&&regionalActors.visible(enemy)){startRegionalBattle(enemy);return}
  }
  if(hero.moving)hero.phase+=dt*(hero.running?15:10);
  const trap=room?.trap;
@@ -822,7 +822,11 @@ async function syncWalker(){
    const base=document.querySelector('script[src$="/hud-vitals.js"]').src;
    const catalog=new URL('../hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=live-siege-20261124',base);
    const {loadActor}=await import(catalog.href);
-   actor=await loadActor(key,{primary:true});
+   try{actor=await loadActor(key,{primary:true});}catch{
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    if(revision!==actorRevision)return;
+    actor=await loadActor(key,{primary:true});
+   }
   }else{
    actor=await MineCountryActors.createActor(window.mineActorUrl,{primary:true,actorKey:key});
   }
@@ -846,7 +850,10 @@ function drawActor(time,onlyShadow=false){
   if(walker3D?.draw({drawImage},px,py,size,hero.heading,hero.moving,hero.running))return;
   if(regionalPlan){
    const portrait=document.getElementById('sealerPortrait');
-   if(portrait.naturalWidth)drawImage(portrait,px-size*.27,py-size*.54,size*.54,size*.54);
+   if(portrait.naturalWidth){drawImage(portrait,px-size*.27,py-size*.54,size*.54,size*.54);return;}
+   // The HUD image can still be decoding. Mark the player's position visibly.
+   ctx.fillStyle='#ffe7a3';ctx.font='bold 15px Tahoma';ctx.textAlign='center';
+   if(!onlyShadow)ctx.fillText('ผู้ผนึก',px,py-size*.3);
    return;
   }
   drawImage(sprite,col*cell,row*cell,cell,cell,px-size*.5,py-size*.908,size,size);
@@ -932,7 +939,7 @@ async function loadSceneArt(){
  await Promise.all(Array.from({length:3},worker));
 }
 if(regionalPlan)document.querySelector('#area').textContent=regionalPlan.name+' · ชั้น 1';
-loadSceneArt().then(()=>{
+Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTimeout(resolve,2500))])]).then(()=>{
  if(!regionalPlan)scene.prepare();
  if(regionalPlan)enterRegionalFloor(0);
  else if(jungleTerrain||junglePreview)enterJungle();

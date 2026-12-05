@@ -507,7 +507,10 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
  function drawRegionalBody(c,owner,x,y,size,heading,moving,water=false){
   c.save();
   if(water){c.beginPath();c.rect(x-size,y-size,size*2,size+.6);c.clip();}
-  const drawn=regionalActors.draw(c,owner,x,y+(water?size*.09:0),size,heading,moving);
+  const drawn=regionalActors.draw({drawImage(...args){
+   c.fillStyle=water?'#154b504d':'#191c2663';c.beginPath();c.ellipse(x,y,size*.21,size*.052,0,0,TAU);c.fill();
+   c.drawImage(...args);
+  }},owner,x,y+(water?size*.09:0),size,heading,moving);
   c.restore();
   if(water&&drawn){c.strokeStyle='rgba(167,238,230,.52)';c.lineWidth=.34;
    c.beginPath();c.ellipse(x,y+.6,size*.24,size*.07,0,.12,Math.PI*.94);c.stroke();}
@@ -516,7 +519,6 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
   for(const p of map?.patrols||[]){
    const {x,y,heading,moving}=p;
    if(!visible(x,y,p.size,p.size,v))continue;
-   c.fillStyle=p.water?'#154b504d':'#191c2663';c.beginPath();c.ellipse(x,y,p.size*.21,p.size*.057,0,0,TAU);c.fill();
    layers.push({y,paint:()=>drawRegionalBody(c,p,x,y,p.size,heading,moving,p.water)});
   }
  }
@@ -940,7 +942,6 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
   const entries=[];for(const p of room.props){
    if(!visible(p.x,p.y,p.w,p.h||p.w*art[p.key].height/art[p.key].width,v))continue;
    if(p.modelId){
-    c.fillStyle='#191c2655';c.beginPath();c.ellipse(p.x,p.y,p.w*.22,p.w*.052,0,0,TAU);c.fill();
     const heading=-Math.atan2(hero.x-p.x,hero.y-p.y)/(Math.PI/4);
     entries.push({y:p.y,paint:()=>drawRegionalBody(c,p,p.x,p.y,p.w,heading,false)});
    }else{

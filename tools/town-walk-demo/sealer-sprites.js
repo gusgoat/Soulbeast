@@ -59,10 +59,15 @@ function createModel({beast=false,primary=false}={}){
   const revision=ticket;
   supported=beast?null:true;
   pending=import('/Soulbeast/tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=live-siege-20261124')
-   .then(catalog=>{
+   .then(async catalog=>{
     if(revision!==ticket)return null;
     supported=catalog.hasActor(key,{beast});
-    return supported?catalog.loadActor(key,{beast,primary}):null;
+    if(!supported)return null;
+    try{return await catalog.loadActor(key,{beast,primary});}catch(error){
+     if(!primary||revision!==ticket)throw error;
+     await new Promise(resolve=>setTimeout(resolve,1500));
+     return revision===ticket?catalog.loadActor(key,{beast,primary}):null;
+    }
    })
    .then(actor=>{
     if(revision!==ticket){actor?.dispose();return false;}
