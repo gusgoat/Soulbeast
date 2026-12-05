@@ -204,6 +204,7 @@ function enterRegionalFloor(index,atBoss=false){
  regionalActors.clear();
  const floorPlan=regionalPlan.floors[index];
  if(!regionalFloors[index]){
+  if(floorPlan.source===1)scene.prepare();
   const make={1:()=>({mineField:true,atlas:true,width:mapWidth,height:mapHeight,preview:art.map,
    spawn:sites[0],stops:[{x:924,y:633,name:'สะพานหิน'},{x:698,y:529,name:'ทางลงน้ำตก'}],
    camps:sites.filter(p=>p.camp),chests:sites.filter(p=>p.kind==='chest'),interactions:sites,well,props:scene.props,
@@ -725,8 +726,9 @@ function drawActor(time,onlyShadow=false){
  const x=hero.x,y=hero.y,wet=heroIsWet();
  const cameraZoom=zoom*(room?.scale||1);
  ctx.save();ctx.translate(x,y);ctx.scale(1/cameraZoom,1/cameraZoom);ctx.translate(-x,-y);
- const sprite=hero.moving?(hero.running?art.run:art.walk):art.idle;
- const cell=sprite.width/(hero.moving?12:4),col=hero.moving?Math.floor(hero.phase)%12:hero.dir%4,row=hero.moving?hero.dir:Math.floor(hero.dir/4);
+ const motion=hero.moving&&(hero.running?art.run||art.walk:art.walk||art.run);
+ const sprite=motion||art.idle;
+ const cell=sprite.width/(motion?12:4),col=motion?Math.floor(hero.phase)%12:hero.dir%4,row=motion?hero.dir:Math.floor(hero.dir/4);
  const size=145*.9*1.05625,depth=wet?size*.50*depthAt(x,y,hero.under):0;
  // Use the very same pose for the body and for both lights' projected silhouettes.
  function paintPose(drawImage,px,py){
@@ -784,8 +786,37 @@ const sceneArt={...sources,...window.mineSceneArt,
   volcanoMap:'floor-7-volcano-detail/overview-30.webp'}:{}),
  ...(regionalPlan===regionalDungeonPlans.pana?{regionalDesertMap:'floor-2-desert-prop-scale/overview-redrawn-decorated.jpg'}:{})
 };
-Promise.all(Object.entries(sceneArt).map(async([key,url])=>{const im=new Image();im.crossOrigin="anonymous";im.src=regionalMedia[url]||url;await im.decode();art[key]=im})).then(()=>{
- scene.prepare();
+// A loaded HTMLImageElement is drawable. Some mobile decoders reject decode()
+// under memory pressure even for images the browser can display normally.
+function loadSceneImage(url){
+ return new Promise((resolve,reject)=>{
+  const image=new Image();
+  if(/^https?:/.test(url))image.crossOrigin='anonymous';
+  image.onload=()=>resolve(image);
+  image.onerror=()=>reject(new Error('image request failed'));
+  image.src=url;
+ });
+}
+async function loadSceneArt(){
+ const entries=Object.entries(sceneArt);
+ let next=0;
+ async function worker(){
+  while(next<entries.length){
+   const [key,source]=entries[next++];
+   const primary=window.mineStartupImages?.[source]||source;
+   const fallback=typeof regionalMedia==='undefined'?source:regionalMedia[source]||source;
+   let loaded=false;
+   for(const url of new Set([primary,fallback])){
+    try{art[key]=await loadSceneImage(url);loaded=true;break;}catch{}
+   }
+   if(!loaded&&key!=='walk'&&key!=='run')throw new Error('โหลดภาพ '+key+' ไม่สำเร็จ');
+  }
+ }
+ await Promise.all(Array.from({length:3},worker));
+}
+if(regionalPlan)document.querySelector('#area').textContent=regionalPlan.name+' · ชั้น 1';
+loadSceneArt().then(()=>{
+ if(!regionalPlan)scene.prepare();
  if(regionalPlan)enterRegionalFloor(0);
  else if(jungleTerrain||junglePreview)enterJungle();
  else if(jungleSample||snowSample||castleSample||deepMineSample||volcanoSample){
@@ -799,4 +830,11 @@ Promise.all(Object.entries(sceneArt).map(async([key,url])=>{const im=new Image()
   terrainEditor=createTerrainEditor(room,hero,previewOptions.get('props')==='1');
  actorReady.then(()=>{if(!walker3D)hint('เครื่องนี้เปิดกราฟิก 3D ไม่ได้ · ใช้ภาพผู้ผนึกสำรอง',7)});
  hint('ลากจอยเพื่อเดิน · บนคอมใช้ WASD หรือลูกศร กด Shift เพื่อวิ่ง',7);requestAnimationFrame(frame);
-}).catch(()=>{document.querySelector('#stats').textContent='โหลดภาพไม่สำเร็จ · เปิดฉบับไฟล์เดียวเพื่อเล่นออฟไลน์'});
+}).catch(error=>{
+ console.error('Dungeon startup failed',error);
+ document.querySelector('#stats').textContent=error.message?.startsWith('โหลดภาพ ')?error.message:'เปิดฉากเดินไม่สำเร็จ';
+ document.querySelector('.controls').hidden=true;
+ const retry=document.querySelector('#retryScene');
+ retry.hidden=false;
+ retry.onclick=()=>location.reload();
+});

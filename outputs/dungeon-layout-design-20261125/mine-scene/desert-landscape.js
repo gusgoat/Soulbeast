@@ -1,7 +1,7 @@
 'use strict';
 function createDesertLandscape(){
  const sheet=new Image();
- sheet.crossOrigin='anonymous';sheet.src=regionalMedia['floor-2-desert-prop-scale/environment/props.webp'];
+ sheet.crossOrigin='anonymous';sheet.src=window.mineStartupImages['floor-2-desert-prop-scale/environment/props.webp'];
  const hits=document.createElement('canvas').getContext('2d');
  const pieces=desertPropLayout.map(({kind,plane,box,source,outline})=>{
   const path=new Path2D();
