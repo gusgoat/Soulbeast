@@ -1,14 +1,15 @@
-import {connectDungeonParty,partyMotion} from '../../../client/dungeon-party.mjs?v=shared-walk-1';
+import {connectDungeonParty,partyMotion} from '../../../client/dungeon-party.mjs?v=party-vitals-1';
 import {regionalPartyCommand} from '../../../client/regional-dungeon-party.mjs';
 import {roomBackExit} from '../../../client/room-back-exit.mjs?v=1';
 
 import {appendPose,readPose,sharedPatrolMotion} from './party-walk-sync.mjs';
 import {regionalFight} from './regional-fight.mjs?v=shared-walk-1';
-export async function enterRegionalParty({id,dungeon,onState,onLeave,onError,eligible,onOpen,onReturn}){
+export async function enterRegionalParty({id,dungeon,hud,onState,onLeave,onError,eligible,onOpen,onReturn}){
  const connection=connectDungeonParty(),call=regionalPartyCommand(connection,dungeon);
  const request=(action,data)=>call(action,{...data,room:id});
  let state=await request('status');
  if(state.state!=='active')throw Error('ห้องปาร์ตี้ยังไม่เริ่มเดินทาง');
+ hud?.setPartyMembers?.(state.members,connection.code);
  const prefix=['sb-regional-win',connection.environment,connection.code,id,''].join(':');
  let pendingFlush=null,busy=false,closed=false,motion=null,sceneKey=0;
  const peers=new Map(),avatars=new Map();
@@ -40,6 +41,7 @@ export async function enterRegionalParty({id,dungeon,onState,onLeave,onError,eli
  function accept(next){
   if(!closed&&next.revision>=state.revision){
    state=next;
+   hud?.setPartyMembers?.(state.members,connection.code);
    for(const code of peers.keys())if(!next.members.some(m=>m.code===code))peers.delete(code);
    onState(next);
   }
@@ -63,7 +65,7 @@ export async function enterRegionalParty({id,dungeon,onState,onLeave,onError,eli
   finally{busy=false}
  }
  function left(){close();sessionStorage.removeItem('soulbeast-online-party-room-v1');onLeave()}
- function close(){closed=true;fight.stop();for(const s of avatars.values())s.actor?.dispose();avatars.clear();clearInterval(timer);guard.close();void motion?.close();removeEventListener('online',refresh)}
+ function close(){closed=true;hud?.setPartyMembers?.([],connection.code);fight.stop();for(const s of avatars.values())s.actor?.dispose();avatars.clear();clearInterval(timer);guard.close();void motion?.close();removeEventListener('online',refresh)}
  async function leave(){
   try{await flush();await request('leave');left()}
   catch(error){if(['party_not_member','party_unavailable'].includes(error.message)){left()}else onError()}
@@ -75,7 +77,7 @@ export async function enterRegionalParty({id,dungeon,onState,onLeave,onError,eli
   const at=performance.now(),track=appendPose(peers.get(code)?.track,p,at);
   peers.set(code,{...p,at,track});
  },()=>{},(_code,msg)=>{if(msg?.kind==='settled')void refresh();else void fight.find();},
- {patrols:(code,msg)=>{if(state.members.some(m=>m.code===code))herd.accept(code,msg);},away:code=>peers.delete(code)}).then(api=>{
+ {readVitals:hud?.readVitals,receiveVitals:hud?.setPartyVitals,patrols:(code,msg)=>{if(state.members.some(m=>m.code===code))herd.accept(code,msg);},away:code=>peers.delete(code)}).then(api=>{
   if(closed)void api.close();else{motion=api;motion.setFloor(sceneKey)}
  }).catch(()=>{});
  void flush().catch(onError);

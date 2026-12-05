@@ -44,6 +44,7 @@ export async function partyMotion(connection,room,receive,receiveState=()=>{},en
  const api=createClient(connection.config.url,connection.config.key,{accessToken:connection.token});
  await api.realtime.setAuth();
  let floor=room.floor;
+ let lastVitals=null,nextVitals=0;
  const channels=[],sequence=new Map();let publisher,ready=false,seq=0,nextSend=0,lastGait=null,lastPosition=null,closed=false;
  const state=api.channel(`sb-party-state:${connection.environment}:${room.id}:${connection.code}`,{config:{private:true}})
   .on('broadcast',{event:'state'},({payload})=>{
@@ -70,7 +71,9 @@ export async function partyMotion(connection,room,receive,receiveState=()=>{},en
     !Number.isFinite(p.dir)||p.dir<0||p.dir>7||typeof p.session!=='string'||p.session.length>40)return;
    const prior=sequence.get(member.code);
    if(prior?.session===p.session&&p.seq<=prior.seq)return;
-   sequence.set(member.code,{session:p.session,seq:p.seq});if(p.floor===floor)receive(member.code,p);else regional?.away(member.code);
+   sequence.set(member.code,{session:p.session,seq:p.seq});
+   if(p.vitals)regional?.receiveVitals?.(member.code,p.vitals);
+   if(p.floor===floor)receive(member.code,p);else regional?.away(member.code);
   }).subscribe();
   }
  }
@@ -96,8 +99,14 @@ export async function partyMotion(connection,room,receive,receiveState=()=>{},en
     if(nextSend-time<interval*.75)nextSend=time+interval;
    }
    if(regional)lastPosition={x:position.x,y:position.y,layer};
+   const current=regional?.readVitals?.();
+   let vitals;
+   if(current&&(time>=nextVitals||!lastVitals||current.hp!==lastVitals.hp||current.mp!==lastVitals.mp||
+    current.maxHp!==lastVitals.maxHp||current.maxMp!==lastVitals.maxMp)){
+    vitals=lastVitals=current;nextVitals=time+3000;
+   }
    void publisher.send({type:'broadcast',event:'motion',payload:{session,seq:++seq,floor,
-    ...(regional?{layer,wet}:{}),x:position.x,y:position.y,sentAt:time,dir:position.dir||0,spriteDir:position.spriteDir,moving:!!moving,running:!!running}}).catch(()=>{});
+    ...(regional?{layer,wet,vitals}:{}),x:position.x,y:position.y,sentAt:time,dir:position.dir||0,spriteDir:position.spriteDir,moving:!!moving,running:!!running}}).catch(()=>{});
   },
   async close(){closed=true;ready=false;clearInterval(refresh);await Promise.all(channels.map(c=>api.removeChannel(c)));}
  };

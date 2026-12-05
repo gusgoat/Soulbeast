@@ -1072,8 +1072,8 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
  if(regionalPlan){
   const id=previewOptions.get('room');
   if(id){
-   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=secret-guard-1');
-   regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),onLeave:returnToCountry,
+   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=party-vitals-1');
+   regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),hud:dungeonHud,onLeave:returnToCountry,
     eligible:nearRegionalFight,
     onOpen:(desc,title)=>{
      resetInput();

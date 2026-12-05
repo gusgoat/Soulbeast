@@ -5,6 +5,7 @@ function setupDungeonJoystick(reset){
  const gear=get('joystickGear'),dialog=get('joystickSettings'),pad=get('pad');
  const size=get('stickSize'),x=get('stickX'),y=get('stickY');
  const header=document.querySelector('header'),nav=get('dungeonNav');
+ const party=get('partyStatus');
  const defaults={size:100,...prefs.defaults.joystick};
  let saved={size:100,...prefs.read().joystick};
  try{
@@ -16,7 +17,7 @@ function setupDungeonJoystick(reset){
  function fields(p){size.value=p.size;x.value=Math.round(p.x*100);y.value=Math.round(p.y*100)}
  function layout(){
   const p=dialog.open?draft():saved;
-  const top=Math.max(header.getBoundingClientRect().bottom,gear.getBoundingClientRect().bottom);
+  const top=Math.max(header.getBoundingClientRect().bottom,gear.getBoundingClientRect().bottom,party?.getBoundingClientRect().bottom||0);
   const navTop=nav.getBoundingClientRect().top;
   const diameter=Math.max(40,Math.min((innerWidth<=600?90:99)*p.size/100,innerWidth-24,navTop-top-26));
   const pos=prefs.position(innerWidth,innerHeight,diameter,diameter,top,innerHeight-navTop,p);
@@ -37,7 +38,7 @@ function setupDungeonJoystick(reset){
   }
   reset();layout();
  });
- const observer=new ResizeObserver(layout);observer.observe(header);observer.observe(nav);
+ const observer=new ResizeObserver(layout);observer.observe(header);observer.observe(nav);if(party)observer.observe(party);
  addEventListener('resize',layout);layout();
  return dialog;
 }
@@ -47,6 +48,35 @@ function createDungeonHud(actor,country,leave,reset){
  const nav=get('dungeonNav'),menu=get('dungeonMenu'),exit=get('exitDungeonDialog');
  const base=document.querySelector('script[src$="/hud-vitals.js"]').src;
  const assets=new URL('../../assets/',base);
+ const partyRows=new Map();
+ function portraitUrl(cls,gender){
+  const path=window.sealerSpriteCatalog?.[cls]?.[gender==='female'?'female':'male']?.portrait||'media/98e794c91c6a73f8c5c464a5.webp';
+  return new URL(path.replace(/^\/(?:Soulbeast\/)?assets\//,''),assets).href;
+ }
+ function setPartyMembers(members,self){
+  const list=get('partyStatus');if(!list)return;
+  const friends=members.filter(m=>m.code!==self);
+  for(const [code,row] of partyRows)if(!friends.some(m=>m.code===code)){row.remove();partyRows.delete(code);}
+  friends.forEach((member,index)=>{
+   let row=partyRows.get(member.code);
+   if(!row){row=get('partyStatusRow').content.firstElementChild.cloneNode(true);partyRows.set(member.code,row);}
+   const name=row.querySelector('b'),portrait=row.querySelector('img'),src=portraitUrl(member.cls,member.gender);
+   if(name.textContent!==member.name)name.textContent=member.name;
+   if(portrait.src!==src)portrait.src=src;
+   if(list.children[index]!==row)list.insertBefore(row,list.children[index]||null);
+  });
+  list.hidden=!friends.length;
+ }
+ function setPartyVitals(code,v){
+  const row=partyRows.get(code);
+  if(!row||!v)return;
+  for(const [key,maximum] of [['hp','maxHp'],['mp','maxMp']]){
+   if(!Number.isFinite(v[key])||!Number.isFinite(v[maximum])||v[maximum]<0)continue;
+   const bar=row.querySelector('.party-'+key),max=Math.max(1,v[maximum]),value=Math.max(0,Math.min(v[key],v[maximum]));
+   if(bar.max!==max)bar.max=max;
+   if(!bar.hasAttribute('value')||bar.value!==value)bar.value=value;
+  }
+ }
  const icons={team:'media/533590be0f60f8f973681e54.webp',bag:'media/37b22ac5cdb395aa00137a62.webp'};
  let player,maxHp=100,maxMp,mp,lastHp,frame;
  function read(){
@@ -64,8 +94,7 @@ function createDungeonHud(actor,country,leave,reset){
    maxMp=window.WalkVitals?.maximum({cls:'swordsman',lv:3}).mp??25;mp=maxMp;
   }
   const cls=player?.cls||'swordsman',sex=player?.gender==='female'?'female':'male';
-  const portrait=window.sealerSpriteCatalog?.[cls]?.[sex]?.portrait||'media/98e794c91c6a73f8c5c464a5.webp';
-  const src=new URL(portrait.replace(/^\/(?:Soulbeast\/)?assets\//,''),assets).href;
+  const src=portraitUrl(cls,sex);
   get('sealerPortrait').dataset.actorKey=cls+'-'+sex;get('sealerPortrait').src=src;nav.querySelector('[data-screen="hero"] img').src=src;
   get('sealerName').textContent=player?.name||player?.n||'ผู้ผนึก';
   get('dungeonHp').max=maxHp;get('dungeonHp').value=actor.hp;
@@ -115,5 +144,6 @@ function createDungeonHud(actor,country,leave,reset){
  }
  refresh();nav.hidden=false;get('sealerStatus').hidden=false;
  const joystick=setupDungeonJoystick(reset);
- return {syncHealth,refresh,get maxHp(){return maxHp},get hasProfile(){return !!player},get paused(){return menu.open||exit.open||joystick.open}};
+ return {syncHealth,refresh,setPartyMembers,setPartyVitals,readVitals:()=>player?{hp:actor.hp,maxHp,mp,maxMp}:null,
+  get maxHp(){return maxHp},get hasProfile(){return !!player},get paused(){return menu.open||exit.open||joystick.open}};
 }

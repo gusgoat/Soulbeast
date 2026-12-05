@@ -46,3 +46,17 @@ body.regional-quests header{transform:scale(.75);transform-origin:top left}
 .regional-quests #sealerPortrait{transform:scale(calc(4 / 3));transform-origin:left center;flex:none}
 .regional-quests #sealerStatus>div{padding-left:14.67px}
 .regional-quests #sealerStatus progress{width:95.33px}
+#partyStatus:not([hidden]){position:absolute;top:calc(100% + 7px);left:0;display:grid;gap:6px;width:min(218px,100%);pointer-events:none}
+.dungeon-peer{display:flex;align-items:center;gap:9px;min-width:0;padding:4px 10px 4px 4px;border:1px solid #ad8c5a9c;border-radius:28px 9px 9px 28px;background:linear-gradient(95deg,#101c24f2,#142b2de8 70%,#122326cb);box-shadow:0 2px 6px #0006}
+.dungeon-peer img{flex:none;width:46px;height:46px;border:2px solid #d6ad61;border-radius:50%;object-fit:cover;background:#18292e}
+.peer-bars{flex:1;min-width:0}
+.peer-bars b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:bold 15px/18px Tahoma,sans-serif;color:#fff0ce}
+.peer-bars label{display:flex;align-items:center;gap:4px;color:#efe4c8;font:700 10px/12px Tahoma,sans-serif}
+.peer-bars progress{flex:1;width:0;min-width:0;height:8px;overflow:hidden;appearance:none;border:0;border-radius:6px;background:#091621}
+.peer-bars progress::-webkit-progress-bar{background:#091621}
+.party-hp::-webkit-progress-value{background:linear-gradient(90deg,#35985a,#96eca2)}
+.party-mp::-webkit-progress-value{background:linear-gradient(90deg,#267bbc,#87dafa)}
+.party-hp::-moz-progress-bar{background:#6fdb83}
+.party-mp::-moz-progress-bar{background:#64b9f1}
+.peer-bars progress:not([value]){opacity:.5;background:repeating-linear-gradient(120deg,#172e36 0 4px,#38474b 4px 6px)}
+.peer-bars progress:not([value])::-webkit-progress-bar{background:transparent}
