@@ -855,7 +855,7 @@ function draw(time){
  const v={x:originX,y:originY,w:sw,h:sh,offsetX,offsetY};
  if(room&&!room.mineField)scene.drawRoom(ctx,v,room,time,onlyShadow=>drawActor(time,onlyShadow));
  else scene.draw(ctx,v,time,onlyShadow=>drawActor(time,onlyShadow),room?.mineField?room:null);
- regionalParty?.draw(ctx,(x,y)=>[offsetX+(x-originX)*cameraZoom,offsetY+(y-originY)*cameraZoom]);
+ regionalParty?.draw(ctx,(x,y)=>[offsetX+(x-originX)*cameraZoom,offsetY+(y-originY)*cameraZoom],true);
  regionalActors?.sweep();
 }
 // Country shadow renderer on a small reusable surface. The map pass places this
@@ -999,7 +999,7 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
  if(regionalPlan){
   const id=previewOptions.get('room');
   if(id){
-   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs');
+   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=party-models-1');
    regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),onLeave:returnToCountry,
     onState:state=>regionalFloors.forEach(map=>applyPartyWins(map,state)),
     onError:()=>hint('ยังซิงก์ห้องไม่ได้ · เกมจะลองส่งผลอีกครั้ง',5)});

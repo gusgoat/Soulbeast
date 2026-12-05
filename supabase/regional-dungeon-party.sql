@@ -5,6 +5,7 @@ create table if not exists public.sb_regional_dungeon_runs (
  cleared jsonb not null default '{}',
  unlocked integer not null default 1
 );
+alter table public.sb_regional_dungeon_runs add column if not exists public_lobby boolean not null default false;
 alter table public.sb_regional_dungeon_runs add column if not exists beast_wins jsonb not null default '{}';
 create or replace function public.sb_regional_beasts_left(wins jsonb) returns jsonb language sql immutable set search_path=pg_catalog as $count$
  select coalesce(jsonb_object_agg(key,40-jsonb_array_length(value)),'{}'::jsonb) from jsonb_each(wins);
@@ -24,11 +25,28 @@ begin
  if not exists(select 1 from public.sb_player_characters where game_env=p_env and code=p_code and status='active' and account_id=auth.uid()) then
   raise exception 'character_not_owned' using errcode='42501';
  end if;
- if p_action='create' then
+ if p_action in ('createPublic','joinPublic') then
+  perform pg_advisory_xact_lock(hashtextextended('sb-party-room:'||p_env,0));
+  if p_action='joinPublic' then
+   select x.id into p_room from public.sb_regional_dungeon_runs g join public.sb_dungeon_party_rooms x on x.id=g.room_id
+    join public.sb_player_characters entrant on entrant.game_env=x.game_env and entrant.code=p_code
+    join public.sb_dungeon_party_members m on m.room_id=x.id
+    join public.sb_player_characters c on c.game_env=m.game_env and c.code=m.code
+    where g.public_lobby and g.dungeon=p_dungeon and x.game_env=p_env and x.state='waiting' and x.expires_at>now()
+    group by x.id,entrant.account_id,entrant.class_id
+    having count(*) between 1 and 2 and bool_and(m.last_seen>=now()-interval '30 seconds')
+     and bool_and(c.account_id<>entrant.account_id and public.sb_dungeon_party_class_family(c.class_id)<>public.sb_dungeon_party_class_family(entrant.class_id))
+    order by count(*) desc,x.created_at,x.id limit 1;
+   if not found then raise exception 'public_room_unavailable'; end if;
+   p_action:='join';
+  end if;
+ end if;
+ if p_action in ('create','createPublic') then
   if p_dungeon is null or p_dungeon not in ('pana','hemant') then raise exception 'bad_dungeon'; end if;
   snapshot:=public.sb_dungeon_party_command(p_env,p_code,'create',null,null);
   p_room:=(snapshot->>'id')::uuid;
-  insert into public.sb_regional_dungeon_runs(room_id,dungeon) values(p_room,p_dungeon);
+  insert into public.sb_regional_dungeon_runs(room_id,dungeon,public_lobby) values(p_room,p_dungeon,p_action='createPublic');
+  p_action:='create';
  elsif p_action='join' and p_join is not null then
   select id into p_room from public.sb_dungeon_party_rooms where join_code=upper(p_join) and game_env=p_env and state='waiting' and expires_at>now();
  elsif p_room is null and p_action='status' then
@@ -54,10 +72,10 @@ begin
   return jsonb_build_object('left',true);
  elsif p_action in ('start','join','ready','leave') or (p_action='status' and r.state='waiting') then
   snapshot:=public.sb_dungeon_party_command(p_env,p_code,p_action,r.id,p_ready);
-  return snapshot||jsonb_build_object('beastsLeft',public.sb_regional_beasts_left(run.beast_wins),'dungeon',run.dungeon,'cleared',run.cleared,'unlocked',run.unlocked);
+  return snapshot||jsonb_build_object('isPublic',run.public_lobby,'beastsLeft',public.sb_regional_beasts_left(run.beast_wins),'dungeon',run.dungeon,'cleared',run.cleared,'unlocked',run.unlocked);
  elsif p_action not in ('create','status','campWin','bossWin','bossDoor') or p_action is null then raise exception 'bad_party_action';
  end if;
- select jsonb_agg(jsonb_build_object('code',m.code,'name',c.name,'cls',c.class_id,'level',c.level,'ready',m.ready,'online',m.last_seen>=now()-interval '30 seconds') order by m.joined_at,m.code)
+ select jsonb_agg(jsonb_build_object('code',m.code,'name',c.name,'cls',c.class_id,'gender',c.walk_gender,'level',c.level,'ready',m.ready,'online',m.last_seen>=now()-interval '30 seconds') order by m.joined_at,m.code)
  into roster from public.sb_dungeon_party_members m join public.sb_player_characters c on c.code=m.code and c.game_env=m.game_env where m.room_id=r.id;
  if p_action in ('campWin','bossWin','bossDoor') then
   last_floor:=case run.dungeon when 'hemant' then 4 else 3 end;
@@ -76,7 +94,7 @@ begin
    update public.sb_dungeon_party_rooms set revision=revision+1 where id=r.id returning * into r;
   end if;
  end if;
- return jsonb_build_object('id',r.id,'joinCode',r.join_code,'state',r.state,'host',r.host,'startedSize',r.started_size,'revision',r.revision,'members',roster,
+ return jsonb_build_object('isPublic',run.public_lobby,'id',r.id,'joinCode',r.join_code,'state',r.state,'host',r.host,'startedSize',r.started_size,'revision',r.revision,'members',roster,
   'dungeon',run.dungeon,'beastsLeft',public.sb_regional_beasts_left(run.beast_wins),'unlocked',run.unlocked,'cleared',run.cleared);
 end $room$;
 revoke all on function public.sb_regional_dungeon_party(text,text,text,text,uuid,text,boolean,integer,integer) from public,anon;
@@ -98,5 +116,22 @@ begin
 end $win$;
 revoke all on function public.sb_regional_beast_victory(text,text,text,uuid,integer,uuid) from public,anon;
 grant execute on function public.sb_regional_beast_victory(text,text,text,uuid,integer,uuid) to authenticated;
+-- Regional walking/battle clients persist through the authenticated character-save path.
+-- Only legacy party runs have a second (server combat) writer that requires this lock.
+create or replace function public.sb_dungeon_party_guard_save() returns trigger language plpgsql
+set search_path to 'public','pg_temp' as $guard$
+begin
+ if new.name<>'Saves' or new.rows=old.rows then return new;end if;
+ if exists(
+  select 1 from sb_dungeon_party_members m join sb_dungeon_party_rooms r on r.id=m.room_id
+  where r.game_env=new.environment and r.state='active' and r.expires_at>now()
+   and not exists(select 1 from public.sb_regional_dungeon_runs regional where regional.room_id=r.id)
+   and coalesce(current_setting('soulbeast.party_writer',true),'')<>r.id::text
+   and (select v from jsonb_array_elements(old.rows)v where v->>0=m.code)
+       is distinct from (select v from jsonb_array_elements(new.rows)v where v->>0=m.code)
+ ) then raise exception 'character_in_dungeon_party';end if;
+ return new;
+end $guard$;
+
 notify pgrst,'reload schema';
 commit;

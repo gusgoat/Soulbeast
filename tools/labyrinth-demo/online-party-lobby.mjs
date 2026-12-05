@@ -8,7 +8,6 @@ const selectedDungeon=new URL(location.href).searchParams.get('regional');
 const regional=['hemant','pana'].includes(selectedDungeon)?selectedDungeon:null;
 if(regional){
  document.querySelector('h1').textContent=regional==='hemant'?'ปาร์ตี้ · นครน้ำแข็งใต้ขุนเขา':'ปาร์ตี้ · วิหารใต้ธารมรกต';
- document.querySelector('[aria-labelledby="publicTitle"]').hidden=true;
  document.querySelector('a.back').href='../hemant-walk-demo/index.html?country='+(regional==='hemant'?'blue':'green');
 }
 function lobbyCall(action,data){

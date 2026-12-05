@@ -9,7 +9,21 @@ export async function enterRegionalParty({id,dungeon,onState,onLeave,onError}){
  if(state.state!=='active')throw Error('ห้องปาร์ตี้ยังไม่เริ่มเดินทาง');
  const prefix=['sb-regional-win',connection.environment,connection.code,id,''].join(':');
  let pendingFlush=null,busy=false,closed=false,motion=null,sceneKey=0;
- const peers=new Map();
+ const peers=new Map(),avatars=new Map();
+ function avatar(member){
+  const key=member.cls+'-'+(member.gender==='female'?'female':'male');
+  let slot=avatars.get(member.code);
+  if(slot?.key!==key){
+   slot?.actor?.dispose();slot={key,next:0};avatars.set(member.code,slot);
+  }
+  if(!slot.actor&&performance.now()>=slot.next){
+   slot.next=Infinity;
+   import('../../../tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=live-siege-20261124').then(m=>m.loadActor(key)).then(actor=>{
+    if(closed||avatars.get(member.code)!==slot)actor.dispose();else slot.actor=actor;
+   }).catch(()=>slot.next=performance.now()+6000);
+  }
+  return slot.actor;
+ }
  function accept(next){
   if(!closed&&next.revision>=state.revision){
    state=next;
@@ -36,7 +50,7 @@ export async function enterRegionalParty({id,dungeon,onState,onLeave,onError}){
   finally{busy=false}
  }
  function left(){close();sessionStorage.removeItem('soulbeast-online-party-room-v1');onLeave()}
- function close(){closed=true;clearInterval(timer);guard.close();void motion?.close();removeEventListener('online',refresh)}
+ function close(){closed=true;for(const s of avatars.values())s.actor?.dispose();avatars.clear();clearInterval(timer);guard.close();void motion?.close();removeEventListener('online',refresh)}
  async function leave(){
   try{await flush();await request('leave');left()}
   catch(error){if(['party_not_member','party_unavailable'].includes(error.message)){left()}else onError()}
@@ -53,12 +67,12 @@ export async function enterRegionalParty({id,dungeon,onState,onLeave,onError}){
   win(floor,camp){localStorage.setItem(prefix+floor+':'+(camp||0),'1');void flush().catch(onError)},
   beastWin(floor,battle){localStorage.setItem(prefix+floor+':beast:'+battle,'1');void flush().catch(onError)},
   move(key,hero){if(key!==sceneKey){sceneKey=key;peers.clear();motion?.setFloor(key)}motion?.send(hero,hero.moving,hero.running)},
-  draw(c,project){
+  draw(c,project,models=false){
    c.save();c.font='bold 12px Tahoma';c.textAlign='center';
    for(const [code,p] of peers){
     const member=state.members.find(m=>m.code===code);if(!member||performance.now()-p.at>6500)continue;
-    const [x,y]=project(p.x,p.y);c.fillStyle='#71e9ef';c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fill();
-    c.lineWidth=3;c.strokeStyle='#092530';c.strokeText(member.name,x,y-9);c.fillText(member.name,x,y-9);
+    const [x,y]=project(p.x,p.y);if(models){c.fillStyle='#11212860';c.beginPath();c.ellipse(x,y,17,5,0,0,Math.PI*2);c.fill();avatar(member)?.draw(c,x,y,138,p.dir,p.moving,p.running)}else{c.fillStyle='#71e9ef';c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fill()}
+    c.lineWidth=3;c.strokeStyle='#092530';c.strokeText(member.name,x,y-(models?115:9));c.fillText(member.name,x,y-(models?115:9));
    }
    c.restore();
   }
