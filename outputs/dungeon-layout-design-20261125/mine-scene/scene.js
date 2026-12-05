@@ -514,13 +514,9 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
  }
  function queueRegionalPatrols(layers,c,v,map,time){
   for(const p of map?.patrols||[]){
-   const clock=time+p.phase,part=clock%12,moving=p.water||part<10;
-   const travel=p.water?clock:Math.floor(clock/12)*10+Math.min(10,part);
-   const angle=travel*.65;
-   const x=p.x+p.rx*Math.cos(angle),y=p.y+p.ry*Math.sin(angle);
+   const {x,y,heading,moving}=p;
    if(!visible(x,y,p.size,p.size,v))continue;
    c.fillStyle=p.water?'#154b504d':'#191c2663';c.beginPath();c.ellipse(x,y,p.size*.21,p.size*.057,0,0,TAU);c.fill();
-   const heading=-Math.atan2(-p.rx*Math.sin(angle),p.ry*Math.cos(angle))/(Math.PI/4);
    layers.push({y,paint:()=>drawRegionalBody(c,p,x,y,p.size,heading,moving,p.water)});
   }
  }

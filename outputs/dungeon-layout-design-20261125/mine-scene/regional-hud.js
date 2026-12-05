@@ -23,7 +23,7 @@ function createDungeonHud(actor,country,leave,reset){
   }
   const cls=player?.cls||'swordsman',sex=player?.gender==='female'?'female':'male';
   const src=window.sealerSpriteCatalog?.[cls]?.[sex]?.portrait||new URL('media/98e794c91c6a73f8c5c464a5.webp',assets).href;
-  get('sealerPortrait').src=src;nav.querySelector('[data-screen="hero"] img').src=src;
+  get('sealerPortrait').dataset.actorKey=cls+'-'+sex;get('sealerPortrait').src=src;nav.querySelector('[data-screen="hero"] img').src=src;
   get('sealerName').textContent=player?.name||player?.n||'ผู้ผนึก';
   get('dungeonHp').max=maxHp;get('dungeonHp').value=actor.hp;
   get('dungeonMp').max=maxMp;get('dungeonMp').value=mp;
@@ -65,6 +65,11 @@ function createDungeonHud(actor,country,leave,reset){
  get('stayDungeon').onclick=()=>exit.close();
  get('confirmDungeonExit').onclick=leave;
  for(const [screen,path] of Object.entries(icons))nav.querySelector('[data-screen="'+screen+'"] img').src=new URL(path,assets).href;
+ const leaveButton=get('leaveDungeon');
+ for(const [id,icon] of [['openMap','ui/walk-skin-20261103/minimap-frame.png.webp'],['openQuest','media/f1a44ab79c10c68d59fcaa05.webp']]){
+  const button=get(id),image=new Image();image.alt='';image.src=new URL(icon,assets);button.prepend(image);
+  nav.insertBefore(button,leaveButton);
+ }
  refresh();nav.hidden=false;get('sealerStatus').hidden=false;
- return {syncHealth,get maxHp(){return maxHp},get hasProfile(){return !!player},get paused(){return menu.open||exit.open}};
+ return {syncHealth,refresh,get maxHp(){return maxHp},get hasProfile(){return !!player},get paused(){return menu.open||exit.open}};
 }

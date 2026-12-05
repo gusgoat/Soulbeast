@@ -74,7 +74,7 @@
 }
 #forest-outcome button:focus-visible { outline: 2px solid #fff0c1; outline-offset: 2px; }
 #forest-outcome button:disabled { opacity: .65; }
-</style></head>
+</style><script src="/Soulbeast/outputs/dungeon-layout-design-20261125/mine-scene/regional-roster.js?v=regional-hex-1"></script></head>
 <body style="margin:0;height:100%">
 <title>ตำนานผนึกอสูร</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -8741,8 +8741,8 @@ if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floo
  }
 }
 
-const dungeonFloor=window.MineFloors?.byId(params.get('dungeon'))||(params.get('dungeon')==='mine-floor-1'?{floor:1,rest:true,name:'เหมืองสายแร่',boss:'wendigo',bossName:'เวนดิโกหิวโหย',bossLevel:15,bossForm:1,helper:'demon_knight',helperName:'อัศวินปีศาจ',helperLevel:10,mini:'cyclops',miniName:'ผู้เฝ้าสายแร่',miniLevel:0}:null);
-const mineBoss=!!dungeonFloor&&(previewEncounter==='mine-boss'||previewEncounter==='mine-mini'&&!dungeonFloor.rest);
+const dungeonFloor=(params.get('dungeon')?.startsWith('regional-')?regionalBattleFloor(params.get('dungeon'),SP):null)||window.MineFloors?.byId(params.get('dungeon'))||(params.get('dungeon')==='mine-floor-1'?{floor:1,rest:true,name:'เหมืองสายแร่',boss:'wendigo',bossName:'เวนดิโกหิวโหย',bossLevel:15,bossForm:1,helper:'demon_knight',helperName:'อัศวินปีศาจ',helperLevel:10,mini:'cyclops',miniName:'ผู้เฝ้าสายแร่',miniLevel:0}:null);
+const mineBoss=!!dungeonFloor&&(previewEncounter==='mine-boss'||previewEncounter==='mine-mini'&&(dungeonFloor.regional||!dungeonFloor.rest));
 const countryMapContact=!dungeonFloor&&!!params.get('country')&&['shadow','bandit'].includes(previewEncounter);
 function hexWalkAccount(){
  try{const ctx=JSON.parse(sessionStorage.getItem('soulbeast-online-walk-v1'));
@@ -8755,7 +8755,7 @@ if(['shadow','bandit'].includes(previewEncounter)||mineBoss){
  const encounterAt=contactAt<=now&&contactAt>=now-120_000?contactAt:now;
  S.zone=null;
  const catalog={zones:ZN,species:SP,classes:Object.keys(CLS).map(id=>({id,tier:tierOf(id),capacity:clsSum(id)}))};
- const plan=(previewEncounter==='bandit'?window.CountryBanditActors.restore(params.get('banditPlan'),{country:params.get('country')||cityProfile?.country||null,...(dungeonFloor?{floor:dungeonFloor.id}:{})}):null)||(previewEncounter==='shadow'?window.LivingBeasts.restore(params.get('beastPlan'),dungeonFloor?{scene:'dungeon',floor:dungeonFloor.id}:{scene:'country',country:params.get('country')||cityProfile?.country||null}):null)||(mineBoss?(previewEncounter==='mine-boss'?{kind:'wild',zoneId:1,zoneIds:[1],units:[{type:'boss',sp:dungeonFloor.boss,lv:dungeonFloor.bossLevel},...Array.from({length:3},()=>({type:'helper',sp:dungeonFloor.helper,lv:dungeonFloor.helperLevel}))]}:{kind:'wild',zoneId:1,zoneIds:[1],units:[{type:'wild',sp:dungeonFloor.mini,lv:dungeonFloor.miniLevel||Math.max(5,S.P.lv+2)}]}):dungeonFloor?window.DungeonEncounterRules.plan(S.P,previewEncounter,catalog,dungeonFloor,Math.random,encounterAt):window.hemantEncounterRules.plan(S.P,previewEncounter,catalog,Math.random,dungeonFloor?.encounterCountry||(dungeonFloor?.floor===2?'red':params.get('country')||cityProfile?.country||null),encounterAt));
+ const plan=(dungeonFloor?.regional?regionalEncounterPlan(dungeonFloor,previewEncounter,params.get('species'),catalog):null)||(previewEncounter==='bandit'?window.CountryBanditActors.restore(params.get('banditPlan'),{country:params.get('country')||cityProfile?.country||null,...(dungeonFloor?{floor:dungeonFloor.id}:{})}):null)||(previewEncounter==='shadow'?window.LivingBeasts.restore(params.get('beastPlan'),dungeonFloor?{scene:'dungeon',floor:dungeonFloor.id}:{scene:'country',country:params.get('country')||cityProfile?.country||null}):null)||(mineBoss?(previewEncounter==='mine-boss'?{kind:'wild',zoneId:1,zoneIds:[1],units:[{type:'boss',sp:dungeonFloor.boss,lv:dungeonFloor.bossLevel},...Array.from({length:3},()=>({type:'helper',sp:dungeonFloor.helper,lv:dungeonFloor.helperLevel}))]}:{kind:'wild',zoneId:1,zoneIds:[1],units:[{type:'wild',sp:dungeonFloor.mini,lv:dungeonFloor.miniLevel||Math.max(5,S.P.lv+2)}]}):dungeonFloor?window.DungeonEncounterRules.plan(S.P,previewEncounter,catalog,dungeonFloor,Math.random,encounterAt):window.hemantEncounterRules.plan(S.P,previewEncounter,catalog,Math.random,dungeonFloor?.encounterCountry||(dungeonFloor?.floor===2?'red':params.get('country')||cityProfile?.country||null),encounterAt));
  if(dungeonFloor?.floor===2||dungeonFloor?.battleZone){plan.zoneId=dungeonFloor.battleZone||3;plan.zoneIds=[plan.zoneId]}
  const enemies=plan.units.map((u,i)=>{if(u.type==='human'){const unit=humanUnit(pick(BANDITS),u.cls,u.lv,i);if(u.gender)unit.gender=u.gender;return u.nightAura?window.SoulBeastClock.applyNightAura(unit):unit}const unit=wildUnit(u.sp,u.lv,i);if(dungeonFloor&&previewEncounter==='shadow'){applyDungeonShadowAura(unit);if(u.nightAura)window.SoulBeastClock.applyNightAura(unit);}if(mineBoss){unit.mineGuardian=true;if(previewEncounter==='mine-mini')unit.name=dungeonFloor.miniName;if(u.type==='helper'&&dungeonFloor.helperForm!=null){const form={sp:u.sp,lv:u.lv,form:dungeonFloor.helperForm,pts:{}};unit.evo=form.form;unit.st=calcPet(form,1.1);unit.hp=unit.st.hp;unit.mp=unit.st.mp;unit.skills=petSkills(form);unit.atkType=unit.st.patk>=unit.st.matk?'p':'m'}if(u.type==='boss'||previewEncounter==='mine-mini'){if(dungeonFloor.floor===3&&u.type==='boss'){const form={sp:u.sp,lv:u.lv,form:dungeonFloor.bossForm,pts:{}};unit.st=calcPet(form,1.1);unit.hp=unit.st.hp;unit.mp=unit.st.mp;unit.skills=petSkills(form);unit.atkType=unit.st.patk>=unit.st.matk?'p':'m'}applyDungeonBossAura(unit);if(u.type==='boss'){unit.evo=dungeonFloor.bossForm;unit.name=dungeonFloor.bossName}}if(u.type==='helper'){unit.bossHelper=true;unit.dungeonMinion=true;unit.name=dungeonFloor.helperName}}if(u.type==='pet'){unit.kind='npcpet';unit.name+='ของโจร'}return unit});
  if(previewEncounter==='mine-boss'&&mineBoss){const mineBattleView=vBattle;vBattle=function(...args){return '<section class="card" style="border-color:#80dfff;box-shadow:0 0 20px #60d8ff33"><b>'+dungeonFloor.bossName+' · ออร่าบอส</b><br><small>ออร่าดันเจี้ยน: โจมตี +80% · HP/ป้องกัน +120% · เร็ว +25% · ผนึกไม่ได้<br>สมุน'+dungeonFloor.helperName+' Lv '+dungeonFloor.helperLevel+' จำนวน 3 ตัว</small></section>'+mineBattleView(...args)}}
@@ -8770,7 +8770,7 @@ if(['shadow','bandit'].includes(previewEncounter)||mineBoss){
    }
    for(const pet of enemies.slice(1))pet.owner=leader.id;
  }
- const soloDungeon=dungeonFloor&&!withDungeonFriend&&(!WALK_ONLINE||hexWalkAccount());
+ const soloDungeon=dungeonFloor&&!withDungeonFriend&&(dungeonFloor.regional||!WALK_ONLINE||hexWalkAccount());
  if(soloDungeon&&plan.kind==='bandit')for(const pet of enemies.slice(1))pet.owner=enemies[0].id;
  const entry=soloDungeon?'dungeonHex':countryMapContact?(hexWalkAccount()?'countryHex':'country'):undefined;
  startBattle(enemies,plan.kind,plan.zoneId,undefined,entry);render();
@@ -8837,7 +8837,7 @@ if(!['skills','battleIntro','elements'].includes(S.P.tutorial.active))S.P.tutori
 const questCanPromote=canPromote;canPromote=function(p){const level=tierOf(p.cls)===0?25:40;return questCanPromote(p)&&!!p.worldQuests?.completed?.[p.country+'-capital:promotion'+level]};
 const questHero=vHero;vHero=function(){return questHero()+((S.P.lv>=25&&tierOf(S.P.cls)<2&&!canPromote(S.P))?'<p class="card">ต้องผ่านบททดสอบเลื่อนอาชีพจากผู้ประสานงานเมืองหลวงก่อนเลือกอาชีพขั้นต่อไป</p>':'')};
 for(const id of ['heal','buy','craft','bt']){const original=handlers[id];if(!original)continue;handlers[id]=function(v,...args){const gold=S.P.gold,owned=S.P.owned?.length||0,items=JSON.stringify(S.P.items),hp=S.P.hp,pets=new Set(S.P.pets.map(p=>p.uid));const out=original.call(this,v,...args);const after=()=>{if(id==='heal'&&(S.P.hp>hp||S.P.gold<gold))questEmit('heal',{target:'hospital'});if(id==='craft'&&(S.P.owned?.length||0)>owned)questEmit('craft',{gearId:S.P.owned[S.P.owned.length-1],gearName:EQ[S.P.owned[S.P.owned.length-1]]?.n});if(id==='buy'&&CON[v]?.seal&&JSON.stringify(S.P.items)!==items&&S.P.gold<gold)questEmit('buySeal');for(const pet of S.P.pets)if(!pets.has(pet.uid)&&SP[pet.sp]?.rare)questEmit('captureRare',{zone:S.zone?.id,beastSp:pet.sp,beastName:SP[pet.sp]?.n})};if(out?.then)return out.then(r=>{after();return r});after();return out}}
-const questEnd=endBattle;endBattle=function(res){const b=B(),kind=b?.kind,zone=S.zone?.id,wasOver=!!b?.over;const out=questEnd(res);if(!wasOver&&res==='win'&&b?.walkActivity)questEmit('activity',{target:b.walkActivity});if(!wasOver&&res==='win'&&kind==='boss'&&zone)questEmit('boss',{zone});if(!wasOver&&res==='win'&&typeof dungeonFloor!=='undefined'&&dungeonFloor&&previewEncounter==='mine-boss')questEmit('dungeonBoss',{target:'floor-'+dungeonFloor.floor});return out};
+const questEnd=endBattle;endBattle=function(res){const b=B(),kind=b?.kind,zone=S.zone?.id,wasOver=!!b?.over;const out=questEnd(res);if(!wasOver&&res==='win'&&b?.walkActivity)questEmit('activity',{target:b.walkActivity});if(!wasOver&&res==='win'&&kind==='boss'&&zone)questEmit('boss',{zone});if(!wasOver&&res==='win'&&typeof dungeonFloor!=='undefined'&&dungeonFloor&&!dungeonFloor.regional&&previewEncounter==='mine-boss')questEmit('dungeonBoss',{target:'floor-'+dungeonFloor.floor});return out};
 const questStart=startBattle;startBattle=function(...args){const out=questStart(...args);if(B()?.towerRun)questEmit('activity',{target:'arena'});return out};
 // Online world boss fights resolve through wbCall, not the local endBattle path.
 if(typeof wbCall==='function'){
@@ -9521,7 +9521,7 @@ function ordinaryBattleContext(battle,floor){
 
 (()=>{
  const rolloutContext=(()=>{try{return JSON.parse(sessionStorage.getItem('soulbeast-online-walk-v1')||'null')}catch{return null}})();
- const offlineMap=!WALK_ONLINE&&(B()?.islandMapHex||B()?.dungeonMapHex);
+ const offlineMap=(!WALK_ONLINE||dungeonFloor?.regional)&&(B()?.islandMapHex||B()?.dungeonMapHex);
  if(!offlineMap&&(!rolloutContext?.code||!(rolloutContext.environment==='live'||(rolloutContext.environment==='test'&&sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))))return;
 
  const clone=v=>JSON.parse(JSON.stringify(v)),channel=crypto.randomUUID();

@@ -1,19 +1,5 @@
 'use strict';
 
-const regionalDungeonPlans={
- hemant:{name:'นครน้ำแข็งใต้ขุนเขา',floors:[
-  {source:4,name:'ปากถ้ำหิมะ',theme:'ice',boss:'เฟนเรียร์',beast:'fenrir',level:15,gate:[1516,193],secret:[455,132,'โถงผลึกหลังม่านน้ำแข็ง']},
-  {source:6,name:'เหมืองใต้ธารน้ำแข็ง',theme:'mine',boss:'ออโรริออน มังกรแสงเหนือ',beast:'legend2_aurorion',level:29,gate:[142,199],secret:[793,202,'คลังแร่เก่าในหน้าผา']},
-  {source:5,name:'นครหิมะที่ถูกฝัง',theme:'ice',boss:'วาลคิรีรุ่งอรุณ',beast:'dawn_valkyrie',level:44,gate:[406,220]},
-  {source:7,name:'วิหารใต้ธารน้ำแข็ง',theme:'ice',boss:'คริโอสเทล กวางมงกุฎเหมันต์',beast:'solar_cryostag',level:60,gate:[836,207]}
- ]},
- pana:{name:'วิหารใต้ธารมรกต',floors:[
-  {source:3,name:'โพรงหลังน้ำตก',theme:'roots',boss:'อสรพิษม่านหมอก',beast:'mist_serpent',level:15,gate:[226,192],secretName:'โถงรากไม้ใต้ดิน'},
-  {source:1,name:'ถ้ำลำน้ำมรกต',theme:'roots',boss:'อิกดราซิล ผู้พิทักษ์รากจักรวาล',beast:'legend2_yggwarden',level:44},
-  {source:2,name:'ซากวิหารมรกต',theme:'temple',boss:'ธาลัสซีร์ นาคราชมหาสมุทร',beast:'solar_thalassyr',level:60,secretName:'ห้องใต้ฐานวิหาร'}
- ]}
-};
-
 // Keep drawn routes and collision authoritative. Move a doorway prompt only
 // to the nearest available part of its approach when a prop occupies its base.
 function regionalApproach(map,point){
@@ -106,7 +92,7 @@ function makeRegionalRoom(site,art){
    name:guarded?(group==='camp'?'หีบสมบัติค่าย':'หีบสมบัติบอส'):'หีบสมบัติห้องลับ',x:spot[0],y:spot[1],w:19};
   props.push(chest);interactions.push(chest);
  }
- if(boss&&index+1<total){
+ if(boss&&progress.hp<=0&&index+1<total){
   const stair={key:'stairs',kind:'regionalNext',name:'ขึ้นชั้น '+(index+2),x:91,y:39,w:35};
   props.push(stair);interactions.push({...stair,y:48});
  }

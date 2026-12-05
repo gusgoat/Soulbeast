@@ -171,13 +171,14 @@ function terrain(x,y){
  return waterPixels[i+3]<160?0:waterPixels[i]>120?1:2;
 }
 function depthAt(x,y,under=false){
+ if(room?.mineField)return mineFieldDepth(x,y,hero.under);
  if(room?.atlas||room?.desertMap)return room.depth(x,y,hero.atlasLevel);
  if(!room)return mineFieldDepth(x,y,under);
  const foam=foamAt(x,y);
  return foam?Math.min(.56,.25+(foam.y-y)/foam.h):0;
 }
 function mineFieldDepth(x,y,under=false){
- const foam=foamAt(x,y);
+ const foam=falls.find(f=>mineFallSurface(f,x,y)===1);
  if(foam)return Math.min(.56,.25+(foam.y-y)/foam.h);
  if(!under&&terrain(x,y)!==2)return 0;
  const w=wellRadius(x,y);
@@ -242,7 +243,7 @@ function enterRegionalFloor(index,atBoss=false){
    spawn:sites[0],stops:[{x:924,y:633,name:'สะพานหิน'},{x:698,y:529,name:'ทางลงน้ำตก'}],
    camps:sites.filter(p=>p.camp),chests:sites.filter(p=>p.kind==='chest'),interactions:sites,well,props:scene.props,
    step:(_,x,y)=>scene.move(x,y),walkable:(x,y)=>scene.stepLayer(x,y,false,x,y)!==null,
-   depth:(x,y)=>mineFieldDepth(x,y,hero.under),healing:(x,y)=>wellRadius(x,y)<1}),
+   depth:(x,y)=>mineFieldDepth(x,y,false),healing:(x,y)=>wellRadius(x,y)<1}),
    2:()=>{
     const map=makeDesertAtlas(sites.find(p=>p.kind==='gate'),art,true,true,true,true);
     map.spawn={x:map.exit.x,y:map.exit.y+3};map.preview=art.regionalDesertMap;return map;
@@ -408,6 +409,41 @@ function openQuestJournal(giver=null){
  }
  render();if(!questJournal.open)questJournal.showModal();
 }
+const regionalBattle=document.getElementById('regionalBattle');
+let activeFight=null,safeUntil=0;
+regionalBattle.addEventListener('cancel',event=>event.preventDefault());
+function startRegionalBattle(enemy){
+ if(activeFight||!regionalPlan||panel.open||questJournal.open||dungeonHud.paused)return;
+ const guard=room.regionalInterior,field=guard?atlasDoor?.room:room;
+ if(!field?.regional||guard&&room.progress.hp<=0)return;
+ const kind=guard?({boss:'mine-boss',camp:'bandit',secret:'mine-mini'}[room.site.group]):'shadow';
+ const url=new URL('menu.html',document.querySelector('script[src$="/hud-vitals.js"]').src);
+ url.search=new URLSearchParams({dungeon:'regional-'+previewOptions.get('dungeon')+'-'+(field.index+1),
+  country:regionalCountry,city:regionalCountry+'-capital',encounter:kind,encounterAt:Date.now(),v:'regional-hex-1'});
+ if(!guard)url.searchParams.set('species',enemy.modelId);
+ const iframe=document.createElement('iframe');iframe.title='สนามต่อสู้หกเหลี่ยม';iframe.allow='autoplay';iframe.src=url.href;
+ resetInput();dungeonHud.syncHealth();activeFight={iframe,field,enemy,guard};
+ regionalBattle.replaceChildren(iframe);regionalBattle.showModal();
+}
+addEventListener('message',event=>{
+ if(!activeFight||event.origin!==location.origin||event.source!==activeFight.iframe.contentWindow)return;
+ const msg=event.data;
+ if(msg?.type!=='town-return'&&msg?.type!=='country-encounter-result')return;
+ const {field,enemy,guard}=activeFight;activeFight=null;
+ regionalBattle.close();regionalBattle.replaceChildren();resetInput();dungeonHud.refresh();
+ if(msg.type==='country-encounter-result'&&msg.result==='win'){
+  if(guard){
+   room.progress.hp=0;regionalActors.clear();room=makeMineRoom(room.site,art);
+   hint('ชนะผู้เฝ้าห้องแล้ว · เปิดหีบสมบัติได้');
+  }else{
+   field.patrols=field.patrols.filter(p=>p!==enemy);hint('ชนะอสูรแล้ว');
+  }
+ }else if(msg.result==='lose'){
+  enterRegionalFloor(field.index);if(hero.hp<1)hero.hp=1;
+  hint('พ่ายแพ้ · กลับมาที่ทางเข้าชั้น');
+ }else if(!guard){enemy.x=enemy.homeX;enemy.y=enemy.homeY;enemy.chasing=false}
+ safeUntil=performance.now()+3000;target=null;update(0);
+});
 function interact(){
  if(!target||panel.open||questJournal.open)return;
  if(target.kind==='countryExit'){
@@ -472,6 +508,7 @@ function interact(){
   }else hint('กำจัด'+target.name+'แล้ว');
   update(0);return;
  }
+ if(room?.regionalInterior&&target===room.guard){startRegionalBattle(target);return}
  if(room&&target===room.guard&&room.progress.hp>0){
   // Local encounter for the stand-alone walking prototype.
   room.progress.hp=Math.max(0,room.progress.hp-25);
@@ -542,6 +579,10 @@ function update(dt){
  }
  hero.moving=Math.hypot(hero.x-startX,hero.y-startY)>.004;
  if(hero.moving&&room?.regional)room.travel.discover(hero);
+ if(dt>0&&room?.regional&&!questJournal.open){
+  const enemy=moveRegionalPatrols(room,hero,dt,heroIsWet());
+  if(enemy&&performance.now()>safeUntil&&regionalActors.status(enemy)?.model){startRegionalBattle(enemy);return}
+ }
  if(hero.moving)hero.phase+=dt*(hero.running?15:10);
  const trap=room?.trap;
  if(trap&&!room.progress.trapSpent){
@@ -766,9 +807,20 @@ actorShade.width=280;actorShade.height=210;
 const shadeCtx=actorShade.getContext('2d');
 actorCaster.resize(280,210,280,210);
 let walker3D=null;
-const actorReady=MineCountryActors.createActor(window.mineActorUrl,{primary:true,actorKey:'packlord-female'})
- .then(actor=>{walker3D=actor})
- .catch(error=>{console.warn('Mine walker 3D',error);return false});
+let actorKey='',actorRevision=0;
+async function syncWalker(){
+ const key=regionalPlan?document.getElementById('sealerPortrait').dataset.actorKey:'packlord-female';
+ if(actorKey===key)return;
+ actorKey=key;const revision=++actorRevision;
+ walker3D?.dispose();walker3D=null;
+ try{
+  const actor=regionalPlan?await (await import('/Soulbeast/tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=live-siege-20261124')).loadActor(key,{primary:true}):
+   await MineCountryActors.createActor(window.mineActorUrl,{primary:true,actorKey:key});
+  if(revision!==actorRevision)actor.dispose();else walker3D=actor;
+ }catch(error){console.warn('Dungeon walker',key,error)}
+}
+const actorReady=syncWalker();
+document.getElementById('dungeonMenu').addEventListener('close',syncWalker);
 addEventListener('pageshow',e=>{if(e.persisted&&regionalPlan)location.reload()});
 addEventListener('pagehide',e=>{regionalActors?.clear();if(!e.persisted)walker3D?.dispose()});
 function drawActor(time,onlyShadow=false){
@@ -782,6 +834,11 @@ function drawActor(time,onlyShadow=false){
  // Use the very same pose for the body and for both lights' projected silhouettes.
  function paintPose(drawImage,px,py){
   if(walker3D?.draw({drawImage},px,py,size,hero.heading,hero.moving,hero.running))return;
+  if(regionalPlan){
+   const portrait=document.getElementById('sealerPortrait');
+   if(portrait.naturalWidth)drawImage(portrait,px-size*.27,py-size*.54,size*.54,size*.54);
+   return;
+  }
   drawImage(sprite,col*cell,row*cell,cell,cell,px-size*.5,py-size*.908,size,size);
  }
  if(onlyShadow){
@@ -813,12 +870,12 @@ function drawActor(time,onlyShadow=false){
  ctx.restore();
 }
 let terrainEditor=null;
-function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open&&!dungeonHud?.paused){update(dt);draw(t)}if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open&&!questJournal.open&&!activeFight&&!dungeonHud?.paused){update(dt);draw(t)}if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
 function aim(e){const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.40),y=(e.clientY-r.top-r.height/2)/(r.height*.40),len=Math.max(1,Math.hypot(x,y));dx=x/len;dy=y/len;pad.firstElementChild.style.transform='translate('+dx*27+'px,'+dy*27+'px)'}
 pad.onpointerdown=e=>{if(stick!==null)return;stick=e.pointerId;pad.setPointerCapture(stick);aim(e)};
 pad.onpointermove=e=>{if(stick===e.pointerId)aim(e)};
 pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(stick===e.pointerId)resetInput()};
-addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(panel.open||questJournal.open||dungeonHud?.paused||terrainEditor?.active)return;if(['w','a','s','d','shift','arrowup','arrowdown','arrowleft','arrowright'].includes(key)){e.preventDefault();keys.add(key)}else if(key==='m'&&!e.repeat)showMap();else if(key==='e'&&!e.repeat&&!action.hidden)interact()});
+addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(panel.open||questJournal.open||activeFight||dungeonHud?.paused||terrainEditor?.active)return;if(['w','a','s','d','shift','arrowup','arrowdown','arrowleft','arrowright'].includes(key)){e.preventDefault();keys.add(key)}else if(key==='m'&&!e.repeat)showMap();else if(key==='e'&&!e.repeat&&!action.hidden)interact()});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',resetInput);document.addEventListener('visibilitychange',resetInput);
 addEventListener('resize',resize);resize();
 const sceneArt={...sources,...window.mineSceneArt,
