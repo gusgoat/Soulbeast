@@ -200,6 +200,57 @@ const scene=createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,fall
 const stops={entry:[119,752],falls:[715,502],bank:[698,529],stone:[924,633],wood:[976,253],well:[352,188],camp:[192,140],boss:[1529,217],fork:[1381,588]};
 let desertWorld=null,jungleWorld=null,atlasDoor=null;
 const regionalFloors=[];
+function makeRegionalTravel(map){
+ let storage,prefix;
+ try{
+  const player=JSON.parse(sessionStorage.getItem('soulbeast-walk-preview-player-v1'));
+  const id=player?.walkId||player?.code;
+  storage=id?localStorage:sessionStorage;
+  prefix='soulbeast-dungeon-visit-v1:'+JSON.stringify([id||null,previewOptions.get('dungeon'),map.plan.source,previewOptions.get('quests')==='1'])+':';
+ }catch{}
+ const destinations=[],visited=new Set();
+ const radius=9/(map.scale||1),depth=radius*.54;
+ const points=[...map.questPoints,map.bossSite,map.secretSite,map.previous,...(map.waterExits||[]),
+  ...map.stops.filter(p=>p.kind!=='secretTemple'),...map.camps,...map.chests];
+ for(const point of points){
+  if(!point||point.hidden)continue;
+  const landing=tourLanding(point),level=point.level||'road';
+  if((map.jungleTerrain&&point.kind==='atlasChest'&&!point.approach)||!map.walkable(landing.x,landing.y,level))continue;
+  const key=JSON.stringify([level,point.name,landing.x,landing.y]);
+  const destination={point,landing,level,key};
+  destinations.push(destination);
+  try{if(storage?.getItem(prefix+key)==='1')visited.add(key)}catch{}
+ }
+ function discover(actor,announce=false){
+  if(actor.under)return;
+  let activated;
+  for(const {point,landing,level,key} of destinations){
+   if(visited.has(key)||level!==(actor.atlasLevel||'road'))continue;
+   if(Math.abs(actor.x-landing.x)>radius||Math.abs(actor.y-landing.y)>depth)continue;
+   if(((actor.x-landing.x)/radius)**2+((actor.y-landing.y)/depth)**2>1)continue;
+   if(point.kind==='regionalQuestObjective'&&!regionalQuestTargets(map,regionalQuestRun).includes(point))continue;
+   visited.add(key);
+   activated=point.name;
+   try{storage?.setItem(prefix+key,'1')}catch{}
+  }
+  if(announce&&activated)hint('เปิดแท่นวาร์ปแล้ว · '+activated);
+ }
+ function available(){
+  const activeQuests=regionalQuestTargets(map,regionalQuestRun);
+  return destinations.filter(d=>visited.has(d.key)&&
+   (d.point.kind!=='regionalQuestObjective'||activeQuests.includes(d.point)));
+ }
+ function drawPads(c,v,deck){
+  for(const {point,landing:{x,y},key} of destinations){
+   if(x+radius<v.x||x-radius>v.x+v.w||y+depth<v.y||y-depth>v.y+v.h)continue;
+   if(deck&&!deck(x,y))continue;
+   if(point.kind==='regionalQuestObjective'&&!regionalQuestTargets(map,regionalQuestRun).includes(point))continue;
+   const image=visited.has(key)?art.warpActive:art.warpDormant;
+   c.drawImage(image,x-radius,y-depth,radius*2,depth*2);
+  }
+ }
+ return {discover,available,drawPads};
+}
 function enterRegionalFloor(index,atBoss=false){
  regionalActors.clear();
  const floorPlan=regionalPlan.floors[index];
@@ -216,6 +267,7 @@ function enterRegionalFloor(index,atBoss=false){
    },3:()=>makeJungleTerrainWalk(art,true),4:()=>makeSnowDetailWalk(art,true),5:()=>makeCastleDetailWalk(art,true),
    6:()=>makeDeepMinePreview(art,true),7:()=>makeVolcanoPreview(art,true)}[floorPlan.source];
   regionalFloors[index]=makeRegionalFloor(make(),floorPlan,index,regionalPlan.floors.length,regionalQuestRun);
+  regionalFloors[index].travel=makeRegionalTravel(regionalFloors[index]);
   if(index===0&&previewOptions.get('entry')==='country'){
    const map=regionalFloors[index];
    map.interactions.unshift({...map.spawn,level:map.spawn.atlasLevel,kind:'countryExit',name:'ออกไปแผนที่ประเทศ'});
@@ -224,6 +276,7 @@ function enterRegionalFloor(index,atBoss=false){
  room=regionalFloors[index];atlasDoor=null;
  const p=atBoss?room.bossSite:room.spawn;
  Object.assign(hero,{x:p.x,y:p.y,atlasLevel:p.atlasLevel||p.level||'road',under:false});
+ room.travel.discover(hero);
  resetInput();target=null;update(0);hint(room.name);
 }
 const desertCamps=new Set(),jungleCamps=new Set(),snowCamps=new Set(),castleCamps=new Set(),deepMineCamps=new Set(),volcanoCamps=new Set();
@@ -261,18 +314,22 @@ function visit(stop){const p=stops[stop];if(!p)return;room=null;returnPoint=null
 document.querySelector('#tour').onclick=e=>{if(e.target.dataset.stop)visit(e.target.dataset.stop)};
 const atlasTour=document.createElement('div');
 document.querySelector('#tour').after(atlasTour);
+function tourLanding(point){
+ return point.approach||{x:point.x,y:point.y+(point.camp?1:point.kind==='atlasChest'?4:0)};
+}
 function showAtlasTour(map){
  if(!map?.atlas){atlasTour.hidden=true;return}
  atlasTour.hidden=false;
  atlasTour.replaceChildren();
- const regionalPoints=map.regional?[...regionalQuestTargets(map,regionalQuestRun),map.bossSite,
-  ...(map.secretSite?[map.secretSite]:[]),...(map.previous?[map.previous]:[])]:[];
- for(const point of [...regionalPoints,...(map.waterExits||[]),...map.stops.filter(p=>!map.regional||p.kind!=='secretTemple'),...map.camps,...map.chests]){
-  const landing=point.approach||{x:point.x,y:point.y+(point.camp?1:point.kind==='atlasChest'?4:0)};
+ const points=map.regional?map.travel.available().map(d=>d.point):
+  [...(map.waterExits||[]),...map.stops,...map.camps,...map.chests];
+ for(const point of points){
+  const landing=tourLanding(point);
   if(point.hidden||(map.jungleTerrain&&point.kind==='atlasChest'&&!point.approach)||
      ((map.regional||map.snowFull||map.castleSample||map.deepMineSample||map.volcanoSample||(map.terrainAuthor&&terrainEditor))&&!map.walkable(landing.x,landing.y,point.level||'road')))continue;
   const button=document.createElement('button');button.textContent=point.name;
   button.onclick=()=>{
+   if(map.regional&&(room!==map||!map.travel.available().some(d=>d.point===point)))return;
    resetInput();Object.assign(hero,{...landing,under:false,atlasLevel:point.level||'road'});
    panel.close();update(0);
   };
@@ -496,6 +553,7 @@ function update(dt){
   }
  }
  hero.moving=Math.hypot(hero.x-startX,hero.y-startY)>.004;
+ if(hero.moving&&room?.regional)room.travel.discover(hero,true);
  if(hero.moving)hero.phase+=dt*(hero.running?15:10);
  const trap=room?.trap;
  if(trap&&!room.progress.trapSpent){
@@ -597,7 +655,8 @@ function overview(){
   }
   c.fillStyle='#fff';c.strokeStyle='#17292d';c.lineWidth=2;c.beginPath();c.arc(hero.x,hero.y,5,0,Math.PI*2);c.fill();c.stroke();
   document.querySelector('#mapKey').textContent='ขาว · ตำแหน่งของคุณ | แดง · ค่ายโจร | ส้ม · หีบ | ทอง · ห้องบอส'+
-   (room.secretSite?' | ม่วง · ห้องลับ | เขียว · จุดเควส':'')+(room.previous?' | ฟ้า · กลับชั้นก่อน':'');
+   (room.secretSite?' | ม่วง · ห้องลับ | เขียว · จุดเควส':'')+(room.previous?' | ฟ้า · กลับชั้นก่อน':'')+
+   ' · เดินเหยียบแท่นหินให้เรืองแสงเพื่อเปิดจุดวาร์ป';
   return;
  }
  if(room?.jungleSample||room?.jungleTerrain||room?.snowSample||room?.castleSample||room?.deepMineSample||room?.volcanoSample){
@@ -773,6 +832,7 @@ addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(panel.open||ques
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',resetInput);document.addEventListener('visibilitychange',resetInput);
 addEventListener('resize',resize);resize();
 const sceneArt={...sources,...window.mineSceneArt,
+ ...(regionalPlan?{warpDormant:'mine-scene/warp-pad-dormant.webp',warpActive:'mine-scene/warp-pad-active.webp'}:{}),
  ...(dressedPreview||junglePreview||jungleTerrain||regionalPlan===regionalDungeonPlans.pana?{...desertDressedArt,jungleDragon:mineJungleArt.jungleDragon,
   jungleTerrainMap:jungleTerrainArt.overview,groveRoots:'floor-3-jungle-detail/secret-grove-roots.webp',
   rockTorch:'floor-3-jungle-detail/unlit-ground-stake-torch-medium.png'}:{}),

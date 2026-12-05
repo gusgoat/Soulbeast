@@ -545,6 +545,7 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
    }
   }
   water(c,v,time);
+  regionalMap?.travel.drawPads(c,v,(x,y)=>!deckAt(x,y));
   lightFloor(c,mainLights,v,time);
   c.drawImage(groundShadow,0,0,mapWidth,mapHeight);
   const deck=deckAt(hero.x,hero.y),onDeck=deck&&!hero.under;
@@ -566,6 +567,7 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
   }
   for(const b of bridges){if(!visible(b.x,b.y+30,b.w+4,62,v))continue;
    list.push({y:b.y-18,paint:()=>bridge(c,b,false)},{y:b.y+16,paint:()=>bridge(c,b,true)});
+   if(regionalMap)list.push({y:b.y-17.99,paint:()=>regionalMap.travel.drawPads(c,v,(x,y)=>deckAt(x,y)===b)});
   }
   if(onDeck)list.push({y:hero.y-.001,paint:()=>drawHero(true)});
   list.push({y:hero.under&&deck?deck.y-19:hero.y,paint:drawHero});
@@ -773,6 +775,7 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
    if(room.snowSample||room.castleSample||room.deepMineSample||room.volcanoSample){
     const time=ms/1000;
     room.drawWater?.(c,v,time);
+    room.travel?.drawPads(c,v);
     for(const p of room.passages||[]){
      if(Math.hypot(hero.x-p.x,hero.y-p.y)>22)continue;
      c.strokeStyle='rgba(140,234,200,'+(.53+.18*Math.sin(time*3))+')';c.lineWidth=.55;
@@ -799,6 +802,7 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
    if(room.jungleTerrain){
     const time=ms/1000;
     room.drawWater(c,v,time);
+    room.travel?.drawPads(c,v);
     if(!roomLights.has(room))roomLights.set(room,lighting(room.props));
     const springRim=drawAtlasSpring(c,room.well,v,time);
     lightFloor(c,roomLights.get(room),v,time);
@@ -877,6 +881,7 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
      c.restore();
     }});
    }
+   room.travel?.drawPads(c,v);
    drawHero(true);entries.push({y:hero.y,paint:()=>drawHero(false)});
    entries.sort((a,b)=>a.y-b.y);for(const entry of entries)entry.paint();
    room.drawBridge(c,hero,true);
