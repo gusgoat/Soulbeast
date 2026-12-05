@@ -112,7 +112,7 @@ body.in-battle{background:#060d14}
 .hex-unit::before{content:"";position:absolute;inset:5% 2.4%;border-radius:6px;background:#07121e;z-index:-3;pointer-events:none}
 #battleCards .card-background{position:absolute;inset:0;width:100%;height:100%;opacity:.5;object-fit:cover;z-index:-2;clip-path:inset(5% 2.4% round 6px)}
 .hex-unit::after{content:"";position:absolute;inset:5% 2.4%;border-radius:6px;background:linear-gradient(90deg,transparent 22%,#07121db3 43%,#07121ddb);z-index:-1;pointer-events:none}
-#battleCards .card-picture{position:absolute;bottom:7%;left:4%;width:42%;height:82%;object-fit:cover;object-position:center;mask-image:linear-gradient(90deg,#000 82%,transparent),linear-gradient(0deg,transparent,#000 15%);mask-composite:intersect;z-index:0}
+#battleCards .hex-unit>.card-picture{position:absolute;bottom:7%;left:4%;width:42%;height:82%;object-fit:cover;object-position:center;mask-image:linear-gradient(90deg,#000 82%,transparent),linear-gradient(0deg,transparent,#000 15%);mask-composite:intersect;z-index:0}
 #battleCards .card-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:3;pointer-events:none}
 #battleCards .card-elements{display:flex;gap:2px;align-items:center;min-height:clamp(13px,3.8vw,18px);margin-bottom:3px;flex-shrink:0}
 #battleCards .element-icon{display:inline-flex;width:clamp(13px,3.8vw,18px);height:clamp(13px,3.8vw,18px);padding:1px;border-radius:50%;border:1px solid var(--element);color:var(--element);background:#071322ed;box-shadow:0 1px 3px #000}
@@ -157,20 +157,46 @@ body.in-battle{background:#060d14}
 /* Keep the regional reward card and its map action in the battle viewport. */
 .regional-party #combat .tools .legend{display:none}
 .regional-party #combat .tools button{min-height:36px}
-.regional-party #combat.show-result{padding:clamp(3px,1vh,9px);justify-content:center}
+.regional-party #combat.show-result{padding:0;border:0}
 .regional-party #combat.show-result>:not(#raidResult){display:none}
 .regional-party #combat.show-result #raidResult{
- box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:6px;
- width:100%;max-height:100%;min-height:0;overflow:hidden;padding:6px 10px;
- border:1px solid #b99a5c;outline:1px solid #66502f;outline-offset:-4px;border-radius:5px;
- background:linear-gradient(155deg,#1d3039,#172531 70%);text-align:center;color:#f8edd8
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(4px,1.3vh,14px);
+ position:relative;box-sizing:border-box;flex:1;width:100%;max-height:none;min-height:0;overflow:hidden;
+ padding:clamp(8px,2.2vh,22px) clamp(12px,4vw,28px);
+ border:1px solid #be9856;border-radius:2px;text-align:center;color:#f3e9d7;
+ background:radial-gradient(ellipse at 50% 0,#3d5158 0,transparent 65%),
+ repeating-linear-gradient(135deg,transparent 0 12px,#d8b26a06 12px 13px),#101e2b;
+ box-shadow:inset 0 0 0 3px #17242c,inset 0 0 0 4px #85714d,inset 0 0 36px #070e18
 }
-.regional-party #raidResult strong{flex:none;font-size:clamp(16px,3vh,22px);line-height:1.25;color:#ffdb93;text-shadow:0 1px 3px #402a14}
-.regional-party #raidResult strong::before,.regional-party #raidResult strong::after{content:"◆";font-size:9px;color:#c39b57;margin-inline:9px;vertical-align:middle}
-.regional-party .reward-list{display:flex;flex-wrap:wrap;align-content:flex-start;justify-content:center;gap:4px;overflow-y:auto;min-height:0}
-.regional-party .reward-list span{font-size:13px;padding:3px 8px;border:1px solid #5b4c37;border-radius:4px;background:#121e26}
-.regional-party #raidResult button{flex:none;margin:0 auto;width:min(100%,350px);min-height:38px;border:1px solid #b18a42;background:linear-gradient(#f7dfa9,#c19449);color:#30200c;font-weight:bold;border-radius:6px}
-@media(max-height:420px){.regional-party #combat.show-result{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,480px);max-height:85dvh;z-index:6}}
+.regional-party #raidResult strong{
+ display:flex;align-items:center;justify-content:center;gap:12px;color:#ffe0a0;
+ font:bold clamp(19px,3.5vh,30px)/1.25 Georgia,serif;text-shadow:0 2px 3px #171410
+}
+.regional-party #raidResult strong::before,.regional-party #raidResult strong::after{
+ content:"";width:min(15%,70px);height:6px;background:linear-gradient(90deg,transparent,#caa65c);
+ clip-path:polygon(0 43%,85% 35%,90% 0,100% 50%,90% 100%,85% 65%,0 57%)
+}
+.regional-party #raidResult strong::after{transform:scaleX(-1)}
+.regional-party .reward-list{
+ display:flex;flex-wrap:wrap;align-items:center;align-content:safe center;justify-content:center;
+ gap:6px;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin
+}
+.regional-party .reward-list span{
+ max-width:100%;overflow-wrap:anywhere;padding:5px 10px;border:1px solid #746345;border-radius:5px;
+ background:linear-gradient(#263641,#16252e);color:#f4e8ce;font-weight:600;font-size:clamp(12px,2.9vw,15px)
+}
+.regional-party #raidResult button{
+ width:100%;min-height:42px;border:1px solid #f0cd86;border-radius:6px;
+ box-shadow:inset 0 0 0 2px #94713c,0 2px 5px #071119;
+ background:linear-gradient(#f9e6b4,#d2ab66 75%,#bd9251);color:#342512;font-weight:bold
+}
+.regional-party #raidResult button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-height:480px){
+ .regional-party #combat.show-result #raidResult{gap:3px;padding:5px 10px}
+ .regional-party #raidResult strong{font-size:17px}
+ .regional-party .reward-list span{padding:2px 7px}
+ .regional-party #raidResult button{min-height:34px;padding:3px 10px}
+}
 </style></head><body><main>
 <header><h1>สนามทดลองหกเหลี่ยม</h1><label>สนาม <select id="mode"><option value="normal">ปะทะ 3 ต่อ 3</option><option value="party">ปาร์ตี้ทดลอง · 2–3 คนต่อฝั่ง</option><option value="custom">จัดทีมเอง · 1–8 ต่อฝั่ง</option><option value="worldBoss">บอสโลก · ร่วมสู้ 1–3 คน</option><optgroup label="บอสดันเจี้ยน"><option value="dungeon-1">ชั้น 1 · วินเทอร์ฟาง เวนดิโกหิวโหย</option><option value="dungeon-2">ชั้น 2 · เคอร์เบอรัส</option><option value="dungeon-3">ชั้น 3 · เรดวิง มังกรตะวันตก</option><option value="dungeon-4">ชั้น 4 · เนวารอส ลิชน้ำแข็งนิรันดร์</option><option value="dungeon-5">ชั้น 5 · วาลดริเซีย ราชินีแวมไพร์</option><option value="dungeon-6">ชั้น 6 · ไตรเซฟาลอส มังกรสามเศียร</option><option value="dungeon-7">ชั้น 7 · เพนทาไพโรส มังกรห้าเศียรสุริยัน</option></optgroup><option value="boss">ท้าบอสจอมมาร</option></select></label></header>
 <section class="panel" id="pushReview" hidden><h2>เอฟเฟกต์สกิลผลัก</h2><div class="controls"><select id="pushFighter" aria-label="ตัวละครและสกิลผลัก"></select><button id="pushReplay">เล่นซ้ำ</button></div><p class="hint" id="pushDetail"></p><a href="?teams=8&amp;preset=tactics">กลับสนามทดลอง 8 ต่อ 8</a></section><section id="teamSetup" hidden><div id="teams"></div><a href="?preview=push" style="color:#eed6a6">ดูเอฟเฟกต์สกิลผลัก</a><details id="beast-specialties"><summary>รายชื่ออสูรและสกิลพิเศษ</summary><div id="specialtyList"></div></details></section><section class="field"><output id="raidScore" hidden></output><button type="button" id="rotateAim" hidden>↻ หมุนทิศ</button><svg class="board" id="board" viewBox="0 0 610 365" preserveAspectRatio="xMidYMax meet" role="group" aria-label="สนามรบหกเหลี่ยม"><defs><linearGradient id="portalPillar" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#d5fffb" stop-opacity=".9"/><stop offset=".22" stop-color="#74dfff" stop-opacity=".72"/><stop offset=".63" stop-color="#a685ff" stop-opacity=".44"/><stop offset="1" stop-color="#9d83ff" stop-opacity="0"/></linearGradient><linearGradient id="portalThread" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#fff"/><stop offset="1" stop-color="#afffff" stop-opacity="0"/></linearGradient></defs><defs><linearGradient id="throneCeiling" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="black"/><stop offset=".14" stop-color="white"/></linearGradient><mask id="throneWallMask" maskUnits="userSpaceOnUse" x="0" y="-232" width="610" height="407"><rect x="0" y="-232" width="610" height="407" fill="url(#throneCeiling)"/></mask></defs><g id="throneGround" pointer-events="none" hidden><image id="throneWall" mask="url(#throneWallMask)" x="0" y="-232" width="610" height="407"/><svg x="0" y="64" width="610" height="302" viewBox="0 620 1280 233" preserveAspectRatio="none" overflow="hidden"><image id="throneFloor" width="1280" height="853"/></svg></g><g id="tiles"></g><g id="sprites" aria-hidden="true"></g><g id="gaps" aria-hidden="true" pointer-events="none"></g></svg><div id="battleCards" hidden><button type="button" class="hex-unit" id="card0" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button><button type="button" class="hex-unit" id="card1" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button></div></section>
