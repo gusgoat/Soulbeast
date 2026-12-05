@@ -419,8 +419,11 @@ function startRegionalBattle(enemy){
  const kind=guard?({boss:'mine-boss',camp:'bandit',secret:'mine-mini'}[room.site.group]):'shadow';
  const url=new URL('menu.html',document.querySelector('script[src$="/hud-vitals.js"]').src);
  url.search=new URLSearchParams({dungeon:'regional-'+previewOptions.get('dungeon')+'-'+(field.index+1),
-  country:regionalCountry,city:regionalCountry+'-capital',encounter:kind,encounterAt:Date.now(),v:'regional-hex-1'});
- if(!guard)url.searchParams.set('species',enemy.modelId);
+  country:regionalCountry,city:regionalCountry+'-capital',encounter:kind,encounterAt:Date.now(),v:'regional-fauna-1'});
+ if(!guard){
+  url.searchParams.set('species',enemy.modelId);
+  url.searchParams.set('beastLevel',enemy.beastLevel);
+ }
  const iframe=document.createElement('iframe');iframe.title='สนามต่อสู้หกเหลี่ยม';iframe.allow='autoplay';iframe.src=url.href;
  resetInput();dungeonHud.syncHealth();activeFight={iframe,field,enemy,guard};
  regionalBattle.replaceChildren(iframe);regionalBattle.showModal();
@@ -871,7 +874,7 @@ function drawActor(time,onlyShadow=false){
 }
 let terrainEditor=null;
 function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open&&!questJournal.open&&!activeFight&&!dungeonHud?.paused){update(dt);draw(t)}if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
-function aim(e){const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.40),y=(e.clientY-r.top-r.height/2)/(r.height*.40),len=Math.max(1,Math.hypot(x,y));dx=x/len;dy=y/len;pad.firstElementChild.style.transform='translate('+dx*27+'px,'+dy*27+'px)'}
+function aim(e){const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.40),y=(e.clientY-r.top-r.height/2)/(r.height*.40),len=Math.max(1,Math.hypot(x,y)),travel=regionalPlan?r.width*.28:27;dx=x/len;dy=y/len;pad.firstElementChild.style.transform='translate('+dx*travel+'px,'+dy*travel+'px)'}
 pad.onpointerdown=e=>{if(stick!==null)return;stick=e.pointerId;pad.setPointerCapture(stick);aim(e)};
 pad.onpointermove=e=>{if(stick===e.pointerId)aim(e)};
 pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(stick===e.pointerId)resetInput()};

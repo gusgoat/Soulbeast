@@ -19,7 +19,7 @@ function createRegionalBeastActors(){
   for(const [other,entry] of entries)if(other.modelId===owner.modelId&&entry.model)return entry;
  }
  function draw(ctx,owner,x,y,size,heading,moving){
-  const id=owner.modelId,kind=regionalBeastKinds[id];
+  const id=owner.modelId,kind=window.LivingBeastModels3D?.models[id]?.kind||regionalBeastKinds[id];
   let entry=entries.get(owner);
   if(!entry){
    const existing=shared(owner);
@@ -27,7 +27,7 @@ function createRegionalBeastActors(){
     return existing?.model.draw(ctx,x,y,size,heading,moving,false)??false;
    }
    entry={seen:performance.now(),model:null};entries.set(owner,entry);loading++;
-   Promise.resolve(regionalMedia["models/"+id]).then(url=>{
+   Promise.resolve(window.LivingBeastModels3D?.models[id]?.url||regionalMedia["models/"+id]).then(url=>{
     if(entry.cancelled)return null;
     return MineCountryActors.createActor(url,{beast:true,locomotionOnly:id!=='solar_cryostag',
      alwaysAnimate:kind==='flight'||kind==='hover',motionKind:kind,renderInterval:.09});
@@ -46,8 +46,19 @@ function patrolGround(map,x,y,level,water){
  const depth=map.depth(x,y,level);
  return water?depth>.06&&!map.healing?.(x,y,level):depth===0;
 }
+function onRegionalShore(map,x,y,level){
+ return [[8,0],[-8,0],[0,8],[0,-8],[9,9],[-9,9],[9,-9],[-9,-9]].some(([dx,dy])=>
+  ['lower',level].some(layer=>map.depth(x+dx,y+dy,layer)>.06&&!map.healing?.(x+dx,y+dy,layer)));
+}
+function shuffleRegionalPool(pool){
+ for(let i=pool.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];
+ }
+ return pool;
+}
 function makeRegionalPatrols(map,source){
  const patrols=[], candidates=[[],[]];
+ const habitat=regionalHabitats[source],range=regionalLevelRange(source);
  // Shuffle legal grid samples so winding paths and small pools both receive actors.
  for(let y=8;y<map.height-8;y+=12)for(let x=8;x<map.width-8;x+=12){
   if(Math.hypot(x-map.spawn.x,y-map.spawn.y)<44)continue;
@@ -59,19 +70,25 @@ function makeRegionalPatrols(map,source){
    candidates[Number(water)].push({x,y,level,water});break;
   }
  }
- function place(pool,count){
-  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+ function place(pool,count,kinds,shore=false){
+  if(!kinds?.length)return;
+  shuffleRegionalPool(pool);
+  let bag=[];
   for(const gap of [32,15,1])for(const point of pool){
    if(!count)return;
    const {x,y,water}=point;
    if(patrols.some(p=>Math.hypot(p.x-x,p.y-y)<gap))continue;
    const angle=Math.random()*2*Math.PI;
+   if(!bag.length)bag=shuffleRegionalPool([...kinds]);
+   const modelId=bag.pop(),model=window.LivingBeastCatalog.models.find(m=>m.id===modelId);
    patrols.push({...point,homeX:x,homeY:y,angle,timer:1+Math.random()*3,heading:0,moving:false,
-    modelId:water?'abyss_turtle':regionalPatrolKinds[source],size:water?22:25});
+    modelId,beastLevel:regionalBeastLevel(model,range),shore,size:water?22:25});
    count--;
   }
  }
- place(candidates[1],8);place(candidates[0],40-patrols.length);
+ place(candidates[1],8,habitat.water);
+ if(habitat.shore)place(candidates[0].filter(p=>onRegionalShore(map,p.x,p.y,p.level)),2,habitat.shore,true);
+ place(candidates[0],40-patrols.length,habitat.land);
  return patrols;
 }
 function moveRegionalPatrols(map,hero,dt,wet){
@@ -93,7 +110,7 @@ function moveRegionalPatrols(map,hero,dt,wet){
    const step=Math.min(chase?distance:1,(chase?18:5)*dt);
    for(const turn of [0,.8,-.8]){
     const a=angle+turn,x=p.x+Math.cos(a)*step,y=p.y+Math.sin(a)*step;
-    if(!patrolGround(map,x,y,p.level,p.water))continue;
+    if(!patrolGround(map,x,y,p.level,p.water)||p.shore&&!onRegionalShore(map,x,y,p.level))continue;
     p.x=x;p.y=y;p.heading=-Math.atan2(Math.cos(a),Math.sin(a))/(Math.PI/4);p.moving=true;break;
    }
    if(!p.moving&&!chase)p.timer=0;

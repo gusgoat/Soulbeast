@@ -1,4 +1,46 @@
 'use strict';
+function setupDungeonJoystick(reset){
+ const get=id=>document.getElementById(id);
+ const prefs=window.WalkDevicePrefs, key='soulbeast-dungeon-joystick-v1';
+ const gear=get('joystickGear'),dialog=get('joystickSettings'),pad=get('pad');
+ const size=get('stickSize'),x=get('stickX'),y=get('stickY');
+ const header=document.querySelector('header'),nav=get('dungeonNav');
+ const defaults={size:100,...prefs.defaults.joystick};
+ let saved={size:100,...prefs.read().joystick};
+ try{
+  const data=JSON.parse(localStorage.getItem(key));
+  if(data && Number.isFinite(data.size)&&data.size>=70&&data.size<=150&&
+     Number.isFinite(data.x)&&data.x>=0&&data.x<=1&&Number.isFinite(data.y)&&data.y>=0&&data.y<=1)saved=data;
+ }catch{}
+ function draft(){return {size:size.valueAsNumber,x:x.valueAsNumber/100,y:y.valueAsNumber/100}}
+ function fields(p){size.value=p.size;x.value=Math.round(p.x*100);y.value=Math.round(p.y*100)}
+ function layout(){
+  const p=dialog.open?draft():saved;
+  const top=Math.max(header.getBoundingClientRect().bottom,gear.getBoundingClientRect().bottom);
+  const navTop=nav.getBoundingClientRect().top;
+  const diameter=Math.max(40,Math.min((innerWidth<=600?90:99)*p.size/100,innerWidth-24,navTop-top-26));
+  const pos=prefs.position(innerWidth,innerHeight,diameter,diameter,top,innerHeight-navTop,p);
+  Object.assign(pad.style,{width:diameter+'px',height:diameter+'px',left:pos.left+'px',bottom:pos.bottom+'px'});
+  document.body.classList.toggle('dungeon-stick-right',p.x>.5);
+  const marker=dialog.querySelector('.stick-preview i');
+  marker.style.width=p.size*.25+'px';marker.style.left=p.x*100+'%';marker.style.top=p.y*100+'%';
+  marker.style.transform='translate('+(-p.x*100)+'%,'+(-p.y*100)+'%)';
+  dialog.querySelector('output').value=p.size+'%';
+ }
+ gear.hidden=false;
+ gear.onclick=()=>{reset();fields(saved);dialog.returnValue='';dialog.showModal();layout()};
+ dialog.oninput=layout;
+ get('defaultStick').onclick=()=>{fields(defaults);layout()};
+ dialog.addEventListener('close',()=>{
+  if(dialog.returnValue==='save'){
+   saved=draft();try{localStorage.setItem(key,JSON.stringify(saved))}catch{}
+  }
+  reset();layout();
+ });
+ const observer=new ResizeObserver(layout);observer.observe(header);observer.observe(nav);
+ addEventListener('resize',layout);layout();
+ return dialog;
+}
 function createDungeonHud(actor,country,leave,reset){
  const get=id=>document.getElementById(id);
  const profileKey='soulbeast-walk-preview-player-v1';
@@ -71,5 +113,6 @@ function createDungeonHud(actor,country,leave,reset){
   nav.insertBefore(button,leaveButton);
  }
  refresh();nav.hidden=false;get('sealerStatus').hidden=false;
- return {syncHealth,refresh,get maxHp(){return maxHp},get hasProfile(){return !!player},get paused(){return menu.open||exit.open}};
+ const joystick=setupDungeonJoystick(reset);
+ return {syncHealth,refresh,get maxHp(){return maxHp},get hasProfile(){return !!player},get paused(){return menu.open||exit.open||joystick.open}};
 }

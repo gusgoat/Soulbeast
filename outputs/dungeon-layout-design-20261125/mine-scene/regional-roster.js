@@ -15,6 +15,32 @@ const regionalDungeonPlans={
 };
 
 const regionalPatrolKinds={1:'goblin',2:'mummy',3:'silver_fox',4:'ice_wolf',5:'wendigo',6:'stone_lion',7:'fire_imp'};
+// Keys are the authored map numbers, shared by walking and hex encounters.
+// Each catalog model (including evolutions) belongs to exactly one habitat.
+const regionalHabitats={
+ 4:{land:'ice_wolf silver_fox jackalope yeti eagle moon_cat griffin harpy raiju wendigo roc redcap',
+    water:'kelpie mermaid'},
+ 6:{land:'glacier_bear iron_armadillo cyclops golem goblin obsidian_rhino salamander fire_imp wisp_ghostfire redcap_coldblood gargoyle dragon_young',
+    water:'abyss_turtle kelpie_haunt'},
+ 5:{land:'bastion_golem night_horse zombie golem_steel yeti_mountain gargoyle_stone jiangshi jiangshi_century banshee demon_knight wisp_death_lantern nekomata_evolved nue_dark cerberus cerberus_orthros griffin_war wendigo_hungry',
+    water:'bunyip bunyip_death kelpie_spirit'},
+ 7:{land:'celestial_deer yeti_king raiju_deity storm_drake thunderbird_storm thunderbird_lord griffin_king golem_adamant wyvern_storm gargoyle_demon roc_king nue_king behemoth dragon nidhogg cyclops_smith tengu_dai',
+    water:'amabie_seer jormungandr naga_great moon_tortoise'},
+ 3:{land:'mandrake kodama tanuki pixie pixie_flower kitsune tengu nekomata baku kinnaree',
+    water:'crocodile naga kappa amabie',shore:'coral_crab'},
+ 1:{land:'moss_treant thunder_gorilla jorogumo jorogumo_maiden jorogumo_queen kodama_ancient kodama_sacred mandrake_screamer mandrake_queen tanuki_shifter tanuki_thousand pixie_titania tengu_karasu raiju_thunder kitsune_six thunderbird nue void_mantis wisp',
+    water:'kappa_warrior kappa_king nilmangkorn nilmangkorn_war nilmangkorn_royal naga_king hydra'},
+ 2:{land:'stone_lion jade_bull minotaur sphinx mummy mummy_king jiangshi_king desert_witch scarab scarab_gold scarab_khepri basilisk basilisk_stone basilisk_king rajasi rajasi_gold ifrit manticore ammit chimera cerberus_final salamander_lord dragon_young_evolved redcap_king kitsune_nine kinnaree_queen wyvern'}
+};
+for(const habitat of Object.values(regionalHabitats)){
+ for(const key of Object.keys(habitat))habitat[key]=habitat[key].split(' ');
+}
+function regionalLevelRange(source){
+ for(const {floors} of Object.values(regionalDungeonPlans)){
+  const i=floors.findIndex(p=>p.source===source);
+  if(i>=0)return [i?floors[i-1].level+1:1,floors[i].level];
+ }
+}
 function regionalBattleFloor(id,species){
  const match=/^regional-(hemant|pana)-([1-4])$/.exec(id||'');
  if(!match)return null;
@@ -26,7 +52,13 @@ function regionalBattleFloor(id,species){
   minLevel:index===0?1:floors[index-1].level+1,maxLevel:plan.level};
 }
 
-function regionalEncounterPlan(floor,kind,species,catalog){
+function regionalBeastLevel(model,range,requested){
+ const evo=window.LivingBeastCatalog.species[model.sp].ev[model.form-1];
+ const min=Math.max(range[0],evo?.[0]||1),max=range[1];
+ if(Number.isInteger(requested)&&requested>=min&&requested<=max)return requested;
+ return min+Math.floor(Math.random()*(max-min+1));
+}
+function regionalEncounterPlan(floor,kind,species,catalog,requestedLevel){
  if(!floor?.regional||!['bandit','shadow'].includes(kind))return null;
  const level=floor.minLevel+Math.floor(Math.random()*(floor.maxLevel-floor.minLevel+1));
  const local=regionalPatrolKinds[floor.floor],zone=floor.battleZone||1;
@@ -36,8 +68,10 @@ function regionalEncounterPlan(floor,kind,species,catalog){
   const cls=classes[Math.floor(Math.random()*classes.length)];
   units=[{type:'human',cls:cls.id,lv:level},...Array.from({length:Math.min(2,cls.capacity)},()=>({type:'pet',sp:local,lv:level}))];
  }else{
-  const sp=floor.floor!==2&&species==='abyss_turtle'?species:local;
-  units=[{type:'beast',sp,lv:level}];
+  const habitat=regionalHabitats[floor.floor];
+  const id=Object.values(habitat).some(pool=>pool.includes(species))?species:habitat.land[0];
+  const model=window.LivingBeastCatalog.models.find(m=>m.id===id);
+  units=[{type:'beast',sp:model.sp,form:model.form,lv:regionalBeastLevel(model,[floor.minLevel,floor.maxLevel],requestedLevel)}];
  }
  return {kind:kind==='bandit'?'bandit':'wild',zoneId:zone,zoneIds:[zone],units};
 }
