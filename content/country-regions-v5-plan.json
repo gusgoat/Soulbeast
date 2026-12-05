@@ -165,7 +165,8 @@
             ]
           ],
           "important_places": [
-            "ปราสาทจอมมาร"
+            "ปราสาทจอมมาร",
+            "นครน้ำแข็งใต้ขุนเขา"
           ],
           "city_count": 1,
           "village_count": 2
@@ -1110,6 +1111,30 @@
           "border_gate": "border-16",
           "previous_region_v3": "E",
           "war_border_link": "war-border-16"
+        },
+        {
+          "id": "hemant-dungeon",
+          "country": "blue",
+          "region": "N",
+          "name": "นครน้ำแข็งใต้ขุนเขา",
+          "kind": "dungeon",
+          "type": "dungeon",
+          "art": "dungeon",
+          "dungeon": "hemant",
+          "floors": 4,
+          "levels": [
+            1,
+            60
+          ],
+          "description": "นครน้ำแข็งใต้ขุนเขา · ดันเจี้ยน 4 ชั้น · Lv 1–60",
+          "world_position": [
+            574.1666666666666,
+            99.6
+          ],
+          "position": [
+            574.1666666666666,
+            99.6
+          ]
         }
       ],
       "islands": [
@@ -1803,7 +1828,8 @@
             ]
           ],
           "important_places": [
-            "แดนสวรรค์ล่มสลาย"
+            "แดนสวรรค์ล่มสลาย",
+            "วิหารใต้ธารมรกต"
           ],
           "city_count": 1,
           "village_count": 6,
@@ -2995,6 +3021,30 @@
           "border_gate": "border-24",
           "previous_region_v3": "S",
           "war_border_link": "war-border-24"
+        },
+        {
+          "id": "pana-dungeon",
+          "country": "green",
+          "region": "N",
+          "name": "วิหารใต้ธารมรกต",
+          "kind": "dungeon",
+          "type": "dungeon",
+          "art": "dungeon",
+          "dungeon": "pana",
+          "floors": 3,
+          "levels": [
+            1,
+            60
+          ],
+          "description": "วิหารใต้ธารมรกต · ดันเจี้ยน 3 ชั้น · Lv 1–60",
+          "world_position": [
+            846,
+            125
+          ],
+          "position": [
+            846,
+            125
+          ]
         }
       ],
       "islands": [

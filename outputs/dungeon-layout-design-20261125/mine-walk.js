@@ -1,0 +1,802 @@
+'use strict';
+const world=document.querySelector('#world'), ctx=world.getContext('2d');
+const panel=document.querySelector('#panel'), questJournal=document.querySelector('#questJournal');
+const pad=document.querySelector('#pad'), action=document.querySelector('#action');
+const mapWidth=1672, mapHeight=941;
+const floorAreaInRegions=8;
+const unitsPerPixel=Math.sqrt(floorAreaInRegions*10184279.947916664*.64/(mapWidth*mapHeight));
+const zoom=unitsPerPixel*.9;
+const sources={map:'floor-1-mine-camps-water-v4.png',idle:'player/idle',walk:'player/walk',run:'player/run'};
+const previewOptions=new URLSearchParams(location.search);
+const regionalPlan=Object.hasOwn(regionalDungeonPlans,previewOptions.get('dungeon'))?regionalDungeonPlans[previewOptions.get('dungeon')]:null;
+const regionalQuestRun=regionalPlan?createRegionalQuestRun(previewOptions.get('dungeon'),previewOptions.get('quests')==='1'):null;
+const dressedPreview=location.hash==='#desert-terrain'&&previewOptions.get('decor')==='1';
+const junglePreview=location.hash==='#jungle';
+const jungleSample=location.hash==='#jungle-four';
+const snowFull=location.hash==='#snow-full';
+const snowSample=snowFull||location.hash==='#snow-four';
+const castleFull=location.hash==='#castle-full';
+const castleSample=castleFull||location.hash==='#castle-four';
+const deepMineFull=location.hash==='#deep-mine-full';
+const deepMineSample=deepMineFull||location.hash==='#deep-mine-four';
+const volcanoFull=location.hash==='#volcano-full';
+const volcanoSample=volcanoFull||location.hash==='#volcano-four';
+const jungleTerrain=location.hash==='#jungle-full';
+const art={};
+const hero={x:119,y:752,dir:6,heading:6,phase:0,moving:false,running:false,hp:regionalQuestRun?.health()??65};
+const camps=new Set(),keys=new Set();
+let target=null,stick=null,dx=0,dy=0,viewW=1,viewH=1,originX=0,originY=0,last=0,hintUntil=0;
+const routes=[
+ // Entrance and haul road. Coordinates are feet on the illustrated ground.
+ [15,[[119,752],[159,737],[186,709],[201,671],[222,627],[253,593],[298,571],[356,561],[381,547],[385,505],[389,472],[416,451],[466,433],[513,407]]],
+ [14,[[298,571],[289,550],[266,535],[225,532],[184,545]]],
+ [16,[[356,561],[410,568],[467,564],[512,549],[545,526],[579,505],[584,477],[605,454],[643,426],[658,404],[666,365],[658,345]]],
+ [15,[[298,571],[294,542],[271,507],[224,480],[188,460],[154,439],[139,410],[137,379],[156,350],[190,325],[218,311],[224,278],[250,250],[297,235],[341,243],[366,247],[404,238],[449,218],[493,208],[535,210],[574,223],[602,250],[617,285],[638,323],[658,345]]],
+ [12,[[297,235],[277,218],[238,209],[205,194],[208,172],[228,160],[224,144],[192,140]]],
+ [12,[[366,247],[389,221],[392,205],[377,189],[358,175]]],
+ [10,[[218,311],[252,321],[290,324],[316,319]]],
+ [12,[[467,564],[505,575],[538,595],[555,620],[547,640],[505,650],[466,671],[433,706],[393,737],[362,719],[332,710],[305,711],[259,714],[205,729],[159,737]]],
+ [13,[[433,706],[411,690],[383,685],[350,691]]],
+ [16,[[555,620],[601,632],[644,637],[687,652],[716,665],[762,647],[808,651],[860,645],[910,637],[948,628],[984,626],[1021,632],[1061,637],[1102,638],[1144,637],[1194,650],[1246,673],[1280,683],[1322,696],[1362,701],[1405,698],[1459,685],[1492,665],[1510,639],[1506,611],[1475,593],[1425,577],[1380,587],[1339,609],[1314,630],[1270,650],[1246,673]]],
+ [12,[[1380,587],[1402,566],[1434,552],[1466,552]]],
+ [13,[[1510,639],[1477,647],[1440,653],[1410,651]]],
+ [14,[[716,665],[685,686],[656,708],[625,731],[586,752],[551,769],[512,788],[476,803],[441,804],[411,784],[393,758],[393,737]]],
+ [15,[[658,345],[684,322],[712,301],[747,281],[778,267],[800,250],[834,231],[867,233],[895,240],[940,251],[984,254],[1024,247],[1065,235],[1103,230],[1145,235],[1184,245],[1226,260],[1269,276],[1308,285],[1350,275],[1400,259],[1450,242],[1482,221],[1529,217]]],
+ [12,[[834,231],[817,204],[787,183],[757,157],[741,131],[759,119],[792,122]]],
+ [12,[[1145,235],[1178,218],[1197,195],[1194,176],[1161,165],[1139,150],[1157,140],[1194,145],[1221,152]]],
+ [16,[[1308,285],[1273,310],[1253,341],[1264,370],[1293,395],[1306,415],[1289,442],[1265,468],[1252,494],[1262,520],[1268,539],[1252,562],[1225,588],[1191,618],[1144,637]]],
+ [11,[[1306,415],[1340,422],[1388,417],[1438,395],[1486,374],[1540,351],[1581,352]]],
+ // Sloping entries to the two natural waters. Keep the bridge decks on land.
+ [13,[[579,505],[598,520],[626,521],[662,526],[694,536],[722,538]]],
+ [13,[[1268,539],[1235,536],[1211,529],[1183,527]]],
+ [13,[[586,752],[611,763],[647,776],[672,784]]],
+ [13,[[1459,685],[1495,709],[1512,738],[1509,764],[1492,788],[1455,803],[1408,805],[1366,798],[1330,794]]]
+];
+const waters=[
+ [[685,517],[729,483],[800,461],[870,458],[961,471],[1040,458],[1132,464],[1191,487],[1223,517],[1207,543],[1150,559],[1118,580],[1050,602],[986,609],[918,608],[838,591],[758,571],[704,552]],
+ [[470,818],[568,788],[638,767],[717,755],[815,756],[887,733],[965,704],[1040,725],[1126,738],[1202,765],[1283,784],[1354,809],[1464,846],[1530,895],[1467,924],[1250,920],[1135,899],[1068,862],[984,851],[886,843],[806,824],[728,825],[641,840],[539,850]]
+];
+const stream=[[980,144],[964,193],[972,248],[970,323],[944,388],[927,472],[958,535],[972,598],[979,626],[976,676],[963,733]];
+// Gentle shelves at the western waterfall and the lower river inlet.
+routes.push([10,[[694,536],[699,517],[710,503],[720,491]]]);
+const sites=[
+ {x:119,y:752,name:'ปากเหมือง'},
+ {x:192,y:140,name:'ค่ายสันหิน',camp:1},{x:350,y:691,name:'ค่ายรางแร่เก่า',camp:2},
+ {x:1221,y:152,name:'ค่ายผาน้ำตก',camp:3},{x:1410,y:651,name:'ค่ายโพรงผลึก',camp:4},
+ {x:358,y:175,name:'บ่อน้ำศักดิ์สิทธิ์',kind:'well'},
+ {x:184,y:545,name:'หีบในโพรงหิน',kind:'chest'},
+ {x:1529,y:217,name:'ประตูเวนดิโกหิวโหย',kind:'gate'},
+ {x:979,y:626,name:'สะพานหิน'},{x:976,y:253,name:'สะพานแขวน'},{x:513,y:407,name:'ลานขนแร่'}
+];
+if(regionalPlan===regionalDungeonPlans.pana){
+ for(const site of sites){
+  if(site.camp)routes.push([6,[[site.x,site.y],[site.x+1,site.y-16]]]);
+  if(site.kind==='gate')routes.push([12,[[site.x,site.y],[site.x,site.y-20]]]);
+ }
+}
+let chestOpened=false,room=null,returnPoint=null,healTimer=0,healPulse=0;
+const well=sites.find(s=>s.kind==='well');
+const wellRadius=(x,y)=>Math.hypot((x-well.x)/17,(y-well.y)/10);
+// The mine road approaches the spring from the southeast. Follow its full frontage,
+ // from the right rim round to the low stones on the southwest side.
+const springFront={start:-Math.PI*.17,end:Math.PI*.67};
+function springRimBlocks(x,y){
+ const r=wellRadius(x,y);
+ if(r<.99||r>1.25)return false;
+ const angle=Math.atan2((y-well.y)/10,(x-well.x)/17);
+ return angle<springFront.start||angle>springFront.end;
+}
+const stoneBridge={x:979,y:629,w:92,wood:false};
+const bridges=[{x:976,y:252,w:84,wood:true},stoneBridge];
+function deckLimits(b,offset){
+ const u=Math.min(.48,Math.abs(offset)/b.w);
+ if(b.wood){
+  const rise=4.9*(u/.48)**2;
+  return [b.y-12+rise,b.y+1.4+rise];
+ }
+ // Project the near lip of the stone arch into walking coordinates. Leave
+ // space for both feet, including beside the projecting caps of the end posts.
+ const edge=4+3.6*Math.min(1,u/.30);
+ const post=Math.min(1,Math.max(0,(u-.40)/.04));
+ return [b.y-5.5,b.y+edge-2.5*post];
+}
+function insideDeck(b,offset,y){
+ if(Math.abs(offset)>b.w*(.48+1e-9))return false;
+ const [rear,front]=deckLimits(b,offset);
+ return y>=rear&&y<=front;
+}
+function deckAt(x,y){
+ return bridges.find(b=>insideDeck(b,x-b.x,y));
+}
+function crossesBridgeEnd(b,px,py,x,y){
+ if(x===px)return false;
+ const side=(Math.abs(px-b.x)>Math.abs(x-b.x)?px:x)<b.x?-1:1;
+ const offset=side*b.w*.48,t=(b.x+offset-px)/(x-px);
+ return t>=-1e-9&&t<=1+1e-9&&insideDeck(b,offset,py+(y-py)*t);
+}
+function stonePierBlocks(x,y){
+ const b=stoneBridge,u=Math.abs(x-b.x)/b.w;
+ if(u<.25||u>.50)return false;
+ const [rear,front]=deckLimits(b,x-b.x);
+ if(y>=rear&&y<=front)return false;
+ // The masonry below each approach reaches the bank. The central arch
+ // remains open to swimmers on the riverbed.
+ return y>b.y&&y<b.y+14+13*Math.min(1,(u-.25)/.065);
+}
+const falls=[{x:747,y:499,w:66,key:'cascade'},{x:921,y:476,w:96,key:'cascade'},{x:986,y:468,w:57,key:'fall'},{x:965,y:201,w:48,key:'fall'}];
+for(const f of falls)f.h=f.w*(f.key==='cascade'?.62:.96);
+function foamAt(x,y){return (room&&!room.mineField?room.falls:falls).find(f=>mineFallSurface(f,x,y)===1)}
+const wetFields=[];
+const collision=document.createElement('canvas');
+collision.width=mapWidth;collision.height=mapHeight;
+const mask=collision.getContext('2d',{willReadFrequently:true});
+function trace(points){mask.beginPath();mask.moveTo(...points[0]);for(const point of points.slice(1))mask.lineTo(...point)}
+function captureDepth(){
+ wetFields.push(mineDepthField(mask.getImageData(0,0,mapWidth,mapHeight).data,mapWidth,mapHeight));
+ mask.clearRect(0,0,mapWidth,mapHeight);
+}
+mask.fillStyle='#00f';
+for(const polygon of waters){mask.fill(mineShoreline(polygon));captureDepth()}
+trace(stream);mask.strokeStyle='#00f';mask.lineWidth=44;mask.lineJoin=mask.lineCap='round';mask.stroke();captureDepth();
+const trailFloor=mineFloorField(mapWidth,mapHeight,c=>{
+ c.lineCap=c.lineJoin='round';
+ for(const [radius,points] of routes){c.lineWidth=radius*2;c.stroke(mineTrailCurve(points))}
+},5);
+mask.drawImage(trailFloor.solid,0,0);
+// The sloping apron meets the dry trail across the entire open edge.
+mask.beginPath();mask.moveTo(well.x,well.y);
+mask.ellipse(well.x,well.y,25.5,15,0,springFront.start-.12,springFront.end+.12);
+mask.closePath();mask.fillStyle='#f00';mask.fill();
+mask.fillStyle='#00f';
+for(const polygon of waters)mask.fill(mineShoreline(polygon));
+trace(stream);mask.strokeStyle='#00f';mask.lineWidth=44;mask.stroke();
+for(const f of falls){
+ for(let y=Math.floor(f.y-f.h*.33);y<=f.y;y++)
+  for(let x=Math.floor(f.x-f.w/2);x<=f.x+f.w/2;x++)
+   if(mineFallSurface(f,x+.5,y+.5)===1)mask.fillRect(x,y,1,1);
+}
+mask.beginPath();mask.ellipse(well.x,well.y,17,10,0,0,2*Math.PI);mask.fill();
+// Save the actual water bed before adding the upper, dry bridge layer.
+const bankMask=document.createElement('canvas');bankMask.width=mapWidth;bankMask.height=mapHeight;
+const bankCtx=bankMask.getContext('2d');bankCtx.fillStyle='white';bankCtx.strokeStyle='white';bankCtx.lineWidth=44;bankCtx.lineCap=bankCtx.lineJoin='round';
+for(const polygon of waters)bankCtx.fill(mineShoreline(polygon));
+const channelPath=new Path2D();channelPath.moveTo(...stream[0]);for(const p of stream.slice(1))channelPath.lineTo(...p);bankCtx.stroke(channelPath);
+bankCtx.beginPath();bankCtx.ellipse(well.x,well.y,17,10,0,0,2*Math.PI);bankCtx.fill();
+const waterPixels=mask.getImageData(0,0,mapWidth,mapHeight).data;
+function riverbed(x,y){const i=4*(Math.floor(y)*mapWidth+Math.floor(x));return waterPixels[i+2]>120&&waterPixels[i+3]>=160}
+function terrain(x,y){
+ if(x<0||y<0||x>=mapWidth||y>=mapHeight)return 0;
+ if(deckAt(x,y))return 1;
+ const i=(Math.floor(y)*mapWidth+Math.floor(x))*4;
+ return waterPixels[i+3]<160?0:waterPixels[i]>120?1:2;
+}
+function depthAt(x,y,under=false){
+ if(room?.atlas||room?.desertMap)return room.depth(x,y,hero.atlasLevel);
+ if(!room)return mineFieldDepth(x,y,under);
+ const foam=foamAt(x,y);
+ return foam?Math.min(.56,.25+(foam.y-y)/foam.h):0;
+}
+function mineFieldDepth(x,y,under=false){
+ const foam=foamAt(x,y);
+ if(foam)return Math.min(.56,.25+(foam.y-y)/foam.h);
+ if(!under&&terrain(x,y)!==2)return 0;
+ const w=wellRadius(x,y);
+ if(w<1)return 1-w*w;
+ const depth=Math.min(1,Math.max(...wetFields.map(field=>field(x,y))));
+ return Math.sin(depth*Math.PI/2);
+}
+// Bake depth colour once. Moving ripples remain on the existing water texture.
+const depthTint=document.createElement('canvas');
+depthTint.width=Math.ceil(mapWidth/3);depthTint.height=Math.ceil(mapHeight/3);
+const tintContext=depthTint.getContext('2d'),tint=tintContext.createImageData(depthTint.width,depthTint.height);
+for(let y=0;y<depthTint.height;y++)for(let x=0;x<depthTint.width;x++){
+ if(terrain(x*3,y*3)!==2||wellRadius(x*3,y*3)<1)continue;
+ const i=(y*depthTint.width+x)*4;
+ tint.data[i]=7;tint.data[i+1]=38;tint.data[i+2]=62;tint.data[i+3]=Math.round(depthAt(x*3,y*3)*103);
+}
+tintContext.putImageData(tint,0,0);
+const regionalActors=regionalPlan?createRegionalBeastActors():null;
+const scene=createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,routes,waters,stream,terrain,sites,hero,zoom,mapWidth,mapHeight,regionalActors,regionalQuestRun});
+const stops={entry:[119,752],falls:[715,502],bank:[698,529],stone:[924,633],wood:[976,253],well:[352,188],camp:[192,140],boss:[1529,217],fork:[1381,588]};
+let desertWorld=null,jungleWorld=null,atlasDoor=null;
+const regionalFloors=[];
+function enterRegionalFloor(index,atBoss=false){
+ regionalActors.clear();
+ const floorPlan=regionalPlan.floors[index];
+ if(!regionalFloors[index]){
+  const make={1:()=>({mineField:true,atlas:true,width:mapWidth,height:mapHeight,preview:art.map,
+   spawn:sites[0],stops:[{x:924,y:633,name:'สะพานหิน'},{x:698,y:529,name:'ทางลงน้ำตก'}],
+   camps:sites.filter(p=>p.camp),chests:sites.filter(p=>p.kind==='chest'),interactions:sites,well,props:scene.props,
+   step:(_,x,y)=>scene.move(x,y),walkable:(x,y)=>scene.stepLayer(x,y,false,x,y)!==null,
+   depth:(x,y)=>mineFieldDepth(x,y,hero.under),healing:(x,y)=>wellRadius(x,y)<1}),
+   2:()=>{
+    const map=makeDesertAtlas(sites.find(p=>p.kind==='gate'),art,true,true,true,true);
+    map.spawn={x:map.exit.x,y:map.exit.y+3};map.preview=art.regionalDesertMap;return map;
+   },3:()=>makeJungleTerrainWalk(art,true),4:()=>makeSnowDetailWalk(art,true),5:()=>makeCastleDetailWalk(art,true),
+   6:()=>makeDeepMinePreview(art,true),7:()=>makeVolcanoPreview(art,true)}[floorPlan.source];
+  regionalFloors[index]=makeRegionalFloor(make(),floorPlan,index,regionalPlan.floors.length,regionalQuestRun);
+  if(index===0&&previewOptions.get('entry')==='country'){
+   const map=regionalFloors[index];
+   map.interactions.unshift({...map.spawn,level:map.spawn.atlasLevel,kind:'countryExit',name:'ออกไปแผนที่ประเทศ'});
+  }
+ }
+ room=regionalFloors[index];atlasDoor=null;
+ const p=atBoss?room.bossSite:room.spawn;
+ Object.assign(hero,{x:p.x,y:p.y,atlasLevel:p.atlasLevel||p.level||'road',under:false});
+ resetInput();target=null;update(0);hint(room.name);
+}
+const desertCamps=new Set(),jungleCamps=new Set(),snowCamps=new Set(),castleCamps=new Set(),deepMineCamps=new Set(),volcanoCamps=new Set();
+const campVisitsByFloor=[,camps,desertCamps,jungleCamps,snowCamps,castleCamps,deepMineCamps,volcanoCamps];
+function desertWorldFor(site){
+ if(junglePreview||jungleTerrain)return desertWorld||(desertWorld=makeDesertAtlas(site,art,true,true,true));
+ if(location.hash==='#desert-terrain')return desertWorld||(desertWorld=makeDesertAtlas(site,art,true,true,dressedPreview));
+ if(location.hash==='#desert-healing-oasis')return desertWorld||(desertWorld=makeDesertAtlas(site,art,true));
+ return desertWorld||(desertWorld=location.hash==='#desert-atlas'?makeDesertAtlas(site,art):makeDesertFloor(site,art));
+}
+function startDesertPreview(){
+ const site=sites.find(s=>s.kind==='gate');
+ mineGuardProgress.set(site,{hp:0,opened:false});
+ returnPoint={x:site.x,y:site.y,under:false};
+ room=desertWorldFor(site);Object.assign(hero,{x:room.exit.x,y:room.exit.y+3,under:false,atlasLevel:'road'});update(0);
+}
+function enterJungle(){
+ room=jungleWorld||(jungleWorld=makeJungleTerrainWalk(art));atlasDoor=null;
+ Object.assign(hero,room.spawn);resetInput();update(0);
+}
+function recoverFromDungeonDefeat(floor){
+ const staysAtDoor=atlasDoor&&(atlasDoor.room.regional||floor>=4);
+ if(staysAtDoor){
+  regionalActors?.clear();
+  room=atlasDoor.room;Object.assign(hero,atlasDoor.hero);atlasDoor=null;resetInput();
+ }
+ else if(floor===3)enterJungle();
+ else if(floor===2){
+  room=desertWorld;atlasDoor=null;Object.assign(hero,{x:room.exit.x,y:room.exit.y+3,under:false,atlasLevel:'road'});resetInput();
+ }else visit('entry');
+ hero.hp=65;hint(staysAtDoor?'พ่ายแพ้ · กลับมาที่ทางเข้าห้อง':floor===3?'พ่ายแพ้ · กลับมาที่ทางเข้าป่าดงดิบ':floor===2?'พ่ายแพ้ · กลับมาที่ทางเข้าทะเลทราย':'พ่ายแพ้ · กลับมาที่ปากเหมือง');
+}
+function heroIsWet(){return room?((room.atlas||room.desertMap)?depthAt(hero.x,hero.y)>0:!!foamAt(hero.x,hero.y)):terrain(hero.x,hero.y)===2||hero.under}
+function visit(stop){const p=stops[stop];if(!p)return;room=null;returnPoint=null;healTimer=healPulse=0;target=null;resetInput();Object.assign(hero,{x:p[0],y:p[1],under:false});if(panel.open)panel.close()}
+document.querySelector('#tour').onclick=e=>{if(e.target.dataset.stop)visit(e.target.dataset.stop)};
+const atlasTour=document.createElement('div');
+document.querySelector('#tour').after(atlasTour);
+function showAtlasTour(map){
+ if(!map?.atlas){atlasTour.hidden=true;return}
+ atlasTour.hidden=false;
+ atlasTour.replaceChildren();
+ const regionalPoints=map.regional?[...regionalQuestTargets(map,regionalQuestRun),map.bossSite,
+  ...(map.secretSite?[map.secretSite]:[]),...(map.previous?[map.previous]:[])]:[];
+ for(const point of [...regionalPoints,...(map.waterExits||[]),...map.stops.filter(p=>!map.regional||p.kind!=='secretTemple'),...map.camps,...map.chests]){
+  const landing=point.approach||{x:point.x,y:point.y+(point.camp?1:point.kind==='atlasChest'?4:0)};
+  if(point.hidden||(map.jungleTerrain&&point.kind==='atlasChest'&&!point.approach)||
+     ((map.regional||map.snowFull||map.castleSample||map.deepMineSample||map.volcanoSample||(map.terrainAuthor&&terrainEditor))&&!map.walkable(landing.x,landing.y,point.level||'road')))continue;
+  const button=document.createElement('button');button.textContent=point.name;
+  button.onclick=()=>{
+   resetInput();Object.assign(hero,{...landing,under:false,atlasLevel:point.level||'road'});
+   panel.close();update(0);
+  };
+  atlasTour.append(button);
+ }
+ if((map.terrainOnly||map.terrainAuthor)&&!terrainEditor&&!map.regional){
+  const button=document.createElement('button');
+  button.textContent=map.dressed?'แก้ทางเดินและจัดพร็อพ':'แก้ทางเดินและขอบหิน';
+  button.onclick=()=>{location.href=map.terrainAuthor?`floor-${map.terrainAuthor.floor}-terrain-editor.html`:
+   map.dressed?'floor-2-prop-editor.html':'floor-2-terrain-editor.html'};
+  atlasTour.append(button);
+  if(map.jungleTerrain){
+   const layout=document.createElement('button');layout.textContent='จัดพร็อพชั้น 3';
+   layout.onclick=()=>{location.href='floor-3-prop-editor.html'};
+   atlasTour.append(layout);
+  }
+ }
+}
+const sceneryButton=document.querySelector('#viewFalls');
+sceneryButton.onclick=()=>{
+ if(room?.jungle&&room.atlas){
+  resetInput();Object.assign(hero,{x:room.well.x,y:room.well.y,atlasLevel:'road'});update(0);
+ }else if(room?.desertMap){
+  if(room.dressed){
+   resetInput();Object.assign(hero,{x:room.well.x,y:room.well.y,atlasLevel:room.well.level});update(0);return;
+  }
+  const stop=room.well.level==='oasis'?room.stops[0]:null;
+  resetInput();Object.assign(hero,{x:stop?.x??room.well.x,y:stop?.y??room.well.y+6,atlasLevel:'road'});update(0);
+ }
+ else visit('falls');
+};
+function hint(msg,seconds=3){document.querySelector('#hint').textContent=msg;hintUntil=performance.now()+seconds*1000}
+function resetInput(){keys.clear();dx=dy=0;stick=null;pad.firstElementChild.style.transform=''}
+function resize(){viewW=innerWidth;viewH=innerHeight;const d=Math.min(devicePixelRatio||1,2);world.width=Math.round(viewW*d);world.height=Math.round(viewH*d);ctx.setTransform(d,0,0,d,0,0)}
+const questButton=document.querySelector('#openQuest');
+if(regionalQuestRun){
+ questButton.hidden=false;
+ document.body.classList.add('regional-quests');
+}
+questButton.onclick=()=>openQuestJournal();
+document.querySelector('#closeQuest').onclick=()=>questJournal.close();
+function openQuestJournal(giver=null){
+ if(!regionalQuestRun||panel.open)return;
+ resetInput();
+ const details=document.querySelector('#questDetails');
+ const add=(parent,tag,label)=>{const item=document.createElement(tag);item.textContent=label;parent.append(item);return item;};
+ const button=(parent,label,click)=>{const item=add(parent,'button',label);item.onclick=click;return item;};
+ function render(){
+  details.replaceChildren();
+  document.querySelector('#questTitle').textContent=giver?giver.name:'สมุดเควส';
+  const sources=giver?[giver.source]:regionalPlan.floors.map(p=>p.source).filter(regionalQuestRun.discovered);
+  if(!sources.length)add(details,'p','ยังไม่มีเควสที่พบ ลองสำรวจห้องลับและคุยกับคนที่อยู่ข้างใน');
+  for(const source of sources){
+   const quest=regionalQuests[source],progress=regionalQuestRun.step(source),total=quest.steps.length;
+   const section=document.createElement('section');details.append(section);
+   add(section,'h2',quest.name);
+   add(section,'p',quest.story);
+   const objective=progress&&progress<=total?quest.steps[progress-1]:null;
+   let status='รอรับเควสจาก'+quest.giver;
+   if(objective)status=quest.puzzle?'ตราที่ประทับแล้ว '+(progress-1)+'/'+total:
+    'ขั้น '+progress+'/'+total+' · '+objective.verb+'ที่'+objective.location;
+   if(progress===total+1)status=quest.done;
+   if(progress===total+2)status='รับรางวัลแล้ว · '+quest.thanks;
+   add(section,'p',status).className='quest-status';
+   add(section,'p','รางวัล '+quest.coins+' เหรียญ · ยาฟื้น HP '+quest.tonics+' ขวด');
+   if(giver&&progress===0)button(section,'รับเควส',()=>{
+    if(regionalQuestRun.accept(source))hint('รับเควส · '+quest.name,4);
+    render();update(0);
+   });
+   if(giver&&progress===total+1)button(section,'ส่งเควสและรับรางวัล',()=>{
+    if(regionalQuestRun.claim(source))hint('รับรางวัล · '+quest.coins+' เหรียญและยา '+quest.tonics+' ขวด',5);
+    render();update(0);
+   });
+  }
+  if(!giver){
+   const wallet=regionalQuestRun.wallet();
+   const bag=document.createElement('section');details.append(bag);
+   add(bag,'p','รางวัลรอบนี้ '+wallet.coins+' เหรียญ · ยาฟื้น HP '+wallet.tonics+' ขวด');
+   const use=button(bag,'ใช้ยา · ฟื้น 30 HP',()=>{
+    const hp=regionalQuestRun.useTonic(hero.hp);
+    if(hp===null)return;
+    hero.hp=hp;healPulse=.85;
+    hint('ใช้ยาฟื้นพลัง · HP '+hero.hp+'/100');render();update(0);
+   });
+   use.disabled=!wallet.tonics||hero.hp>=100;
+  }
+ }
+ render();if(!questJournal.open)questJournal.showModal();
+}
+function interact(){
+ if(!target||panel.open||questJournal.open)return;
+ if(target.kind==='countryExit'){
+  const country=regionalPlan===regionalDungeonPlans.hemant?'blue':'green';
+  location.assign('../../tools/hemant-walk-demo/index.html?country='+country+'&region=N&arrival=dungeon');
+  return;
+ }
+ if(target.kind==='regionalPrevious'||target.kind==='regionalNext'){
+  if(target.kind==='regionalPrevious')enterRegionalFloor(room.index-1,true);
+  else enterRegionalFloor(room.site.index+1);
+  return;
+ }
+ if(target.kind==='regionalQuest'){
+  openQuestJournal(target);return;
+ }
+ if(target.kind==='regionalQuestObjective'){
+  const result=regionalQuestRun.advance(target);
+  if(result)hint(result,5);
+  update(0);return;
+ }
+ if(target.kind==='deepMinePassage'){
+  const landing=target.destination;
+  if(!room.walkable(landing.x,landing.y,'road'))return;
+  Object.assign(hero,{...landing,atlasLevel:'road',under:false});
+  resetInput();update(0);return;
+ }
+ if(target.kind==='atlasChest'){
+  if(!target.opened){target.opened=true;hint('เปิด'+target.name+'แล้ว')}
+  update(0);return;
+ }
+ if(target.kind==='ascend'||target.kind==='descend'){
+  const up=target.kind==='ascend';
+  if(up&&room.progress.hp>0)return;
+  room=up?desertWorldFor(room.site):makeMineRoom(room.site,art);
+  const landing=up?room.exit:room.stairs;
+  Object.assign(hero,{x:landing.x,y:landing.y+(up?3:5),dir:up?4:0,heading:up?4:0,under:false,atlasLevel:'road'});
+  resetInput();target=null;update(0);hint(room.name);return;
+ }
+ if(target.kind==='finish'){
+  if(!room.progress.hp){
+   if(art.jungleTerrainMap){enterJungle();hint(room.name)}
+   else hint('พิชิตชั้น 2 แล้ว · กลับมาเปิดหีบสมบัติบอสได้');
+  }
+  return;
+ }
+ if(target.kind==='finishJungle'){
+  if(!room.progress.hp)hint('พิชิตชั้น 3 แล้ว · เปิดหีบสมบัติบอสได้');
+  return;
+ }
+ if(target.kind==='returnDesert'){
+  if(!desertWorld)startDesertPreview();
+  room=desertWorld;
+  const landing=room.stops?.find(point=>point.name==='หน้าประตูห้องบอส')||{x:room.gate.x,y:room.gate.y+8};
+  Object.assign(hero,{x:landing.x,y:landing.y,atlasLevel:'road',under:false});
+  resetInput();update(0);hint(room.name);
+  return;
+ }
+ if(target.kind==='sentry'&&target.hp>0){
+  target.hp=Math.max(0,target.hp-25);
+  if(target.hp){
+   hero.hp=Math.max(0,hero.hp-5);hint(target.name+' โต้กลับ · HP ผู้ผนึก '+hero.hp+'/100');
+   if(!hero.hp){target.hp=target.maxHp;recoverFromDungeonDefeat(2)}
+  }else hint('กำจัด'+target.name+'แล้ว');
+  update(0);return;
+ }
+ if(room&&target===room.guard&&room.progress.hp>0){
+  // Local encounter for the stand-alone walking prototype.
+  room.progress.hp=Math.max(0,room.progress.hp-25);
+  if(room.progress.hp===0){
+   hint('กำจัด'+room.guard.name+'แล้ว เปิด'+room.chest.name+'ได้');
+   regionalActors?.clear();
+   room=makeMineRoom(room.site,art);
+  }else{
+   hero.hp=Math.max(0,hero.hp-(room.boss?8:4));
+   hint(room.guard.name+' โต้กลับ · HP ผู้ผนึก '+hero.hp+'/100');
+   if(!hero.hp){
+    room.progress.hp=room.boss?100:room.regionalInterior&&room.site.group==='secret'?75:50;
+    recoverFromDungeonDefeat(room.site.floor);
+   }
+  }
+  update(0);return;
+ }
+ if(room&&target===room.chest){
+  if(room.progress.hp>0||room.progress.opened)return;
+  room.progress.opened=true;hint('เปิด'+room.chest.name+'แล้ว');update(0);return;
+ }
+ if(room&&target.kind==='exit'){
+  regionalActors?.clear();
+  if(atlasDoor){room=atlasDoor.room;Object.assign(hero,atlasDoor.hero);atlasDoor=null}
+  else{room=null;Object.assign(hero,returnPoint);returnPoint=null}
+  resetInput();target=null;update(0);return;
+ }
+ if(target.camp||target.kind==='gate'||target.kind==='secretTemple'||target.kind==='secretGrove'||target.kind==='regionalRoom'){
+  regionalActors?.clear();
+  const origin={x:hero.x,y:hero.y,dir:hero.dir,heading:hero.heading,atlasLevel:hero.atlasLevel,under:false};
+  if(room?.regional||target.floor>1)atlasDoor={room,hero:origin};else returnPoint=origin;
+  room=makeMineRoom(target,art);
+  if(target.camp)(campVisitsByFloor[target.floor]??camps).add(target.camp);
+  Object.assign(hero,{x:room.exit.x,y:room.exit.y-6,under:false,dir:4,heading:4});
+  resetInput();target=null;update(0);hint(room.name);
+ }else if(target.kind==='chest'){chestOpened=true;hint('เปิดหีบทดลองแล้ว')}
+
+}
+action.onclick=interact;
+function update(dt){
+ const x=dx+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
+ const y=dy+Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
+ const mag=Math.hypot(x,y),startX=hero.x,startY=hero.y;
+ const wet=heroIsWet();
+ hero.running=(!wet && ((stick!==null&&mag>.78)||keys.has('shift')));
+ if(mag>.10){
+  const slope=room?.desertMap?room.surfaceSpeed(hero.x,hero.y,x,y):1;
+  const distance=(hero.running?360:220)*.68425*(wet?.5:1)*slope*dt/unitsPerPixel/Math.max(1,mag)/(room?.scale||1);
+  hero.heading=-Math.atan2(x,y)/(Math.PI/4);
+  hero.dir=(Math.round(hero.heading)+8)%8;
+  const nx=hero.x+x*distance,ny=hero.y+y*distance;
+  if(room){
+   const steps=room.atlas||room.desertMap?Math.max(1,Math.ceil(Math.max(Math.abs(nx-hero.x),Math.abs(ny-hero.y))/.65)):1;
+   const sx=(nx-hero.x)/steps,sy=(ny-hero.y)/steps;
+   for(let i=0;i<steps;i++){
+    if(room.atlas){
+     if(sx)room.step(hero,hero.x+sx,hero.y);
+     if(sy)room.step(hero,hero.x,hero.y+sy);
+    }else{
+     if(room.walkable(hero.x+sx,hero.y))hero.x+=sx;
+     if(room.walkable(hero.x,hero.y+sy))hero.y+=sy;
+    }
+   }
+  }else{
+   if(x)scene.move(nx,hero.y);
+   if(y)scene.move(hero.x,hero.y+y*distance);
+  }
+ }
+ hero.moving=Math.hypot(hero.x-startX,hero.y-startY)>.004;
+ if(hero.moving)hero.phase+=dt*(hero.running?15:10);
+ const trap=room?.trap;
+ if(trap&&!room.progress.trapSpent){
+  const inside=Math.hypot(hero.x-trap.x,hero.y-trap.y)<trap.radius;
+  if(inside&&trap.remaining===null){trap.remaining=2;hint('กับดักทำงาน · ออกจากวงภายใน 2 วินาที')}
+  if(trap.remaining!==null&&(trap.remaining-=dt)<=0){
+   room.progress.trapSpent=true;
+   if(inside)hero.hp=Math.max(1,hero.hp-10);
+   hint(inside?'โดนกับดัก · เสีย 10 HP':'หลบกับดักสำเร็จ');
+  }
+ }
+ const soaking=room?!!room.healing?.(hero.x,hero.y,hero.atlasLevel):wellRadius(hero.x,hero.y)<1;
+ healPulse=Math.max(0,healPulse-dt);
+ if(soaking&&hero.hp<100){
+  healTimer+=dt;
+  if(healTimer>=1){const ticks=Math.floor(healTimer);healTimer-=ticks;hero.hp=Math.min(100,hero.hp+3*ticks);healPulse=.85}
+ }else{healTimer=0;if(!soaking)healPulse=0}
+ regionalQuestRun?.rememberHealth(hero.hp);
+ const actorLevel=hero.atlasLevel||'road';
+ let closest=null,dist=Infinity;
+ const interactions=room?.regional?[...room.interactions,...regionalQuestTargets(room,regionalQuestRun)]:room?room.interactions:sites;
+ for(const point of interactions){
+  if(point.hidden)continue;
+  if(room?.atlas&&(point.level||'road')!==actorLevel)continue;
+  const distance=Math.hypot(hero.x-point.x,hero.y-point.y);
+  if(distance<dist){closest=point;dist=distance}
+ }
+ target=(closest?.kind||closest?.camp)&&dist<(closest.interactionRadius??66/unitsPerPixel)?closest:null;
+ const landmark=room?.atlas&&room.stops.find(point=>point.landmark&&!point.hidden&&point.level===actorLevel&&
+  Math.hypot(hero.x-point.x,hero.y-point.y)<18);
+ const label=soaking?'บ่อแช่ฟื้นพลัง':landmark?.name||(
+  (room?.atlas||room?.desertMap)&&dist<22?closest.name:room?room.name:hero.under?'ใต้สะพาน':dist<38?closest.name:wet?'แหล่งอสูรน้ำ':'เหมืองสายแร่ · ชั้น 1');
+ const title=document.querySelector('#area');if(title.textContent!==label)title.textContent=label;
+ const sceneryLabel=room?.jungle?'บ่อฟื้น HP':room?.desertMap?'ชมโอเอซิส':'ชมน้ำตก';
+ if(sceneryButton.textContent!==sceneryLabel)sceneryButton.textContent=sceneryLabel;
+ sceneryButton.hidden=!!(regionalPlan||room?.jungleSample||room?.jungleTerrain||room?.snowSample||room?.castleSample||room?.deepMineSample||room?.volcanoSample)||!!room?.terrainOnly&&!room.dressed||((room?.desert||room?.jungle)&&!room.desertMap&&!room.atlas);
+ const healingStatus='HP '+hero.hp+'/100 · '+(hero.hp<100?'✚ กำลังฟื้น HP':'HP เต็มแล้ว');
+ const beast=room?.guard?.modelId&&regionalActors?.status(room.guard);
+ const modelStatus=room?.guard?.modelId?(beast?.error?' · เปิดโมเดล 3D ไม่สำเร็จ':beast?.model?'':' · กำลังโหลดบอส 3D'):'';
+ const stats=regionalPlan?(soaking?healingStatus:regionalPlan.name+' · HP '+hero.hp+'/100'+modelStatus):
+  room?.jungleTerrain?(soaking?healingStatus:
+  wet?'กำลังลุยน้ำ · ตามลูกศรทองไปบันไดขึ้นฝั่ง':
+  terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:'HP '+hero.hp+'/100 · สำรวจค่าย '+jungleCamps.size+'/4'):
+  room?.secretGrove?'HP '+hero.hp+'/100':
+  room?.jungleSample?'สะพานรากไม้ · ใช้จอยหรือปุ่มลูกศร':
+  room?.snowSample?(soaking?healingStatus:wet?'กำลังลุยน้ำ':terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:
+   room.snowFull?'HP '+hero.hp+'/100 · สำรวจค่าย '+snowCamps.size+'/4':'ใช้จอยหรือปุ่มลูกศรเพื่อเดิน'):
+  room?.snow||room?.castle||room?.deepMineCamp||room?.volcanoCamp?'HP '+hero.hp+'/100':
+  room?.castleSample?(soaking?healingStatus:wet?'กำลังลุยน้ำ':terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:
+   room.castleFull?'HP '+hero.hp+'/100 · สำรวจค่าย '+castleCamps.size+'/4':'ทดลองขนาด 4 ส่วน · ใช้จอยหรือปุ่มลูกศร'):
+  room?.deepMineSample?(soaking?healingStatus:wet?'กำลังลุยน้ำ · กลับขึ้นฝั่งทางบันได':terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:
+   room.deepMineFull?'HP '+hero.hp+'/100 · สำรวจค่าย '+deepMineCamps.size+'/4':'ทดลองขนาด 4 ส่วน · ใช้จอยหรือปุ่มลูกศร'):
+  room?.volcanoSample?(wet?'กำลังลุยน้ำ · กลับขึ้นฝั่งทางบันได':terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:
+   room.volcanoFull?'HP '+hero.hp+'/100 · สำรวจค่าย '+volcanoCamps.size+'/4':'ทดลองขนาด 4 ส่วน · ใช้จอยหรือปุ่มลูกศร'):
+  room?.atlas&&terrainEditor?'ระดับพื้น · '+terrainEditor.levelName:
+  room?.terrainOnly&&!room.dressed?'ใช้จอยหรือปุ่มลูกศรเพื่อเดิน':
+  'HP '+hero.hp+'/100'+(soaking?(hero.hp<100?' · ✚ กำลังฟื้น HP':' · HP เต็มแล้ว'):'')+' · สำรวจค่าย '+(room?.jungle?jungleCamps:room?.desert?desertCamps:camps).size+'/4';
+ const status=document.querySelector('#stats');if(status.textContent!==stats)status.textContent=stats;
+ let button=target?.camp?'เข้า'+target.name:({exit:'กลับเหมือง',chest:chestOpened?'':'เปิดหีบ',gate:'เข้าห้องบอส',
+  secretTemple:'สำรวจวิหาร',secretGrove:'เข้าโพรงต้นไม้'}[target?.kind]||'');
+ action.disabled=false;
+ if(target?.kind==='regionalRoom')button=(target.camp?'เข้า':'เข้า · ')+target.name;
+ if(target?.kind==='countryExit'||target?.kind==='regionalNext'||target?.kind==='regionalPrevious'||room?.regionalInterior&&target?.kind==='exit')button=target.name;
+ if(target?.kind==='regionalQuest')button='คุยกับ'+target.name;
+ if(target?.kind==='regionalQuestObjective')button=target.verb;
+ if(target?.kind==='ascend'){
+  action.disabled=room.progress.hp>0;
+  button=action.disabled?'กำจัดเวนดิโกก่อนขึ้นบันได':'ขึ้นชั้น 2 · ทะเลทรายซากอารยธรรม';
+ }
+ if(target?.kind==='descend'||target?.kind==='returnDesert')button=target.name;
+ if(target?.kind==='atlasChest'){button=target.opened?'เปิดหีบแล้ว':'เปิด'+target.name;action.disabled=target.opened}
+ if(target?.kind==='deepMinePassage'||target?.kind==='exit'&&(room.desert||room.jungle||room.snow||room.castle||room.deepMineCamp||room.volcanoCamp))button=target.name;
+ if(target?.kind==='sentry'&&target.hp>0)button='โจมตี'+target.name+' · HP '+target.hp;
+ if(target?.kind==='finish'){action.disabled=room.progress.hp>0;button=action.disabled?'กำจัดเคอร์เบอรัสก่อน':art.jungleTerrainMap?'ขึ้นชั้น 3 · ป่าดงดิบ':'พิชิตชั้น 2 แล้ว'}
+ if(target?.kind==='finishJungle'){action.disabled=room.progress.hp>0;button=action.disabled?'กำจัดมังกรตะวันตกก่อน':'พิชิตชั้น 3 แล้ว'}
+ if(room&&target===room.guard)button='โจมตี'+target.name+' · HP '+room.progress.hp;
+ if(room&&target===room.chest){
+  action.disabled=room.progress.hp>0||room.progress.opened;
+  button=room.progress.hp>0?'หีบล็อก · กำจัด'+room.guard.name+'ก่อน':room.progress.opened?'เปิดหีบแล้ว':'เปิด'+target.name;
+ }
+ action.hidden=!button;if(action.textContent!==button)action.textContent=button;
+}
+function overview(){
+ const mapCanvas=document.querySelector('#overview'),c=mapCanvas.getContext('2d');
+ document.querySelector('#mapTitle').textContent=room?room.name:'เหมืองสายแร่ · ชั้น 1';
+ document.querySelector('#tour').hidden=!!room;
+ showAtlasTour(room);
+ if(room?.regional){
+  mapCanvas.width=Math.round(room.width);mapCanvas.height=Math.ceil(room.height);
+  c.drawImage(room.preview,0,0,room.width,room.height);
+  const points=[[room.camps,'#dc775d'],[room.chests,'#efa44d'],[[room.bossSite],'#f6d789'],
+   [room.secretSite?[room.secretSite]:[],'#ca9ef8'],[room.previous?[room.previous]:[],'#83c9df'],
+   [room.waterExits||[],'#63dfdc'],[regionalQuestTargets(room,regionalQuestRun),'#a6f069']];
+  const quest=regionalQuests[room.plan.source];
+  if(quest&&regionalQuestRun.step(room.plan.source)===quest.steps.length+1)points.push([[room.secretSite],'#a6f069']);
+  for(const [sites,color] of points)for(const p of sites){
+   c.fillStyle=color;c.strokeStyle='#17292d';c.lineWidth=2;
+   c.beginPath();c.arc(p.x,p.y,7,0,Math.PI*2);c.fill();c.stroke();
+  }
+  c.fillStyle='#fff';c.strokeStyle='#17292d';c.lineWidth=2;c.beginPath();c.arc(hero.x,hero.y,5,0,Math.PI*2);c.fill();c.stroke();
+  document.querySelector('#mapKey').textContent='ขาว · ตำแหน่งของคุณ | แดง · ค่ายโจร | ส้ม · หีบ | ทอง · ห้องบอส'+
+   (room.secretSite?' | ม่วง · ห้องลับ | เขียว · จุดเควส':'')+(room.previous?' | ฟ้า · กลับชั้นก่อน':'');
+  return;
+ }
+ if(room?.jungleSample||room?.jungleTerrain||room?.snowSample||room?.castleSample||room?.deepMineSample||room?.volcanoSample){
+  const ratio=room.jungleSample?2:1;
+  mapCanvas.width=room.width*ratio;mapCanvas.height=room.height*ratio;
+  document.querySelector('#mapKey').textContent=room.jungleTerrain?
+   'ขาว · ตำแหน่งของคุณ | ทอง · บันไดขึ้นฝั่ง | แดง · ค่าย | ส้ม · หีบ | เขียว · บ่อฟื้น HP | ม่วง · โพรงต้นไม้':
+   'จุดสีขาวคือตำแหน่งของคุณ';
+  c.save();c.scale(ratio,ratio);
+  if(room.jungleTerrain){
+   c.drawImage(room.preview,0,0,room.width,room.height);
+   for(const [points,color] of [[room.waterExits,'#ffe5a2'],[room.camps,'#f17860'],[room.chests,'#edab63'],
+    [[room.well],'#86e2ba'],[[room.secret],'#c5a5ff']]){
+    for(const {x,y} of points){
+     c.fillStyle=color;c.strokeStyle='#193739';c.lineWidth=3;
+     c.beginPath();c.arc(x,y,8,0,Math.PI*2);c.fill();c.stroke();
+    }
+   }
+  }
+  else if(room.snowSample||room.castleSample||room.deepMineSample||room.volcanoSample){
+   c.drawImage(room.preview,0,0,room.width,room.height);
+   document.querySelector('#mapKey').textContent+=room.snowSample?' · จุดทองคือบันไดลงทะเลสาบ':' · จุดทองคือบันไดลงน้ำ';
+   if(room.camps.length||room.chests.length)document.querySelector('#mapKey').textContent+=' · แดงคือค่ายโจร · ส้มคือหีบสมบัติ';
+   if(room.well)document.querySelector('#mapKey').textContent+=' · เขียวคือบ่อฟื้น HP';
+   for(const [points,color] of [[room.waterExits,'#ffe5a2'],[room.camps,'#f17860'],[room.chests,'#edab63']]){
+    for(const {x,y,opened} of points){
+     c.fillStyle=opened?'#959389':color;c.strokeStyle='#193739';c.lineWidth=3;
+     c.beginPath();c.arc(x,y,8,0,Math.PI*2);c.fill();c.stroke();
+    }
+   }
+   if(room.well){
+    const {x,y}=room.well;
+    c.fillStyle='#86e2ba';c.strokeStyle='#193739';c.lineWidth=3;
+    c.beginPath();c.arc(x,y,8,0,Math.PI*2);c.fill();c.stroke();
+    c.beginPath();c.moveTo(x-4,y);c.lineTo(x+4,y);c.moveTo(x,y-4);c.lineTo(x,y+4);c.stroke();
+   }
+  }
+  else room.drawGround(c,{x:0,y:0,w:room.width,h:room.height});
+  c.fillStyle='white';c.strokeStyle='#193739';c.lineWidth=1.5;c.beginPath();c.arc(hero.x,hero.y,4,0,2*Math.PI);c.fill();c.stroke();
+  c.restore();return;
+ }
+ if(mapCanvas.width!==mapWidth||mapCanvas.height!==mapHeight){mapCanvas.width=mapWidth;mapCanvas.height=mapHeight}
+ document.querySelector('#mapKey').textContent=room?'จุดสีขาวคือตำแหน่งของคุณ · วงทองคือ'+room.exit.name:'จุดสีขาวคือตำแหน่งของคุณ · ธงแดงคือค่ายโจร · เครื่องหมาย + คือบ่อฟื้นพลัง';
+ if(room?.atlas||room?.desertMap){
+  room.loadOverview?.(()=>{if(panel.open)overview()});
+  document.querySelector('#mapKey').textContent='จุดขาวคือตำแหน่งของคุณ · ธงแดงคือค่ายโจร · + คือบ่อฟื้นพลัง · ดาวคือห้องบอส';
+  c.drawImage(room.atlas&&room.preview.naturalWidth?room.preview:art.desertMap,0,0,mapWidth,mapHeight);
+  c.save();c.scale(mapWidth/room.width,mapHeight/room.height);
+  if(room.bridge?.image.naturalWidth){
+   const b=room.bridge;c.drawImage(b.image,b.x,b.y,b.w,b.h);
+  }
+  if(room.dressed){
+   for(const p of [...room.props].sort((a,b)=>a.y-b.y)){
+    const im=art[p.key],h=p.h||p.w*im.height/im.width;
+    c.drawImage(im,p.x-p.w/2,p.y-h,p.w,h);
+   }
+  }
+  function mark(p,text,color){c.fillStyle=color;c.beginPath();c.arc(p.x,p.y,9,0,2*Math.PI);c.fill();c.fillStyle='white';c.font='bold 12px Tahoma';c.textAlign='center';c.textBaseline='middle';c.fillText(text,p.x,p.y)}
+  for(const s of room.camps)mark(s,s.camp,'#873b27');
+  if(room.atlas){
+   for(const p of room.chests)mark(p,p.opened?'✓':'◆',p.opened?'#595145':'#8a611a');
+   document.querySelector('#mapKey').textContent='จุดขาวคือคุณ · ตัวเลขคือค่ายโจร · ◆ คือหีบ · + คือบ่อฟื้น HP · ★ คือบอส';
+  }
+  if(room.dressed){
+   mark(room.well,'+','#136450');
+   mark(room.gate,'★','#764a22');
+  }else if(room.terrainOnly){
+   document.querySelector('#mapKey').textContent='จุดขาวคือตำแหน่งของคุณ · เลือกจุดด้านล่างเพื่อทดลองเดิน';
+  }else{
+   mark(room.well,'+','#136450');mark(room.gate,'★','#764a22');
+  }
+  mark(room.exit,'↓','#595145');
+  c.beginPath();c.arc(hero.x,hero.y,5,0,2*Math.PI);c.fillStyle='white';c.fill();c.strokeStyle='#193739';c.lineWidth=1.6;c.stroke();
+  c.restore();return;
+ }
+ if(room){
+  c.fillStyle='#182324';c.fillRect(0,0,mapWidth,mapHeight);
+  const scale=Math.min(mapWidth/room.width,mapHeight/room.height);
+  c.save();c.translate((mapWidth-room.width*scale)/2,0);c.scale(scale,scale);
+  c.fillStyle='#6f644e';c.fill(room.floor);
+  for(const p of room.props){const im=art[p.key],h=p.h||p.w*im.height/im.width;c.drawImage(im,p.x-p.w/2,p.y-h,p.w,h)}
+  if(room.regionalInterior){
+   const stair=room.interactions.find(p=>p.kind==='regionalNext');
+   const giver=room.interactions.find(p=>p.kind==='regionalQuest');
+   if(stair){c.fillStyle='#9fe3c5';c.beginPath();c.arc(stair.x,stair.y,2.2,0,Math.PI*2);c.fill()}
+   if(giver){c.fillStyle='#a6f069';c.beginPath();c.arc(giver.x,giver.y,2.2,0,Math.PI*2);c.fill()}
+   document.querySelector('#mapKey').textContent='ขาว · ตำแหน่งของคุณ | วงทอง · ทางกลับแผนที่หลัก'+(stair?' | เขียว · ขึ้นชั้นถัดไป':giver?' | เขียว · คนให้เควส':'');
+  }
+  c.strokeStyle='#ffd078';c.lineWidth=.8;c.beginPath();c.arc(room.exit.x,room.exit.y,3,0,2*Math.PI);c.stroke();
+  c.fillStyle='#fff';c.beginPath();c.arc(hero.x,hero.y,1.8,0,2*Math.PI);c.fill();c.restore();return;
+ }
+ c.drawImage(art.map,0,0);
+ c.textAlign='center';c.textBaseline='middle';c.font='bold 24px Tahoma';
+ for(const s of sites.filter(s=>s.camp||s.kind==='well')){
+  c.fillStyle=s.camp?'#992e20':'#01635a';c.beginPath();c.arc(s.x,s.y,17,0,2*Math.PI);c.fill();c.strokeStyle='#ffe6a5';c.lineWidth=2;c.stroke();c.fillStyle='#fff';c.fillText(s.camp||'+',s.x,s.y);
+ }
+ c.fillStyle='white';c.strokeStyle='#122d37';c.lineWidth=5;c.beginPath();c.arc(hero.x,hero.y,12,0,2*Math.PI);c.fill();c.stroke();
+}
+function showMap(){if(!art.map||panel.open||questJournal.open)return;resetInput();overview();panel.showModal()}
+document.querySelector('#openMap').onclick=showMap;document.querySelector('#closeMap').onclick=()=>panel.close();
+function draw(time){
+ const width=room?.width||mapWidth,height=room?.height||mapHeight;
+ const cameraZoom=zoom*(room?.scale||1);
+ const sw=Math.min(viewW/cameraZoom,width),sh=Math.min(viewH/cameraZoom,height);
+ const groundY=hero.y;
+ originX=Math.max(0,Math.min(hero.x-sw/2,width-sw));originY=Math.max(0,Math.min(groundY-sh/2,height-sh));
+ const offsetX=(viewW-sw*cameraZoom)/2,offsetY=(viewH-sh*cameraZoom)/2;
+ ctx.fillStyle='#122026';ctx.fillRect(0,0,viewW,viewH);
+ const v={x:originX,y:originY,w:sw,h:sh,offsetX,offsetY};
+ if(room&&!room.mineField)scene.drawRoom(ctx,v,room,time,onlyShadow=>drawActor(time,onlyShadow));
+ else scene.draw(ctx,v,time,onlyShadow=>drawActor(time,onlyShadow),room?.mineField?room:null);
+ regionalActors?.sweep();
+}
+// Country shadow renderer on a small reusable surface. The map pass places this
+// below the scenery while the actor is independently sorted at its feet.
+const actorCaster=WalkGroundShadows.create(),actorShade=document.createElement('canvas');
+actorShade.width=280;actorShade.height=210;
+const shadeCtx=actorShade.getContext('2d');
+actorCaster.resize(280,210,280,210);
+let walker3D=null;
+const actorReady=MineCountryActors.createActor(window.mineActorUrl,{primary:true,actorKey:'packlord-female'})
+ .then(actor=>{walker3D=actor})
+ .catch(error=>{console.warn('Mine walker 3D',error);return false});
+addEventListener('pagehide',e=>{regionalActors?.clear();if(!e.persisted)walker3D?.dispose()});
+function drawActor(time,onlyShadow=false){
+ const x=hero.x,y=hero.y,wet=heroIsWet();
+ const cameraZoom=zoom*(room?.scale||1);
+ ctx.save();ctx.translate(x,y);ctx.scale(1/cameraZoom,1/cameraZoom);ctx.translate(-x,-y);
+ const sprite=hero.moving?(hero.running?art.run:art.walk):art.idle;
+ const cell=sprite.width/(hero.moving?12:4),col=hero.moving?Math.floor(hero.phase)%12:hero.dir%4,row=hero.moving?hero.dir:Math.floor(hero.dir/4);
+ const size=145*.9*1.05625,depth=wet?size*.50*depthAt(x,y,hero.under):0;
+ // Use the very same pose for the body and for both lights' projected silhouettes.
+ function paintPose(drawImage,px,py){
+  if(walker3D?.draw({drawImage},px,py,size,hero.heading,hero.moving,hero.running))return;
+  drawImage(sprite,col*cell,row*cell,cell,cell,px-size*.5,py-size*.908,size,size);
+ }
+ if(onlyShadow){
+  if(!wet){
+   const groundY=y;
+   const near=scene.lampAt(room?.mineField?null:room,x,groundY),ax=140,ay=105;
+   shadeCtx.clearRect(0,0,280,210);
+   for(const local of (near?[false,true]:[false])){
+    const lamps=local?[{x:near.light.x,y:near.light.base}]:[];
+    actorCaster.begin(.70,local?1:0,lamps,lx=>ax+(lx-x)*zoom,ly=>ay+(ly-groundY)*zoom,35*zoom/180);
+    shadeCtx.globalAlpha=local?near.strength:(1-.5*(near?.strength||0));
+    paintPose((...args)=>actorCaster.cast(shadeCtx,ax,ay,0,...args),ax,ay);
+    shadeCtx.globalAlpha=1;actorCaster.paintMask(shadeCtx);
+   }
+   ctx.drawImage(actorShade,x-ax,y-ay);
+   ctx.fillStyle='rgba(15,24,27,.22)';ctx.beginPath();ctx.ellipse(x,y-1,14,3.7,0,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();return;
+ }
+ ctx.save();
+ if(wet){ctx.beginPath();ctx.rect(x-size/2,y-size,size,size+1);ctx.clip()}
+ paintPose((...args)=>ctx.drawImage(...args),x,y+depth);ctx.restore();
+ if(wet){const pulse=(time/(hero.moving?800:1600))%1;ctx.strokeStyle='rgba(195,249,255,'+(.7*(1-pulse))+')';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y,14+17*pulse,5+7*pulse,0,0,Math.PI*2);ctx.stroke()}
+ if(healPulse>0){
+  const rise=1-healPulse/.85;ctx.globalAlpha=Math.min(1,healPulse*4);ctx.font='bold 22px Tahoma';ctx.textAlign='center';
+  ctx.strokeStyle='#153d36';ctx.lineWidth=3;ctx.fillStyle='#9dffbc';const yMark=y-size*.76+depth-rise*24;
+  ctx.strokeText('✚',x,yMark);ctx.fillText('✚',x,yMark);
+ }
+ ctx.restore();
+}
+let terrainEditor=null;
+function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open){update(dt);draw(t)}if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
+function aim(e){const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.40),y=(e.clientY-r.top-r.height/2)/(r.height*.40),len=Math.max(1,Math.hypot(x,y));dx=x/len;dy=y/len;pad.firstElementChild.style.transform='translate('+dx*27+'px,'+dy*27+'px)'}
+pad.onpointerdown=e=>{if(stick!==null)return;stick=e.pointerId;pad.setPointerCapture(stick);aim(e)};
+pad.onpointermove=e=>{if(stick===e.pointerId)aim(e)};
+pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(stick===e.pointerId)resetInput()};
+addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(panel.open||questJournal.open||terrainEditor?.active)return;if(['w','a','s','d','shift','arrowup','arrowdown','arrowleft','arrowright'].includes(key)){e.preventDefault();keys.add(key)}else if(key==='m'&&!e.repeat)showMap();else if(key==='e'&&!e.repeat&&!action.hidden)interact()});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',resetInput);document.addEventListener('visibilitychange',resetInput);
+addEventListener('resize',resize);resize();
+const sceneArt={...sources,...window.mineSceneArt,
+ ...(dressedPreview||junglePreview||jungleTerrain||regionalPlan===regionalDungeonPlans.pana?{...desertDressedArt,jungleDragon:mineJungleArt.jungleDragon,
+  jungleTerrainMap:jungleTerrainArt.overview,groveRoots:'floor-3-jungle-detail/secret-grove-roots.webp',
+  rockTorch:'floor-3-jungle-detail/unlit-ground-stake-torch-medium.png'}:{}),
+ ...(jungleSample?mineJungleDetailArt:{}),
+ ...(snowSample?{snowMap:'floor-4-snow-detail/overview-open-paths.webp'}:{}),
+ ...(castleSample?{castleMap:'floor-5-castle-detail/overview-water-access.webp'}:{}),
+ ...(deepMineSample?{deepMineMap:'floor-6-deep-mine-detail/'+(deepMineFull?'overview-30.webp':'overview.webp')}:{}),
+ ...(volcanoSample?{volcanoMap:'floor-7-volcano-detail/'+(volcanoFull?'overview-30.webp':'overview.webp')}:{}),
+ ...(regionalPlan===regionalDungeonPlans.hemant?{snowMap:'floor-4-snow-detail/overview-30.webp',
+  deepMineMap:'floor-6-deep-mine-detail/overview-30.webp',castleMap:'floor-5-castle-detail/overview-30.webp',
+  volcanoMap:'floor-7-volcano-detail/overview-30.webp'}:{}),
+ ...(regionalPlan===regionalDungeonPlans.pana?{regionalDesertMap:'floor-2-desert-prop-scale/overview-redrawn-decorated.jpg'}:{})
+};
+Promise.all(Object.entries(sceneArt).map(async([key,url])=>{const im=new Image();im.crossOrigin="anonymous";im.src=regionalMedia[url]||url;await im.decode();art[key]=im})).then(()=>{
+ scene.prepare();
+ if(regionalPlan)enterRegionalFloor(0);
+ else if(jungleTerrain||junglePreview)enterJungle();
+ else if(jungleSample||snowSample||castleSample||deepMineSample||volcanoSample){
+  room=volcanoSample?makeVolcanoPreview(art,volcanoFull):deepMineSample?makeDeepMinePreview(art,deepMineFull):castleSample?makeCastleDetailWalk(art,castleFull):
+   snowSample?makeSnowDetailWalk(art,snowFull):makeJungleDetailWalk(art);
+  Object.assign(hero,room.spawn);update(0);
+ }
+ else if(['#desert','#desert-atlas','#desert-healing-oasis','#desert-terrain'].includes(location.hash))startDesertPreview();
+ else visit(location.hash.slice(1));
+ if((room?.terrainOnly||room?.terrainAuthor)&&previewOptions.get('edit')==='1')
+  terrainEditor=createTerrainEditor(room,hero,previewOptions.get('props')==='1');
+ actorReady.then(()=>{if(!walker3D)hint('เครื่องนี้เปิดกราฟิก 3D ไม่ได้ · ใช้ภาพผู้ผนึกสำรอง',7)});
+ hint('ลากจอยเพื่อเดิน · บนคอมใช้ WASD หรือลูกศร กด Shift เพื่อวิ่ง',7);requestAnimationFrame(frame);
+}).catch(()=>{document.querySelector('#stats').textContent='โหลดภาพไม่สำเร็จ · เปิดฉบับไฟล์เดียวเพื่อเล่นออฟไลน์'});
