@@ -33,6 +33,7 @@ function createRegionalBeastActors(){
    entry={seen:performance.now(),model:null};entries.set(owner,entry);loading++;
    Promise.resolve(window.LivingBeastModels3D?.models[id]?.url||regionalMedia["models/"+id]).then(url=>{
     if(entry.cancelled)return null;
+    if(owner.cls)return import('../../../tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=live-siege-20261124').then(m=>m.loadActor(id));
     return MineCountryActors.createActor(url,{beast:true,locomotionOnly:id!=='solar_cryostag',
      alwaysAnimate:kind==='flight'||kind==='hover',motionKind:kind,renderInterval:.09});
    }).then(model=>{
@@ -45,7 +46,7 @@ function createRegionalBeastActors(){
  function draw(ctx,owner,x,y,size,heading,moving){
   const now=performance.now();
   let drawn=drawModel(ctx,owner,x,y,size,heading,moving);
-  if(!drawn&&sprites){
+  if(!drawn&&sprites&&!owner.cls){
    let preview=previews.get(owner);
    if(!preview){preview={beastModelId:owner.modelId,firstSeen:now};previews.set(owner,preview);}
    if(now-preview.firstSeen>500){
@@ -110,6 +111,11 @@ function makeRegionalPatrols(map,source){
  place(candidates[0],40-patrols.length,habitat.land);
  return patrols;
 }
+function regionalChaseSpeed(kind,map){
+ // Country world-units per second, converted to the native coordinates of this map.
+ const speed=kind==='water'?95:(kind==='bandit'?330:320)*.68425;
+ return speed/(unitsPerPixel*(map.scale||1));
+}
 function moveRegionalPatrols(map,hero,dt,wet){
  let contact=null;
  for(const p of map.patrols){
@@ -126,7 +132,7 @@ function moveRegionalPatrols(map,hero,dt,wet){
   else if(Math.hypot(p.x-p.homeX,p.y-p.homeY)>19)angle=Math.atan2(p.homeY-p.y,p.homeX-p.x);
   p.moving=false;
   if((chase||!p.rest)&&dt>0){
-   const step=Math.min(chase?distance:1,(chase?18:5)*dt);
+   const step=Math.min(chase?distance:1,(chase?regionalChaseSpeed(p.water?'water':'beast',map):5)*dt);
    for(const turn of [0,.8,-.8]){
     const a=angle+turn,x=p.x+Math.cos(a)*step,y=p.y+Math.sin(a)*step;
     if(!patrolGround(map,x,y,p.level,p.water)||p.shore&&!onRegionalShore(map,x,y,p.level))continue;

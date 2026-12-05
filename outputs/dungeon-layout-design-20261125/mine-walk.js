@@ -386,11 +386,13 @@ function leaveRegionalDungeon(){
  returnToCountry();
 }
 function returnToCountry(){
+ regionalLoot?.end();
  const countryMap=new URL('../hemant-walk-demo/index.html',document.querySelector('script[src$="/hud-vitals.js"]').src);
  countryMap.search=new URLSearchParams({country:regionalCountry,region:'N',arrival:'dungeon'});
  location.assign(countryMap.href);
 }
 const dungeonHud=regionalPlan?createDungeonHud(hero,regionalCountry,leaveRegionalDungeon,resetInput):null;
+const regionalLoot=regionalPlan?createRegionalLoot(previewOptions):null;
 function heroMaxHp(){return dungeonHud?.maxHp??100}
 const questButton=document.querySelector('#openQuest');
 if(regionalQuestRun){
@@ -450,14 +452,38 @@ function openQuestJournal(giver=null){
 const regionalBattle=document.getElementById('regionalBattle');
 let activeFight=null,safeUntil=0;
 regionalBattle.addEventListener('cancel',event=>event.preventDefault());
+function regionalSceneKey(){
+  if(room?.regional)return (room.index+1)*10;
+  return room?.regionalInterior?(room.site.index+1)*10+(room.site.camp||(room.site.group==='boss'?5:6)):0;
+}
+function nearRegionalFight({scene:sceneId,contact:p}){
+ if(sceneId!==regionalSceneKey()||activeFight||panel.open||questJournal.open||dungeonHud.paused)return false;
+ if(room.regional&&p.layer!==hero.atlasLevel)return false;
+ const distance=Math.hypot(hero.x-p.x,hero.y-p.y);
+ if(distance*zoom*(room.scale||1)>220)return false;
+ for(let step=1;step<Math.ceil(distance);step++){
+  const t=step/distance;
+  if(!room.walkable(hero.x+(p.x-hero.x)*t,hero.y+(p.y-hero.y)*t,hero.atlasLevel))return false;
+ }
+ return true;
+}
 function startRegionalBattle(enemy){
  if(activeFight||!regionalPlan||panel.open||questJournal.open||dungeonHud.paused)return;
  const guard=room.regionalInterior,field=guard?atlasDoor?.room:room;
  if(!field?.regional||guard&&room.progress.hp<=0)return;
  const kind=guard?({boss:'mine-boss',camp:'bandit',secret:'mine-mini'}[room.site.group]):'shadow';
+ if(regionalParty&&kind!=='mine-mini'){
+  if(!regionalParty.fighting&&performance.now()>safeUntil){
+   safeUntil=performance.now()+1200;resetInput();dungeonHud.syncHealth();
+   void regionalParty.fightNear({kind:guard?room.site.group:'shadow',camp:room.site?.camp,floor:field.index+1,scene:regionalSceneKey(),
+    species:enemy.modelId,level:enemy.beastLevel,x:hero.x,y:hero.y,layer:hero.atlasLevel},{enemy,field,guard});
+  }
+  return;
+ }
  const url=new URL('menu.html',document.querySelector('script[src$="/hud-vitals.js"]').src);
  url.search=new URLSearchParams({dungeon:'regional-'+previewOptions.get('dungeon')+'-'+(field.index+1),
   country:regionalCountry,city:regionalCountry+'-capital',encounter:kind,encounterAt:Date.now(),v:'regional-camp-2'});
+ if(kind==='bandit')url.searchParams.set('camp',room.site.camp);
  if(!guard){
   url.searchParams.set('species',enemy.modelId);
   url.searchParams.set('beastLevel',enemy.beastLevel);
@@ -489,6 +515,19 @@ addEventListener('message',event=>{
 });
 function interact(){
  if(!target||panel.open||questJournal.open)return;
+ if(regionalLoot&&regionalLoot.matches(room,target)){
+  if(room.regionalInterior&&room.progress.hp>0)return;
+  const selected=target,inside=room.regionalInterior;
+  try{
+   const reward=regionalLoot.open(room,target);
+   if(reward.ok||reward.reason==='opened'){
+    selected.opened=true;if(inside)room.progress.opened=true;
+    hint(reward.ok?'ได้รับ '+reward.gold+' เหรียญ'+(reward.qty?' · '+reward.name+' × '+reward.qty:''):'เปิดหีบนี้แล้ว');
+    if(reward.ok)regionalLoot.sync(hint);
+   }else hint(reward.reason==='no_player'?'ยังโหลดตัวละครไม่สำเร็จ':'ยังเปิดหีบไม่ได้');
+  }catch{hint('ยังเก็บรางวัลไม่ได้ · กดเปิดหีบอีกครั้ง')}
+  update(0);return;
+ }
  if(target.kind==='countryExit'){
   leaveRegionalDungeon();
   return;
@@ -551,7 +590,7 @@ function interact(){
   }else hint('กำจัด'+target.name+'แล้ว');
   update(0);return;
  }
- if(room?.regionalInterior&&target===room.guard){startRegionalBattle(target);return}
+ if(room?.regionalInterior&&target===room.guard){if(room.site.group!=='camp')startRegionalBattle(target);return}
  if(room&&target===room.guard&&room.progress.hp>0){
   // Local encounter for the stand-alone walking prototype.
   room.progress.hp=Math.max(0,room.progress.hp-25);
@@ -592,6 +631,20 @@ function interact(){
 
 }
 action.onclick=interact;
+function chaseCampGuard(dt){
+ const g=room.guard,dx=hero.x-g.x,dy=hero.y-g.y,range=Math.hypot(dx,dy);
+ g.moving=false;
+ if(range<=4.5){
+  if(performance.now()>safeUntil&&regionalActors.visible(g))startRegionalBattle(g);
+  return;
+ }
+ const step=Math.min(range,regionalChaseSpeed('bandit',room)*dt),angle=Math.atan2(dy,dx);
+ for(const offset of [0,.45,-.45,.9,-.9,1.4,-1.4]){
+  const x=g.x+Math.cos(angle+offset)*step,y=g.y+Math.sin(angle+offset)*step;
+  if(!room.walkable(x,y))continue;
+  g.x=x;g.y=y;g.moving=true;break;
+ }
+}
 function update(dt){
  const x=dx+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
  const y=dy+Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
@@ -627,6 +680,9 @@ function update(dt){
   regionalParty.move(sceneKey,hero);
  }
  if(hero.moving&&room?.regional)room.travel.discover(hero);
+ if(dt>0&&room?.regionalInterior&&room.site.group==='camp'&&room.guard&&room.progress.hp>0){
+  chaseCampGuard(dt);if(activeFight||regionalParty?.fighting)return;
+ }
  if(dt>0&&room?.regional&&!questJournal.open){
   if(regionalParty)trimRegionalPatrols(room);
   const enemy=moveRegionalPatrols(room,hero,dt,heroIsWet());
@@ -720,6 +776,12 @@ function update(dt){
   action.disabled=room.progress.hp>0||room.progress.opened;
   button=room.progress.hp>0?'หีบล็อก · กำจัด'+room.guard.name+'ก่อน':room.progress.opened?'เปิดหีบแล้ว':'เปิด'+target.name;
  }
+ if(regionalLoot?.matches(room,target)){
+  if(!target.opened&&regionalLoot.opened(room,target))target.opened=true;
+  if(target.opened){action.disabled=true;button='เปิดหีบแล้ว'}
+  else if(!room.regionalInterior||room.progress.hp<=0){action.disabled=false;button='เปิด'+target.name}
+ }
+ if(room?.regionalInterior&&room.site.group==='camp'&&target===room.guard)button='';
  action.hidden=!button;if(action.textContent!==button)action.textContent=button;
 }
 function overview(){
@@ -942,7 +1004,7 @@ function drawActor(time,onlyShadow=false){
  ctx.restore();
 }
 let terrainEditor=null;
-function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open&&!questJournal.open&&!activeFight&&!dungeonHud?.paused){update(dt);draw(t)}if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open&&!questJournal.open&&!activeFight&&!regionalParty?.fighting&&!dungeonHud?.paused){update(dt);draw(t)}if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
 function aim(e){const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.40),y=(e.clientY-r.top-r.height/2)/(r.height*.40),len=Math.max(1,Math.hypot(x,y)),travel=regionalPlan?r.width*.28:27;dx=x/len;dy=y/len;pad.firstElementChild.style.transform='translate('+dx*travel+'px,'+dy*travel+'px)'}
 pad.onpointerdown=e=>{if(stick!==null)return;stick=e.pointerId;pad.setPointerCapture(stick);aim(e)};
 pad.onpointermove=e=>{if(stick===e.pointerId)aim(e)};
@@ -999,10 +1061,21 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
  if(regionalPlan){
   const id=previewOptions.get('room');
   if(id){
-   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=party-models-1');
+   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=regional-contact-1');
    regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),onLeave:returnToCountry,
+    eligible:nearRegionalFight,
+    onOpen:desc=>{resetInput();return regionalPlan.floors[desc.floor-1].source},
+    onReturn:async(session,result)=>{
+     resetInput();dungeonHud.refresh();
+     if(result==='win'&&session.local&&!session.local.guard){
+      const {field,enemy}=session.local;field.patrols=field.patrols.filter(p=>p!==enemy);
+     }
+     await regionalParty.refresh();
+     if(result==='lose')enterRegionalFloor(session.floor-1);
+     safeUntil=performance.now()+3000;target=null;update(0);
+    },
     onState:state=>regionalFloors.forEach(map=>applyPartyWins(map,state)),
-    onError:()=>hint('ยังซิงก์ห้องไม่ได้ · เกมจะลองส่งผลอีกครั้ง',5)});
+    onError:text=>hint(typeof text==='string'?text:'ยังซิงก์ห้องไม่ได้ · เกมจะลองส่งผลอีกครั้ง',5)});
   }
   enterRegionalFloor(regionalParty?regionalParty.state.unlocked-1:0);
  }

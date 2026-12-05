@@ -42,3 +42,7 @@ body.regional-quests header{max-width:calc(100% - 84px - env(safe-area-inset-rig
 #joystickSettings [value=save]{background:#614821}
 .stick-preview{position:relative;height:68px;border:1px solid #5c7475;border-radius:8px;background:#12232b}
 .stick-preview i{position:absolute;aspect-ratio:1;background:url('../../../assets/ui/walk-skin-20261103/joystick-knob.png.webp') center/40% no-repeat,url('../../../assets/ui/walk-skin-20261103/joystick-base.png.webp') center/contain no-repeat}
+body.regional-quests header{transform:scale(.75);transform-origin:top left}
+.regional-quests #sealerPortrait{transform:scale(calc(4 / 3));transform-origin:left center;flex:none}
+.regional-quests #sealerStatus>div{padding-left:14.67px}
+.regional-quests #sealerStatus progress{width:95.33px}

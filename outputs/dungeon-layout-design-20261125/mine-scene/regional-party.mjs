@@ -1,8 +1,9 @@
-import {connectDungeonParty,partyMotion} from '../../../client/dungeon-party.mjs?v=party-transition-1';
+import {connectDungeonParty,partyMotion} from '../../../client/dungeon-party.mjs?v=regional-contact-1';
 import {regionalPartyCommand} from '../../../client/regional-dungeon-party.mjs';
 import {roomBackExit} from '../../../client/room-back-exit.mjs?v=1';
 
-export async function enterRegionalParty({id,dungeon,onState,onLeave,onError}){
+import {regionalFight} from './regional-fight.mjs';
+export async function enterRegionalParty({id,dungeon,onState,onLeave,onError,eligible,onOpen,onReturn}){
  const connection=connectDungeonParty(),call=regionalPartyCommand(connection,dungeon);
  const request=(action,data)=>call(action,{...data,room:id});
  let state=await request('status');
@@ -10,6 +11,11 @@ export async function enterRegionalParty({id,dungeon,onState,onLeave,onError}){
  const prefix=['sb-regional-win',connection.environment,connection.code,id,''].join(':');
  let pendingFlush=null,busy=false,closed=false,motion=null,sceneKey=0;
  const peers=new Map(),avatars=new Map();
+ const fight=regionalFight({connection,room:id,eligible,onOpen,onReturn,notify:()=>motion?.encounter(),onError});
+ function fightNear(data,local){
+  const near=[...peers].filter(([,p])=>p.floor===data.scene&&performance.now()-p.at<=6500&&eligible({scene:p.floor,contact:{x:p.x,y:p.y,layer:data.layer}})).map(([code])=>code);
+  return fight.start({...data,near},local);
+ }
  function avatar(member){
   const key=member.cls+'-'+(member.gender==='female'?'female':'male');
   let slot=avatars.get(member.code);
@@ -50,7 +56,7 @@ export async function enterRegionalParty({id,dungeon,onState,onLeave,onError}){
   finally{busy=false}
  }
  function left(){close();sessionStorage.removeItem('soulbeast-online-party-room-v1');onLeave()}
- function close(){closed=true;for(const s of avatars.values())s.actor?.dispose();avatars.clear();clearInterval(timer);guard.close();void motion?.close();removeEventListener('online',refresh)}
+ function close(){closed=true;fight.stop();for(const s of avatars.values())s.actor?.dispose();avatars.clear();clearInterval(timer);guard.close();void motion?.close();removeEventListener('online',refresh)}
  async function leave(){
   try{await flush();await request('leave');left()}
   catch(error){if(['party_not_member','party_unavailable'].includes(error.message)){left()}else onError()}
@@ -58,12 +64,12 @@ export async function enterRegionalParty({id,dungeon,onState,onLeave,onError}){
  const guard=roomBackExit({room:'regional:'+id,leave,prompt:()=>'ออกจากปาร์ตี้ดันเจี้ยนหรือไม่?'});
  const timer=setInterval(refresh,12000);
  addEventListener('online',refresh);addEventListener('pagehide',close,{once:true});
- void partyMotion(connection,{...state,floor:0},(code,p)=>peers.set(code,{...p,at:performance.now()})).then(api=>{
+ void partyMotion(connection,{...state,floor:0},(code,p)=>peers.set(code,{...p,at:performance.now()}),()=>{},()=>void fight.find()).then(api=>{
   if(closed)void api.close();else{motion=api;motion.setFloor(sceneKey)}
  }).catch(()=>{});
  void flush().catch(onError);
  return {
-  get state(){return state},leave,
+  get state(){return state},get fighting(){return fight.busy},fightNear,refresh,leave,
   win(floor,camp){localStorage.setItem(prefix+floor+':'+(camp||0),'1');void flush().catch(onError)},
   beastWin(floor,battle){localStorage.setItem(prefix+floor+':beast:'+battle,'1');void flush().catch(onError)},
   move(key,hero){if(key!==sceneKey){sceneKey=key;peers.clear();motion?.setFloor(key)}motion?.send(hero,hero.moving,hero.running)},

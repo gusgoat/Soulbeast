@@ -54,24 +54,40 @@ function regionalBattleFloor(id,species){
 
 function regionalBeastLevel(model,range,requested){
  const evo=window.LivingBeastCatalog.species[model.sp].ev[model.form-1];
- const min=Math.max(range[0],evo?.[0]||1),max=range[1];
+ const max=range[1],min=Math.min(max,Math.max(range[0],evo?.[0]||1));
  if(Number.isInteger(requested)&&requested>=min&&requested<=max)return requested;
  return min+Math.floor(Math.random()*(max-min+1));
 }
-function regionalEncounterPlan(floor,kind,species,catalog,requestedLevel){
+function regionalWildPack(source,contact,random=Math.random){
+ const habitat=regionalHabitats[source];
+ const pool=Object.values(habitat).find(ids=>ids.includes(contact));
+ if(!pool)throw Error('unknown_regional_patrol');
+ const count=globalThis.hemantEncounterRules.rollShadowCount(random);
+ return [contact,...Array.from({length:count-1},()=>pool[Math.floor(random()*pool.length)])];
+}
+globalThis.regionalWildPack=regionalWildPack;
+
+function regionalGuardIdentity(source,level,camp){
+ const classes=level>=40?['shogun','dirge','archmage','ninja']:level>=25?['samurai','ranger','sage','assassin']:['swordsman','archer','mage','thief'];
+ const index=(source+camp-1)%classes.length;
+ return {cls:classes[index],gender:(source+camp)%2?'male':'female'};
+}
+globalThis.regionalGuardIdentity=regionalGuardIdentity;
+function regionalEncounterPlan(floor,kind,species,catalog,requestedLevel,camp=1){
  if(!floor?.regional||!['bandit','shadow'].includes(kind))return null;
  const local=regionalPatrolKinds[floor.floor],zone=floor.battleZone||1;
  let units;
  if(kind==='bandit'){
   const level=floor.maxLevel;
-  const classes=catalog.classes.filter(c=>c.tier===(level>=40?2:level>=25?1:0));
-  const cls=classes[Math.floor(Math.random()*classes.length)];
-  units=[{type:'human',cls:cls.id,lv:level},...Array.from({length:Math.min(2,cls.capacity)},()=>({type:'pet',sp:local,lv:level}))];
+  const guard=regionalGuardIdentity(floor.floor,level,camp);
+  const cls=catalog.classes.find(c=>c.id===guard.cls);
+  units=[{type:'human',cls:guard.cls,gender:guard.gender,lv:level},...Array.from({length:Math.min(2,cls.capacity)},()=>({type:'pet',sp:local,lv:level}))];
  }else{
-  const habitat=regionalHabitats[floor.floor];
-  const id=Object.values(habitat).some(pool=>pool.includes(species))?species:habitat.land[0];
-  const model=window.LivingBeastCatalog.models.find(m=>m.id===id);
-  units=[{type:'beast',sp:model.sp,form:model.form,lv:regionalBeastLevel(model,[floor.minLevel,floor.maxLevel],requestedLevel)}];
+  const range=[floor.minLevel,floor.maxLevel];
+  units=regionalWildPack(floor.floor,species).map((id,index)=>{
+   const model=window.LivingBeastCatalog.models.find(m=>m.id===id);
+   return {type:'beast',sp:model.sp,form:model.form,lv:regionalBeastLevel(model,range,index===0?requestedLevel:undefined)};
+  });
  }
  return {kind:kind==='bandit'?'bandit':'wild',zoneId:zone,zoneIds:[zone],units};
 }

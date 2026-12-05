@@ -89,6 +89,10 @@ function makeRegionalRoom(site,art){
   guard={key:'campGuard'+(camp||1),kind:'guard',name:boss?plan.boss+' Lv '+plan.level:secret?'ผู้พิทักษ์ห้องลับ':'โจรเฝ้าค่าย Lv '+plan.level,
    x:spot[0],y:spot[1],w:size};
   if(boss||secret)Object.assign(guard,{modelId:boss?plan.beast:'wendigo',h:guard.w,foot:boss?[8,4]:[5,3],castsShadow:false});
+  if(group==='camp'){
+   const identity=regionalGuardIdentity(plan.source,plan.level,camp);
+   Object.assign(guard,identity,{modelId:identity.cls+'-'+identity.gender,w:26,h:26,castsShadow:false});
+  }
   props.push(guard);interactions.push(guard);
  }
  if(!secret||['treasure','sentry'].includes(site.outcome)){
@@ -108,5 +112,5 @@ function makeRegionalRoom(site,art){
  }
  if(secret&&site.outcome==='trap'&&!progress.trapSpent)trap={x:93,y:63,radius:12,remaining:null};
  return {name:boss?'ห้องบอส · '+plan.boss:site.name,regionalInterior:true,site,progress,guard,chest,trap,
-  width,height,floor,field,props,exit,boss,falls:[],interactions,walkable:mineRoomWalkable(field,width,height,props,art)};
+  width,height,floor,field,props,exit,boss,falls:[],interactions,walkable:mineRoomWalkable(field,width,height,props.filter(p=>p!==guard),art)};
 }

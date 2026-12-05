@@ -109,7 +109,7 @@ function createDungeonHud(actor,country,leave,reset){
  get('confirmDungeonExit').onclick=leave;
  for(const [screen,path] of Object.entries(icons))nav.querySelector('[data-screen="'+screen+'"] img').src=new URL(path,assets).href;
  const leaveButton=get('leaveDungeon');
- for(const [id,icon] of [['openMap','ui/walk-skin-20261103/minimap-frame.png.webp'],['openQuest','media/f1a44ab79c10c68d59fcaa05.webp']]){
+ for(const [id,icon] of [['openMap','ui/dungeon-map-scroll-v1.webp'],['openQuest','media/f1a44ab79c10c68d59fcaa05.webp']]){
   const button=get(id),image=new Image();image.alt='';image.src=new URL(icon,assets);button.prepend(image);
   nav.insertBefore(button,leaveButton);
  }

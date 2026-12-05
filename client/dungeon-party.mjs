@@ -39,7 +39,7 @@ export function connectDungeonParty({storage=localStorage,session=sessionStorage
 }
 // Each authenticated member owns its own private broadcast topic. Read access is
 // limited to the same active room, and movement never settles combat or rewards.
-export async function partyMotion(connection,room,receive,receiveState=()=>{}) {
+export async function partyMotion(connection,room,receive,receiveState=()=>{},encounterNotice=()=>{}) {
  const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2.76.1');
  const api=createClient(connection.config.url,connection.config.key,{accessToken:connection.token});
  await api.realtime.setAuth();
@@ -55,7 +55,7 @@ export async function partyMotion(connection,room,receive,receiveState=()=>{}) {
   channels.push(channel);
   if(member.code===connection.code) {
    publisher=channel;channel.subscribe(status=>{ready=status==='SUBSCRIBED';if(ready)lastGait=null;});
-  }else channel.on('broadcast',{event:'motion'},({payload:p})=>{
+  }else channel.on('broadcast',{event:'regional-encounter'},()=>{if(!closed)encounterNotice(member.code)}).on('broadcast',{event:'motion'},({payload:p})=>{
    if(closed||!p||p.floor!==floor||!Number.isSafeInteger(p.seq)||p.seq<0||
     !Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>20000||p.y>20000||
     !Number.isFinite(p.dir)||p.dir<0||p.dir>7||typeof p.session!=='string'||p.session.length>40)return;
@@ -68,6 +68,7 @@ export async function partyMotion(connection,room,receive,receiveState=()=>{}) {
  const refresh=setInterval(()=>void api.realtime.setAuth().catch(()=>{}),60000);
  return {
   setFloor(next){if(next!==floor){floor=next;sequence.clear();lastGait=null;nextSend=0;}},
+  encounter(){if(publisher&&ready&&!closed)void publisher.send({type:'broadcast',event:'regional-encounter',payload:{}}).catch(()=>{})},
   send(position,moving,running) {
    if(!ready||closed)return;
    const time=performance.now(),gait=moving?(running?'run':'walk'):'idle';

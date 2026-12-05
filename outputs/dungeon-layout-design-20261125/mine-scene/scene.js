@@ -943,7 +943,7 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
    if(!visible(p.x,p.y,p.w,p.h||p.w*art[p.key].height/art[p.key].width,v))continue;
    if(p.modelId){
     const heading=-Math.atan2(hero.x-p.x,hero.y-p.y)/(Math.PI/4);
-    entries.push({y:p.y,paint:()=>drawRegionalBody(c,p,p.x,p.y,p.w,heading,false)});
+    entries.push({y:p.y,paint:()=>drawRegionalBody(c,p,p.x,p.y,p.w,heading,!!p.moving)});
    }else{
     queueProp(entries,c,p,ms/1000);
     if(p.kind==='regionalQuest'){
