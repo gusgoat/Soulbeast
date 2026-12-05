@@ -588,7 +588,7 @@ function interact(){
   }else hint('กำจัด'+target.name+'แล้ว');
   update(0);return;
  }
- if(room?.regionalInterior&&target===room.guard){if(room.site.group!=='camp')startRegionalBattle(target);return}
+ if(room?.regionalInterior&&target===room.guard){if(!room.guardPatrol)startRegionalBattle(target);return}
  if(room&&target===room.guard&&room.progress.hp>0){
   // Local encounter for the stand-alone walking prototype.
   room.progress.hp=Math.max(0,room.progress.hp-25);
@@ -629,17 +629,20 @@ function interact(){
 
 }
 action.onclick=interact;
-function chaseCampGuard(dt){
- const g=room.guard,dx=hero.x-g.x,dy=hero.y-g.y,range=Math.hypot(dx,dy);
- g.moving=false;
- if(range<=4.5){
-  if(performance.now()>safeUntil&&regionalActors.visible(g))startRegionalBattle(g);
-  return;
+function moveRoomGuard(players,dt){
+ const g=room.guard;
+ let range=Infinity,target;
+ for(const player of players){
+  const distance=Math.hypot(player.x-g.x,player.y-g.y);
+  if(distance<range){range=distance;target=player;}
  }
- const step=Math.min(range,regionalChaseSpeed('bandit',room)*dt),angle=Math.atan2(dy,dx);
+ g.moving=false;
+ if(range<=4.5||!target)return;
+ const step=Math.min(range,regionalChaseSpeed('bandit',room)*dt),angle=Math.atan2(target.y-g.y,target.x-g.x);
  for(const offset of [0,.45,-.45,.9,-.9,1.4,-1.4]){
   const x=g.x+Math.cos(angle+offset)*step,y=g.y+Math.sin(angle+offset)*step;
   if(!room.walkable(x,y))continue;
+  g.heading=-Math.atan2(x-g.x,y-g.y)/(Math.PI/4);
   g.x=x;g.y=y;g.moving=true;break;
  }
 }
@@ -678,8 +681,13 @@ function update(dt){
   regionalParty.move(sceneKey,hero,heroIsWet());
  }
  if(hero.moving&&room?.regional)room.travel.discover(hero);
- if(dt>0&&room?.regionalInterior&&room.site.group==='camp'&&room.guard&&room.progress.hp>0){
-  chaseCampGuard(dt);if(activeFight||regionalParty?.fighting)return;
+ if(dt>0&&room?.guardPatrol&&room.progress.hp>0){
+  if(regionalParty)regionalParty.patrols.step(regionalSceneKey(),room.guardPatrol,hero,players=>moveRoomGuard(players,dt));
+  else moveRoomGuard([hero],dt);
+  const g=room.guard;
+  if(Math.hypot(hero.x-g.x,hero.y-g.y)<=4.5&&performance.now()>safeUntil&&regionalActors.visible(g)){
+   startRegionalBattle(g);if(activeFight||regionalParty?.fighting)return;
+  }
  }
  if(dt>0&&room?.regional&&!questJournal.open){
   let enemy;
@@ -784,7 +792,7 @@ function update(dt){
   if(target.opened){action.disabled=true;button='เปิดหีบแล้ว'}
   else if(!room.regionalInterior||room.progress.hp<=0){action.disabled=false;button='เปิด'+target.name}
  }
- if(room?.regionalInterior&&room.site.group==='camp'&&target===room.guard)button='';
+ if(room?.guardPatrol&&target===room.guard)button='';
  action.hidden=!button;if(action.textContent!==button)action.textContent=button;
 }
 function overview(){
@@ -1071,7 +1079,7 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
      resetInput();
      if(!desc.run&&!desc.ready){
       draw(performance.now());hint(title,3);
-      const p=room?.patrols?.find(p=>p.slot===desc.contact.patrol)||desc.contact;
+      const p=room?.guard||room?.patrols?.find(p=>p.slot===desc.contact.patrol)||desc.contact;
       const scale=zoom*(room?.scale||1),width=room?.width||mapWidth,height=room?.height||mapHeight;
       const px=(viewW-Math.min(viewW,width*scale))/2+(p.x-originX)*scale;
       const py=(viewH-Math.min(viewH,height*scale))/2+(p.y-originY)*scale;
