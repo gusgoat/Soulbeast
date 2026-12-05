@@ -19,13 +19,13 @@
 #exitDungeonDialog{width:min(92vw,360px);padding:18px}#exitDungeonDialog .bar{margin:14px 0 0}
 @media(max-width:600px){.regional-quests header{right:auto!important;max-width:calc(100vw - 24px)!important}.regional-quests .controls{bottom:calc(120px + env(safe-area-inset-bottom))}.regional-quests #hint{bottom:calc(177px + env(safe-area-inset-bottom))}}
 
-.regional-quests #dungeonNav{background:#11232c url('/Soulbeast/assets/ui/walk-skin-20261103/menu-bottom.png.webp') center/100% 100% no-repeat;gap:clamp(2px,1vw,8px);padding-top:7px;box-shadow:0 -3px 10px #09141bb3}
+.regional-quests #dungeonNav{background:#11232c url('../../../assets/ui/walk-skin-20261103/menu-bottom.png.webp') center/100% 100% no-repeat;gap:clamp(2px,1vw,8px);padding-top:7px;box-shadow:0 -3px 10px #09141bb3}
 .regional-quests #dungeonNav button{flex:0 1 72px;min-width:0;min-height:46px;padding:2px 0;color:#ffeac1;font-size:clamp(10px,3vw,13px);line-height:16px;background:linear-gradient(#273a42ef,#10202bef);border:1px solid #ac8c54;border-radius:8px;box-shadow:inset 0 0 0 1px #e4ca8630}
 .regional-quests #dungeonNav button:active{background:#493d22}
 .regional-quests #leaveDungeon{margin-left:2px;color:#ffceac}
 #leaveDungeon span{display:block;font-size:23px;line-height:25px}
-.regional-quests #pad{border:0;border-radius:0;background:transparent url('/Soulbeast/assets/ui/walk-skin-20261103/joystick-base.png.webp') center/contain no-repeat;opacity:.93}
-.regional-quests #pad span{border:0;left:50%;top:50%;margin:-19.5px 0 0 -19.5px;background:transparent url('/Soulbeast/assets/ui/walk-skin-20261103/joystick-knob.png.webp') center/contain no-repeat;filter:drop-shadow(0 2px 2px #142930)}
+.regional-quests #pad{border:0;border-radius:0;background:transparent url('../../../assets/ui/walk-skin-20261103/joystick-base.png.webp') center/contain no-repeat;opacity:.93}
+.regional-quests #pad span{border:0;left:50%;top:50%;margin:-19.5px 0 0 -19.5px;background:transparent url('../../../assets/ui/walk-skin-20261103/joystick-knob.png.webp') center/contain no-repeat;filter:drop-shadow(0 2px 2px #142930)}
 #regionalBattle{padding:0;margin:0;border:0;border-radius:0;width:100vw;max-width:none;height:100dvh;max-height:none;overflow:hidden}
 #regionalBattle iframe{width:100%;height:100%;border:0;display:block}
 #joystickGear{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:46px;height:46px;padding:0;border:2px solid #c8a469;border-radius:50%;color:#ffe1a1;background:radial-gradient(circle at 38% 29%,#385663,#152931 68%);box-shadow:inset 0 0 0 2px #1b2d33,0 2px 5px #101b2099;font:30px/1 "Segoe UI Symbol",sans-serif}
@@ -41,4 +41,4 @@ body.regional-quests header{max-width:calc(100% - 84px - env(safe-area-inset-rig
 #joystickSettings .bar:last-child{margin:8px 0 0}
 #joystickSettings [value=save]{background:#614821}
 .stick-preview{position:relative;height:68px;border:1px solid #5c7475;border-radius:8px;background:#12232b}
-.stick-preview i{position:absolute;aspect-ratio:1;background:url('/Soulbeast/assets/ui/walk-skin-20261103/joystick-knob.png.webp') center/40% no-repeat,url('/Soulbeast/assets/ui/walk-skin-20261103/joystick-base.png.webp') center/contain no-repeat}
+.stick-preview i{position:absolute;aspect-ratio:1;background:url('../../../assets/ui/walk-skin-20261103/joystick-knob.png.webp') center/40% no-repeat,url('../../../assets/ui/walk-skin-20261103/joystick-base.png.webp') center/contain no-repeat}

@@ -817,8 +817,15 @@ async function syncWalker(){
  actorKey=key;const revision=++actorRevision;
  walker3D?.dispose();walker3D=null;
  try{
-  const actor=regionalPlan?await (await import('/Soulbeast/tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=live-siege-20261124')).loadActor(key,{primary:true}):
-   await MineCountryActors.createActor(window.mineActorUrl,{primary:true,actorKey:key});
+  let actor;
+  if(regionalPlan){
+   const base=document.querySelector('script[src$="/hud-vitals.js"]').src;
+   const catalog=new URL('../hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=live-siege-20261124',base);
+   const {loadActor}=await import(catalog.href);
+   actor=await loadActor(key,{primary:true});
+  }else{
+   actor=await MineCountryActors.createActor(window.mineActorUrl,{primary:true,actorKey:key});
+  }
   if(revision!==actorRevision)actor.dispose();else walker3D=actor;
  }catch(error){console.warn('Dungeon walker',key,error)}
 }
@@ -938,7 +945,7 @@ loadSceneArt().then(()=>{
  else visit(location.hash.slice(1));
  if((room?.terrainOnly||room?.terrainAuthor)&&previewOptions.get('edit')==='1')
   terrainEditor=createTerrainEditor(room,hero,previewOptions.get('props')==='1');
- actorReady.then(()=>{if(!walker3D)hint('เครื่องนี้เปิดกราฟิก 3D ไม่ได้ · ใช้ภาพผู้ผนึกสำรอง',7)});
+ actorReady.then(()=>{if(!walker3D)hint('โหลดตัวละคร 3D ไม่สำเร็จ · ใช้ภาพผู้ผนึกสำรอง',7)});
  hint('ลากจอยเพื่อเดิน · บนคอมใช้ WASD หรือลูกศร กด Shift เพื่อวิ่ง',7);requestAnimationFrame(frame);
 }).catch(error=>{
  console.error('Dungeon startup failed',error);

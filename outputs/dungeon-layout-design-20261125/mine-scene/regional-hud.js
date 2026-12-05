@@ -64,7 +64,8 @@ function createDungeonHud(actor,country,leave,reset){
    maxMp=window.WalkVitals?.maximum({cls:'swordsman',lv:3}).mp??25;mp=maxMp;
   }
   const cls=player?.cls||'swordsman',sex=player?.gender==='female'?'female':'male';
-  const src=window.sealerSpriteCatalog?.[cls]?.[sex]?.portrait||new URL('media/98e794c91c6a73f8c5c464a5.webp',assets).href;
+  const portrait=window.sealerSpriteCatalog?.[cls]?.[sex]?.portrait||'media/98e794c91c6a73f8c5c464a5.webp';
+  const src=new URL(portrait.replace(/^\/(?:Soulbeast\/)?assets\//,''),assets).href;
   get('sealerPortrait').dataset.actorKey=cls+'-'+sex;get('sealerPortrait').src=src;nav.querySelector('[data-screen="hero"] img').src=src;
   get('sealerName').textContent=player?.name||player?.n||'ผู้ผนึก';
   get('dungeonHp').max=maxHp;get('dungeonHp').value=actor.hp;
