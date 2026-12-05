@@ -142,4 +142,15 @@ for(const {file,source,rewritten,stored} of staged){
  else copyFileSync(source,target);
 }
 await restoreMedia(fromStorage,output);
+if(process.argv.includes('--domain-root')){
+ // The custom domain mounts Pages at /. Only rewrite local URL literals in the
+ // published client, leaving external media URLs and repository source intact.
+ const legacyAsset=/(["'`(])\/Soulbeast\/(?=(?:assets|client|content|outputs|tools|battle-ui-v1)\/|[\w.-]+\.(?:html|css|js|mjs)(?:[?#"'\x60)]|$))/g;
+ for(const {file} of staged){
+  if(!/\.(?:html|css|js|mjs|json|webmanifest)$/i.test(file)||file.startsWith('supabase/'))continue;
+  const target=resolve(output,file),original=readFileSync(target,'utf8');
+  const published=original.replace(legacyAsset,'$1/');
+  if(published!==original)writeFileSync(target,published);
+ }
+}
 console.log(`Pages site: ${bytes} bytes in ${count} files. Excluded ${omittedBytes} bytes of source art and ${streamedBytes} bytes of streamed video and ${movementBytes} bytes of retired movement sprites and ${musicBytes} bytes of streamed music. ${signatureBytes} bytes of portrait PNGs are served from Supabase Storage.`);

@@ -1,7 +1,9 @@
 (() => {
  const {hostname, pathname} = location;
- if (pathname === '/Soulbeast/tools/hemant-walk-demo/index.html' && window.SoulbeastPacklordPreview) return;
- if (hostname !== 'gusgoat.github.io' || !pathname.startsWith('/Soulbeast/')) return;
+ const projectSite=hostname==='gusgoat.github.io'&&pathname.startsWith('/Soulbeast/');
+ if (!projectSite && hostname!=='soulbeast.online') return;
+ const root=projectSite?'/Soulbeast/':'/';
+ if (pathname === root+'tools/hemant-walk-demo/index.html' && window.SoulbeastPacklordPreview) return;
 
  function checkSelectedCharacter() {
   try {
@@ -15,7 +17,7 @@
   }
   document.documentElement.style.visibility = 'hidden';
   let testWorld=new URLSearchParams(location.search).get('world')==='test';try{testWorld=testWorld||JSON.parse(sessionStorage.getItem('soulbeast-online-walk-v1')||'null')?.environment==='test'}catch{}
-  location.replace('/Soulbeast/accounts.html'+(testWorld?'?world=test&entry=test-world-entry-20261122-1':''));
+  location.replace(root+'accounts.html'+(testWorld?'?world=test&entry=test-world-entry-20261122-1':''));
  }
  checkSelectedCharacter();
  addEventListener('pageshow', event => {

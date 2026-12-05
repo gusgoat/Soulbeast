@@ -30,7 +30,7 @@ jobs:
       - name: Stage and measure the public site
         env:
           SOULBEAST_MEDIA_CACHE: ${{ runner.temp }}/soulbeast-media-cache
-        run: node tools/prepare-pages.mjs "$RUNNER_TEMP/soulbeast-pages"
+        run: node tools/prepare-pages.mjs "$RUNNER_TEMP/soulbeast-pages" --domain-root
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/soulbeast-pages
