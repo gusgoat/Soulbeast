@@ -664,7 +664,7 @@ const HexBattle = (() => {
   legacy.skills.sm_bind.pattern='F7';
   for(const [id,raw] of Object.entries(legacy.skills)){
     if(!raw.rev&&!raw.revAll)continue;
-    raw.pattern=id==='solar_cryostag_s6'?'ALL':['ms_summoner40','s_phoenix'].includes(id)?'M3':'M7';
+    raw.pattern=['ss_rebirth','solar_cryostag_s6'].includes(id)?'ALL':['ms_summoner40','s_phoenix'].includes(id)?'M3':'M7';
     raw.cd=4;
     raw.tg='team';
     raw.revAll=1;
