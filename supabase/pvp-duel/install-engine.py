@@ -13,8 +13,7 @@ sub("import {openRaid,raidActors}","import {openRaid,raidActors,makeRaidRules}")
 sub("function pvpAutoStep_(r,timeout=false){",Path(__file__).with_name('duel.js').read_text(encoding='utf8')+"\nfunction pvpAutoStep_(r,timeout=false){if(r.hex){if(r.status!=='active'||(!timeout&&((!r.players[duelOwner(r)].auto&&!r.hex.state.units.find(u=>u.id===r.hex.state.order[r.hex.state.cursor])?.pendingCast)||Date.now()<r.hexNextAt)))return false;duelStep(r,null);return true;}")
 sub("room:{mode:r.mode||'1v1',side:pvpSide_", "room:{...(r.hex?{hex:duelView(r,seat)}:{}),mode:r.mode||'1v1',side:pvpSide_")
 sub("turnSeconds:30,rev:r.rev","turnSeconds:r.hex?DUEL_TURN_MS/1000:30,rev:r.rev")
-sub("S={P:{gold:0},battle:r.battle};for(const u of allU())if(hasPas(u,'intimidate'))","if(r.mode!=='2v2')duelStart(r);else{S={P:{gold:0},battle:r.battle};for(const u of allU())if(hasPas(u,'intimidate'))")
-sub(" ข่มขวัญฝ่ายตรงข้าม')}pvpNext_(r)}pvpWrite_(r,row);return pvpView_(r,seat)"," ข่มขวัญฝ่ายตรงข้าม')}pvpNext_(r)}}pvpWrite_(r,row);return pvpView_(r,seat)")
+sub("S={P:{gold:0},battle:r.battle};for(const u of allU())if(hasPas(u,'intimidate')){foesOf(u).forEach(f=>f.buffs.push({st:'patk',amt:-.2,tn:4}));blog(u.name+' ข่มขวัญฝ่ายตรงข้าม')}pvpNext_(r)","duelStart(r);")
 sub("'⌛ ไม่เลือกคำสั่งครบ 15 วินาที เปิดออโต้ให้ '","'⌛ ไม่เลือกคำสั่งครบ '+(r.hex?DUEL_TURN_MS:PVP_TURN_MS)/1000+' วินาที เปิดออโต้ให้ '")
 sub(" S={P:{gold:r.players[seat].gold},battle:r.battle};const u=uById(r.battle.cur);", """ if(r.hex){
   if(duelOwner(r)!==seat||r.players[seat].auto)pvpFail_('not your turn');
@@ -22,5 +21,7 @@ sub(" S={P:{gold:r.players[seat].gold},battle:r.battle};const u=uById(r.battle.c
   pvpWrite_(r,row);return pvpView_(r,seat);
  }
  S={P:{gold:r.players[seat].gold},battle:r.battle};const u=uById(r.battle.cur);""")
+sub('cls: profile.cls, lv: profile.lv, gold: profile.gold, side, ready: false','cls: profile.cls, lv: profile.lv, gold: profile.gold, side, ready: false, duelSetup:duelTeamSetup(auth.P,profile.team)')
+sub("side:0,ready:false}],battle:{teamPvp:d.mode==='2v2'","side:0,ready:false,...(d.mode==='2v2'?{duelSetup:duelTeamSetup(auth.P,profile.team)}:{})}],battle:{teamPvp:d.mode==='2v2'")
 subprocess.run([sys.executable,Path(__file__).with_name('build-lab.py'),p.with_name('duel-lab.mjs')],check=True)
 p.write_bytes((s.replace('\n','\r\n') if b'\r\n' in data else s).encode())

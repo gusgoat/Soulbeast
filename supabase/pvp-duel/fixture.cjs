@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto'),path=require('node:path'),assert=require('node:assert/strict');
-module.exports=async function fixture(options=[]){
+module.exports=async function fixture(options=[],mode='1v1'){
  const dir=path.resolve('supabase/functions/soulbeast-accounts'),{openEncounter}=await import(require('url').pathToFileURL(path.join(dir,'live-encounter.mjs'))),{raidActors,makeRaidRules}=await import(require('url').pathToFileURL(path.join(dir,'world-raid-v1.mjs')));
  const rules=await import(require('url').pathToFileURL(path.join(dir,'duel-lab.mjs')));
  let now=Date.now();class Clock extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
@@ -7,17 +7,25 @@ module.exports=async function fixture(options=[]){
  vm.runInContext(fs.readFileSync(path.join(dir,'beast-names.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(dir,'index.ts'),'utf8').split('const accountCors=')[0].replace(/^import .*\r?\n/gm,''),ctx);
  const book=ctx.createWorkbook({}),utils=ctx.createUtilities(digest,()=>crypto.randomUUID()),engine=ctx.accountEngineFactory(ctx.createEngine,v=>digest(v).toString('hex'))(book,utils);
- const code=['PVPHEXQA00000001','PVPHEXQA00000002'],pin='hex-fixture',profiles=[];
- for(let i=0;i<2;i++){
+ const seats=mode==='2v2'?4:2;
+ const code=Array.from({length:seats},(_,i)=>'PVPHEXQA0000000'+(i+1)),pin='hex-fixture',profiles=[];
+ for(let i=0;i<seats;i++){
   const {job='swordsman',gender=i?'female':'male',lv=i?14:30}=options[i]||{};
   const base=rules.duelLab.legacy.actors[job+'-'+gender].base;
   const key=base==='summoner'?'summoner|mandrake,wisp':base+'|mandrake';
   const data=structuredClone(vm.runInContext('accountTemplates['+JSON.stringify(key)+']',ctx));
   Object.assign(data.P,{code:code[i],name:'Duel QA '+i,lv,cls:job,gender,gold:500,hexFormations:{1:{hero:{row:2,depth:2},[data.P.pets[0].uid]:{row:3,depth:1}}}});
+  if(mode==='2v2'){
+   data.P.hexFormations[2]={hero:{row:i%3,depth:(i+1)%3}};
+   data.P.party.forEach((uid,slot)=>{data.P.hexFormations[2][uid]={row:(i+slot+1)%3,depth:slot%3};});
+  }
   profiles.push(data.P);assert(engine.dispatch({action:'save',code:code[i],pin,data:JSON.stringify(data)}).ok);
  }
  const tokens=[],send=(seat,op,extra={})=>engine.dispatch({code:code[seat],pin,action:'pvp_'+op,room:id,token:tokens[seat],...extra});
- let id;const created=send(0,'create',{mode:'1v1',pets:profiles[0].party});assert(created.ok,created.error);id=created.room.id;tokens[0]=created.token;
- const joined=send(1,'join',{pets:profiles[1].party});assert(joined.ok,joined.error);tokens[1]=joined.token;
+ let id;const created=send(0,'create',{mode,pets:profiles[0].party});assert(created.ok,created.error);id=created.room.id;tokens[0]=created.token;
+ for(let i=1;i<seats;i++){
+  const joined=send(i,'join',{pets:profiles[i].party,team:options[i]?.team});
+  assert(joined.ok,joined.error);tokens[i]=joined.token;
+ }
  return {ctx,book,send,id,tokens,profiles,duelLab:rules.duelLab,makeRaidRules,tick:ms=>now+=ms};
 };
