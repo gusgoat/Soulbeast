@@ -2,13 +2,14 @@
 from pathlib import Path
 import sys
 import subprocess
+import shutil
 p=Path(sys.argv[1]);data=p.read_bytes()
 s=data.decode().replace('\r\n','\n')
 def sub(a,b):
  global s
  assert s.count(a)==1,a
  s=s.replace(a,b)
-sub("import {openEncounter}", "import {campRules,guildWarRules,kingdomWarRules,duelLab,applyFighterProfile,commonBeastScale} from './duel-lab.mjs';\nimport {openEncounter}")
+sub("import {openEncounter}", "import {campRules,guildWarRules,kingdomWarRules,worldLabRules,duelLab,applyFighterProfile,commonBeastScale} from './duel-lab.mjs';\nimport {openEncounter}")
 sub("import {openRaid,raidActors}","import {openRaid,raidActors,makeRaidRules}")
 sub("function pvpAutoStep_(r,timeout=false){",Path(__file__).with_name('duel.js').read_text(encoding='utf8')+"\nfunction pvpAutoStep_(r,timeout=false){if(r.hex){if(r.status!=='active'||(!timeout&&((!r.players[duelOwner(r)].auto&&!r.hex.state.units.find(u=>u.id===r.hex.state.order[r.hex.state.cursor])?.pendingCast)||Date.now()<r.hexNextAt)))return false;duelStep(r,null);return true;}")
 sub("room:{mode:r.mode||'1v1',side:pvpSide_", "room:{...(r.hex?{hex:duelView(r,seat)}:{}),mode:r.mode||'1v1',side:pvpSide_")
@@ -53,5 +54,16 @@ sub('  const involved=[...attackers,...defenders];',"  if(room.hexReplay){guildW
 sub('function cwView(code){',"function cwLastResult(m,code){\n if(!m?.lastResult)return null;\n const r=guildRead_('cw:result:'+m.lastResult+':'+code);\n if(r?.sharedReplay){r.hexReplay=guildRead_('cw:replay:'+r.id);delete r.sharedReplay;}\n return r;\n}\nfunction cwView(code){")
 sub("last:m?.lastResult?guildRead_('cw:result:'+m.lastResult+':'+code):null",'last:cwLastResult(m,code)')
 sub("status:'active',target,terrain:b.terrain,attackers:attackers.length","status:'active',expires:Date.now()+DUEL_TURN_MS,target,terrain:b.terrain,attackers:attackers.length")
+shutil.copyfile(Path(__file__).resolve().parents[2]/'battle-ui-v1/world-lab.mjs',p.with_name('world-lab.mjs'))
+sub('import {openEncounter}',"import {openWorldLab} from './world-lab.mjs';\nimport {openEncounter}")
+start=s.index('  const b=room.battle,boss=b.enemies[0]',s.index('function finishHexWorld(room)'))
+end=s.index('  let turns=0;',start)
+sub(s[start:end],Path(__file__).with_name('world-input.js').read_text('utf8').strip()+'\n')
+sub('u.st.hp=u.hp=1000000000;', 'u.worldBaseHp=u.st.hp;u.st.hp=u.hp=1000000000;')
+sub('  b.damageTotal=run.state.raid.damage;', """  const finalBoss=run.state.units.find(u=>u.immortalWorld);
+  b.worldKills=run.state.raid.kills;boss.st.hp=finalBoss.max;boss.hp=finalBoss.hp;boss.immortalWorld=false;
+  b.damageTotal=run.state.raid.damage;""")
+sub('const score=Math.floor(r.battle.damageTotal/r.players.length/25);r.sharedScore=score;', 'const score=worldLabRules().worldScore(r.battle.damageTotal,r.battle.worldKills||0,r.players.length);r.sharedScore=score;')
+sub('room.hexReplay={input,turns};',"room.hexReplay={rules:'world-lab-v1',input,turns};")
 subprocess.run([sys.executable,Path(__file__).with_name('build-lab.py'),p.with_name('duel-lab.mjs')],check=True)
 p.write_bytes((s.replace('\n','\r\n') if b'\r\n' in data else s).encode())

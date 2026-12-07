@@ -12,7 +12,8 @@ exports = """
 return {H:HexBattle,applyFighterProfile,commonBeastScale};
 }
 const {H:duelLab,applyFighterProfile,commonBeastScale}=createRules('pvp');
-let camp,guild,kingdom;
+let camp,guild,kingdom,world;
+export function worldLabRules(){return world??=createRules('worldBoss').H;}
 export function kingdomWarRules(){return kingdom??=createRules('kingdom').H;}
 export function campRules(){return camp??=createRules('camp').H;}
 export function guildWarRules(){return guild??=createRules('guild').H;}
