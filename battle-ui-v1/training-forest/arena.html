@@ -1018,9 +1018,9 @@ const HexBattle = (() => {
       boss.immortalWorld=true;
       if(!boss.worldStartingHp)boss.max=boss.hp=4194;
       const leaders=units.filter(u=>u.team===0&&u.partySlot?.slot===0);
-      boss.eightForms??=true;
-      if(boss.eightForms){
-        const multiplier=boss.worldPartyMultiplier??[1,1.20,1.35][leaders.length-1];
+      boss.worldFormLimit??=3;
+      if(boss.worldFormLimit){
+        const multiplier=boss.worldPartyMultiplier??[1,1.4,1.8][leaders.length-1];
         boss.hp=boss.max=Math.round(boss.max*multiplier);
         boss.strength*=multiplier;
         boss.defense*=multiplier;
@@ -1030,7 +1030,7 @@ const HexBattle = (() => {
       boss.rotateElements??=true;
       setWorldElements(boss);
       boss.kit=[...raidKit];
-      raid={bossId:boss.id,players:leaders.map(u=>({lv:u.level,name:u.name})),damage:0,kills:0};
+      raid={bossId:boss.id,formLimit:boss.worldFormLimit,players:leaders.map(u=>({lv:u.level,name:u.name})),damage:0,kills:0};
     }
     if(bossEncounter?.partner)for(const u of units.filter(v=>v.team===1)){
       u.darkForestEnemy=true;
@@ -2363,7 +2363,7 @@ const classicStatus={
     return applyHpLoss(s,u,receivedDamage(u,amount),sourceTeam);
   }
   function applyHpLoss(s,u,amount,sourceTeam,ward){
-    if(s.raid?.kills===8&&s.winner===0)return 0;
+    if(s.raid&&s.winner===0)return 0;
     if(u.darkShield>0){const absorbed=Math.min(u.darkShield,amount);u.darkShield-=absorbed;amount-=absorbed;}
     if(u.immortalWorld){
       const lost=Math.min(u.hp,Math.max(0,Math.round(amount)));
@@ -2371,7 +2371,7 @@ const classicStatus={
       u.hp-=lost;
       if(!u.hp){
         s.raid.kills++;
-        if(u.eightForms&&s.raid.kills===8){s.winner=0;return lost;}
+        if(u.worldFormLimit&&s.raid.kills===u.worldFormLimit){s.winner=0;return lost;}
         const scale=1.2**s.raid.kills;
         u.worldForm=s.raid.kills+1;
         setWorldElements(u);
@@ -2469,15 +2469,16 @@ const classicStatus={
   }
 
 
-  function worldFormReward(kills,players,score,roll,choice,couponRoll,gear){
-    const tier=Math.max(0,Math.min(8,Math.trunc(kills)));
+  function worldFormReward(kills,players,score,roll,choice,couponRoll,gear,formLimit){
+    const cleared=Math.max(0,Math.min(formLimit,Math.trunc(kills)));
+    const tier=formLimit===3?[0,1,4,8][cleared]:cleared;
     const eligible=players.length===3&&players.every(p=>p.lv>=45&&!p.forfeit);
     const chance=eligible?[0,.0025,.005,.0075,.01,.03,.05,.075,.10][tier]:0;
     const loot={};
     if(tier>0)loot.eth=1+Number(tier>=4)+Number(tier===8);
     if(tier>=4)loot.revivePotion=1;
     if(roll<chance)loot[gear[Math.min(gear.length-1,Math.floor(choice*gear.length))]]=1;
-    return {gold:tier*10000,xp:tier*12500,power:tier*50,score,loot,tier,chance,
+    return {gold:tier*10000,xp:tier*12500,power:tier*50,score,loot,tier:cleared,chance,
       coupon:couponRoll<tier/16?1:0,legendaryLocked:!eligible};
   }
   function worldScore(damage,kills,players){
@@ -6506,7 +6507,7 @@ return {names,reward:balancePartyReward};})();
  }
  function worldFormTitle(boss,form=boss.worldForm){
    const pair=boss.rotateElements?H.worldPair(form).map(el=>hexCardElements.definitions[el].n).join(' / '):'';
-   return 'ร่าง '+form+(boss.eightForms?'/8':'')+(pair?' · '+pair:'');
+   return 'ร่าง '+form+(boss.worldFormLimit?'/'+boss.worldFormLimit:'')+(pair?' · '+pair:'');
  }
  function renderRaid(){if(liveDungeon)return;if(liveRaid){renderLiveRaid();return;}
    const raid=s.raid,hud=$('raidScore'),result=$('raidResult');
@@ -6516,7 +6517,7 @@ return {names,reward:balancePartyReward};})();
    hud.textContent=worldFormTitle(boss)+' · โค่น '+raid.kills+' · ดาเมจ '+raid.damage.toLocaleString('th-TH')+' · '+score.toLocaleString('th-TH')+' คะแนน/คน · ตาบอส '+(boss.bossTurns||0)+' · โจมตี ×'+(boss.worldAttackScale||1).toFixed(2);
    if(result.hidden||result.childElementCount)return;
    const title=document.createElement('b');title.textContent='โค่น '+raid.kills+' ร่าง · '+score+' คะแนนต่อคน';result.append(title);
-   const rewards=raid.players.map(()=>boss.eightForms?H.worldFormReward(raid.kills,raid.players,score,Math.random(),Math.random(),Math.random(),Object.keys(raidRewards.names)):raidRewards.reward(raid,score,Math.random(),Math.random()));
+   const rewards=raid.players.map(()=>boss.worldFormLimit?H.worldFormReward(raid.kills,raid.players,score,Math.random(),Math.random(),Math.random(),Object.keys(raidRewards.names),raid.formLimit):raidRewards.reward(raid,score,Math.random(),Math.random()));
    for(const [i,r] of rewards.entries()){
      const loot=Object.entries(r.loot).map(([id,n])=>(raidRewards.names[id]||H.legacy.supplies[id]?.n||id)+' ×'+n);
      if(r.coupon)loot.push('คูปอง ×'+r.coupon);
@@ -7612,7 +7613,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      if(e.data.replay?.rules!=='world-lab-v1')return;
      livePacket=e.data;
      try{
-       const {openWorldLab}=await import('../world-lab.mjs?v=4');
+       const {openWorldLab}=await import('../world-lab.mjs?v=5');
        const openRaid=input=>openWorldLab(input,H,applyFighterProfile,commonBeastScale);
        raidAudio=sounds;dodgeMotion=dodgeAt;
        void sounds.warm('dodge');
@@ -7673,8 +7674,8 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
            sprite?.children[2]?.setAttribute('width',0);
            $('raidScore').textContent=worldFormTitle(boss,form-1)+' · HP 0 · โค่น '+(form-1)+' ร่าง';
            $('actor').textContent='โค่นบอสโลก ร่าง '+(form-1);
-           if(boss.eightForms&&form===9){
-             await formVoice('defeated',8,version);
+           if(boss.worldFormLimit&&form===boss.worldFormLimit+1){
+             await formVoice('defeated',boss.worldFormLimit,version);
              break;
            }
            await formVoice('return',form,version);
