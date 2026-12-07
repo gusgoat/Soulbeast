@@ -5148,19 +5148,25 @@ function dodgeAt(node,from,to,reduced) {
 // Installed inside the arena so captions and motion share the tiles' projected coordinates.
 const feedbackRetreats=new Map();
 function labSoundLimit(group,key){
-  if(group==='dagger')return 1;
+  if(group.startsWith('dagger'))return 1;
   return key==='a76'?3:4;
 }
 const soundButton=$('labSound');
 let soundEnabled=true,audioContext,effectsGain;
-try{soundEnabled=localStorage.getItem('soulbeast.skillLab.sound')!=='off';}catch{}
+let hostMixer;
+try{if(parent!==window)hostMixer=parent.soulbeastBattleMixer;}catch{}
+try{soundEnabled=hostMixer?hostMixer.enabled:localStorage.getItem('soulbeast.skillLab.sound')!=='off';}catch{}
+function skillOutput(){
+  if(!soundEnabled||document.hidden)return null;
+  return hostMixer?hostMixer.output():effectsGain;
+}
 function updateSoundButton(){
-  soundButton.textContent=soundEnabled?'เสียง เปิด':'เสียง ปิด';
+  soundButton.textContent=!soundEnabled?'เสียง ปิด':skillOutput()?.context.state==='running'?'เสียง เปิด':'แตะเพื่อเปิดเสียง';
   soundButton.setAttribute('aria-pressed',String(soundEnabled));
 }
 // Use a single short cue for the clone instead of cycling through full dagger attacks.
 catalog.groups.shadowClone=['a58'];
-const sounds=createRaidAudio(()=>soundEnabled&&!document.hidden?effectsGain:null);
+const sounds=createRaidAudio(skillOutput);
 const battleMusic=$('battleMusic');
 const useBossMusic=lab.forestEncounter||lab.boss||lab.profile.guardian||lab.id==='worldBoss';
 if(useBossMusic){
@@ -5183,8 +5189,7 @@ function syncBattleMusic(){
 function setBattleMusicActive(active){
   if(musicInBattle===active)return;
   musicInBattle=active;
-  syncBattleMusic();
-  if(!active)battleMusic.currentTime=0;
+  if(active)wakeSound();else{syncBattleMusic();battleMusic.currentTime=0;}
 }
 document.addEventListener('lab-sound-change',syncBattleMusic);
 document.addEventListener('visibilitychange',syncBattleMusic);
@@ -5193,30 +5198,41 @@ window.addEventListener('pageshow',syncBattleMusic);
 function wakeSound(){
   if(!soundEnabled)return;
   syncBattleMusic();
-  const Context=window.AudioContext||window.webkitAudioContext;
-  if(!Context)return;
-  if(!audioContext){
-    audioContext=new Context();
-    effectsGain=audioContext.createGain();effectsGain.gain.value=.58;effectsGain.connect(audioContext.destination);
+  if(hostMixer){
+    if(hostMixer.output()?.context.state!=='running')void hostMixer.unlock().then(updateSoundButton);
+  }else{
+    const Context=window.AudioContext||window.webkitAudioContext;
+    if(!Context)return;
+    if(!audioContext){
+      audioContext=new Context();
+      effectsGain=audioContext.createGain();effectsGain.gain.value=.58;effectsGain.connect(audioContext.destination);
+      audioContext.addEventListener('statechange',updateSoundButton);
+    }
+    if(audioContext.state!=='running')audioContext.resume().catch(()=>{});
   }
-  if(audioContext.state!=='running')audioContext.resume().catch(()=>{});
+  updateSoundButton();
   void sounds.warm('dodge');
   if(s){const actor=H.current(s);if(actor)void sounds.warm(groupFor(actor,'slash'));}
 }
-for(const type of ['pointerdown','keydown'])document.addEventListener(type,wakeSound,{capture:true,passive:true});
+for(const type of ['pointerdown','keydown'])document.addEventListener(type,e=>{
+  if(!soundButton.contains(e.target))wakeSound();
+},{capture:true,passive:true});
 soundButton.onclick=()=>{
+  if(soundEnabled&&skillOutput()?.context.state!=='running'){wakeSound();return;}
   soundEnabled=!soundEnabled;
+  hostMixer?.setEnabled(soundEnabled);
   document.dispatchEvent(new Event('lab-sound-change'));
   if(soundEnabled)wakeSound();else sounds.stop();
   try{localStorage.setItem('soulbeast.skillLab.sound',soundEnabled?'on':'off');}catch{}
   updateSoundButton();
 };
-document.addEventListener('visibilitychange',()=>{if(document.hidden)sounds.stop();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sounds.stop();else if(musicInBattle)wakeSound();});
+window.addEventListener('pagehide',()=>sounds.stop());
 updateSoundButton();
 function skillGroup(actor,id,critical=false){
   if(id==='shadow_clone')return 'shadowClone';
   const sk=H.presentation(actor,id);
-  return groupFor(actor,id,critical)||groupFor(actor,sk.original,critical)||
+  return groupFor(actor,id,critical)||groupFor(actor,sk.original,critical)||groupFor(actor,id)||groupFor(actor,sk.original)||
     (sk.heal?'heal':sk.terrain==='teleport'?'warp':sk.power?'grand':'shield');
 }
 function caption(unit,title,kind,at=spriteCenter(unit)){
@@ -7592,10 +7608,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      leave.onclick=()=>{if(campReplay||confirm('ยอมแพ้และจบการประลอง?'))dungeonClient.toggle('leave');};
      document.body.style.setProperty('--cmd-frame','url('+art.commandFrame+')');
      for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
-     import('../world-raid-audio.mjs?v=raid-contact-2').then(sound=>{
-      raidAudio=sound.createRaidAudio(()=>soundEnabled&&!document.hidden?effectsGain:null);
-      raidAudio.group=sound.groupFor;dodgeMotion=sound.dodgeAt;
-     }).catch(console.warn);
+     raidAudio=sounds;raidAudio.group=skillGroup;dodgeMotion=dodgeAt;
     },
     state(next){s=next;panelPage='home';command=null;aim=null;mode='walk';},
     refresh(){if(s){auto=dungeonClient.auto();render();}},

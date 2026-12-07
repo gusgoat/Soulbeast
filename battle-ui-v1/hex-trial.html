@@ -4611,7 +4611,21 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
  }
  const liveRaid=new URLSearchParams(location.search).has('liveWorld');
  let livePacket=null,liveRun=null,liveTurns=0;
- let raidAudio,dodgeMotion;
+ function fieldEffectsOutput(){
+   if(document.hidden)return null;
+   if(window.worldRaidEffectsBus)return window.worldRaidEffectsBus();
+   if(parent===window)return null;
+   try{return parent.soulbeastBattleMixer?.output()??parent.soulbeastMapBattleAudio?.();}catch{return null;}
+ }
+ function configureFieldAudio(sound){
+   raidAudio=sound.createRaidAudio(fieldEffectsOutput);
+   raidAudio.group=(unit,id,critical)=>{
+     const sk=H.presentation(unit,id);
+     return sound.groupFor(unit,id,critical)||sound.groupFor(unit,sk.original,critical)||(sk.heal?'heal':sk.power?'grand':'shield');
+   };
+   dodgeMotion=sound.dodgeAt;
+ }
+ let raidAudio,dodgeMotion,dungeonAudioReady;
  const retreats=new Set();
  function clearRaidPresentation(){
    raidAudio?.stop();
@@ -4753,9 +4767,8 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
          return {...run,step(){const turn=run.step();if(!turn)return null;return {...turn.action,path:turn.path,before:turn.before};}};
        }):(await import('./world-raid-v1.mjs?v=rescue-1')).openRaid;
        try{
-         const sound=await import('./world-raid-audio.mjs?v=raid-contact-2');
-         raidAudio=sound.createRaidAudio(()=>document.hidden?null:window.worldRaidEffectsBus?.());
-         raidAudio.group=sound.groupFor;dodgeMotion=sound.dodgeAt;
+         const sound=await import('./world-raid-audio.mjs?v=battle-sound-1');
+         configureFieldAudio(sound);
          void raidAudio.warm('dodge');
        }catch(error){console.warn('World raid audio',error);}
        liveRun=openRaid(livePacket.replay.input);s=liveRun.state;
@@ -4819,6 +4832,11 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    speed.onclick=()=>{regionalPlayback=regionalPlayback===1?2:1;speed.setAttribute('aria-pressed',String(regionalPlayback===2));};
    $('petAuto').after(speed);
   }
+  function resumeEffects(){
+    const ctx=fieldEffectsOutput()?.context;
+    if(ctx&&ctx.state!=='running')void ctx.resume().catch(()=>{});
+  }
+  for(const type of ['pointerup','keydown'])document.addEventListener(type,resumeEffects,{passive:true});
   import('./dungeon-field.mjs?v=party-menu-2').then(({attachDungeonField})=>{
    dungeonClient=attachDungeonField({
     open(floor){
@@ -4835,16 +4853,15 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      $('board').classList.remove('planning');$('combat').hidden=false;$('battleCards').hidden=false;
      document.querySelector('.field').style.backgroundImage='url("'+(art['dungeonStage'+floor]||art.stage)+'")';
      for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
-     import('./world-raid-audio.mjs?v=raid-contact-2').then(sound=>{
-      raidAudio=sound.createRaidAudio(()=>document.hidden?null:window.worldRaidEffectsBus?.());
-      raidAudio.group=sound.groupFor;dodgeMotion=sound.dodgeAt;
-     }).catch(console.warn);
+     resumeEffects();
+     dungeonAudioReady=import('./world-raid-audio.mjs?v=battle-sound-1').then(configureFieldAudio).catch(console.warn);
     },
     state(next){s=next;panelPage='home';command=null;aim=null;mode='walk';},
     refresh(){if(s){auto=dungeonClient.auto();petAuto=dungeonClient.petAuto();render();}},
     clock(left,show){$('commandSeconds').hidden=!show;$('commandSeconds').textContent=left+' วิ';},
     notice(text){$('hint').textContent=text;},
     async play(event){
+     await dungeonAudioReady;
      const u=s.units.find(v=>v.id===event.actor);if(!u)return;
      for(const p of event.path||[]){
       const sprite=players.get(u.id)?.sprite;if(sprite)sprite.dataset.movement='approach';

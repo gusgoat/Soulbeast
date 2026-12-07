@@ -3184,7 +3184,13 @@ const Sound={ctx:null,master:null,noise:null,enabled:false,volume:.35,voices:new
  load(){try{const p=JSON.parse(localStorage.getItem('sealbeast_audio_v1')||'{}');this.enabled=p.enabled===true;if(Number.isFinite(p.volume))this.volume=Math.max(0,Math.min(1,p.volume))}catch(e){}},
  save(){try{localStorage.setItem('sealbeast_audio_v1',JSON.stringify({enabled:this.enabled,volume:this.volume}))}catch(e){}},
  async unlock(){if(!this.enabled)return false;try{if(!this.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C){this.enabled=false;this.save();return false}this.ctx=window.SoulbeastAudioBridge?.getContext()||new C();this.master=this.ctx.createGain();const comp=this.ctx.createDynamicsCompressor();this.master.gain.value=this.volume;comp.threshold.value=-18;comp.ratio.value=8;this.master.connect(comp);comp.connect(this.ctx.destination);const rate=this.ctx.sampleRate;this.noise=this.ctx.createBuffer(1,rate*2,rate);const data=this.noise.getChannelData(0);let seed=9173;for(let i=0;i<data.length;i++){seed=(seed*1664525+1013904223)>>>0;data[i]=(seed/4294967296*2-1)}}
-  if(this.ctx.state!=='running'){if(!this.unlocking)this.unlocking=this.ctx.resume().finally(()=>{this.unlocking=null});await this.unlocking}
+  if(this.ctx.state!=='running'){
+   // A resume requested during page load can still be pending when the player taps.
+   if(!this.unlocking||navigator.userActivation?.isActive){
+    const resume=this.ctx.resume();this.unlocking=resume;
+    try{await resume}finally{if(this.unlocking===resume)this.unlocking=null;}
+   }else await this.unlocking;
+  }
   if(this.enabled&&this.ctx.state==='running'){const jobs=this.pending.splice(0);jobs.forEach(f=>f());this.sync();return true}return false}catch(e){this.pending=[];return false}},
  run(job){if(!this.enabled||document.hidden)return;if(this.ctx?.state==='running'){try{job()}catch(e){}}else if(this.pending.length<8)this.pending.push(job)},
  tone(freq,end,duration=.15,level=.07,type='sine',delay=0){if(!this.ctx||this.voices.size>=24)return;const t=this.ctx.currentTime+delay,o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type;o.frequency.setValueAtTime(Math.max(20,freq),t);o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+duration);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(level,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(audioBus('effects'));this.voices.add(o);o.onended=()=>{this.voices.delete(o);o.disconnect();g.disconnect()};o.start(t);o.stop(t+duration+.02)},
@@ -5662,6 +5668,13 @@ const mixerSaveBase=Sound.save;
 Sound.save=function(){mixerSaveBase.call(this);try{localStorage.setItem(AUDIO_PREF_KEY,JSON.stringify({enabled:this.enabled,volume:this.volume,musicVolume:this.musicVolume,effectsVolume:this.effectsVolume}));}catch(e){}};
 function audioTrackKind(key){return ['forest','intro','tense','town','water'].includes(key)||Object.entries(ExtraAudio.groups).some(([group,keys])=>group.endsWith('Music')&&keys.includes(key))?'music':'effects';}
 function audioBus(kind){if(!Sound.ctx||!Sound.master)return Sound.master;if(Sound.mixContext!==Sound.ctx){Sound.mixContext=Sound.ctx;Sound.musicBus=Sound.ctx.createGain();Sound.effectsBus=Sound.ctx.createGain();Sound.musicBus.gain.value=Sound.musicVolume;Sound.effectsBus.gain.value=Sound.effectsVolume;Sound.musicBus.connect(Sound.master);Sound.effectsBus.connect(Sound.master);}return kind==='music'?Sound.musicBus:Sound.effectsBus;}
+// Same-origin battle frames can use the effects mixer unlocked by the menu gesture.
+window.soulbeastBattleMixer={
+  get enabled(){return Sound.enabled;},
+  output:()=>Sound.enabled&&Sound.ctx?audioBus('effects'):null,
+  unlock:()=>Sound.unlock(),
+  setEnabled(enabled){Sound.enabled=enabled;Sound.save();if(!enabled)Sound.mute();}
+};
 Sound.setChannelVolume=function(kind,value){if(!['music','effects'].includes(kind))return;this[kind+'Volume']=audioLevel(Number(value));const bus=this[kind+'Bus'];if(bus&&this.ctx)bus.gain.setTargetAtTime(this[kind+'Volume'],this.ctx.currentTime,.03);this.save();};
 soundPanel=function(){const slider=(id,label,value,output)=>'<label class="row"><span>'+label+'</span><input id="'+id+'" type="range" min="0" max="100" step="1" value="'+Math.round(value*100)+'" style="flex:1;min-width:0" aria-label="'+label+'"><output id="'+output+'" style="min-width:3em;text-align:right">'+Math.round(value*100)+'%</output></label>';return '<div class="card stack"><div class="row"><h3 class="grow">'+ct('เสียงเกม','Game audio','游戏声音')+'</h3><button class="btn sm" data-a="soundtoggle" aria-pressed="'+Sound.enabled+'">'+(Sound.enabled?ct('🔊 เปิดอยู่','🔊 On','🔊 已开启'):ct('🔇 กดเพื่อเปิดเสียง','🔇 Enable audio','🔇 开启声音'))+'</button></div>'+slider('soundVolume',ct('เสียงรวม','Master volume','总音量'),Sound.volume,'soundPercent')+slider('soundMusicVolume',ct('เสียงเพลง','Music volume','音乐音量'),Sound.musicVolume,'soundMusicPercent')+slider('soundEffectsVolume',ct('เสียงเอฟเฟกต์','Effects volume','音效音量'),Sound.effectsVolume,'soundEffectsPercent')+'<small class="sub">'+ct('ปรับได้ทันที 0–100% เสียงรวมควบคุมทุกเสียง และจำระดับเสียงไว้ในเครื่องนี้','Changes apply immediately. Master volume controls all audio. Preferences are saved on this device.','即时调整0–100%。总音量控制所有声音，设置保存在此设备。')+'</small></div>';};
 document.addEventListener('input',event=>{const kinds={soundMusicVolume:['music','soundMusicPercent'],soundEffectsVolume:['effects','soundEffectsPercent']},entry=kinds[event.target?.id];if(!entry)return;Sound.setChannelVolume(entry[0],Number(event.target.value)/100);const output=document.getElementById(entry[1]);if(output)output.textContent=Math.round(Sound[entry[0]+'Volume']*100)+'%';});
@@ -9729,7 +9742,7 @@ function ordinaryBattleContext(battle,floor){
    };
    const encounter=b.enemies.some(u=>u.boss)?'boss':'normal';
    const dungeonQuery=b.dungeonMapHex?'&floor='+dungeonFloor.floor+'&encounter='+encounter:'';
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=tower-hex-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=battle-sound-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
@@ -10069,7 +10082,7 @@ function createPvpReplaySteps(room, applyFrame=()=>{}) {
   if(!eligible()){if(frame)unmount();return;}
   if(roomId!==PVP.room.id){unmount();roomId=PVP.room.id;sequence=0;requests.clear();}
   if(!frame){
-   frame=document.createElement('iframe');frame.id='pvp-battle-stage';frame.title='สนาม PVP';frame.allow='autoplay';frame.src=PVP.room.hex?.rules==='lab-v1'?'/Soulbeast/battle-ui-v1/training-forest/arena.html?mode=pvp&play=match&duel=1&seat='+PVP.room.side:PVP.room.hex?'/Soulbeast/battle-ui-v1/hex-trial.html?liveDungeon=1&duel=1&seat='+PVP.room.me+'&v=duel-1':'/Soulbeast/battle-ui-v1/test-effects.html?connected=ordinary&ui=pvp-performance-v3';
+   frame=document.createElement('iframe');frame.id='pvp-battle-stage';frame.title='สนาม PVP';frame.allow='autoplay';frame.src=PVP.room.hex?.rules==='lab-v1'?'/Soulbeast/battle-ui-v1/training-forest/arena.html?v=battle-sound-1&mode=pvp&play=match&duel=1&seat='+PVP.room.side:PVP.room.hex?'/Soulbeast/battle-ui-v1/hex-trial.html?liveDungeon=1&duel=1&seat='+PVP.room.me+'&v=duel-1':'/Soulbeast/battle-ui-v1/test-effects.html?connected=ordinary&ui=pvp-performance-v3';
    Object.assign(frame.style,{position:'fixed',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'2147483000',background:'#101b25'});document.body.append(frame);
    frame.addEventListener('error',fallback);if(!PVP.room.hex)recovery.start('pvp:'+roomId);Music.stop();ExtraAudio.stop();Sound.stopAmb();
   }
@@ -10257,7 +10270,7 @@ handlers.hexPlace=v=>{
     frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101b25;z-index:2147483000';
     frame.title=mode.title+' · สนามหกเหลี่ยม';frame.allow='autoplay';
     const replayMode=({'camp-lab-v1':'camp','guild-lab-v1':'guild'})[room.hexReplay.rules];
-    frame.src=new URL(replayMode?'../../battle-ui-v1/training-forest/arena.html?mode='+replayMode+'&scene='+(replayMode==='guild'?'war-capital':'raid-camp')+'&play=match&replay=1&v=guild-field-1':'../../battle-ui-v1/hex-trial.html?liveWorld=1&v=rescue-1',location.href).href;
+    frame.src=new URL(replayMode?'../../battle-ui-v1/training-forest/arena.html?mode='+replayMode+'&scene='+(replayMode==='guild'?'war-capital':'raid-camp')+'&play=match&replay=1&v=battle-sound-1':'../../battle-ui-v1/hex-trial.html?liveWorld=1&v=rescue-1',location.href).href;
     viewer={id:room.id,frame};document.body.append(frame);
   }
   window.addEventListener('message',e=>{

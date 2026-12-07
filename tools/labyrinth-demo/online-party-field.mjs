@@ -1,5 +1,6 @@
 // The map owns commands, rewards and reconnects. The field only presents its snapshots.
 import '../../content/beast-names.js';
+import '../../battle-ui-v1/map-battle-audio.mjs';
 import {partySkills} from './party-skill-display.mjs';
 const support=skill=>['heal','buff','rest'].includes(skill?.t);
 

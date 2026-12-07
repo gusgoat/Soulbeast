@@ -5,9 +5,11 @@ import {startDodgeRetreat} from './dodge-response.mjs';
 export function groupFor(actor,id,critical=false) {
   const profile=catalog.profiles[catalog.actorProfile[actor.characterId]];
   const key=critical?id+':crit':id;
-  return profile?.[key]||catalog.defaults[key];
+  if(id==='shadow_clone')return 'shadowClone';
+  return profile?.[key]||catalog.defaults[key]||profile?.[id]||catalog.defaults[id];
 }
 
+catalog.groups.shadowClone=['a58'];
 export function createRaidAudio(output) {
   const cache=new Map(), counters=new Map(), voices=new Set();
   function prepare(key) {
@@ -36,7 +38,7 @@ export function createRaidAudio(output) {
     voice.buffer=buffer;voice.connect(bus);
     if(voices.size>=6)voices.values().next().value.stop();
     voices.add(voice);voice.onended=()=>{voices.delete(voice);voice.disconnect();};
-    voice.start(0,0,key==='a76'?Math.min(3,buffer.duration):buffer.duration);
+    voice.start(0,0,Math.min(buffer.duration,group.startsWith('dagger')?1:key==='a76'?3:4));
     counters.set(group,index+1);
   }
   function stop(){for(const v of voices)v.stop();voices.clear();}

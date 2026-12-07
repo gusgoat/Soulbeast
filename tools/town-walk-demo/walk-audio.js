@@ -4,6 +4,7 @@ const clamp=v=>Math.max(0,Math.min(1,v));
 function settings(){let p={};try{p=JSON.parse(localStorage.getItem(PREF)||'{}')||{}}catch{}return {...p,enabled:p.enabled===true,volume:Number.isFinite(p.volume)?clamp(p.volume):.35,musicVolume:Number.isFinite(p.musicVolume)?clamp(p.musicVolume):1,effectsVolume:Number.isFinite(p.effectsVolume)?clamp(p.effectsVolume):1};}
 function segment(p,a,b){const dx=b.x-a.x,dy=(b.y-a.y)*F,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*F*dy)/(dx*dx+dy*dy||1));return Math.hypot(p.x-a.x-dx*t,(p.y-a.y)*F-dy*t);}
 function distance(p,sources){let nearest=Infinity;for(const s of sources||[]){if(s.points){for(let i=1;i<s.points.length;i++)nearest=Math.min(nearest,segment(p,s.points[i-1],s.points[i])-(s.width||0)/2);if(s.closed){nearest=Math.min(nearest,segment(p,s.points.at(-1),s.points[0]));let hit=false;for(let i=0,j=s.points.length-1;i<s.points.length;j=i++){const a=s.points[i],b=s.points[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)hit=!hit}if(hit)return 0;}}else nearest=Math.min(nearest,Math.hypot(p.x-s.x,(p.y-s.y)*F)-(s.radius||0));}return Math.max(0,nearest);}
+let currentEffectsOutput=null;
 function create(config){
  const stepFiles={...scope.walkAudioCatalog.steps,...config.steps};
  const catalog=scope.walkAudioCatalog,music=new Map(),steps=new Map(),voices=new Set();let prefs=settings(),unlocked=false,blocked=false,previous=null,clock=0,refreshAt=0,waterAt=0,waterDistance=Infinity,current='',foot=null,waterLevel=0,ctx=null,water=null,lastChase=-Infinity,doorAt=-Infinity,pendingVoice=null,disposed=false;
@@ -22,6 +23,15 @@ function create(config){
  function stop(track){track.audio.pause();track.level=0;track.audio.volume=0;}
  function stopAll(includeTraps=true){beastAudio?.stop();if(includeTraps)for(const [source,node]of trapVoices){source.onended=null;try{source.stop();source.disconnect();node.gain.disconnect()}catch{}trapVoices.delete(source);}if(waterTrack)stop(waterTrack);for(const t of music.values())stop(t);for(const t of steps.values())stop(t);for(const a of voices){a.pause();a.remove();}voices.clear();if(water)water.gain.gain.setTargetAtTime(0,ctx.currentTime,.08);waterLevel=0;}
  function enableWater(){if(ctx)return;const C=scope.AudioContext||scope.webkitAudioContext;if(!C)return;try{ctx=scope.SoulbeastAudioBridge?.getContext()||new C();if(waterTrack)return;const buffer=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),data=buffer.getChannelData(0);let seed=9173,low=0;for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const white=seed/4294967296*2-1;low=(low+.02*white)/1.02;data[i]=low*4+white*.1;}const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();source.buffer=buffer;source.loop=true;filter.type='lowpass';filter.frequency.value=1800;gain.gain.value=0;source.connect(filter);filter.connect(gain);gain.connect(ctx.destination);source.start();water={source,filter,gain};}catch{ctx=null;}}
+ let battleGain;
+ function battleEffects(){
+  if(disposed||document.hidden||!ctx)return null;
+  const p=settings();
+  if(!battleGain){battleGain=ctx.createGain();battleGain.connect(ctx.destination);}
+  battleGain.gain.value=p.enabled?clamp(p.volume*p.effectsVolume):0;
+  return battleGain;
+ }
+ currentEffectsOutput=battleEffects;
  function unlock(){unlocked=true;prefs=settings();if(prefs.enabled&&!document.hidden){enableWater();if(ctx?.state==='suspended')ctx.resume().catch(()=>{});if((config.kind==='dungeon'||config.trapSounds)&&prefs.effectsVolume>0)for(const kind of ['blast','other'])void loadTrap(kind);const t=music.get(current);if(t&&!blocked)play(t);}status();}
  if(button)button.onclick=()=>{const p=settings();p.enabled=!p.enabled;try{localStorage.setItem(PREF,JSON.stringify(p))}catch{}prefs=p;if(!prefs.enabled)stopAll();else unlock();status();};
  const gesture=e=>{if(e.type==='keydown'&&(e.ctrlKey||e.metaKey||e.altKey))return;unlock();};
@@ -58,8 +68,8 @@ function create(config){
  if(beastAudio)beastAudio.tick(dt,{position:state.position,actors:config.beastSources(),enabled:allowed&&!state.beastsBlocked&&(!scope.SoulbeastAudioBridge?.enabled||ctx?.state==='running'),volume:prefs.volume*prefs.effectsVolume});
  const dom=document.documentElement.dataset;dom.walkAudioMusic=current;dom.walkAudioSteps=walking?step:'idle';dom.walkAudioWater=waterLevel.toFixed(2);dom.walkAudioWaterSrc=config.waterSrc||'procedural';dom.walkAudioBlocked=String(blocked);dom.walkAudioContext=ctx?.state||'locked';
  }
- function dispose(){if(disposed)return;disposed=true;stopAll();beastAudio?.dispose();waterTrack?.audio.remove();if(water){try{water.source.stop();water.source.disconnect();water.filter.disconnect();water.gain.disconnect()}catch{}water=null}if(ctx&&!scope.SoulbeastAudioBridge?.owns(ctx))ctx.close().catch(()=>{});scope.removeEventListener('storage',storage);document.removeEventListener('pointerdown',gesture,true);document.removeEventListener('keydown',gesture,true);document.removeEventListener('visibilitychange',visibility);button?.remove();}
+ function dispose(){if(disposed)return;disposed=true;if(currentEffectsOutput===battleEffects)currentEffectsOutput=null;battleGain?.disconnect();stopAll();beastAudio?.dispose();waterTrack?.audio.remove();if(water){try{water.source.stop();water.source.disconnect();water.filter.disconnect();water.gain.disconnect()}catch{}water=null}if(ctx&&!scope.SoulbeastAudioBridge?.owns(ctx))ctx.close().catch(()=>{});scope.removeEventListener('storage',storage);document.removeEventListener('pointerdown',gesture,true);document.removeEventListener('keydown',gesture,true);document.removeEventListener('visibilitychange',visibility);button?.remove();}
  scope.addEventListener('pagehide',e=>{if(e.persisted){stopAll();if(ctx)ctx.suspend().catch(()=>{});}else dispose();});scope.addEventListener('pageshow',e=>{if(e.persisted)visibility();});status();return {tick,boss,trap,dispose,beastStats:()=>beastAudio?.stats()};
 }
-const api={create,distance,settings};scope.WalkAudio=api;if(typeof module!=='undefined')module.exports=api;
+const api={create,distance,settings,effectsBus:()=>currentEffectsOutput?.()};scope.WalkAudio=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
