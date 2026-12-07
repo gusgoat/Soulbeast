@@ -1,6 +1,6 @@
 // The map keeps using realtime for teammates; this encounter has its own local
 // clock. Only the completed transcript and vitals cross the network.
-import {simulateSolo,soloChoice,SOLO_EVENT_LIMIT} from '../../supabase/functions/soulbeast-dungeon-party/solo-combat.mjs?v=dungeon-hex-1';
+import {simulateSolo,soloChoice,SOLO_EVENT_LIMIT} from '../../supabase/functions/soulbeast-dungeon-party/solo-combat.mjs?v=expedition-1';
 export function localPartyCombat({publish,finish,completePersonal,report}){
  let session,timer=0;
  const storageKey=id=>'party-combat-v1:'+id;
@@ -73,12 +73,12 @@ export function localPartyCombat({publish,finish,completePersonal,report}){
   },
   active:id=>session?.id===id,
   current:()=>session?.view,
-  auto:()=>session?.sim.auto,
+  auto:()=>session?.sim.auto,autoPet:()=>session?.sim.autoPet,
   visible(id){const s=session;if(s?.id!==id||s.visible)return;s.visible=true;next(s,false);},
   resumed(){if(session&&!session.busy&&!session.sending)next(session,false);},
   presented(id,turn,sequence){const s=session,p=s?.sim.run.presentation;if(s?.id===id&&p&&turn===p.turn&&sequence===p.sequence)void step(s,[0]);},
   command(id,input){const s=session;return s?.id===id?step(s,soloChoice(input,s.start.run.hex?Math.max(0,Math.min(15000,Date.now()-s.shownAt)):undefined)):Promise.resolve(false);},
-  setAuto(id,enabled){const s=session;if(s?.id===id&&s.sim.auto!==enabled&&!s.sim.run.loading&&!s.sim.run.presentation)void step(s,[3,enabled]);},
+  setAuto(id,enabled,scope){const s=session,pet=scope==='pet';if(s?.id===id&&(pet?s.sim.autoPet:s.sim.auto)!==enabled&&!s.sim.run.loading&&!s.sim.run.presentation)void step(s,pet?[3,enabled,'pet']:[3,enabled]);},
   stop(id){if(session&&session.id!==id){clearTimeout(timer);clear(session.id);session=undefined;}}
  };
 }

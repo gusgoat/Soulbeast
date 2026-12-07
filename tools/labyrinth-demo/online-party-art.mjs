@@ -34,7 +34,7 @@ for(const c of m.cells){const h=(c.cx*127+c.cy*991)%119;if(h===0)props.push({...
 for(let i=props.length-1;i>=0;i--){const o=props[i];if(c.theme==='castle'&&['library-10-45','dining-30-43','dining-30-17'].includes(o.group)){props.splice(i,1);continue}if(!m.roomAt(o)&&m.grid[Math.floor(o.y/m.cell)]?.[Math.floor(o.x/m.cell)]===1&&['cart','support','supplies'].includes(o.name))props.splice(i,1)}
  if(c.theme!=='lava')for(const fraction of [.2,.55,.83]){const p=m.river[Math.floor(m.river.length*fraction)];if(p)props.push({...p,name:'waterfall',size:235});}
  }
- function draw(ctx,w,h,focus,position,me,peers,world,local,chests,traps,time,ranks){
+ function draw(ctx,w,h,focus,position,me,peers,world,local,chests,traps,time,ranks,travel){
  if(!map)return;const s=.9,F=map.flatten,C=map.cell,screen=p=>({x:w/2+(p.x-focus.x)*s,y:h/2+(p.y-focus.y)*s*F});
  const visible=p=>{const q=screen(p);return q.x>-190&&q.x<w+190&&q.y>-80&&q.y<h+230;};
  ctx.fillStyle='#111b20';ctx.fillRect(0,0,w,h);
@@ -48,6 +48,7 @@ for(let i=props.length-1;i>=0;i--){const o=props[i];if(c.theme==='castle'&&['lib
   const q=screen(room.gate);if(art.floor)ctx.drawImage(art.floor,q.x-C*s/2,q.y-C*s*F/2,C*s,C*s*F);
  }
  ctx.save();ctx.lineWidth=64*s;ctx.lineJoin='round';ctx.strokeStyle=cfg.theme==='lava'?'#bc4719':'#248a9b';if(art.water){if(waterImage!==art.water){waterImage=art.water;waterPattern=ctx.createPattern(waterImage,'repeat');}waterPattern.setTransform(new DOMMatrix().translate(time*7,time*9).scale(.4));ctx.strokeStyle=waterPattern;}ctx.beginPath();map.river.forEach((p,i)=>{const q=screen(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.stroke();ctx.restore();
+ travel?.draw(ctx,screen,s);
  const draws=[];
  const label=(p,text)=>{const q=screen(p);ctx.font='12px Tahoma';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#05121e';ctx.strokeText(text,q.x,q.y+15);ctx.fillStyle='#ffe7af';ctx.fillText(text,q.x,q.y+15);};
  function sprite(name,p,size,alpha=1){const im=art[name];if(!im)return;const q=screen(p);ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(im,q.x-size*s/2,q.y-size*s*.94,size*s,size*s);ctx.restore();}

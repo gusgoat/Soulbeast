@@ -13,7 +13,7 @@ const background=(globalThis as typeof globalThis&{EdgeRuntime?:{waitUntil(task:
 const app=createDungeonPartyApp({pool,environment,uuid:randomUUID,broadcast:true,
  waitUntil:background?.waitUntil.bind(background),
  createEngine:()=>createEngine(createWorkbook(),createUtilities((value:string)=>createHash('sha256').update(value).digest(),randomUUID)).partyCombat,
- origins:required('DUNGEON_PARTY_ORIGINS').split(',').map(v=>v.trim()).filter(Boolean),
+ origins:['https://soulbeast.online','https://www.soulbeast.online',...required('DUNGEON_PARTY_ORIGINS').split(',').map(v=>v.trim()).filter(Boolean)],
  async verifyToken(token:string){
   const response=await fetch(url+'/auth/v1/user',{headers:{apikey:apiKey,authorization:'Bearer '+token},signal:AbortSignal.timeout(5000)});
   if(!response.ok)throw Error('login_required');

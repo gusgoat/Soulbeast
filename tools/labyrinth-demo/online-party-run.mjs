@@ -1,25 +1,29 @@
 import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
 import {personalParty} from './online-party-personal.mjs?v=party-hex-1';
 import {partyAudio} from './online-party-audio.mjs?v=trap-sfx-20261121';
-import {partyMenu} from './online-party-menu.mjs?v=instant-party-3';
-import {partyArt} from './online-party-art.mjs?v=field-size-1';
+import {partyMenu} from './online-party-menu.mjs?v=expedition-1';
+import {expeditionTravel} from './expedition-travel.mjs';
+import {partyArt} from './online-party-art.mjs?v=expedition-1';
 import {connectDungeonParty,partyMotion} from '../../client/dungeon-party.mjs?v=party-transition-1';
 import {partyScene} from './online-party-scene.mjs?v=instant-party-3';
 import {localPartyWorld} from './online-party-local.mjs?v=instant-party-3';
-import {mountPartyVitals} from './online-party-view.mjs?v=party-controls-2-20261107';
 import {partyRunController} from './online-party-controller.mjs?v=party-nearby-1';
 import {bindWalkJoystick} from '../colosseum/walk-joystick.mjs?v=1';
-const $=id=>document.getElementById(id),canvas=$('world'),ctx=canvas.getContext('2d'),vitals=mountPartyVitals();
+const $=id=>document.getElementById(id),canvas=$('world'),ctx=canvas.getContext('2d');
+const vitals={update(members){
+ const player=members.find(m=>m.code===connection?.code);
+ if(player)expeditionHud.update(player,members.filter(m=>m.code!==player.code));
+}};
 const base=new URL('../../',import.meta.url),images=new Map(),keys=new Set(),peers=new Map();
 const visuals=partyArt();let selfDir=0,selfSpriteDir=0,selfPhase=0,selfMoving=false,selfRunning=false;
 const localWorld=localPartyWorld();let trapPlacements=[];
 const sceneAudio=partyAudio();
-let camera=null;
+let camera=null,travel=null;
 let personal,bossReadyPending=false,bossReadyId=null;
 let controller,connection,maze,nav,config,world={},traps=[],me=null,position=null,last=performance.now(),frameId,ready=false,seenBattle='';
 let partyRanks={},partyRankPoll=0,partyRankPending=false;
 let nextPulse=0,nextContact=0,contactPending=false,nextSave=0,saving=false,savePending=false,heartbeatTimer,localCombat;
-const combatReady=import('./online-party-solo.mjs?v=party-hex-1').then(({localPartyCombat})=>{
+const combatReady=import('./online-party-solo.mjs?v=expedition-1').then(({localPartyCombat})=>{
  localCombat=localPartyCombat({publish:run=>drawBattle(run,true),finish:data=>controller.command('soloFinish',{...data,deferAccountSave:true}),completePersonal:data=>personal.complete(data),report:failure});
  if(controller?.state?.battle?.localCombatVersion)syncLocal(controller.state);
 });
@@ -155,9 +159,9 @@ function warmBattleFrame(force=false){
  if(connection?.environment==='live'||(connection?.environment==='test'&&(new URLSearchParams(location.search).get('battleUi')==='new'||sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))){
   $('retryPartyField').onclick=()=>warmBattleFrame(true);
   $('oldPartyField').onclick=legacy;
-  import('./online-party-field.mjs?v=party-hex-1').then(({partyField})=>{
+  import('./online-party-field.mjs?v=party-menu-2').then(({partyField})=>{
    if(warmFloor!==floor)return;
-   field=partyField({frame:battleFrame,floor:config.floor,receive:receiveBattle,fallback:failed});
+   field=partyField({frame:battleFrame,floor:config.floor,regional:true,receive:receiveBattle,fallback:failed});
    field.start();if(shownBattle)field.waitForRenderer();
   }).catch(error=>{console.error('Dungeon field import failed',error);if(warmFloor===floor)failed(error.message);});
  }else legacy();
@@ -165,7 +169,7 @@ function warmBattleFrame(force=false){
 function sendBattle(){
  if(!shownBattle||!battleFrameReady)return;
  const packet={type:'party-battle-state',run:shownBattle,code:connection.code,
-  auto:localCombat?.active(shownBattle.id)?localCombat.auto():!!controller?.state?.autoPlayers?.[connection.code],clockOffset:localCombat?.active(shownBattle.id)?0:clockOffset,member:me};
+  auto:localCombat?.active(shownBattle.id)?localCombat.auto():!!controller?.state?.autoPlayers?.[connection.code],regional:true,autoPet:localCombat?.active(shownBattle.id)?localCombat.autoPet():!!controller?.state?.autoPets?.[connection.code],clockOffset:localCombat?.active(shownBattle.id)?0:clockOffset,member:me};
  if(field)field.show(packet);else battleFrame.contentWindow.postMessage(packet,location.origin);
 }
 addEventListener('message',event=>{
@@ -203,8 +207,8 @@ function receiveBattle(message){
  }
  if(shownBattle.status!=='active')return;
  if(message.type==='party-battle-auto'){
-  if(shownBattle.localCombatVersion)localCombat?.setAuto(shownBattle.id,!!message.enabled);
-  else void controller.command('battleAuto',{battle:shownBattle.id,enabled:!!message.enabled});
+  if(shownBattle.localCombatVersion)localCombat?.setAuto(shownBattle.id,!!message.enabled,message.scope);
+  else void controller.command('battleAuto',{battle:shownBattle.id,enabled:!!message.enabled,scope:message.scope});
  }
  if(message.type==='party-battle-command'){
   const turn=shownBattle.waiting;
@@ -245,12 +249,19 @@ function drawBattle(run,local=false){
 
 }
 const view={
- loadFloor(floor){config=MineFloors.get(floor);warmBattleFrame();window.prewarmDungeonBoss?.(floor,connection?.environment);maze=MineLabyrinth.create(config.seed,{floor});visuals.setFloor(maze,config);sceneAudio.setFloor(config,maze);peers.clear();localWorld.reset();trapPlacements=[];position=null;camera=null;document.documentElement.dataset.floor=floor;document.querySelector('header small').textContent=`มหาเขาวงกต · ชั้น ${floor} / 7`;document.querySelector('header h1').textContent=config.name;document.querySelector('#mapPanel small').textContent=`ชั้น ${floor} · ${config.name}`;document.title=`มหาเขาวงกต · ${config.name}`;},
+ loadFloor(floor){config=MineFloors.get(floor);warmBattleFrame();window.prewarmDungeonBoss?.(floor,connection?.environment);maze=MineLabyrinth.create(config.seed,{floor});visuals.setFloor(maze,config);sceneAudio.setFloor(config,maze);peers.clear();localWorld.reset();trapPlacements=[];travel=null;position=null;camera=null;document.documentElement.dataset.floor=floor;document.querySelector('header small').textContent=`มหาเขาวงกต · ชั้น ${floor} / 7`;document.querySelector('header h1').textContent=config.name;document.querySelector('#mapPanel small').textContent=`ชั้น ${floor} · ${config.name}`;document.title=`มหาเขาวงกต · ${config.name}`;},
  vitals:members=>vitals.update(members.map(m=>m.code===connection?.code&&personal?.state&&!personal.grant.suspended?{...m,...personal.state.member}:m)),
  roster(members){for(const code of peers.keys())if(!members.some(m=>m.code===code))peers.delete(code);me=members.find(m=>m.code===connection.code);if(personal?.state&&!personal.grant.suspended)me={...me,...personal.state.member};menus.update(me);},
  world(data,serverTime,grant){if(grant)personal?.receive(grant);world={...(data||{})};if(personal?.grant?.actionsVersion===3){world.kills=personal.counts(world);world.doorOpen=world.doorOpen||(world.kills.shadow>=world.rules?.shadows&&world.kills.bandit>=world.rules?.bandits);}nav=MineLabyrinth.navigation(maze,{bossDoorOpen:world.doorOpen,bossCleared:world.boss==='defeated',discovered:{mini:true},treasureDoorOpen:world.boss==='defeated'});
+  travel??=expeditionTravel(maze,nav,{activate:async p=>{
+   const ok=await partyCommand('activatePad',{pad:p.id});if(ok)notice('เปิดแท่นวาร์ปแล้ว');return ok;
+  },warp:async p=>{
+   if(!ready||!$('battle').hidden||contactPending)return;
+   await partyCommand('warpPad',{pad:p.id});
+  }});
   localWorld.receive(world,connection.code,performance.now(),serverTime);
-  if(!trapPlacements.length)trapPlacements=globalThis.DungeonTrapArt.create(maze,nav,{}, {seed:config.seed+71371,count:35}).list;
+  const blastOnly=world.blastOnly===true,count=blastOnly?20:35;
+  if(trapPlacements.length!==count)trapPlacements=globalThis.DungeonTrapArt.create(maze,nav,{}, {seed:config.seed+71371,count,blastOnly}).list;
 
   $('progress').textContent=`อสูรเงา ${world.kills?.shadow||0}/${world.rules?.shadows||0} · โจร ${world.kills?.bandit||0}/${world.rules?.bandits||0} · กับดักเหลือ ${trapPlacements.length-(personal?.state?Object.keys(personal.state.traps).length:(world.traps||[]).filter(t=>t.state==='spent').length)} · ${world.doorOpen?'เปิดห้องบอสแล้ว':'รวบรวมยอดปราบเพื่อเปิดห้องบอส'}`;},
  peer:(member,p)=>peers.set(member.code,{member,...p}),traps:value=>{traps=value;},
@@ -315,10 +326,12 @@ try{
  localWorld.setPersonal(personal);
  const scene=partyScene({code:connection.code,roomId,view});
  controller=partyRunController({onResult:async(action,result)=>{
+  if(action==='warpPad'&&result.position){position={...result.position};camera={...position};clearMovement();showMap(false);}
   if(action==='bossContact'&&result.gathering){clearEncounter();notice('รอเพื่อนจบการต่อสู้ แล้วรวมทีมเข้าห้องบอส');}
   if(action==='nextFloor'&&result.gathering)notice('กำลังรวมปาร์ตี้เพื่อขึ้นชั้นถัดไป');
   if(encounter?.action===action&&result.battle){encounter.battle=result.battle;tryOpeningAttack();}
   if(action==='chest'){clearMovement();await DungeonFeedback.reward(result)}if(action==='trapResolve'&&result?.hit){clearMovement();await DungeonFeedback.trap(result.type,result.damage?'เสีย '+result.damage+' HP':'')}},canAdvanceBattle:b=>visibleBattleId===b.id,connection,roomId,scene,openMotion:partyMotion,onError:failure,personalExploration:true,localExploration:true,getPosition:()=>position?{...position}:null,onState:(state,queued=[])=>{
+  travel?.restore(state.visitedPads);
   if(state.personal)personal.receive(state.personal);
   clockOffset=state.serverTime-Date.now();
   if(state.departure||state.state!=='active')return;
@@ -346,6 +359,8 @@ try{
   }finally{button.disabled=false;}
  }});
  $('leaveParty').onclick=exitGuard.ask;
+ expeditionHud.bind({ready:()=>ready&&!menus.open&&!contactPending&&$('battle').hidden&&$('mapPanel').hidden,
+  stop:clearMovement,open:screen=>menus.show(screen),confirmLeave:exitGuard.ask});
  if(location.hash==='#confirm-party-exit'){
   history.replaceState(history.state,'',location.pathname+location.search);
   exitGuard.ask();
@@ -383,20 +398,20 @@ try{
  },100);
  function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;selfMoving=selfRunning=false;
-  if(!WalkTutorial.active()&&!DungeonFeedback.isOpen&&$('battle').hidden&&!menus.open&&$('mapPanel').hidden&&!window.WalkControls?.editing&&ready&&position&&nav&&controller.state?.battle?.status!=='active'&&(contactPending||!showShadowLesson())){
+  if(!expeditionHud.paused&&!WalkTutorial.active()&&!DungeonFeedback.isOpen&&$('battle').hidden&&!menus.open&&$('mapPanel').hidden&&!window.WalkControls?.editing&&ready&&position&&nav&&controller.state?.battle?.status!=='active'&&(contactPending||!showShadowLesson())){
    const dx=joystick.x+Number(keys.has('ArrowRight')||keys.has('d'))-Number(keys.has('ArrowLeft')||keys.has('a'));
    const dy=joystick.y+Number(keys.has('ArrowDown')||keys.has('s'))-Number(keys.has('ArrowUp')||keys.has('w'));
    const length=Math.hypot(dx,dy),tilt=Math.hypot(joystick.x,joystick.y);
-   selfMoving=length>0&&!contactPending;
-   selfRunning=selfMoving&&(tilt>0?tilt>.72:keys.has('Shift'));
+   const wet=position&&WaterInteraction.speedFactor(LiquidEffects.wellWater(position,maze.mini,config.wellSize||330,maze.flatten))<1;
+   const motion=dungeonWalkMotion(dx,dy,tilt>.78||keys.has('Shift'),wet);
+   selfMoving=motion.moving&&!contactPending;
+   selfRunning=selfMoving&&motion.running;
    if(selfMoving&&(controller.state.proximityHex||personal.available)){
     selfSpriteDir=(-Math.atan2(dx,dy)/(Math.PI/4)+8)%8;
     selfDir=Math.round(selfSpriteDir)%8;
     selfPhase+=dt*(selfRunning?12:8);
-    const pace=tilt>0?145*Math.min(1,tilt/.72)+35*Math.max(0,(tilt-.72)/.28):selfRunning?180:145;
-    const speed=pace*WaterInteraction.speedFactor(LiquidEffects.wellWater(position,maze.mini,config.wellSize||330,maze.flatten));
-    const point={x:position.x+dx/length*speed*dt,y:position.y+dy/length*speed*dt/maze.flatten};
-    if(nav.clear(position,point)&&controller.move(point,position))position=point;
+    const point={x:position.x+motion.dx*dt,y:position.y+motion.dy*dt/maze.flatten};
+    if(nav.clear(position,point)&&controller.move(point,position)){position=point;travel?.step(position);}
    }
    controller.broadcast({...position,dir:selfDir,spriteDir:selfSpriteDir},selfMoving,selfRunning);
    localWorld.reconcile(world,connection.code,position,nav,{...(camera||position),width:innerWidth,height:innerHeight,flatten:maze.flatten});
@@ -440,7 +455,7 @@ const moveKey=key=>key.length===1?key.toLowerCase():key;
 addEventListener('keydown',e=>{const key=moveKey(e.key);if(!menus.open&&moveKeys.has(key)){e.preventDefault();keys.add(key);}});
 addEventListener('keyup',e=>keys.delete(moveKey(e.key)));
 addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',()=>{if(document.hidden)freeze();else{ready=!!position&&(controller?.state?.proximityHex||personal?.state?.member.hp>0);personal?.background();void controller?.refresh();}});
-addEventListener('pagehide',()=>{freeze();personal?.close();clearInterval(heartbeatTimer);cancelAnimationFrame(frameId);vitals.remove();sceneAudio.dispose();void controller?.close();});
+addEventListener('pagehide',()=>{freeze();personal?.close();clearInterval(heartbeatTimer);cancelAnimationFrame(frameId);sceneAudio.dispose();void controller?.close();});
 const daylight=CountryDaylight.create('dungeon');
 function render(){
  const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,1.5);if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#07131c';ctx.fillRect(0,0,w,h);
@@ -455,7 +470,7 @@ function render(){
   }).catch(()=>{}).finally(()=>{partyRankPending=false;});
   else partyRankPending=false;
  }
- visuals.draw(ctx,w,h,focus,{...position,dir:selfDir,spriteDir:selfSpriteDir,phase:selfPhase,moving:selfMoving,running:selfRunning},me,peers,world,localWorld,personal?.grant?.actionsVersion===3?{...personal.state.player.labyrinthBossChests,...personal.state.chests}:controller?.state?.chestClaims,traps,performance.now()/1000,partyRanks);
+ visuals.draw(ctx,w,h,focus,{...position,dir:selfDir,spriteDir:selfSpriteDir,phase:selfPhase,moving:selfMoving,running:selfRunning},me,peers,world,localWorld,personal?.grant?.actionsVersion===3?{...personal.state.player.labyrinthBossChests,...personal.state.chests}:controller?.state?.chestClaims,traps,performance.now()/1000,partyRanks,travel);
  daylight.draw(ctx,w,h,CountryDaylight.at(Date.now()));
 }
 
@@ -490,7 +505,7 @@ function drawMinimap(target){
  for(const peer of peers.values())if(peer.member.exploring!==false)mark(peer,'person','#78deed',12);
  mark(position,'person','#fff3a0',14);
 }
-function showMap(open){vitals.setHidden(open);$('mapPanel').hidden=!open;clearMovement();miniAt=0;renderMinimap();}
+function showMap(open){$('mapPanel').hidden=!open;clearMovement();miniAt=0;renderMinimap();}
 $('mapButton').onclick=()=>showMap(true);
 $('closeMap').onclick=()=>showMap(false);
 $('guide').onclick=()=>notice('เดินสำรวจพร้อมเพื่อน · กด E เพื่อสำรวจ · กด M เพื่อเปิดแผนที่');

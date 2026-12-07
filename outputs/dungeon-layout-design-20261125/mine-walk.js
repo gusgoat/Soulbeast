@@ -668,13 +668,14 @@ function update(dt){
  const y=dy+Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
  const mag=Math.hypot(x,y),startX=hero.x,startY=hero.y;
  const wet=heroIsWet();
- hero.running=(!wet && ((stick!==null&&mag>.78)||keys.has('shift')));
- if(mag>.10){
+ const motion=dungeonWalkMotion(x,y,(stick!==null&&mag>.78)||keys.has('shift'),wet);
+ hero.running=motion.running;
+ if(motion.moving){
   const slope=room?.desertMap?room.surfaceSpeed(hero.x,hero.y,x,y):1;
-  const distance=(hero.running?360:220)*.68425*(wet?.5:1)*slope*dt/unitsPerPixel/Math.max(1,mag)/(room?.scale||1);
+  const distance=slope*dt/unitsPerPixel/(room?.scale||1);
   hero.heading=-Math.atan2(x,y)/(Math.PI/4);
   hero.dir=(Math.round(hero.heading)+8)%8;
-  const nx=hero.x+x*distance,ny=hero.y+y*distance;
+  const nx=hero.x+motion.dx*distance,ny=hero.y+motion.dy*distance;
   if(room){
    const steps=room.atlas||room.desertMap?Math.max(1,Math.ceil(Math.max(Math.abs(nx-hero.x),Math.abs(ny-hero.y))/.65)):1;
    const sx=(nx-hero.x)/steps,sy=(ny-hero.y)/steps;

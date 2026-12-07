@@ -2,7 +2,7 @@
 const types={blast:{name:'ระเบิด',color:'#ffb24d',symbol:'✹'},poison:{name:'พิษ',color:'#b478ff',symbol:'☠',status:'poison'},fire:{name:'ไฟ',color:'#ff573d',symbol:'♨',status:'burn'},electric:{name:'ไฟฟ้า',color:'#ffeb67',symbol:'ϟ',status:'static'},ice:{name:'น้ำแข็ง',color:'#74e4ff',symbol:'❄',status:'freeze'}};
 const RADIUS=290,DELAY=2;
 function apply(type,p,maxHp){if(type==='blast'){const damage=Math.max(1,Math.round(maxHp*.10)),before=p.hp;p.hp=Math.max(0,p.hp-damage);return Math.max(0,before-p.hp)}const key=types[type]?.status;if(key){p.ailments||={};p.ailments[key]=Math.max(2,Number(p.ailments[key])||0)}return 0}
-function create(data,nav,state={},options={}){let seed=options.seed||71371;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296),list=[],keys=Object.keys(types);state.revealed||={};
+function create(data,nav,state={},options={}){let seed=options.seed||71371;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296),list=[],keys=options.blastOnly?['blast']:Object.keys(types);state.revealed||={};
  const candidates=data.cells.filter(p=>!data.roomAt(p)&&nav.walkable(p.x,p.y)&&nav.distance(p,data.spawn)>800);for(let i=candidates.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]]}
  for(const p of candidates){if(list.some(t=>nav.distance(t,p)<550))continue;list.push({...p,id:'trap-'+list.length,type:keys[list.length%keys.length]});if(list.length>=(options.count??35))break}
  function test(type,p){if(!types[type])return;list.push({...p,id:'test-'+list.length,type});}

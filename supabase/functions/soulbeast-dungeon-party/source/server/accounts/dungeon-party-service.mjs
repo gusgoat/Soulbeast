@@ -8,7 +8,7 @@ import {initializePartyWorld,advancePartyWorld,advancePartyBoss} from './dungeon
 import {movePartyMember} from './dungeon-party-movement.mjs';
 import {soloStart,applySoloResult} from './dungeon-party-solo-start.mjs';
 import {simulateSolo,SOLO_EVENT_LIMIT} from '../../../solo-combat.mjs';
-const snapshotActions=new Set(['battleReturn','claim','bossContact','battleCommand','battleAuto','battleReady','tick','soloFinish','trapArm','trapResolve']);
+const snapshotActions=new Set(['warpPad','activatePad','battleReturn','claim','bossContact','battleCommand','battleAuto','battleReady','tick','soloFinish','trapArm','trapResolve']);
 
 // Storage and combat are server adapters. The transaction must atomically persist
 // battle state, member vitals, progression and reward receipts.
@@ -107,6 +107,22 @@ export function dungeonPartyService({transaction,combat,now=()=>Date.now(),uuid=
    let result;
    if(room.personalGather&&action==='status'){const started=await startGatherIfReady();if(started)room.revision=(room.revision||0)+1;}
    switch(action){
+    case 'activatePad':
+    case 'warpPad':{
+     if(!me.exploring||me.pendingReturn||me.hp<=0||Object.values(room.battles||{}).some(b=>b.participants.includes(actor)&&(b.status==='active'||b.presentation)))throw Error('already_fighting');
+     if(data.floor!==room.floor||!Number.isInteger(data.pad)||data.pad<0||data.pad>=6)throw Error('bad_pad');
+     const pad=combat.padSites(room.floor)[data.pad],nav=await combat.navigation(room);
+     const visited=(me.visitedPads??={})[room.floor]??=[];
+     if(!pad||!nav.walkable(pad.x,pad.y))throw Error('bad_pad');
+     if(action==='activatePad'){
+      if(nav.distance(me.position,pad)>64||!nav.clear(me.position,pad))throw Error('pad_out_of_reach');
+      if(!visited.includes(pad.id))visited.push(pad.id);result={activated:true};
+     }else{
+      if(!visited.includes(pad.id))throw Error('pad_undiscovered');
+      me.position={x:pad.x,y:pad.y};result={position:{...me.position}};
+     }
+     break;
+    }
     case 'battleReturn':{
      if(!room.proximityHex)throw Error('bad_party_action');
      if(me.lastReturned===data.battle){result={returned:true};break;}
@@ -229,7 +245,7 @@ export function dungeonPartyService({transaction,combat,now=()=>Date.now(),uuid=
      // Advance only turns due by server time; manual turns retain their deadline.
      if(action==='battleReady')await combat.ready(room,battle,actor,data);
      else if(action==='battleCommand')await combat.choose(room,battle,actor,data);
-     else if(action==='battleAuto')await combat.setAuto(room,battle,actor,data.enabled);
+     else if(action==='battleAuto')await combat.setAuto(room,battle,actor,data.enabled,data.scope==='pet'?'pet':'team');
      else await combat.advance(room,battle);
      await finishBattle(battle);
      result={battle:partyBattleSnapshot(battle)};break;

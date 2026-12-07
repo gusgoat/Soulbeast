@@ -68,5 +68,5 @@ export function partyMenu({request,refresh,getFloor,onOpen,canOpen,localInventor
    if(event.data?.type==='party-menu-open')open(event.data.screen);
   }
  });
- return {close,get open(){return !panel.hidden||quest.open;},update(m){member=m;const cached=localInventory();if(cached){data=cached;sendInventory();if(!aux.getAttribute('src')){const params=new URLSearchParams({v:'instant-party-3',screen:'hero',dungeon:getFloor()||'mine-floor-1',country:m?.country||'blue',city:(m?.country||'blue')+'-capital',partyInventory:'1'});aux.src='../town-walk-demo/menu.html?'+params;}}syncHud();}};
+ return {close,show:open,get open(){return !panel.hidden||quest.open;},update(m){member=m;const cached=localInventory();if(cached){data=cached;sendInventory();if(!aux.getAttribute('src')){const params=new URLSearchParams({v:'instant-party-3',screen:'hero',dungeon:getFloor()||'mine-floor-1',country:m?.country||'blue',city:(m?.country||'blue')+'-capital',partyInventory:'1'});aux.src='../town-walk-demo/menu.html?'+params;}}syncHud();}};
 }

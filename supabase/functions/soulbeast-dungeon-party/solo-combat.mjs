@@ -60,11 +60,11 @@ export function simulateSolo(start){
     if(commandKeys.slice(0,5).filter(k=>Object.hasOwn(data,k)).length!==1)throw Error('invalid_solo_event');
     await combat.choose(room,run,code,data);return;
    }
-   if(event[0]===3&&event.length===2&&typeof event[1]==='boolean'){await combat.setAuto(room,run,code,event[1]);return;}
+   if(event[0]===3&&(event.length===2||event.length===3&&event[2]==='pet')&&typeof event[1]==='boolean'){await combat.setAuto(room,run,code,event[1],event[2]);return;}
    throw Error('invalid_solo_event');
  }
  return {
-  run,member,async reward(){if(run.status!=='finished'||run.presentation)throw Error('unfinished_personal_battle');if(!rewarded){await partyRewardAdapter({engine}).settle(room,run);rewarded=true;}return run.rewards?.[code];},get auto(){return room.autoPlayers[code];},
+  run,member,async reward(){if(run.status!=='finished'||run.presentation)throw Error('unfinished_personal_battle');if(!rewarded){await partyRewardAdapter({engine}).settle(room,run);rewarded=true;}return run.rewards?.[code];},get auto(){return room.autoPlayers[code];},get autoPet(){return !!room.autoPets?.[code];},
   view(now=Date.now()){
    const state=partyBattleSnapshot(run);
    if(state.waiting)state.waiting.deadline=now+Math.max(0,state.waiting.deadline-time);

@@ -1,6 +1,6 @@
 (function(s){'use strict';
 const KEY='soulbeast-walk-preview-player-v1';
-function startRun(storage){let p;try{p=JSON.parse(storage.getItem(KEY)||'null')}catch{}if(!p)return false;p.labyrinthBossChests||={};for(const f of Object.values(p.labyrinth||{})){const permanent={};for(const [id,reward]of Object.entries(f.opened||{}))if(id.endsWith('-grand')){permanent[id]=reward;p.labyrinthBossChests[id]=reward}f.opened=permanent;f.bossDoorOpen=false}p.labyrinthRun=(p.labyrinthRun||0)+1;storage.setItem(KEY,JSON.stringify(p));return p.labyrinthRun}
+function startRun(storage){let p;try{p=JSON.parse(storage.getItem(KEY)||'null')}catch{}if(!p)return false;p.labyrinthBossChests||={};for(const f of Object.values(p.labyrinth||{})){const permanent={};for(const [id,reward]of Object.entries(f.opened||{}))if(id.endsWith('-grand')){permanent[id]=reward;p.labyrinthBossChests[id]=reward}f.opened=permanent;f.traps={};f.bossDoorOpen=false}p.labyrinthRun=(p.labyrinthRun||0)+1;storage.setItem(KEY,JSON.stringify(p));return p.labyrinthRun}
 function create(storage,fallback,options={}){
  function player(){try{return JSON.parse(storage.getItem(KEY)||'null')||structuredClone(fallback)}catch{return structuredClone(fallback)}}
  function write(p){storage.setItem(KEY,JSON.stringify(p));return p}

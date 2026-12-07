@@ -1,5 +1,6 @@
 // Use the exact browser maze, floor seeds and trap placement rules on the server.
 // These legacy files expose pure global APIs in both Node and Deno.
+import {expeditionPadSites} from '../../../../../../tools/labyrinth-demo/expedition-pad-sites.mjs';
 import '../../tools/labyrinth-demo/progression.js';
 import '../../tools/labyrinth-demo/floors.js';
 import '../../tools/labyrinth-demo/maze.js';
@@ -7,9 +8,9 @@ import '../../tools/labyrinth-demo/traps.js';
 const {MineLabyrinth:Maze,MineFloors:Floors,DungeonTraps:Traps}=globalThis;
 const point=p=>({x:p.x,y:p.y});
 function random(seed){let n=seed>>>0;return ()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);}
-export function partyMapAdapter({speed=180}={}){
+export function partyMapAdapter({speed=360*.68425}={}){
  if(!Number.isFinite(speed)||speed<=0||speed>2000)throw Error('invalid_party_speed');
- const maps=new Map(),placements=new Map(),traps=new Map();
+ const maps=new Map(),pads=new Map(),placements=new Map(),traps=new Map();
  function map(floor){
   if(!Number.isInteger(floor)||floor<1||floor>7)throw Error('bad_floor');
   if(!maps.has(floor))maps.set(floor,Maze.create(Floors.get(floor).seed,{floor}));
@@ -38,12 +39,15 @@ export function partyMapAdapter({speed=180}={}){
   return structuredClone(placements.get(floor));
  }
  return {
-  map,navigation,movementSpeed:()=>speed,
+  map,navigation,padSites(floor){
+   if(!pads.has(floor))pads.set(floor,expeditionPadSites(map(floor),navigation({floor})));
+   return pads.get(floor);
+  },movementSpeed:()=>speed,
   bossMovement:room=>({spawn:point(map(room.floor).boss),speed:speed/2,leash:900}),
   spawnPoint(floor,code){return point(map(floor).spawn);},
   enemyPlacements,
   trapPlacements(floor){if(!traps.has(floor)){const data=map(floor),nav=navigation({floor});
-    traps.set(floor,Traps.create(data,nav,{}, {seed:Floors.get(floor).seed+71371,count:35}).list.map(t=>({id:t.id,type:t.type,...point(t)})));}
+    traps.set(floor,Traps.create(data,nav,{}, {seed:Floors.get(floor).seed+71371,count:20,blastOnly:true}).list.map(t=>({id:t.id,type:t.type,...point(t)})));}
    return structuredClone(traps.get(floor));},
   localBossContact(room,member,point){
    const nav=navigation(room);

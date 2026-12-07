@@ -8709,7 +8709,7 @@ function finishPreviewEncounter(alreadySaved=false){const result=B()?.over?.res;
 function applyDungeonBossAura(unit){if(unit.dungeonBoss)return unit;unit.dungeonBoss=true;unit.boss=true;unit.bossAura=true;unit.bossAuraVersion='dungeon-v1';for(const k of ['patk','matk'])unit.st[k]=Math.round(unit.st[k]*1.8);for(const k of ['hp','pdef','mdef'])unit.st[k]=Math.round(unit.st[k]*2.2);unit.st.spd=Math.round(unit.st.spd*1.25);unit.hp=unit.st.hp;unit.mp=unit.st.mp;return unit}
 // Runs in the original game's lexical scope, before the opening initiative roll.
 function applyDungeonShadowAura(u){if(u.dungeonShadow)return u;u.dungeonShadow=true;for(const k of ['patk','matk'])u.st[k]=Math.round(u.st[k]*1.25);for(const k of ['hp','pdef','mdef'])u.st[k]=Math.round(u.st[k]*1.5);u.hp=u.st.hp;return u}
-let withDungeonFriend=false;let dungeonParty=null;try{dungeonParty=JSON.parse(sessionStorage.getItem('soulbeast-dungeon-party-v1')||'null')}catch{}
+let dungeonParty=null;try{dungeonParty=JSON.parse(sessionStorage.getItem('soulbeast-dungeon-party-v1')||'null')}catch{}
 if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floor-5','deep-mine-floor-6','lava-floor-7'].includes(params.get('dungeon'))){
  const dungeonSlotGroup=battleSlotGroup;
  battleSlotGroup=function(u,b=B()){return b?.dungeonDuo&&u.side==='ally'?b.allies.filter(x=>x.owner===u.owner):dungeonSlotGroup(u,b)};
@@ -8729,7 +8729,6 @@ if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floo
 if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floor-5','deep-mine-floor-6','lava-floor-7'].includes(params.get('dungeon'))&&dungeonParty?.friend){
  const f=dungeonParty.friend,hostId=S.P.code||S.P.walkId||(S.P.name+'|'+S.P.cls+'|'+S.P.country);
  if(dungeonParty.host===hostId&&CLS[f.cls]&&Math.abs(f.lv-S.P.lv)<=10){
-  withDungeonFriend=true;
   const dungeonSyncBack=syncBack;syncBack=function(...args){const out=dungeonSyncBack(...args),b=B();if(b?.dungeonDuo){const human=b.allies.find(u=>u.id==='dungeon-friend'),beasts=[...b.allies,...(b.retiredUnits||[])].filter(u=>u.owner==='dungeon-friend'&&u.friendSourceUid!=null);if(human){f.hp=human.hp;f.mp=human.mp;f.ailments=Object.fromEntries(PERSISTENT_AILMENTS.filter(k=>human.status?.[k]).map(k=>[k,Math.max(k==='freeze'?1:2,human.status[k])]))}for(const beast of beasts){const savedPet=f.pets?.find(p=>p.uid===beast.friendSourceUid);if(savedPet){savedPet.hp=beast.hp;savedPet.mp=beast.mp}}sessionStorage.setItem('soulbeast-dungeon-party-v1',JSON.stringify(dungeonParty))}return out};
   const friendPortrait=portrait;portrait=function(key,size,opts){return key==='dungeon-friend-portrait'?friendPortrait('npc:'+f.cls,size,{...opts,gender:f.gender}):friendPortrait(key,size,opts)};
   const firstRound=newRound,originalCheckEnd=checkEnd;let attached=false;
@@ -8770,7 +8769,7 @@ if(['shadow','bandit'].includes(previewEncounter)||mineBoss){
    }
    for(const pet of enemies.slice(1))pet.owner=leader.id;
  }
- const soloDungeon=dungeonFloor&&!withDungeonFriend&&(dungeonFloor.regional||!WALK_ONLINE||hexWalkAccount());
+ const soloDungeon=!!dungeonFloor;
  if(soloDungeon&&plan.kind==='bandit')for(const pet of enemies.slice(1))pet.owner=enemies[0].id;
  const entry=soloDungeon?'dungeonHex':countryMapContact?(hexWalkAccount()?'countryHex':'country'):undefined;
  startBattle(enemies,plan.kind,plan.zoneId,undefined,entry);render();
@@ -9521,7 +9520,7 @@ function ordinaryBattleContext(battle,floor){
 
 (()=>{
  const rolloutContext=(()=>{try{return JSON.parse(sessionStorage.getItem('soulbeast-online-walk-v1')||'null')}catch{return null}})();
- const offlineMap=(!WALK_ONLINE||dungeonFloor?.regional)&&(B()?.islandMapHex||B()?.dungeonMapHex);
+ const offlineMap=B()?.dungeonMapHex||!WALK_ONLINE&&B()?.islandMapHex;
  if(!offlineMap&&(!rolloutContext?.code||!(rolloutContext.environment==='live'||(rolloutContext.environment==='test'&&sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))))return;
 
  const clone=v=>JSON.parse(JSON.stringify(v)),channel=crypto.randomUUID();
@@ -9665,7 +9664,7 @@ function ordinaryBattleContext(battle,floor){
      }
      const deployed=originals.filter(u=>u.kind==='pet'&&updates.get(u.id).active);
      const swapped=reserves.some(u=>updates.get(u.id).active);
-     b.allies=[b.allies[0],...deployed];
+     b.allies=[b.allies[0],...deployed,...b.allies.filter(u=>u.owner==='dungeon-friend')];
      if(swapped)S.P.party=deployed.map(u=>u.uid).concat(S.P.party.filter(uid=>!originals.some(u=>u.uid===uid))).slice(0,clsSum(S.P.cls));
      for(const [e,p] of captures){
        e.captured=true;S.P.pets.push(p);S.P.caught[e.sp]=1;
@@ -9697,7 +9696,7 @@ function ordinaryBattleContext(battle,floor){
        surrender(){if(B()===b&&canLeaveFloor(b)&&!TOWER_UI.busy)handlers.towerSurrender();}
      };
    }
-   if(b.dungeonMapHex&&dungeonFloor.regional&&b.enemies.some(u=>u.boss)){
+   if(b.dungeonMapHex&&b.enemies.some(u=>u.boss)){
      input.regionalBossStarts=regionalBossSpots(b.enemies.length-1).map(p=>[p.depth,p.row-1]);
    }
    if(b.dungeonMapHex&&previewEncounter==='mine-boss')input.dungeonBossFloor=dungeonFloor.floor;

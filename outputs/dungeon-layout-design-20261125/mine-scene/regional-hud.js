@@ -1,8 +1,14 @@
 'use strict';
-function setupDungeonJoystick(reset){
+function dungeonWalkMotion(x,y,fast,wet){
+ const magnitude=Math.hypot(x,y);
+ const moving=magnitude>.10,running=moving&&!wet&&fast;
+ const pace=(running?360:220)*.68425*(wet?.5:1)/Math.max(1,magnitude);
+ return {moving,running,dx:moving?x*pace:0,dy:moving?y*pace:0};
+}
+function setupDungeonJoystick(reset,pad=document.getElementById('pad')){
  const get=id=>document.getElementById(id);
  const prefs=window.WalkDevicePrefs, key='soulbeast-dungeon-joystick-v1';
- const gear=get('joystickGear'),dialog=get('joystickSettings'),pad=get('pad');
+ const gear=get('joystickGear'),dialog=get('joystickSettings');
  const size=get('stickSize'),x=get('stickX'),y=get('stickY');
  const header=document.querySelector('header'),nav=get('dungeonNav');
  const party=get('partyStatus');
@@ -42,12 +48,9 @@ function setupDungeonJoystick(reset){
  addEventListener('resize',layout);layout();
  return dialog;
 }
-function createDungeonHud(actor,country,leave,reset){
+function dungeonStatusElements(){
  const get=id=>document.getElementById(id);
- const profileKey='soulbeast-walk-preview-player-v1';
- const nav=get('dungeonNav'),menu=get('dungeonMenu'),exit=get('exitDungeonDialog');
- const base=document.querySelector('script[src$="/hud-vitals.js"]').src;
- const assets=new URL('../../assets/',base);
+ const assets=new URL('../../assets/',document.querySelector('script[src$="/hud-vitals.js"]').src);
  const partyRows=new Map();
  function portraitUrl(cls,gender){
   const path=window.sealerSpriteCatalog?.[cls]?.[gender==='female'?'female':'male']?.portrait||'media/98e794c91c6a73f8c5c464a5.webp';
@@ -77,7 +80,28 @@ function createDungeonHud(actor,country,leave,reset){
    if(!bar.hasAttribute('value')||bar.value!==value)bar.value=value;
   }
  }
+ return {portraitUrl,setPartyMembers,setPartyVitals};
+}
+function setupDungeonNav(){
+ const get=id=>document.getElementById(id),nav=get('dungeonNav');
+ const assets=new URL('../../assets/',document.querySelector('script[src$="/hud-vitals.js"]').src);
  const icons={team:'media/533590be0f60f8f973681e54.webp',bag:'media/37b22ac5cdb395aa00137a62.webp'};
+ for(const [screen,path] of Object.entries(icons))nav.querySelector('[data-screen="'+screen+'"] img').src=new URL(path,assets).href;
+ const leaveButton=get('leaveDungeon');
+ for(const [id,icon] of [['openMap','ui/dungeon-map-scroll-v1.webp'],['openQuest','media/f1a44ab79c10c68d59fcaa05.webp']]){
+  const button=get(id),image=new Image();image.alt='';image.src=new URL(icon,assets);button.prepend(image);
+  nav.insertBefore(button,leaveButton);
+ }
+ nav.hidden=false;
+}
+function createDungeonHud(actor,country,leave,reset){
+ const get=id=>document.getElementById(id);
+ const profileKey='soulbeast-walk-preview-player-v1';
+ const nav=get('dungeonNav'),menu=get('dungeonMenu'),exit=get('exitDungeonDialog');
+ const base=document.querySelector('script[src$="/hud-vitals.js"]').src;
+ const assets=new URL('../../assets/',base);
+ const {portraitUrl,setPartyMembers,setPartyVitals}=dungeonStatusElements();
+ setupDungeonNav();
  let player,maxHp=100,maxMp,mp,lastHp,frame;
  function read(){
   try{return JSON.parse(sessionStorage.getItem(profileKey))}catch{return null}
@@ -136,12 +160,6 @@ function createDungeonHud(actor,country,leave,reset){
  });
  get('stayDungeon').onclick=()=>exit.close();
  get('confirmDungeonExit').onclick=leave;
- for(const [screen,path] of Object.entries(icons))nav.querySelector('[data-screen="'+screen+'"] img').src=new URL(path,assets).href;
- const leaveButton=get('leaveDungeon');
- for(const [id,icon] of [['openMap','ui/dungeon-map-scroll-v1.webp'],['openQuest','media/f1a44ab79c10c68d59fcaa05.webp']]){
-  const button=get(id),image=new Image();image.alt='';image.src=new URL(icon,assets);button.prepend(image);
-  nav.insertBefore(button,leaveButton);
- }
  refresh();nav.hidden=false;get('sealerStatus').hidden=false;
  const joystick=setupDungeonJoystick(reset);
  return {syncHealth,refresh,setPartyMembers,setPartyVitals,readVitals:()=>player?{hp:actor.hp,maxHp,mp,maxMp}:null,
