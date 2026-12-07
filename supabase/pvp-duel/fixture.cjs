@@ -23,6 +23,7 @@ module.exports=async function fixture(options=[],mode='1v1'){
   profiles.push(data.P);assert(engine.dispatch({action:'save',code:code[i],pin,data:JSON.stringify(data)}).ok);
  }
  const tokens=[],send=(seat,op,extra={})=>engine.dispatch({code:code[seat],pin,action:'pvp_'+op,room:id,token:tokens[seat],...extra});
+ if(mode==='camp')return {book,profiles,campRules:rules.campRules,send:(i,op,data={})=>engine.dispatch({action:'camp_'+op,code:code[i],pin,...data})};
  let id;const created=send(0,'create',{mode,pets:profiles[0].party});assert(created.ok,created.error);id=created.room.id;tokens[0]=created.token;
  for(let i=1;i<seats;i++){
   if(mode==='3v3'){

@@ -5,9 +5,8 @@ function duelTeamSetup(P,units,size){
  const keys=units.map(u=>u.cls?'hero':String(u.uid));
  return {gender:P.gender,hexFormations:{[size]:hexFormation(size,P.hexFormations,keys)}};
 }
-function duelStart(r){
- const profiles=r.players.map(p=>p.duelSetup||campRaw_(p.code).P);
- const H=duelLab,rosters=[r.battle.allies,r.battle.enemies];
+function duelStart(r,profiles=r.players.map(p=>p.duelSetup||campRaw_(p.code).P),H=duelLab){
+ const rosters=[r.battle.allies,r.battle.enemies];
  const layouts=r.players.map((player,seat)=>{
   const side=pvpSide_(r,seat),members=r.players.map((_,i)=>i).filter(i=>pvpSide_(r,i)===side);
   const units=rosters[side].filter(u=>u.owner===seat);
@@ -61,8 +60,8 @@ function duelView(r,seat){
  const event=hidden.has(x.event?.actor)?null:x.event;
  return {rules:x.rules,revision:x.revision,state:s,event,owner:duelOwner(r)};
 }
-function duelStep(r,cmd){
- const x=r.hex,s=x.state,isLab=x.rules==='lab-v1',H=isLab?duelLab:makeRaidRules((x.seed+Math.imul(x.revision+1,2654435761))>>>0,3);
+function duelStep(r,cmd,replayRules=null){
+ const x=r.hex,s=x.state,isLab=x.rules==='lab-v1',H=isLab?(replayRules||duelLab):makeRaidRules((x.seed+Math.imul(x.revision+1,2654435761))>>>0,3);
  for(const u of s.units)for(const k of ['usedOnce','attackers','previousAttackers'])if(u[k])u[k]=new Set(u[k]);
  s.blocked=new Map();for(const prop of s.props)for(const p of prop.parts)s.blocked.set(H.key(p),prop);
  const actor=H.current(s),round=s.round,from={...actor.pos};
@@ -123,6 +122,7 @@ function duelStep(r,cmd){
  b.cur=next.nativeId||'p'+(next.duelSeat??next.team);b.round=s.round;
  r.rev++;r.last={seat,actor:actor.nativeId,skill:action?.id||cmd?.skill||'hex',automatic:!cmd};r.hexNextAt=Date.now()+650;
  if(turnEnded){b.turns++;r.deadline=Math.min(r.expires,Date.now()+DUEL_TURN_MS);}
+ if(replayRules)return;
  if(s.winner!==null)pvpFinish_(r,s.winner,'การประลองจบลง');
  else if(b.turns>=PVP_MAX_TURNS)pvpFinish_(r,-1,'เสมอ: ครบ 60 เทิร์นแล้วยังไม่มีผู้ชนะ');
 }

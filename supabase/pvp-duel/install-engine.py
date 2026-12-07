@@ -8,7 +8,7 @@ def sub(a,b):
  global s
  assert s.count(a)==1,a
  s=s.replace(a,b)
-sub("import {openEncounter}", "import {duelLab,applyFighterProfile,commonBeastScale} from './duel-lab.mjs';\nimport {openEncounter}")
+sub("import {openEncounter}", "import {campRules,duelLab,applyFighterProfile,commonBeastScale} from './duel-lab.mjs';\nimport {openEncounter}")
 sub("import {openRaid,raidActors}","import {openRaid,raidActors,makeRaidRules}")
 sub("function pvpAutoStep_(r,timeout=false){",Path(__file__).with_name('duel.js').read_text(encoding='utf8')+"\nfunction pvpAutoStep_(r,timeout=false){if(r.hex){if(r.status!=='active'||(!timeout&&((!r.players[duelOwner(r)].auto&&!r.hex.state.units.find(u=>u.id===r.hex.state.order[r.hex.state.cursor])?.pendingCast)||Date.now()<r.hexNextAt)))return false;duelStep(r,null);return true;}")
 sub("room:{mode:r.mode||'1v1',side:pvpSide_", "room:{...(r.hex?{hex:duelView(r,seat)}:{}),mode:r.mode||'1v1',side:pvpSide_")
@@ -42,5 +42,7 @@ for old,new in [
 ]:
  assert old in s,old
  s=s.replace(old,new)
+sub('pvpWrite_(r);c.used++;c.active=id;campWrite_(c);finishTeamEncounter_(r,[P,target]);pvpWrite_(r,findRow_(sheet_(PVP_ROOM,PVP_HEAD),id));',"const winner=simulateCampRaid(r,[P,target]);c.used++;c.active=id;campWrite_(c);pvpFinish_(r,winner,winner<0?'เสมอ':r.players[winner].name+' ชนะ');pvpWrite_(r);")
+sub('function finishTeamEncounter_',Path(__file__).with_name('camp.js').read_text('utf8').strip()+'\nfunction finishTeamEncounter_')
 subprocess.run([sys.executable,Path(__file__).with_name('build-lab.py'),p.with_name('duel-lab.mjs')],check=True)
 p.write_bytes((s.replace('\n','\r\n') if b'\r\n' in data else s).encode())

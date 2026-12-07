@@ -10256,14 +10256,17 @@ handlers.hexPlace=v=>{
     const frame=document.createElement('iframe');
     frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101b25;z-index:2147483000';
     frame.title=mode.title+' · สนามหกเหลี่ยม';frame.allow='autoplay';
-    frame.src=new URL('../../battle-ui-v1/hex-trial.html?liveWorld=1&v=rescue-1',location.href).href;
+    frame.src=new URL(room.hexReplay.rules==='camp-lab-v1'?'../../battle-ui-v1/training-forest/arena.html?mode=camp&play=match&replay=1&v=camp-field-1':'../../battle-ui-v1/hex-trial.html?liveWorld=1&v=rescue-1',location.href).href;
     viewer={id:room.id,frame};document.body.append(frame);
   }
   window.addEventListener('message',e=>{
     if(!viewer||e.origin!==location.origin||e.source!==viewer.frame.contentWindow)return;
     const mode=activity[S.screen],r=mode?.room();
     if(r?.id!==viewer.id||!r.hexReplay)return;
-    if(e.data?.type==='hex-world-ready'){
+    if(e.data?.type==='camp-lab-ready'&&S.screen==='camp'&&r.hexReplay.rules==='camp-lab-v1'){
+      const over={title:r.winner<0?'เสมอ':r.winner===0?'จู่โจมสำเร็จ':'จู่โจมล้มเหลว',lines:[r.reason,'เงินปัจจุบัน '+fmt(S.P.gold)+' เหรียญ']};
+      e.source.postMessage({type:'camp-lab-room',id:r.id,replay:r.hexReplay,over},location.origin);
+    }else if(e.data?.type==='hex-world-ready'){
       const child=e.source;
       child.worldRaidEffectsBus=()=>viewer?.frame.contentWindow===child&&Sound.enabled&&!document.hidden&&Sound.ctx?audioBus('effects'):null;
       const toggle=viewer.frame.contentDocument.getElementById('raidSound');

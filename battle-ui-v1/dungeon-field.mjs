@@ -1,3 +1,10 @@
+export function hydrateHexState(state){
+ const s=structuredClone(state),sets=u=>{for(const k of ['usedOnce','attackers','previousAttackers'])if(u[k])u[k]=new Set(u[k]);(u.reserve||[]).forEach(sets);};
+ s.units.forEach(sets);s.blocked=new Map();
+ for(const prop of s.props)for(const p of prop.parts)s.blocked.set(p.q+','+p.r,prop);
+ return s;
+}
+
 export function attachDungeonField(ui){
  let latest=null,channel,request=0,battle,revision=-1,pending=false,playing=false,visible=false,sequence,timer;
  const post=(type,data={})=>parent.postMessage({type,channel,battle,...data},location.origin);
@@ -14,19 +21,13 @@ export function attachDungeonField(ui){
   post('ordinary-command',{command,request:++request,revision:latest.revision,...extra});
   ui.refresh();return true;
  };
- function hydrate(state){
-  const s=structuredClone(state),sets=u=>{for(const k of ['usedOnce','attackers','previousAttackers'])if(u[k])u[k]=new Set(u[k]);(u.reserve||[]).forEach(sets);};
-  s.units.forEach(sets);s.blocked=new Map();
-  for(const prop of s.props)for(const p of prop.parts)s.blocked.set(p.q+','+p.r,prop);
-  return s;
- }
  async function update(v){
   const first=battle!==v.battle;
   if(first){battle=v.battle;revision=-1;sequence=null;pending=false;visible=false;ui.open(v.floor);}
   const before=revision;latest=v;
   if(revision!==v.hex.revision){
    revision=v.hex.revision;pending=false;
-   const next=hydrate(v.hex.state);
+   const next=hydrateHexState(v.hex.state);
    if(!first&&v.presenting&&v.hex.event&&before===revision-1){
     playing=true;
     try{await ui.play(v.hex.event,next);}

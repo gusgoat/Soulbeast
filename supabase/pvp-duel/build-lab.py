@@ -7,6 +7,13 @@ root = Path(__file__).resolve().parents[2]
 arena = (root / 'battle-ui-v1/training-forest/arena.html').read_text(encoding='utf8')
 rulebook, = re.findall(r'<script>(const hexBalanceData=[\s\S]*?)</script>', arena)
 # The arena also supports a CommonJS development harness. The edge uses embedded data.
-preamble = "const module=undefined;\nconst lab={id:'pvp',damageScale:2};\n"
-exports = "\nexport {HexBattle as duelLab,applyFighterProfile,commonBeastScale};\n"
+preamble = "function createRules(id){\nconst module=undefined,lab={id,damageScale:2};\n"
+exports = """
+return {H:HexBattle,applyFighterProfile,commonBeastScale};
+}
+const {H:duelLab,applyFighterProfile,commonBeastScale}=createRules('pvp');
+let camp;
+export function campRules(){return camp??=createRules('camp').H;}
+export {duelLab,applyFighterProfile,commonBeastScale};
+"""
 Path(sys.argv[1]).write_text(preamble + rulebook + exports, encoding='utf8')
