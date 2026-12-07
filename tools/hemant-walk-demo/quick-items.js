@@ -1,5 +1,6 @@
 /* Country-map shortcuts reuse the inventory's item rules and online save event. */
 (()=>{'use strict';
+ const gameRoot=new URL('../../',document.currentScript.src);
  const rules=window.walkRepellent,bar=document.createElement('div');
  bar.className='country-quick-items';bar.setAttribute('role','group');bar.setAttribute('aria-label','ไอเท่มลัด');
  const style=document.createElement('style');style.textContent=`
@@ -14,7 +15,7 @@
  function read(){try{return JSON.parse(sessionStorage.getItem(rules.STORE_KEY)||'null')}catch{return null}}
  let noticeTimer;function notice(text){let box=document.querySelector('.country-item-notice');if(!box){box=document.createElement('div');box.className='country-item-notice';box.setAttribute('role','status');document.body.append(box)}box.textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>box.remove(),3000)}
  function blocked(){return !!document.querySelector('dialog[open],#regionMenu')||document.hidden}
- function add(id,label,art,action){const b=document.createElement('button');b.type='button';b.dataset.quickItem=id;b.setAttribute('aria-label',label);b.title=label;const img=document.createElement('img');img.src='/Soulbeast/'+art;img.alt='';b.append(img);b.onclick=()=>{if(!blocked())action()};bar.append(b)}
+ function add(id,label,art,action){const b=document.createElement('button');b.type='button';b.dataset.quickItem=id;b.setAttribute('aria-label',label);b.title=label;const img=document.createElement('img');img.src=new URL(art,gameRoot).href;img.alt='';b.append(img);b.onclick=()=>{if(!blocked())action()};bar.append(b)}
  add('beastRepellent','ใช้เครื่องหอมไล่อสูร','assets/media/c5588155d4a8e48cfe54b1e1.webp',()=>{if(document.body.dataset.walkScene==='island'){notice('เครื่องหอมไล่อสูรไม่มีผลบนเกาะ');return}const player=read();if(!rules.activate(player).ok){notice('ไม่มีเครื่องหอมไล่อสูร');return}sessionStorage.setItem(rules.STORE_KEY,JSON.stringify(player));dispatchEvent(new Event('walk-player-saved'));for(const id of ['hudTop','hudBottom'])document.getElementById(id)?.contentWindow.postMessage({type:'walk-hud-refresh'},location.origin);notice('เพิ่มเวลาคุ้มครอง 10 นาที · เหลือ '+rules.format(rules.remaining(player)))});
  add('teleportScroll','ใช้ใบเทเลพอร์ต','assets/world-quests/teleport-scroll-v1.png.webp',()=>{if(!(read()?.items?.teleportScroll>0)){notice('ไม่มีใบเทเลพอร์ต');return}dispatchEvent(new CustomEvent('country-quick-teleport'))});
  document.body.append(bar);
