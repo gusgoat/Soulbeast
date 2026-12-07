@@ -20,8 +20,8 @@ function campReplayFrame(before,after,event){
  }
  return {event,units,count:after.units.length,state:campFieldChanges(before,after,'units')};
 }
-function simulateCampRaid(room,profiles){
- const H=campRules();
+function simulateAutoRaid(room,profiles){
+ const H=room.guildWar?guildWarRules():campRules();
  duelStart(room,profiles,H);
  const initial=room.hex.state,frames=[];
  let before=initial;
@@ -33,7 +33,7 @@ function simulateCampRaid(room,profiles){
   before=after;
  }
  delete room.hex;
- room.hexReplay={rules:'camp-lab-v1',initial,frames};
+ room.hexReplay={rules:room.guildWar?'guild-lab-v1':'camp-lab-v1',initial,frames};
  // Leave headroom for the winner, final log entry and storage timestamp before charging a raid.
  const savedBytes=new TextEncoder().encode(JSON.stringify(room)).length;
  if(4*Math.ceil((savedBytes+1024)/3)>(CHUNK-4)*5)pvpFail_('room too big');

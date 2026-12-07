@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto'),
 module.exports=async function fixture(options=[],mode='1v1'){
  const dir=path.resolve('supabase/functions/soulbeast-accounts'),{openEncounter}=await import(require('url').pathToFileURL(path.join(dir,'live-encounter.mjs'))),{raidActors,makeRaidRules}=await import(require('url').pathToFileURL(path.join(dir,'world-raid-v1.mjs')));
  const rules=await import(require('url').pathToFileURL(path.join(dir,'duel-lab.mjs')));
- let now=Date.now();class Clock extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
+ let now=mode==='guild'?Date.UTC(2026,11,5,8):Date.now();class Clock extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
  const digest=v=>crypto.createHash('sha256').update(v).digest(),ctx=vm.createContext({...rules,Set,makeRaidRules,openEncounter,raidActors,Math,console,TextEncoder,TextDecoder,Uint8Array,Date:Clock,structuredClone,crypto:crypto.webcrypto,btoa,atob,sha256:digest});
  vm.runInContext(fs.readFileSync(path.join(dir,'beast-names.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(dir,'index.ts'),'utf8').split('const accountCors=')[0].replace(/^import .*\r?\n/gm,''),ctx);
@@ -23,6 +23,7 @@ module.exports=async function fixture(options=[],mode='1v1'){
   profiles.push(data.P);assert(engine.dispatch({action:'save',code:code[i],pin,data:JSON.stringify(data)}).ok);
  }
  const tokens=[],send=(seat,op,extra={})=>engine.dispatch({code:code[seat],pin,action:'pvp_'+op,room:id,token:tokens[seat],...extra});
+ if(mode==='guild')return {book,profiles,tick:ms=>now+=ms,send:(i,action,data={})=>engine.dispatch({code:code[i],pin,action,...data})};
  if(mode==='camp')return {book,profiles,campRules:rules.campRules,send:(i,op,data={})=>engine.dispatch({action:'camp_'+op,code:code[i],pin,...data})};
  let id;const created=send(0,'create',{mode,pets:profiles[0].party});assert(created.ok,created.error);id=created.room.id;tokens[0]=created.token;
  for(let i=1;i<seats;i++){

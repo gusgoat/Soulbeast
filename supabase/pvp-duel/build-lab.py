@@ -12,8 +12,9 @@ exports = """
 return {H:HexBattle,applyFighterProfile,commonBeastScale};
 }
 const {H:duelLab,applyFighterProfile,commonBeastScale}=createRules('pvp');
-let camp;
+let camp,guild;
 export function campRules(){return camp??=createRules('camp').H;}
+export function guildWarRules(){return guild??=createRules('guild').H;}
 export {duelLab,applyFighterProfile,commonBeastScale};
 """
 Path(sys.argv[1]).write_text(preamble + rulebook + exports, encoding='utf8')

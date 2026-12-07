@@ -10256,14 +10256,20 @@ handlers.hexPlace=v=>{
     const frame=document.createElement('iframe');
     frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101b25;z-index:2147483000';
     frame.title=mode.title+' · สนามหกเหลี่ยม';frame.allow='autoplay';
-    frame.src=new URL(room.hexReplay.rules==='camp-lab-v1'?'../../battle-ui-v1/training-forest/arena.html?mode=camp&play=match&replay=1&v=camp-field-1':'../../battle-ui-v1/hex-trial.html?liveWorld=1&v=rescue-1',location.href).href;
+    const replayMode=({'camp-lab-v1':'camp','guild-lab-v1':'guild'})[room.hexReplay.rules];
+    frame.src=new URL(replayMode?'../../battle-ui-v1/training-forest/arena.html?mode='+replayMode+'&scene='+(replayMode==='guild'?'war-capital':'raid-camp')+'&play=match&replay=1&v=guild-field-1':'../../battle-ui-v1/hex-trial.html?liveWorld=1&v=rescue-1',location.href).href;
     viewer={id:room.id,frame};document.body.append(frame);
   }
   window.addEventListener('message',e=>{
     if(!viewer||e.origin!==location.origin||e.source!==viewer.frame.contentWindow)return;
     const mode=activity[S.screen],r=mode?.room();
     if(r?.id!==viewer.id||!r.hexReplay)return;
-    if(e.data?.type==='camp-lab-ready'&&S.screen==='camp'&&r.hexReplay.rules==='camp-lab-v1'){
+    if(e.data?.type==='camp-lab-ready'&&S.screen==='guildwar'&&r.hexReplay.rules==='guild-lab-v1'){
+      const result=GUILD_UI.data?.warResult;
+      const lines=[r.reason];
+      if(result?.id===r.id&&result.warPoints)lines.push('คะแนนสงคราม +'+fmt(result.warPoints));
+      e.source.postMessage({type:'camp-lab-room',id:r.id,replay:r.hexReplay,over:{title:r.winner<0?'เสมอ':r.winner===0?'ชัยชนะ':'พ่ายแพ้',lines}},location.origin);
+    }else if(e.data?.type==='camp-lab-ready'&&S.screen==='camp'&&r.hexReplay.rules==='camp-lab-v1'){
       const over={title:r.winner<0?'เสมอ':r.winner===0?'จู่โจมสำเร็จ':'จู่โจมล้มเหลว',lines:[r.reason,'เงินปัจจุบัน '+fmt(S.P.gold)+' เหรียญ']};
       e.source.postMessage({type:'camp-lab-room',id:r.id,replay:r.hexReplay,over},location.origin);
     }else if(e.data?.type==='hex-world-ready'){

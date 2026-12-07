@@ -33,7 +33,7 @@ export function attachCampReplay(ui){
  }
  addEventListener('message',e=>{
   if(e.source!==parent||e.origin!==location.origin||room||e.data?.type!=='camp-lab-room')return;
-  if(e.data.replay?.rules==='camp-lab-v1')void play(e.data).catch(error=>{
+  if(['camp-lab-v1','guild-lab-v1'].includes(e.data.replay?.rules))void play(e.data).catch(error=>{
    console.error(error);ui.result(e.data.over,()=>post('hex-world-done',{id:room}));
   });
  });
