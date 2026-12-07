@@ -8,7 +8,7 @@ def sub(a,b):
  global s
  assert s.count(a)==1,a
  s=s.replace(a,b)
-sub("import {openEncounter}", "import {campRules,guildWarRules,duelLab,applyFighterProfile,commonBeastScale} from './duel-lab.mjs';\nimport {openEncounter}")
+sub("import {openEncounter}", "import {campRules,guildWarRules,kingdomWarRules,duelLab,applyFighterProfile,commonBeastScale} from './duel-lab.mjs';\nimport {openEncounter}")
 sub("import {openRaid,raidActors}","import {openRaid,raidActors,makeRaidRules}")
 sub("function pvpAutoStep_(r,timeout=false){",Path(__file__).with_name('duel.js').read_text(encoding='utf8')+"\nfunction pvpAutoStep_(r,timeout=false){if(r.hex){if(r.status!=='active'||(!timeout&&((!r.players[duelOwner(r)].auto&&!r.hex.state.units.find(u=>u.id===r.hex.state.order[r.hex.state.cursor])?.pendingCast)||Date.now()<r.hexNextAt)))return false;duelStep(r,null);return true;}")
 sub("room:{mode:r.mode||'1v1',side:pvpSide_", "room:{...(r.hex?{hex:duelView(r,seat)}:{}),mode:r.mode||'1v1',side:pvpSide_")
@@ -45,5 +45,13 @@ for old,new in [
 sub('pvpWrite_(r);c.used++;c.active=id;campWrite_(c);finishTeamEncounter_(r,[P,target]);pvpWrite_(r,findRow_(sheet_(PVP_ROOM,PVP_HEAD),id));',"const winner=simulateAutoRaid(r,[P,target]);c.used++;c.active=id;campWrite_(c);pvpFinish_(r,winner,winner<0?'เสมอ':r.players[winner].name+' ชนะ');pvpWrite_(r);")
 sub("finishTeamEncounter_(r,[auth.P,raw]);if(r.status!=='finished')pvpFinish_(r,-1,'เสมอ: ครบขีดจำกัดสงครามกิล');","const outcome=simulateAutoRaid(r,[auth.P,raw]);pvpFinish_(r,outcome,outcome<0?'เสมอ':r.players[outcome].name+' ชนะ');")
 sub('function finishTeamEncounter_',Path(__file__).with_name('camp.js').read_text('utf8').strip()+'\nfunction finishTeamEncounter_')
+sub('players.push({code:m.code,name:m.name,country:m.country})','players.push({code:m.code,name:m.name,country:m.country,side})')
+sub('const result=teamEncounter_(sides.map((members,side)=>members.map(m=>({profile:m,units:(side?enemies:allies).filter(u=>players[u.owner].code===m.code)}))),120);\n room.hexReplay=result.replay;b.round=result.round;b.turns=result.turns;room.winner=result.winner;',"const profiles=sides.flat().map(m=>({gender:m.team.find(u=>u.kind==='player')?.gender,hexFormations:m.hexFormations}));\n room.winner=simulateAutoRaid(room,profiles);b.turns=room.hexReplay.frames.length;")
+sub("cwRecord(m);m.lastActionDay=campDate_();m.lastAction='attack';cwSpentAction(m);cwPut(m);",'')
+sub('  const after=cwState(),remaining=',"  cwRecord(m);m.lastActionDay=campDate_();m.lastAction='attack';cwSpentAction(m);cwPut(m);\n  const after=cwState(),remaining=")
+sub('  const involved=[...attackers,...defenders];',"  if(room.hexReplay){guildWrite_('cw:replay:'+room.id,room.hexReplay);delete room.hexReplay;room.sharedReplay=true;}\n  const involved=[...attackers,...defenders];")
+sub('function cwView(code){',"function cwLastResult(m,code){\n if(!m?.lastResult)return null;\n const r=guildRead_('cw:result:'+m.lastResult+':'+code);\n if(r?.sharedReplay){r.hexReplay=guildRead_('cw:replay:'+r.id);delete r.sharedReplay;}\n return r;\n}\nfunction cwView(code){")
+sub("last:m?.lastResult?guildRead_('cw:result:'+m.lastResult+':'+code):null",'last:cwLastResult(m,code)')
+sub("status:'active',target,terrain:b.terrain,attackers:attackers.length","status:'active',expires:Date.now()+DUEL_TURN_MS,target,terrain:b.terrain,attackers:attackers.length")
 subprocess.run([sys.executable,Path(__file__).with_name('build-lab.py'),p.with_name('duel-lab.mjs')],check=True)
 p.write_bytes((s.replace('\n','\r\n') if b'\r\n' in data else s).encode())

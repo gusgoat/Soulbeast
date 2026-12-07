@@ -7,7 +7,7 @@ module.exports=async function fixture(options=[],mode='1v1'){
  vm.runInContext(fs.readFileSync(path.join(dir,'beast-names.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(dir,'index.ts'),'utf8').split('const accountCors=')[0].replace(/^import .*\r?\n/gm,''),ctx);
  const book=ctx.createWorkbook({}),utils=ctx.createUtilities(digest,()=>crypto.randomUUID()),engine=ctx.accountEngineFactory(ctx.createEngine,v=>digest(v).toString('hex'))(book,utils);
- const size=mode==='3v3'?3:mode==='2v2'?2:1,seats=size*2;
+ const size=mode==='country'?2:mode==='3v3'?3:mode==='2v2'?2:1,seats=size*2;
  const code=Array.from({length:seats},(_,i)=>'PVPHEXQA0000000'+(i+1)),pin='hex-fixture',profiles=[];
  for(let i=0;i<seats;i++){
   const {job='swordsman',gender=i?'female':'male',lv=i?14:30}=options[i]||{};
@@ -23,7 +23,7 @@ module.exports=async function fixture(options=[],mode='1v1'){
   profiles.push(data.P);assert(engine.dispatch({action:'save',code:code[i],pin,data:JSON.stringify(data)}).ok);
  }
  const tokens=[],send=(seat,op,extra={})=>engine.dispatch({code:code[seat],pin,action:'pvp_'+op,room:id,token:tokens[seat],...extra});
- if(mode==='guild')return {book,profiles,tick:ms=>now+=ms,send:(i,action,data={})=>engine.dispatch({code:code[i],pin,action,...data})};
+ if(mode==='country'||mode==='guild')return {book,profiles,tick:ms=>now+=ms,send:(i,action,data={})=>engine.dispatch({code:code[i],pin,action,...data})};
  if(mode==='camp')return {book,profiles,campRules:rules.campRules,send:(i,op,data={})=>engine.dispatch({action:'camp_'+op,code:code[i],pin,...data})};
  let id;const created=send(0,'create',{mode,pets:profiles[0].party});assert(created.ok,created.error);id=created.room.id;tokens[0]=created.token;
  for(let i=1;i<seats;i++){

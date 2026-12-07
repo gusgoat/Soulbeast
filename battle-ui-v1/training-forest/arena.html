@@ -5383,7 +5383,7 @@ async function flightContact(ms,approach){
  const where=p=>String.fromCharCode(65+(H.edgeColumn(H.column(p),p.r,rightView())))+(p.r-H.firstRow+1);
  const tiles=new Map(),sprites=new Map();
  let trainingResult=null,towerPaused=false;let s,mode='walk',auto=false,petAuto=false,busy=false,epoch=0,timer,paths=new Map(),valid=[],positions,range;
- const campReplay=['camp','guild'].includes(lab.id)&&parent!==window&&new URLSearchParams(location.search).get('replay')==='1';
+ const campReplay=['camp','guild','kingdom'].includes(lab.id)&&parent!==window&&new URLSearchParams(location.search).get('replay')==='1';
  const liveDungeon=campReplay||lab.id==='pvp'&&parent!==window&&new URLSearchParams(location.search).get('duel')==='1';
  let dungeonClient;
  const automatic=(u=H.current(s))=>liveDungeon?!dungeonClient?.manual():!!(u.pendingCast||u.team||auto||(petAuto&&!H.human(u)));
@@ -7597,7 +7597,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
  else if(new URLSearchParams(location.search).get('teams')==='8')$('mode').value='custom';
  $('reset').onclick=reset;$('mode').onchange=reset;$('fastTrial').onchange=reset;$('side').onchange=()=>{if(planning&&custom())reset()};if(liveDungeon){
   if(campReplay)document.body.classList.add('camp-replay');
-  (campReplay?import('../camp-playback.mjs?v=guild-field-1').then(m=>m.attachCampReplay):import('../dungeon-field.mjs?v=camp-field-1').then(m=>m.attachDungeonField)).then(attach=>{
+  (campReplay?import('../camp-playback.mjs?v=kingdom-field-1').then(m=>m.attachCampReplay):import('../dungeon-field.mjs?v=camp-field-1').then(m=>m.attachDungeonField)).then(attach=>{
    dungeonClient=attach({
     open(floor){
      epoch++;resetSprites();planning=false;busy=false;mode='walk';panelPage='home';command=null;aim=null;
@@ -7630,7 +7630,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      const result=$('raidResult');result.hidden=false;result.replaceChildren();
      const title=document.createElement('strong');title.textContent=over.title;result.append(title);
      for(const line of over.lines){const text=document.createElement('p');text.textContent=line;result.append(text);}
-     $('reset').hidden=true;result.append(menuButton(lab.id==='guild'?'กลับหน้าสงครามกิล':campReplay?'กลับหน้าค่าย':'กลับห้องประลอง',done));
+     $('reset').hidden=true;result.append(menuButton(lab.id==='kingdom'?'กลับหน้าสงครามอาณาจักร':lab.id==='guild'?'กลับหน้าสงครามกิล':campReplay?'กลับหน้าค่าย':'กลับห้องประลอง',done));
     }
    });
   }).catch(error=>{console.error(error);parent.postMessage({type:'ordinary-render-error'},location.origin);});

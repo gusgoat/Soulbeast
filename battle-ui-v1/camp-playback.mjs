@@ -20,20 +20,28 @@ export function attachCampReplay(ui){
  async function play(packet){
   room=packet.id;
   const replay=packet.replay,state=structuredClone(replay.initial);
-  ui.open();ui.state(hydrateHexState(state));ui.refresh();
+  function refresh(){
+   const view=hydrateHexState(state);
+   if(packet.side===1){
+    for(const u of view.units)u.team=1-u.team;
+    if(view.winner===0||view.winner===1)view.winner=1-view.winner;
+   }
+   ui.state(view);ui.refresh();
+  }
+  ui.open();refresh();
   for(const frame of replay.frames){
    if(!skipped){
     try{await ui.play(frame.event);}catch(e){console.warn('Camp battle animation',e);}
    }
    applyCampFrame(state,frame);
-   if(!skipped){ui.state(hydrateHexState(state));ui.refresh();await new Promise(r=>setTimeout(r,110));}
+   if(!skipped){refresh();await new Promise(r=>setTimeout(r,110));}
   }
-  ui.state(hydrateHexState(state));ui.refresh();
+  refresh();
   ui.result(packet.over,()=>post('hex-world-done',{id:room}));
  }
  addEventListener('message',e=>{
   if(e.source!==parent||e.origin!==location.origin||room||e.data?.type!=='camp-lab-room')return;
-  if(['camp-lab-v1','guild-lab-v1'].includes(e.data.replay?.rules))void play(e.data).catch(error=>{
+  if(['camp-lab-v1','guild-lab-v1','kingdom-lab-v1'].includes(e.data.replay?.rules))void play(e.data).catch(error=>{
    console.error(error);ui.result(e.data.over,()=>post('hex-world-done',{id:room}));
   });
  });

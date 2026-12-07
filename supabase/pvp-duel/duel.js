@@ -7,8 +7,10 @@ function duelTeamSetup(P,units,size){
 }
 function duelStart(r,profiles=r.players.map(p=>p.duelSetup||campRaw_(p.code).P),H=duelLab){
  const rosters=[r.battle.allies,r.battle.enemies];
+ const war=r.battle.countryWar;
+ const sideOf=seat=>war?r.players[seat].side:pvpSide_(r,seat);
  const layouts=r.players.map((player,seat)=>{
-  const side=pvpSide_(r,seat),members=r.players.map((_,i)=>i).filter(i=>pvpSide_(r,i)===side);
+  const side=sideOf(seat),members=r.players.map((_,i)=>i).filter(i=>sideOf(i)===side);
   const units=rosters[side].filter(u=>u.owner===seat);
   const first=H.firstRow+members.indexOf(seat)*H.rows/members.length;
   return {spots:hexFormation(members.length,profiles[seat].hexFormations,units.map(u=>u.cls?'hero':String(u.uid))),
@@ -32,8 +34,16 @@ function duelStart(r,profiles=r.players.map(p=>p.duelSetup||campRaw_(p.code).P),
   Object.assign(u,{duelSeat:raw.owner,nativeId:raw.id,name:raw.name,stab:raw.stab||[],atkType:raw.atkType,
    types:raw.types||[],reserve:[],bag:{},partySlot:{seat:layout.member,slot:layout.units.indexOf(raw),first:layout.first,last:layout.last}});
  });
- if(duelTeamSize(r.mode)>1)s.teamLimit=H.rows*3;
- for(const u of s.units)u.coins=r.players[u.duelSeat].gold;
+ if(war){
+  for(const u of s.units){
+   const n=rosters[u.team].find(n=>n.id===u.nativeId);
+   u.hp=warVital(n.hp,n.st.hp,u.max,true);
+   u.mp=warVital(n.mp,n.st.mp,u.maxMp,false);
+  }
+  s.order=s.order.filter(id=>s.units.some(u=>u.id===id&&u.hp>0));
+  s.cursor=0;
+ }else for(const u of s.units)u.coins=r.players[u.duelSeat].gold;
+ if(war||duelTeamSize(r.mode)>1)s.teamLimit=H.rows*3;
  H.placeObstacles(s);
  r.hex={rules:'lab-v1',revision:0,state:duelSnapshot(s)};
  r.battle.cur=s.units.find(u=>u.id===s.order[s.cursor]).nativeId;
@@ -79,8 +89,7 @@ function duelStep(r,cmd,replayRules=null){
   for(const unit of s.units.slice(originalCount))unit.duelSeat=seat;
   if(isLab)for(const unit of s.units)if(unit.shadowOwner)delete unit.nativeId;
   if(isLab){
-   const hero=s.units.find(u=>u.nativeId==='p'+seat);
-   r.players[seat].gold=hero.coins;
+   if(!r.battle.countryWar){const hero=s.units.find(u=>u.nativeId==='p'+seat);r.players[seat].gold=hero.coins;}
   }
   else r.players[actor.team].gold-=gold;
   action={id,actor:actor.id,target:v.id,point:at,rotation,hits:(s.lastHits||[]).filter(h=>h.amount>0).map(h=>h.recipient.id),dodges:s.lastDodges||[],damageEvents:s.damageEvents||[],area:area?{area:[...area.area],targets:area.targets.map(t=>t.id)}:null};
@@ -116,7 +125,7 @@ function duelStep(r,cmd,replayRules=null){
  }
  const next=H.current(s),turnEnded=next!==actor||round!==s.round||s.winner!==null,b=r.battle;
  x.revision++;x.event={revision:x.revision,actor:actor.id,from,path,action};x.state=isLab?duelSnapshot(s):kbHexSnapshot(s);
- for(const n of [...b.allies,...b.enemies]){
+ if(!b.countryWar)for(const n of [...b.allies,...b.enemies]){
   const u=s.units.find(v=>v.nativeId===n.id);if(u){n.hp=u.hp;n.mp=u.mp;n.status={...u.status};}
  }
  b.cur=next.nativeId||'p'+(next.duelSeat??next.team);b.round=s.round;
