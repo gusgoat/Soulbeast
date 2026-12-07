@@ -33,7 +33,7 @@ const fixture=require('./fixture.cjs');
   assert.equal(r.sharedScore,Math.floor((run.state.raid.damage/25+100*r.battle.worldKills)/count));
   const boss=run.state.units.find(u=>u.worldForm);
   assert.equal(boss.worldForm,Math.min(8,1+r.battle.worldKills));
-  const multiplier=[1,1.3,1.6][count-1];
+  const multiplier=[1,1.2,1.35][count-1];
   assert.equal(boss.worldBase.hp,Math.round(input.bossHp*multiplier));
   assert.equal(boss.worldBase.attack,Math.max(1,input.bossAttack/48)*multiplier);
   assert.equal(boss.worldBase.defense,Math.max(1,1+input.bossDefense/160)*multiplier);
@@ -52,10 +52,14 @@ const fixture=require('./fixture.cjs');
     assert.equal(v.coupon,Number(k>0));assert.equal(v.loot.eth||0,Number(k>0)+Number(k>=4)+Number(k===8));
     assert.equal(v.loot.revivePotion||0,Number(k>=4));
   }
-  for(const version of [1,2]){
+  for(const version of [1,2,3]){
     const old=openWorldLab({...input,version},H,applyFighterProfile,commonBeastScale);
     const b=old.state.units.find(u=>u.worldForm);
-    assert.equal(b.worldBase.hp,input.bossHp);assert.equal(b.eightForms,false);
+    const priorMultiplier=version===3?[1,1.3,1.6][count-1]:1;
+    assert.equal(b.worldBase.hp,Math.round(input.bossHp*priorMultiplier));
+    assert.equal(b.worldBase.attack,Math.max(1,input.bossAttack/48)*priorMultiplier);
+    assert.equal(b.worldBase.defense,Math.max(1,1+input.bossDefense/160)*priorMultiplier);
+    assert.equal(b.eightForms,version===3);
   }
   const strong=structuredClone(input);
   Object.assign(strong,{seed:42,bossHp:5,bossAttack:1,bossDefense:1});
@@ -67,7 +71,7 @@ const fixture=require('./fixture.cjs');
   assert.equal(defeated.hp,0);assert.equal(defeated.worldForm,8);
   const total=win.state.raid.damage;assert.equal(win.step(),null);assert.equal(win.state.raid.damage,total);
   console.log('8-form victory',count,steps);
-  assert.equal(input.version,3);
+  assert.equal(input.version,4);
   assert.deepEqual([...r.battle.enemies[0].types],H.worldPair(boss.worldForm));
   assert.equal(boss.hp,r.battle.enemies[0].hp);
   assert(boss.hp>=0&&boss.hp<=boss.max);

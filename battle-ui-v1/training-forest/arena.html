@@ -1020,7 +1020,7 @@ const HexBattle = (() => {
       const leaders=units.filter(u=>u.team===0&&u.partySlot?.slot===0);
       boss.eightForms??=true;
       if(boss.eightForms){
-        const multiplier=(10+3*(leaders.length-1))/10;
+        const multiplier=boss.worldPartyMultiplier??[1,1.20,1.35][leaders.length-1];
         boss.hp=boss.max=Math.round(boss.max*multiplier);
         boss.strength*=multiplier;
         boss.defense*=multiplier;
@@ -7612,7 +7612,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      if(e.data.replay?.rules!=='world-lab-v1')return;
      livePacket=e.data;
      try{
-       const {openWorldLab}=await import('../world-lab.mjs?v=3');
+       const {openWorldLab}=await import('../world-lab.mjs?v=4');
        const openRaid=input=>openWorldLab(input,H,applyFighterProfile,commonBeastScale);
        raidAudio=sounds;dodgeMotion=dodgeAt;
        void sounds.warm('dodge');

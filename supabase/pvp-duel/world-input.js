@@ -12,6 +12,6 @@
     });
     return {units,spots:p.layouts[room.players.length]};
   });
-  const input={version:3,seed:Math.floor(Math.random()*4294967296),members,
+  const input={version:4,seed:Math.floor(Math.random()*4294967296),members,
     bossHp:boss.worldBaseHp,bossAttack:Math.max(boss.st.matk,boss.st.patk),bossDefense:(boss.st.mdef+boss.st.pdef)/2,bossCrit:boss.st.crit};
   const run=openWorldLab(input,H,applyFighterProfile,commonBeastScale);
