@@ -61,7 +61,7 @@ end=s.index('  let turns=0;',start)
 sub(s[start:end],Path(__file__).with_name('world-input.js').read_text('utf8').strip()+'\n')
 sub('u.st.hp=u.hp=1000000000;', 'u.worldBaseHp=u.st.hp;u.st.hp=u.hp=1000000000;')
 sub('  b.damageTotal=run.state.raid.damage;', """  const finalBoss=run.state.units.find(u=>u.immortalWorld);
-  b.worldKills=run.state.raid.kills;boss.st.hp=finalBoss.max;boss.hp=finalBoss.hp;boss.immortalWorld=false;
+  b.worldKills=run.state.raid.kills;boss.st.hp=finalBoss.max;boss.hp=finalBoss.hp;boss.immortalWorld=false;boss.types=[...finalBoss.types];boss.stab=[...finalBoss.stab];
   b.damageTotal=run.state.raid.damage;""")
 sub('const score=Math.floor(r.battle.damageTotal/r.players.length/25);r.sharedScore=score;', 'const score=worldLabRules().worldScore(r.battle.damageTotal,r.battle.worldKills||0,r.players.length);r.sharedScore=score;')
 sub('room.hexReplay={input,turns};',"room.hexReplay={rules:'world-lab-v1',input,turns};")

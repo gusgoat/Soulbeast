@@ -34,6 +34,8 @@ const fixture=require('./fixture.cjs');
   const boss=run.state.units.find(u=>u.worldForm);
   assert.equal(boss.worldForm,1+r.battle.worldKills);
   assert.equal(boss.max,Math.round(input.bossHp*1.2**r.battle.worldKills));
+  assert.equal(input.version,2);
+  assert.deepEqual([...r.battle.enemies[0].types],H.worldPair(boss.worldForm));
   assert.equal(boss.hp,r.battle.enemies[0].hp);
   assert(boss.hp>0&&boss.hp<=boss.max);
   if(count===1){
@@ -48,6 +50,29 @@ const fixture=require('./fixture.cjs');
     assert.equal(b.max,Math.round(base.hp*1.2**(b.worldForm-1)));
     assert.equal(b.strength,base.attack*1.2**(b.worldForm-1));
     assert.equal(b.defense,base.defense*1.2**(b.worldForm-1));
+    assert.deepEqual(b.types,H.worldPair(b.worldForm));
+    assert.deepEqual(b.stab,b.types);
+    const neutral={types:[],mods:{}},ids=['wb_claw','wb_flame','wb_lance','wb_storm'];
+    for(let form=1;form<=10;form++){
+      const pair=H.worldPair(form),caster={...b,worldForm:form,types:pair,stab:pair};
+      const next=H.worldPair(form+1);
+      assert(!next.some(type=>pair.includes(type)));
+      for(const id of ids){
+        const el=H.worldSkillElement(caster,id);
+        assert.notEqual(el,H.worldSkillElement(caster,id,form+1));
+        const hit=H.elementResult(H.skills[id],caster,neutral);
+        assert.deepEqual(hit.elements,[el]);
+        assert.equal(hit.bonus,pair.includes(el)?1.25:1);
+      }
+      assert.equal(H.worldSkillElement(caster,'boss_legend_call'),undefined);
+    }
+    assert.deepEqual(H.worldPair(10),H.worldPair(1));
+    const old=openWorldLab({...input,version:1,bossHp:1,seed:42},H,applyFighterProfile,commonBeastScale);
+    while(!old.state.raid.kills&&old.state.winner===null)old.step();
+    const prior=old.state.units.find(u=>u.worldForm);
+    assert(prior.worldForm>1);
+    assert.deepEqual(H.defenseElements(prior),['dark','fire']);
+    assert.deepEqual(H.elementResult(H.skills.wb_flame,prior,neutral).elements,['fire']);
     assert.equal(H.worldScore(251,2,3),70);
   }
   for(const boss of run.state.units.filter(u=>u.immortalWorld)){assert(boss.hp>0);assert(boss.bossTurns>=1);}
