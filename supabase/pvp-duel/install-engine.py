@@ -1,14 +1,16 @@
 """Apply the hex duel adapter to the deployed accounts source (preserve existing rooms)."""
 from pathlib import Path
 import sys
+import subprocess
 p=Path(sys.argv[1]);data=p.read_bytes()
 s=data.decode().replace('\r\n','\n')
 def sub(a,b):
  global s
  assert s.count(a)==1,a
  s=s.replace(a,b)
+sub("import {openEncounter}", "import {duelLab,applyFighterProfile,commonBeastScale} from './duel-lab.mjs';\nimport {openEncounter}")
 sub("import {openRaid,raidActors}","import {openRaid,raidActors,makeRaidRules}")
-sub("function pvpAutoStep_(r,timeout=false){",Path(__file__).with_name('duel.js').read_text(encoding='utf8')+"\nfunction pvpAutoStep_(r,timeout=false){if(r.hex){if(r.status!=='active'||(!timeout&&(!r.players[duelOwner(r)].auto||Date.now()<r.hexNextAt)))return false;duelStep(r,null);return true;}")
+sub("function pvpAutoStep_(r,timeout=false){",Path(__file__).with_name('duel.js').read_text(encoding='utf8')+"\nfunction pvpAutoStep_(r,timeout=false){if(r.hex){if(r.status!=='active'||(!timeout&&((!r.players[duelOwner(r)].auto&&!r.hex.state.units.find(u=>u.id===r.hex.state.order[r.hex.state.cursor])?.pendingCast)||Date.now()<r.hexNextAt)))return false;duelStep(r,null);return true;}")
 sub("room:{mode:r.mode||'1v1',side:pvpSide_", "room:{...(r.hex?{hex:duelView(r,seat)}:{}),mode:r.mode||'1v1',side:pvpSide_")
 sub("turnSeconds:30,rev:r.rev","turnSeconds:r.hex?DUEL_TURN_MS/1000:30,rev:r.rev")
 sub("S={P:{gold:0},battle:r.battle};for(const u of allU())if(hasPas(u,'intimidate'))","if(r.mode!=='2v2')duelStart(r);else{S={P:{gold:0},battle:r.battle};for(const u of allU())if(hasPas(u,'intimidate'))")
@@ -20,4 +22,5 @@ sub(" S={P:{gold:r.players[seat].gold},battle:r.battle};const u=uById(r.battle.c
   pvpWrite_(r,row);return pvpView_(r,seat);
  }
  S={P:{gold:r.players[seat].gold},battle:r.battle};const u=uById(r.battle.cur);""")
+subprocess.run([sys.executable,Path(__file__).with_name('build-lab.py'),p.with_name('duel-lab.mjs')],check=True)
 p.write_bytes((s.replace('\n','\r\n') if b'\r\n' in data else s).encode())

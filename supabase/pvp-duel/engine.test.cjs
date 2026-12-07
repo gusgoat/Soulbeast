@@ -2,7 +2,7 @@ const fixture=require('./fixture.cjs'),assert=require('node:assert/strict'),{ran
 (async()=>{const g=await fixture(),call=(i,op,extra)=>{const r=g.send(i,op,extra);assert(r.ok,r.error);return r.room;};
 for(let i=0;i<2;i++)call(i,'wager',{type:'gold',qty:25,wagerRev:i,request:randomUUID()});
 call(0,'ready',{wagerRev:2});let r=call(1,'ready',{wagerRev:2});assert.equal(r.hex.revision,0);assert.equal(r.turnSeconds,30);
-let i=r.hex.owner;r=call(i,'poll');const s=r.hex.state,H=g.makeRaidRules(19,3);s.blocked=new Map();for(const p of s.props)for(const c of p.parts)s.blocked.set(H.key(c),p);
+let i=r.hex.owner;r=call(i,'poll');const s=r.hex.state,H=g.duelLab;s.blocked=new Map();for(const p of s.props)for(const c of p.parts)s.blocked.set(H.key(c),p);
 const actor=H.current(s),step=[...H.routes(s).values()].find(path=>path.length===1)[0],move={skill:'hex:move',target:H.key(step),request:randomUUID(),rev:r.rev};const deadline=r.deadline;
 assert.equal(deadline-r.serverTime,30000);g.tick(15000);
 assert.equal(call(i,'poll').players[i].auto,false);

@@ -2,11 +2,37 @@
 const DUEL_TURN_MS=30000;
 function duelStart(r){
  const profiles=r.players.map(p=>campRaw_(p.code).P);
- kbInitHex(null,r,profiles);
- r.hex.seed=r.hexInput.seed;delete r.hexInput;
- const s=r.hex.state;
+ const H=duelLab,rosters=[r.battle.allies,r.battle.enemies];
+ const teams=rosters.map((team,seat)=>{
+  const keys=team.map(u=>u.cls?'hero':String(u.uid)),spots=hexFormation(1,profiles[seat].hexFormations,keys);
+  return team.map((u,i)=>{
+   const art=u.cls?u.cls+'-'+(profiles[seat].gender==='female'?'female':'male'):
+    Object.keys(H.legacy.actors).find(id=>H.legacy.actors[id].species===u.sp&&(H.legacy.actors[id].stage||0)===(u.evo||0));
+   const spot=spots[keys[i]];
+   return {id:art,level:u.lv,start:[spot.depth,H.firstRow+spot.row],owner:u.cls?-1:0,reserve:[]};
+  });
+ });
+ const s=H.create('custom',false,teams,u=>{
+  const raw=rosters[u.team][Number(u.id.split('-').at(-1))];
+  const extra=raw.cls?raw.skills.filter(k=>!humanSkills(raw.cls,raw.lv,{}).includes(k)):[];
+  const factor=commonBeastScale(u.tier,u.level);
+  const stats=Object.fromEntries(Object.entries(raw.st).map(([key,n])=>[key,Math.round(n*factor)]));
+  applyFighterProfile(u,H.skills,{stats,eq:raw.cls?{}:null,passives:raw.pas,types:raw.types||[],
+   skills:extra.map(id=>H.skills[id]?id:'original_'+id).filter(id=>H.skills[id])});
+  Object.assign(u,{nativeId:raw.id,name:raw.name,stab:raw.stab||[],atkType:raw.atkType,
+   types:raw.types||[],reserve:[],bag:{},partySlot:{seat:0,slot:rosters[u.team].indexOf(raw),first:H.firstRow,last:H.firstRow+H.rows-1}});
+ });
+ for(const u of s.units)u.coins=r.players[u.team].gold;
+ H.placeObstacles(s);
+ r.hex={rules:'lab-v1',revision:0,state:duelSnapshot(s)};
  r.battle.cur=s.units.find(u=>u.id===s.order[s.cursor]).nativeId;
  r.battle.round=s.round;r.turnTimerVersion=1;r.deadline=Math.min(r.expires,Date.now()+DUEL_TURN_MS);
+}
+function duelSnapshot(s){
+ // Rebuild tile occupancy from props. Hit records contain references to fighters and
+ // are already carried by the presentation event; only combat state crosses turns.
+ const {blocked,lastHits,lastDodges,damageEvents,blockedHits,multiHits,pushed,scattered,detected,bumped,statusNotices,...state}=s;
+ return JSON.parse(JSON.stringify(state,(_,v)=>v instanceof Set?[...v]:v));
 }
 function duelOwner(r){
  const s=r.hex.state;return s.units.find(u=>u.id===s.order[s.cursor]).team;
@@ -20,10 +46,10 @@ function duelView(r,seat){
  }
  if(s.winner===0||s.winner===1)s.winner=s.winner===seat?0:1;
  const event=hidden.has(x.event?.actor)?null:x.event;
- return {revision:x.revision,state:s,event,owner:duelOwner(r)};
+ return {rules:x.rules,revision:x.revision,state:s,event,owner:duelOwner(r)};
 }
 function duelStep(r,cmd){
- const x=r.hex,s=x.state,H=makeRaidRules((x.seed+Math.imul(x.revision+1,2654435761))>>>0,3);
+ const x=r.hex,s=x.state,isLab=x.rules==='lab-v1',H=isLab?duelLab:makeRaidRules((x.seed+Math.imul(x.revision+1,2654435761))>>>0,3);
  for(const u of s.units)for(const k of ['usedOnce','attackers','previousAttackers'])if(u[k])u[k]=new Set(u[k]);
  s.blocked=new Map();for(const prop of s.props)for(const p of prop.parts)s.blocked.set(H.key(p),prop);
  const actor=H.current(s),round=s.round,from={...actor.pos};
@@ -33,10 +59,12 @@ function duelStep(r,cmd){
  function cast(id,v,rotation){
   if(!v||!H.skills[id]||!H.available(s,actor,id)||s.afterSkill)return false;
   const gold=(H.skills[id].raw?.gc||0)*actor.level;
-  if(gold>r.players[actor.team].gold)return false;
+  if(!isLab&&gold>r.players[actor.team].gold)return false;
   const area=H.skills[id].shape?H.areaPreview(s,id,v,rotation):null,at={...(v.pos||v)};
   if(!H.act(s,id,v,rotation))return false;
-  r.players[actor.team].gold-=gold;
+  if(isLab)for(const unit of s.units)if(unit.shadowOwner)delete unit.nativeId;
+  if(isLab)r.players[actor.team].gold=s.units.find(u=>u.nativeId===r.battle[actor.team?'enemies':'allies'][0].id).coins;
+  else r.players[actor.team].gold-=gold;
   action={id,actor:actor.id,target:v.id,point:at,rotation,hits:(s.lastHits||[]).filter(h=>h.amount>0).map(h=>h.recipient.id),dodges:s.lastDodges||[],damageEvents:s.damageEvents||[],area:area?{area:[...area.area],targets:area.targets.map(t=>t.id)}:null};
   return true;
  }
@@ -53,16 +81,23 @@ function duelStep(r,cmd){
    if(!Number.isInteger(rotation)||rotation<0||rotation>5||!cast(id,v||p,rotation))invalid();
   }
  }else{
-  const plan=H.plan(s);
+  let plan=H.plan(s);
   if(actor.away){if(!plan.landing||!H.land(s,plan.landing))H.next(s);}
   else{
    if(plan.at&&H.key(plan.at)!==H.key(actor.pos))path=H.move(s,plan.at)||[];
-   if(H.current(s)===actor&&s.winner===null&&!s.afterSkill&&plan.id)cast(plan.id,plan.v,plan.rotation||0);
-   if(H.current(s)===actor&&s.winner===null&&round===s.round&&!(action&&H.skills[action.id]?.raw?.pas==='class10_parry'))H.next(s);
+   if(H.current(s)===actor&&s.winner===null&&round===s.round){
+    if(isLab&&H.taunter(s,actor))plan=H.plan(s);
+    if(!s.afterSkill&&plan.id)cast(plan.id,plan.v,plan.rotation||0);
+    if(H.current(s)===actor&&s.winner===null&&round===s.round&&
+       (isLab?!action:!(action&&H.skills[action.id]?.raw?.pas==='class10_parry'))){
+     if(isLab)delete actor.pendingCast;
+     H.next(s);
+    }
+   }
   }
  }
  const next=H.current(s),turnEnded=next!==actor||round!==s.round||s.winner!==null,b=r.battle;
- x.revision++;x.event={revision:x.revision,actor:actor.id,from,path,action};x.state=kbHexSnapshot(s);
+ x.revision++;x.event={revision:x.revision,actor:actor.id,from,path,action};x.state=isLab?duelSnapshot(s):kbHexSnapshot(s);
  for(const n of [...b.allies,...b.enemies]){
   const u=s.units.find(v=>v.nativeId===n.id);if(u){n.hp=u.hp;n.mp=u.mp;n.status={...u.status};}
  }

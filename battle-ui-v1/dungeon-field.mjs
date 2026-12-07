@@ -42,13 +42,20 @@ export function attachDungeonField(ui){
   }
   if(v.over)ui.result(v.over,()=>post('ordinary-command',{command:'done',request:++request,revision:v.revision}));
  }
- let queue=Promise.resolve();
+ let queue=Promise.resolve(),newestDuelRevision=-1;
  addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==parent)return;
   const m=e.data;
   if(m?.type==='ordinary-state'&&m.view?.hex){
    if(channel&&channel!==m.channel)return;
-   channel=m.channel;queue=queue.then(()=>update(m.view)).catch(err=>{console.error(err);post('ordinary-render-error');});
+   channel=m.channel;
+   const duel=m.view.hex.rules==='lab-v1';
+   if(duel)newestDuelRevision=Math.max(newestDuelRevision,m.view.revision);
+   queue=queue.then(()=>{
+    // While one animation plays, later polls may already have resolved several turns.
+    // Show the latest authoritative position and keep the manual turn clock current.
+    if(!duel||m.view.revision===newestDuelRevision)return update(m.view);
+   }).catch(err=>{console.error(err);post('ordinary-render-error');});
   }
   if(m?.type==='ordinary-notice'&&m.channel===channel){pending=false;ui.refresh();ui.notice(m.message);}
  });
