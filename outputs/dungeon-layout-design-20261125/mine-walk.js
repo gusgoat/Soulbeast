@@ -201,6 +201,7 @@ const scene=createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,fall
 const stops={entry:[119,752],falls:[715,502],bank:[698,529],stone:[924,633],wood:[976,253],well:[352,188],camp:[192,140],boss:[1529,217],fork:[1381,588]};
 let desertWorld=null,jungleWorld=null,atlasDoor=null;
 const regionalFloors=[];
+const trapSeed=previewOptions.get('room')||String(Math.random());
 let regionalParty=null;
 function regionalDoor(map){
  if(!regionalParty)return regionalCampGate(map,1);
@@ -222,6 +223,7 @@ function trimRegionalPatrols(map){
 function applyPartyWins(map,state){
  const wins=state.cleared[map.index+1];
  if(!wins)return;
+ for(const [id,at] of Object.entries(wins.blasts||{}))map.blasts.schedule(Number(id),at-(regionalParty?.serverNow()??Date.now()));
  for(const site of [...map.camps,map.bossSite,map.secretSite]){
   if(!site||!wins[site.camp||site.group])continue;
   const progress=mineGuardProgress.get(site)||{opened:false};
@@ -262,7 +264,7 @@ function makeRegionalTravel(map){
    c.drawImage(active?art.warpActive:art.warpDormant,x-radius,y-depth,radius*2,depth*2);
   }
  }
- return {discover,available:()=>pads.filter(p=>p.active),drawPads};
+ return {pads,discover,available:()=>pads.filter(p=>p.active),drawPads};
 }
 function enterRegionalFloor(index,atBoss=false){
  regionalActors.clear();
@@ -281,7 +283,9 @@ function enterRegionalFloor(index,atBoss=false){
    },3:()=>makeJungleTerrainWalk(art,true),4:()=>makeSnowDetailWalk(art,true),5:()=>makeCastleDetailWalk(art,true),
    6:()=>makeDeepMinePreview(art,true),7:()=>makeVolcanoPreview(art,true)}[floorPlan.source];
   regionalFloors[index]=makeRegionalFloor(make(),floorPlan,index,regionalPlan.floors.length,regionalQuestRun);
-  regionalFloors[index].travel=makeRegionalTravel(regionalFloors[index]);
+  const field=regionalFloors[index];
+  field.travel=makeRegionalTravel(field);
+  field.blasts=makeRegionalTraps(field,trapSeed,field.travel.pads,unitsPerPixel*(field.scale||1));
   if(index===0&&previewOptions.get('entry')==='country'){
    const map=regionalFloors[index];
    map.interactions.unshift({...map.spawn,level:map.spawn.atlasLevel,kind:'countryExit',name:'ออกไปแผนที่ประเทศ'});
@@ -646,6 +650,19 @@ function moveRoomGuard(players,dt){
   g.x=x;g.y=y;g.moving=true;break;
  }
 }
+function stepFieldTraps(canArm){
+ const field=room;
+ if(!field?.regional)return;
+ const floor=field.index+1;
+ field.blasts.step(hero,performance.now(),regionalParty?id=>regionalParty.armTrap(floor,id):null,()=>{
+  const damage=DungeonTraps.apply('blast',hero,heroMaxHp());
+  if(hero.hp===0){
+   Object.assign(hero,field.spawn);resetInput();target=null;safeUntil=performance.now()+3000;
+   hero.hp=Math.max(1,Math.round(heroMaxHp()*.65));hint('พ่ายแพ้แก่กับดัก · กลับมาที่ทางเข้าชั้น',3);
+  }else hint('โดนกับดักระเบิด · เสีย '+damage+' HP',2);
+  dungeonHud?.syncHealth();
+ },canArm);
+}
 function update(dt){
  const x=dx+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
  const y=dy+Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'));
@@ -680,6 +697,7 @@ function update(dt){
   const sceneKey=room.regional?(room.index+1)*10:(room.site.index+1)*10+(room.site.camp||(room.site.group==='boss'?5:6));
   regionalParty.move(sceneKey,hero,heroIsWet());
  }
+ if(dt>0)stepFieldTraps(true);
  if(hero.moving&&room?.regional)room.travel.discover(hero);
  if(dt>0&&room?.guardPatrol&&room.progress.hp>0){
   if(regionalParty)regionalParty.patrols.step(regionalSceneKey(),room.guardPatrol,hero,players=>moveRoomGuard(players,dt));
@@ -928,7 +946,9 @@ function draw(time){
  const v={x:originX,y:originY,w:sw,h:sh,offsetX,offsetY};
  if(room&&!room.mineField)scene.drawRoom(ctx,v,room,time,onlyShadow=>drawActor(time,onlyShadow));
  else scene.draw(ctx,v,time,onlyShadow=>drawActor(time,onlyShadow),room?.mineField?room:null);
- regionalParty?.draw(ctx,(x,y)=>[offsetX+(x-originX)*cameraZoom,offsetY+(y-originY)*cameraZoom],true);
+ const project=(x,y)=>[offsetX+(x-originX)*cameraZoom,offsetY+(y-originY)*cameraZoom];
+ room?.blasts?.draw(ctx,hero,project,time,zoom/unitsPerPixel);
+ regionalParty?.draw(ctx,project,true);
  regionalActors?.sweep();
 }
 // Country shadow renderer on a small reusable surface. The map pass places this
@@ -1015,7 +1035,7 @@ function drawActor(time,onlyShadow=false){
  ctx.restore();
 }
 let terrainEditor=null;
-function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open&&!questJournal.open&&!activeFight&&!regionalParty?.fighting&&!dungeonHud?.paused){update(dt);draw(t)}if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open&&!questJournal.open&&!activeFight&&!regionalParty?.fighting&&!dungeonHud?.paused){update(dt);draw(t)}else if(!activeFight&&!regionalParty?.fighting)stepFieldTraps(false);if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
 function aim(e){const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.40),y=(e.clientY-r.top-r.height/2)/(r.height*.40),len=Math.max(1,Math.hypot(x,y)),travel=regionalPlan?r.width*.28:27;dx=x/len;dy=y/len;pad.firstElementChild.style.transform='translate('+dx*travel+'px,'+dy*travel+'px)'}
 pad.onpointerdown=e=>{if(stick!==null)return;stick=e.pointerId;pad.setPointerCapture(stick);aim(e)};
 pad.onpointermove=e=>{if(stick===e.pointerId)aim(e)};
@@ -1072,9 +1092,10 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
  if(regionalPlan){
   const id=previewOptions.get('room');
   if(id){
-   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=party-vitals-1');
+   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=regional-blast-1');
    regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),hud:dungeonHud,onLeave:returnToCountry,
     eligible:nearRegionalFight,
+    onTrap:(floor,id,remaining)=>regionalFloors[floor-1]?.blasts.schedule(id,remaining),
     onOpen:(desc,title)=>{
      resetInput();
      if(!desc.run&&!desc.ready){

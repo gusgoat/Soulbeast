@@ -32,6 +32,24 @@ async function dispatch(tx,user,input){
  await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[user]);
  let f=await one(`select * from public.sb_regional_hex_fights where room_id=$1 and $2=any(invited) and not $2=any(returned)
   and expires_at>now() order by created_at desc limit 1 for update`,[room,code]);
+ if(action==='armTrap'||action==='trapStatus'){
+  const {floor,id}=data;
+  if(!Number.isInteger(floor)||floor<1||floor>membership.unlocked||!floors[membership.dungeon]?.[floor-1]||
+   !Number.isInteger(id)||id<0||id>=20)throw Error('bad_contact');
+  const row=await one("select cleared->$2::text->'blasts'->>$3::text as deadline from public.sb_regional_dungeon_runs where room_id=$1",[room,String(floor),String(id)]);
+  const serverTime=Date.now();
+  let explodeAt=Number(row.deadline)||null;
+  if(action==='armTrap'&&!explodeAt){
+   if(f)throw Error('battle_active');
+   explodeAt=serverTime+2000;
+   await tx.query(`update public.sb_regional_dungeon_runs set cleared=jsonb_set(cleared,array[$2::text],
+    coalesce(cleared->$2::text,'{}'::jsonb)||jsonb_build_object('blasts',
+    coalesce(cleared->$2::text->'blasts','{}'::jsonb)||jsonb_build_object($3::text,$4::bigint))) where room_id=$1`,
+    [room,String(floor),String(id),explodeAt]);
+   await tx.query('update public.sb_dungeon_party_rooms set revision=revision+1 where id=$1',[room]);
+  }
+  return {explodeAt,serverTime};
+ }
  if(action==='start'&&!f){
   const {floor,scene,kind,camp,species,level,x,y,layer,patrol}=data;
   const plan=floors[membership.dungeon]?.[floor-1];

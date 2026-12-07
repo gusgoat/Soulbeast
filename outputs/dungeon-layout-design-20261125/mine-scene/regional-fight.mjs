@@ -78,7 +78,7 @@ export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,o
  const message=e=>{if(current?.frame&&e.origin===location.origin&&e.source===current.frame.contentWindow)current.field?.message(e.data)};
  addEventListener('message',message);
  const timer=setInterval(find,5000);
- return {get busy(){return pending||!!current},find,
+ return {get busy(){return pending||!!current},find,trap:send,
   async start(data,local){
    if(pending||current)return;pending=true;
    try{const desc=await send('start',data);notify('start');await attach(desc,desc.contact?.owner===connection.code?local:null)}

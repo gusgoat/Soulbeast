@@ -3,8 +3,8 @@ import {regionalPartyCommand} from '../../../client/regional-dungeon-party.mjs';
 import {roomBackExit} from '../../../client/room-back-exit.mjs?v=1';
 
 import {appendPose,readPose,sharedPatrolMotion} from './party-walk-sync.mjs';
-import {regionalFight} from './regional-fight.mjs?v=shared-walk-1';
-export async function enterRegionalParty({id,dungeon,hud,onState,onLeave,onError,eligible,onOpen,onReturn}){
+import {regionalFight} from './regional-fight.mjs?v=regional-blast-1';
+export async function enterRegionalParty({id,dungeon,hud,onState,onLeave,onError,onTrap,eligible,onOpen,onReturn}){
  const connection=connectDungeonParty(),call=regionalPartyCommand(connection,dungeon);
  const request=(action,data)=>call(action,{...data,room:id});
  let state=await request('status');
@@ -13,6 +13,14 @@ export async function enterRegionalParty({id,dungeon,hud,onState,onLeave,onError
  const prefix=['sb-regional-win',connection.environment,connection.code,id,''].join(':');
  let pendingFlush=null,busy=false,closed=false,motion=null,sceneKey=0;
  const peers=new Map(),avatars=new Map();
+ let clockOffset=0;
+ async function trapRequest(action,floor,id){
+  const result=await fight.trap(action,{floor,id});
+  if(closed)return;
+  clockOffset=result.serverTime-Date.now();
+  if(result.explodeAt)onTrap(floor,id,result.explodeAt-result.serverTime);
+  return result;
+ }
  const herd=sharedPatrolMotion(connection.code,peers,rows=>motion?.patrols(rows));
  const encounterLabel=desc=>{
   const owner=desc.contact.owner===connection.code?'คุณ':state.members.find(m=>m.code===desc.contact.owner)?.name||'เพื่อน';
@@ -76,13 +84,21 @@ export async function enterRegionalParty({id,dungeon,hud,onState,onLeave,onError
  void partyMotion(connection,{...state,floor:0},(code,p)=>{
   const at=performance.now(),track=appendPose(peers.get(code)?.track,p,at);
   peers.set(code,{...p,at,track});
- },()=>{},(_code,msg)=>{if(msg?.kind==='settled')void refresh();else void fight.find();},
+ },()=>{},(_code,msg)=>{if(msg?.kind==='blast'){
+  if(sceneKey===msg.floor*10&&Number.isInteger(msg.id)&&msg.id>=0&&msg.id<20)
+   void trapRequest('trapStatus',msg.floor,msg.id).catch(()=>{});
+ }else if(msg?.kind==='settled')void refresh();else void fight.find();},
  {readVitals:hud?.readVitals,receiveVitals:hud?.setPartyVitals,patrols:(code,msg)=>{if(state.members.some(m=>m.code===code))herd.accept(code,msg);},away:code=>peers.delete(code)}).then(api=>{
   if(closed)void api.close();else{motion=api;motion.setFloor(sceneKey)}
  }).catch(()=>{});
  void flush().catch(onError);
  return {
   get state(){return state},get fighting(){return fight.busy},fightNear,refresh,leave,
+  serverNow:()=>Date.now()+clockOffset,
+  async armTrap(floor,id){
+   const result=await trapRequest('armTrap',floor,id);
+   if(result?.explodeAt>result?.serverTime)motion?.encounter({kind:'blast',floor,id});
+  },
   win(floor,camp){localStorage.setItem(prefix+floor+':'+(camp||0),'1');void flush().catch(onError)},
   beastWin(floor,battle){localStorage.setItem(prefix+floor+':beast:'+battle,'1');void flush().catch(onError)},
   patrols:herd,
