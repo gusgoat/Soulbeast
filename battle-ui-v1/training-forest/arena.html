@@ -1560,8 +1560,8 @@ const classicStatus={
       return sk.shape==='arc'?d===1||d>1&&jobOf(actor)==='gunner'&&d<=skillReach(actor,sk):canReachCell(sk,origin,p,blockers,actor);
     });
   }
-  function areaPreview(s,id,p,rotation=0,at=current(s).pos,friendlyFire=false){
-    if(!p||!Number.isInteger(rotation)||rotation<0||rotation>5||!aimCells(s,id,at).some(c=>key(c)===key(p)))return null;
+  function areaPreview(s,id,p,rotation=0,at=current(s).pos,friendlyFire=false,knownAim=false){
+    if(!p||!Number.isInteger(rotation)||rotation<0||rotation>5||!knownAim&&!aimCells(s,id,at).some(c=>key(c)===key(p)))return null;
     const actor=current(s),sk=skills[id],origin=footprint(actor,at);
     let pattern;
     if(sk.shape==='field')pattern=cells;
@@ -2425,6 +2425,7 @@ const classicStatus={
     fallen.sort((a,b)=>Number(b.id===actor.pendingOwnerLoss)-Number(a.id===actor.pendingOwnerLoss));
     const spells=actor.kit.filter(id=>(skills[id]?.raw?.rev||skills[id]?.raw?.revAll)&&available(s,actor,id));
     if(!spells.length)return;
+    if(s.economyMode==='pvp'&&!human(actor))return beastRevivePlan(s,actor,fallen,spells);
     const positions=[actor.pos,...Array.from(routes(s).values()).filter(path=>path.length).sort((a,b)=>a.length-b.length).map(path=>path.at(-1))];
     for(const owner of fallen)for(const at of positions)for(const id of spells){
       if(!skills[id].shape){
@@ -2719,6 +2720,10 @@ const classicStatus={
       next(s);return true;
     }
     if(sk.tactic==='hide'){
+      if(s.economyMode==='pvp'&&!human(actor)){
+        const foes=s.units.filter(v=>v.team!==actor.team&&v.hp>0&&visibleTo(v,actor.team));
+        actor.beastHideRetreat=beastThreats(s,actor,foes,[actor]).some(({hits})=>hits.get(actor)>=actor.hp||hits.has(actor)&&actor.hp<=actor.max*.35);
+      }
       actor.hiddenTurns=2;
       s.justHid=true;
       return true;
@@ -3076,6 +3081,153 @@ const classicStatus={
     return choice;
   }
 
+  // Look ahead to the enemies that can act before this beast gets another turn.
+  // Use legal movement, MP, cooldown and attack geometry without advancing the fight.
+  function beastThreats(s,actor,enemies,allies,away){
+    const threats=[];
+    for(let offset=1;offset<s.order.length;offset++){
+      const cursor=(s.cursor+offset)%s.order.length;
+      const foe=enemies.find(e=>e.id===s.order[cursor]);
+      if(!foe||foe.away||['stone','stun','freeze','sleep'].some(k=>foe.status[k]))continue;
+      const turn={...s,cursor,spent:0,afterSkill:false,bonusSteps:0};
+      const origins=[...routes(turn).values()].map(path=>path.at(-1)||foe.pos);
+      const hits=new Map();
+      for(const id of foe.kit){
+        const sk=skills[id];
+        if(away&&!(away==='flying_p2'?sk.hitsAir:sk.hitsBurrow))continue;
+        if(!sk.power||sk.helpful||sk.heal||sk.tactic||sk.raw?.ct&&!foe.pendingCast||!available(turn,foe,id))continue;
+        for(const ally of allies){
+          const amount=expectedHit(sk,foe,ally);
+          if(amount<=(hits.get(ally)||0))continue;
+          const reaches=origins.some(at=>{
+            if(!sk.shape)return directTargets(turn,foe,sk,at).includes(ally);
+            const centres=aimCells(turn,id,at);
+            return centres.some(p=>(sk.shape==='field'||distanceToCell(footprint(ally),p)<=1)&&
+              (sk.shape==='triangle'?[0,1,2,3,4,5]:[0]).some(angle=>areaPreview(turn,id,p,angle,at,false,true)?.targets.includes(ally)));
+          });
+          if(reaches)hits.set(ally,amount);
+        }
+      }
+      if(hits.size)threats.push({foe,hits,offset});
+    }
+    return threats;
+  }
+
+  function beastRolePlan(s,actor,enemies,id,attacks){
+    const sk=skills[id],hide=sk.tactic==='hide';
+    if(s.afterSkill||actor.away||actor.strike||taunter(s,actor))return;
+    if(hide&&s.justHid&&actor.hiddenTurns)return attacks.critical;
+    if(!targets(s,id).includes(actor))return;
+    if(attacks.finish)return attacks.finish;
+    if(sk.raw?.summon==='hair')return {at:actor.pos,id,v:actor};
+    if(!hide&&(sk.guard&&actor.guard||sk.taunt&&actor.tauntTurns))return;
+    const allies=hide?[actor]:s.units.filter(a=>a!==actor&&a.team===actor.team&&a.hp>0&&visibleTo(a,1-actor.team)&&protector(s,a)===a);
+    const threats=beastThreats(s,actor,enemies,allies);
+    if(hide){
+      const danger=threats.some(({hits})=>hits.get(actor)>=actor.hp||hits.has(actor)&&actor.hp<=actor.max*.35);
+      if(danger||attacks.critical)return {at:actor.pos,id,v:actor,retreat:danger};
+      return;
+    }
+    let best=null;
+    for(const path of routes(s).values()){
+      const at=path.at(-1)||actor.pos;
+      if(taunter(s,actor,at))continue;
+      let value=0;
+      for(const {foe,hits,offset} of threats){
+        if(sk.taunt&&(distanceToCell(footprint(foe),at)>1||taunter(s,foe)))continue;
+        let urgency=0;
+        for(const [ally,hit] of hits){
+          if(sk.guard&&separation(actor,ally,at)!==1)continue;
+          const vulnerable=hit>=ally.hp||ally.hp<=ally.max*.35;
+          const support=human(ally)||ally.kit.some(k=>skills[k].heal||skills[k].raw?.rev||skills[k].raw?.revAll);
+          if(sk.guard?!vulnerable:!support&&!vulnerable)continue;
+          urgency=Math.max(urgency,(vulnerable?4:1)+(support?1:0)+Math.min(1,hit/ally.hp));
+        }
+        value+=urgency*(1+1/(offset+1));
+      }
+      if(value>0&&(!best||value-path.length*.05>best.score))best={at,id,v:actor,score:value-path.length*.05};
+    }
+    return best;
+  }
+
+  function beastLandingValue(s,actor,foes,p,id){
+    const contacts=foes.filter(v=>separation(actor,v,p)===1);
+    const sk=skills[id];
+    const best=Math.max(0,...contacts.map(v=>{
+      const target=protector(s,v),hit=expectedHit(sk,actor,target);
+      return hit<=0?0:4+Math.min(1,hit/target.hp)*3+Number(human(target))+Number(hit>=target.hp)*4;
+    }));
+    const gap=Math.min(8,...foes.map(v=>separation(actor,v,p)));
+    return best-gap*.12-Math.max(0,contacts.length-1)*.4;
+  }
+  function beastTravelPlan(s,actor,foes,id,attacks){
+    if(attacks.finish)return attacks.finish;
+    if(!foes.length||!targets(s,id).includes(actor))return;
+    const safe=beastThreats(s,actor,foes,[actor],id);
+    if(safe.some(t=>t.hits.get(actor)>=actor.hp))return;
+    const danger=beastThreats(s,actor,foes,[actor]).some(t=>t.hits.get(actor)>=actor.hp);
+    if(!danger&&attacks.damage&&(adjacentFoes(s,actor,actor.pos).length||attacks.damage.hits>=2))return;
+    const radius=id==='ground_p1'?1:allowance(effectiveSpeed(actor));
+    let best=null;
+    for(const path of routes(s).values()){
+      const at=path.at(-1)||actor.pos;
+      if(taunter(s,actor,at))continue;
+      for(const p of cells){
+        if(distance(at,p)>radius||!freeAt(s,actor,p))continue;
+        const strike=beastLandingValue(s,actor,foes,p,id);
+        if(strike<2&&!danger)continue;
+        const currentGap=Math.min(...foes.map(v=>separation(actor,v,at)));
+        const value=strike-path.length*.12+Math.min(3,currentGap)*.1;
+        if(!best||value>best.score)best={at,id,v:actor,score:value};
+      }
+    }
+    return best;
+  }
+
+  function beastRevivePlan(s,actor,fallen,spells){
+    let best=null;
+    for(const path of routes(s).values()){
+      const at=path.at(-1)||actor.pos;
+      for(const id of spells){
+        const sk=skills[id],centres=sk.shape?aimCells(s,id,at):targets(s,id,at);
+        for(const v of centres)for(let rotation=0;rotation<(sk.shape==='triangle'?6:1);rotation++){
+          const hit=sk.shape?areaPreview(s,id,v,rotation,at,false,true)?.targets||[]:[v];
+          const rescued=fallen.filter(t=>hit.includes(t));
+          if(!rescued.length)continue;
+          const owner=rescued.some(t=>t.id===actor.pendingOwnerLoss);
+          const score=Number(owner)*100+rescued.length*10+rescued.filter(human).length*2+
+            (sk.raw.pw||0)*.005-path.length*.1-skillCost(actor,id)*.001;
+          if(!best||score>best.score)best={at,id,v,rotation,score};
+        }
+      }
+    }
+    return best;
+  }
+
+
+  function beastAreaValue(s,actor,sk,t){
+    const raw=sk.raw||{};
+    if(sk.heal){
+      const base=sk.healFraction?t.max*sk.healFraction:sk.power*actor.strength;
+      const heal=darkHeal(s,t,Math.round(base*(elementalPassive(actor,'healer')?1.3:1)));
+      return Math.min(t.max-t.hp,heal)+Number(!!(raw.cure||raw.cureOne)&&Object.keys(t.status).length>0)*8;
+    }
+    if(sk.power){
+      const victim=protector(s,t);
+      return Math.min(victim.hp,expectedHit(sk,actor,victim));
+    }
+    if(sk.command)return t.command?0:8;
+    if(raw.bf||raw.pas||raw.immune){
+      const keys=Object.keys(raw.bf||{});
+      if(raw.pas)keys.push(raw.pas);
+      if(raw.immune)keys.push('immune_'+raw.immune);
+      return keys.some(k=>!(t.mods[k]?.turns>1))?8:0;
+    }
+    if(raw.st)return Object.keys(raw.st).some(k=>!t.status[k])?9:0;
+    return sk.helpful?8:9;
+  }
+
+
   function plan(s) {
     if(current(s).pendingCast)return releasePlan(s,current(s));
     const caster=current(s);
@@ -3134,7 +3286,8 @@ const classicStatus={
       }
       if(canStorm)return storm();
     }
-    if(s.justHid&&actor.hiddenTurns){
+    const beastPvp=s.economyMode==='pvp'&&!human(actor)&&!actor.temporary;
+    if(s.justHid&&actor.hiddenTurns&&(!beastPvp||actor.beastHideRetreat)){
       let at=actor.pos,best=-Infinity;
       for(const path of routes(s).values()){
         if(!path.length)continue;
@@ -3145,11 +3298,14 @@ const classicStatus={
       return {at};
     }
     if(actor.away){
-      const score=p=>Math.min(20,...enemies.map(v=>separation(actor,v,p)))+distance(actor.pos,p)*.01;
-      const landing=landings(s).sort((a,b)=>score(a)-score(b))[0];
+      const score=p=>beastPvp&&enemies.length?beastLandingValue(s,actor,enemies,p,actor.away):
+        Math.min(20,...enemies.map(v=>separation(actor,v,p)))+distance(actor.pos,p)*.01;
+      const landing=landings(s).sort((a,b)=>beastPvp?score(b)-score(a):score(a)-score(b))[0];
       return {at:actor.pos,landing};
     }
-    if(actor.strike){const v=targets(s,actor.strike).sort((a,b)=>a.hp-b.hp)[0];return {at:actor.pos,id:v?actor.strike:null,v};}
+    if(actor.strike){const options=targets(s,actor.strike);
+      const value=v=>{const t=protector(s,v),hit=expectedHit(skills[actor.strike],actor,t);return Math.min(t.hp,hit)+Number(hit>=t.hp)*1000;};
+      const v=options.sort((a,b)=>beastPvp?value(b)-value(a):a.hp-b.hp)[0];return {at:actor.pos,id:v?actor.strike:null,v};}
     if(!s.afterSkill&&actor.kit.includes('detect')&&available(s,actor,'detect')&&s.units.some(v=>v.hp>0&&v.team!==actor.team&&v.hiddenTurns))
       return {at:actor.pos,id:'detect',v:actor};
     if(!s.afterSkill&&actor.kit.includes('force_wave')&&available(s,actor,'force_wave')&&enemies.some(v=>v.guard)){
@@ -3171,6 +3327,26 @@ const classicStatus={
     }
     const blocking=s.afterSkill||taunter(s,actor)?new Map():wallsBlockingGunners(s,actor,enemies);
     const sealSupport=actor.characterId.startsWith('sealmaster-')&&!actor.temporary&&!taunter(s,actor);
+    const role=beastPvp&&!s.afterSkill&&actor.kit.find(k=>{const sk=skills[k];return sk.guard||sk.taunt||['hide','fly','burrow'].includes(sk.tactic)||sk.raw?.summon==='hair';});
+    const attacks={};
+    function considerStrike(id,v,at,rotation,path,victims){
+      const sk=skills[id];
+      if(!role||!sk.power||sk.heal||sk.helpful||sk.tactic||sk.raw?.ct)return;
+      let damage=0,finishes=false,canCrit=false;
+      for(const victim of victims){
+        if(victim.team===actor.team||!victim.hp||victim.hiddenTurns)continue;
+        const t=protector(s,victim),hit=expectedHit(sk,actor,t);
+        if(hit<=0)continue;
+        damage+=Math.min(t.hp,hit);
+        finishes||=hit>=t.hp&&!sk.raw?.rt;
+        canCrit||=passiveCritical(actor,t,sk,true)>1;
+      }
+      if(!damage)return;
+      const pick={id,v,at,rotation,score:damage-path.length*.1,hits:victims.filter(t=>t.team!==actor.team&&t.hp&&!t.hiddenTurns&&expectedHit(sk,actor,t)>0).length};
+      if(!attacks.damage||pick.score>attacks.damage.score)attacks.damage=pick;
+      if(finishes&&(!attacks.finish||pick.score>attacks.finish.score))attacks.finish=pick;
+      if(canCrit&&(!attacks.critical||pick.score>attacks.critical.score))attacks.critical=pick;
+    }
     let breach=null,best=null;
     for(const path of routes(s).values()){
       const at=path.at(-1)||actor.pos;
@@ -3189,7 +3365,8 @@ const classicStatus={
         const valid=targets(s,id,at);
         if(sk.shape&&available(s,actor,id)&&!taunter(s,actor,at)){
           let candidates;
-          if(id==='wl_split'&&actor.characterId.startsWith('warlord-')){
+          if(beastPvp)candidates=aimCells(s,id,at);
+          else if(id==='wl_split'&&actor.characterId.startsWith('warlord-')){
             // An empty centre hex can catch enemies on both edges of the sweep.
             candidates=aimCells(s,id,at);
           }else if(sk.shape==='ring'||sk.shape==='field'){
@@ -3200,9 +3377,11 @@ const classicStatus={
           }
           const angles=sk.shape==='triangle'?[0,1,2,3,4,5]:[0];
           for(const point of candidates)for(const angle of angles){
-            const area=areaPreview(s,id,point,angle,at);
+            const area=areaPreview(s,id,point,angle,at,false,beastPvp);
             if(!area)continue;
+            considerStrike(id,point,at,angle,path,area.targets);
             const score=area.targets.filter(t=>!t.hiddenTurns||t.team===actor.team).reduce((sum,t)=>{
+              if(beastPvp)return sum+beastAreaValue(s,actor,sk,t);
               if(sk.heal)return sum+Math.min(t.max-t.hp,sk.power);
               if(sk.helpful)return sum+(sk.command&&t.command?0:8);
               return sum+(sk.power?Math.min(t.hp,expectedHit(sk,actor,t)):9);
@@ -3238,12 +3417,14 @@ const classicStatus={
           }
         }
         if(id==='rest'||!valid.length||sk.tactic==='detect')continue;
+        if(role===id&&(sk.taunt||sk.guard||sk.raw?.summon==='hair'))continue;
         if(sk.taunt){
           const count=enemies.filter(v=>distanceToCell(footprint(v),at)<=1).length;
           const score=actor.tauntTurns||!count?-Infinity:30+count*12-path.length*.1;
           if(score>pick.score)pick={at,id,v:actor,score};
           continue;
         }
+        if(role===id&&['hide','fly','burrow'].includes(sk.tactic))continue;
         if(['hide','fly','burrow'].includes(sk.tactic)){
           const score=(near>1?42:actor.hp<actor.max/2?45:8)-path.length*.1;
           if(score>pick.score)pick={at,id,v:actor,score};
@@ -3266,6 +3447,7 @@ const classicStatus={
           continue;
         }
         for(const v of valid){
+          considerStrike(id,v,at,0,path,[v]);
           const recipient=protector(s,v),hit=expectedHit(sk,actor,recipient);
           const value=sk.heal?valid.reduce((sum,t)=>sum+Math.min(t.max-t.hp,sk.power),0)*.8:hit+(recipient.hp<=hit?45:0)+(1-recipient.hp/recipient.max)*6;
           const score=value-path.length*.1-near*.01;
@@ -3273,6 +3455,14 @@ const classicStatus={
         }
       }
       if(!best||pick.score>best.score)best=pick;
+    }
+    if(role&&enemies.length){
+      const heal=skills[best?.id];
+      const recipients=heal?.heal?(heal.shape?areaPreview(s,best.id,best.v,best.rotation||0,best.at)?.targets:[best.v]):[];
+      if(recipients?.some(t=>t?.hp>0&&t.hp<t.max*.35&&beastAreaValue(s,actor,heal,t)>0))return best;
+      const travel=['fly','burrow'].includes(skills[role].tactic);
+      const tactic=travel?beastTravelPlan(s,actor,enemies,role,attacks):beastRolePlan(s,actor,enemies,role,attacks);
+      if(tactic)return tactic;
     }
     if(breach){
       // Attacking an exposed foe is also progress. Do not waste a turn on cover
