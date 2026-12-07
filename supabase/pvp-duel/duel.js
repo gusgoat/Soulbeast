@@ -1,11 +1,12 @@
 // The authenticated room dispatcher owns turns, receipts, stakes and rewards.
+const DUEL_TURN_MS=30000;
 function duelStart(r){
  const profiles=r.players.map(p=>campRaw_(p.code).P);
  kbInitHex(null,r,profiles);
  r.hex.seed=r.hexInput.seed;delete r.hexInput;
  const s=r.hex.state;
  r.battle.cur=s.units.find(u=>u.id===s.order[s.cursor]).nativeId;
- r.battle.round=s.round;r.turnTimerVersion=1;r.deadline=Math.min(r.expires,Date.now()+PVP_TURN_MS);
+ r.battle.round=s.round;r.turnTimerVersion=1;r.deadline=Math.min(r.expires,Date.now()+DUEL_TURN_MS);
 }
 function duelOwner(r){
  const s=r.hex.state;return s.units.find(u=>u.id===s.order[s.cursor]).team;
@@ -67,7 +68,7 @@ function duelStep(r,cmd){
  }
  b.cur=next.nativeId||(next.team?b.enemies:b.allies)[0].id;b.round=s.round;
  r.rev++;r.last={seat:actor.team,actor:actor.nativeId,skill:action?.id||cmd?.skill||'hex',automatic:!cmd};r.hexNextAt=Date.now()+650;
- if(turnEnded){b.turns++;r.deadline=Math.min(r.expires,Date.now()+PVP_TURN_MS);}
+ if(turnEnded){b.turns++;r.deadline=Math.min(r.expires,Date.now()+DUEL_TURN_MS);}
  if(s.winner!==null)pvpFinish_(r,s.winner,'การประลองจบลง');
  else if(b.turns>=PVP_MAX_TURNS)pvpFinish_(r,-1,'เสมอ: ครบ 60 เทิร์นแล้วยังไม่มีผู้ชนะ');
 }

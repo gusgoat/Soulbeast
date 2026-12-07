@@ -10,9 +10,10 @@ def sub(a,b):
 sub("import {openRaid,raidActors}","import {openRaid,raidActors,makeRaidRules}")
 sub("function pvpAutoStep_(r,timeout=false){",Path(__file__).with_name('duel.js').read_text(encoding='utf8')+"\nfunction pvpAutoStep_(r,timeout=false){if(r.hex){if(r.status!=='active'||(!timeout&&(!r.players[duelOwner(r)].auto||Date.now()<r.hexNextAt)))return false;duelStep(r,null);return true;}")
 sub("room:{mode:r.mode||'1v1',side:pvpSide_", "room:{...(r.hex?{hex:duelView(r,seat)}:{}),mode:r.mode||'1v1',side:pvpSide_")
-sub("turnSeconds:30,rev:r.rev","turnSeconds:r.hex?15:30,rev:r.rev")
+sub("turnSeconds:30,rev:r.rev","turnSeconds:r.hex?DUEL_TURN_MS/1000:30,rev:r.rev")
 sub("S={P:{gold:0},battle:r.battle};for(const u of allU())if(hasPas(u,'intimidate'))","if(r.mode!=='2v2')duelStart(r);else{S={P:{gold:0},battle:r.battle};for(const u of allU())if(hasPas(u,'intimidate'))")
 sub(" ข่มขวัญฝ่ายตรงข้าม')}pvpNext_(r)}pvpWrite_(r,row);return pvpView_(r,seat)"," ข่มขวัญฝ่ายตรงข้าม')}pvpNext_(r)}}pvpWrite_(r,row);return pvpView_(r,seat)")
+sub("'⌛ ไม่เลือกคำสั่งครบ 15 วินาที เปิดออโต้ให้ '","'⌛ ไม่เลือกคำสั่งครบ '+(r.hex?DUEL_TURN_MS:PVP_TURN_MS)/1000+' วินาที เปิดออโต้ให้ '")
 sub(" S={P:{gold:r.players[seat].gold},battle:r.battle};const u=uById(r.battle.cur);", """ if(r.hex){
   if(duelOwner(r)!==seat||r.players[seat].auto)pvpFail_('not your turn');
   duelStep(r,d);r.receipts.push({request,seat});r.receipts=r.receipts.slice(-20);
