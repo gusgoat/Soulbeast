@@ -3611,7 +3611,7 @@ function humanUnit(name,cls,lv,i){const eq=npcEq(cls,lv),focus=clsMult(cls,'patk
 
 function startBattle(enemies,kind,meta,pre,entry){VQ.length=0;if(S.zone&&['bandit','traveler'].includes(kind)&&enemies[0]?.cls){
    enemies=forestNpcTeam(ZN[S.zone.id-1],enemies,kind);
- }else enemies=enemies.slice(0,(S.zone&&kind==='wild'||entry==='country'||entry==='countryHex'||entry==='islandHex'||entry==='dungeonHex'&&kind==='wild')?5:4);
+ }else if(entry!=='towerHex')enemies=enemies.slice(0,(S.zone&&kind==='wild'||entry==='country'||entry==='countryHex'||entry==='islandHex'||entry==='dungeonHex'&&kind==='wild')?5:4);
  const P=S.P,allies=[playerUnit()],used=[];
  party().filter(p=>p.hp>0).slice(0,clsSum(P.cls)).forEach(p=>{allies.push(petUnit(p));used.push(p.uid)});
  enemies.forEach(e=>{if(e.sp)markFormSeen(e.sp,e.evo||0)});
@@ -5775,7 +5775,19 @@ const progressionEvolutionNotice=showEvolutionNotice;
 showEvolutionNotice=function(){try{return progressionEvolutionNotice();}catch(error){EvolutionNotice.playing=false;EvolutionNotice.queue.length=0;document.querySelectorAll('.evolution-notice').forEach(el=>el.remove());console.warn('Skipped evolution animation',error);}};
 
 TOWN_ART.arena='assets/ui/martial-tower-v1.webp';
-const TOWER_FLOORS=NPC.map((n,i)=>({n,i})).sort((a,b)=>a.n.lv-b.n.lv||a.i-b.i);
+function towerOpponentPets(n,index){
+ const limit=clsSum(n.cls),pets=n.pets.slice(0,limit);
+ if(pets.length===limit)return pets;
+ const zone=ZN.filter(z=>z.lv[0]<=n.lv&&z.sp.length).sort((a,b)=>b.lv[0]-a.lv[0])[0]||ZN[0];
+ const pool=zone.sp,used=new Set(pets.map(([sp])=>sp));
+ for(let offset=0;offset<pool.length&&pets.length<limit;offset++){
+  const species=pool[(index+offset)%pool.length];
+  if(used.has(species))continue;
+  pets.push([species,n.lv]);used.add(species);
+ }
+ return pets;
+}
+const TOWER_FLOORS=NPC.map((n,i)=>({n,i,pets:towerOpponentPets(n,i)})).sort((a,b)=>a.n.lv-b.n.lv||a.i-b.i);
 var towerFieldOwns,towerDeferTurn,forestFieldOwns,deferForestOpening,usesFieldTutorial;
 const TOWER_UI={busy:false,error:'',today:'',ready:false,saving:null};
 const towerActive=()=>!!S.P?.towerRun?.active;
@@ -5796,9 +5808,9 @@ async function confirmTowerFloor(b){
  }
 }
 async function towerStatus(){if(TOWER_UI.exitRun||TOWER_UI.busy)return;TOWER_UI.busy=true;TOWER_UI.error='';render();try{const r=await lbPost({action:'tower_status'});if(!r.ok)throw Error(r.error);towerApply(r.run,r.coupons,r.recovery);TOWER_UI.today=r.today;TOWER_UI.ready=true;if(towerActive())towerResume();else if(r.run&&S.battle?.towerRun===r.run.id){S.battle=null;S.P.towerRun.checkpoint=null;S.screen=r.run.outcome==='lose'?'hospital':'arena';}}catch(e){TOWER_UI.error=towerError(e.message);}finally{TOWER_UI.busy=false;save();render();}}
-function towerStartFloor(){const run=S.P.towerRun,entry=TOWER_FLOORS[run.floor-1];if(!run.active||!entry)return;S.battle=null;S.P.party=S.P.party.filter(uid=>run.carried.includes(uid)&&S.P.carried.includes(uid));const n=entry.n,es=[humanUnit(n.n,n.cls,n.lv,0)];n.pets.forEach(([sp,lv],i)=>{const u=wildUnit(sp,lv,i+1);u.name+='ของ'+n.n.split(' ')[0];u.kind='npcpet';es.push(u);});
+function towerStartFloor(){const run=S.P.towerRun,entry=TOWER_FLOORS[run.floor-1];if(!run.active||!entry)return;S.battle=null;S.P.party=S.P.party.filter(uid=>run.carried.includes(uid)&&S.P.carried.includes(uid));const n=entry.n,es=[humanUnit(n.n,n.cls,n.lv,0)];entry.pets.forEach(([sp,lv],i)=>{const u=wildUnit(sp,lv,i+1);u.name+='ของ'+n.n.split(' ')[0];u.kind='npcpet';es.push(u);});
  // startBattle advances immediately; set the run marker before its first render/timer.
- TOWER_UI.starting={id:run.id,floor:run.floor};try{startBattle(es,'npc',entry.i);}finally{TOWER_UI.starting=null;}towerCheckpoint();save();render();}
+ TOWER_UI.starting={id:run.id,floor:run.floor};try{startBattle(es,'npc',entry.i,null,'towerHex');}finally{TOWER_UI.starting=null;}towerCheckpoint();save();render();}
 const towerStartBattle=startBattle;
 startBattle=function(...args){if(TOWER_UI.starting){const prior=newRound;newRound=function(){Object.assign(S.battle,{towerRun:TOWER_UI.starting.id,towerFloor:TOWER_UI.starting.floor});return prior();};try{return towerStartBattle(...args);}finally{newRound=prior;}}return towerStartBattle(...args);};
 function towerResumePending(){if(TOWER_UI.exitRun)return;const b=S.battle;if(!b?.towerRun||b.over||b.menu!=='wait')return;const next=b.towerContinuation;const fn=next==='ai'?aiAct:next==='charge'?()=>releaseCharge(uById(b.cur)):advance;battleLater(fn,200);}
@@ -5851,7 +5863,7 @@ const towerCommunityBusy=communityBattleBusy;communityBattleBusy=function(){retu
 const towerSave=save;save=function(){towerCheckpoint();return towerSave();};
 vArenaBase=function(){
  if(TOWER_UI.exitRun)return '<section class="card stack" role="status"><h3>ออกจากหอคอย</h3>'+(TOWER_UI.error?'<p>'+esc(TOWER_UI.error)+'</p><button class="btn full" data-a="towerSurrenderConfirm">ลองอีกครั้ง · กลับฉากเดิน</button>':'<p>กำลังบันทึกและกลับฉากเดิน…</p>')+'</section>';
- const run=S.P.towerRun,used=run?.day===TOWER_UI.today;if(towerActive()&&run.restPending)return towerRestView();return '<div class="stack"><div class="row"><h2 class="grow">หอคอยประลองยุทธ</h2><button class="btn sm" data-a="go" data-v="town">กลับเมือง</button></div><div class="card stack"><h3>'+TOWER_FLOORS.length+' ชั้น · สถิติสูงสุด '+fmt(S.P.towerBest||0)+' ชั้น</h3><p>สู้ต่อเนื่องจากชั้น 1 ขึ้นไป ใช้เฉพาะอสูรในกระเป๋า ห้ามใช้ยาและออกไปรักษา จนกว่าจะเคลียร์หอคอยหรือตาย ใช้สกิลฮีลและพักฟื้นได้</p><p>จุดพักทุก 5 ชั้น · ผ่านชั้นครั้งแรกได้คูปอง 2 ใบ · แพ้ไม่เสีย EXP หรือเงิน · ก่อนเข้าและเมื่อจบฟื้น HP/MP ทุกตัวฟรี</p><p>วันละครั้ง · รีเซ็ต 00:00 เวลาไทย · รางวัลเป็นเงินเท่านั้น และคูปอง 2 ใบเมื่อผ่านแต่ละชั้นครั้งแรก · ไม่มี EXP หรือไอเท็ม</p><button class="btn pri full" data-a="towerConfirm" '+(TOWER_UI.busy||!TOWER_UI.ready||used?'disabled':'')+'>'+(TOWER_UI.busy?'กำลังตรวจสิทธิ์…':used?'วันนี้ใช้สิทธิ์แล้ว':'ยืนยันเข้าหอคอย · เริ่มชั้น 1')+'</button><button class="btn sm" data-a="towerRefresh">ตรวจสิทธิ์อีกครั้ง</button>'+(TOWER_UI.error?'<p role="alert">'+esc(TOWER_UI.error)+'</p>':'')+'</div><details class="card"><summary>ดูคู่ต่อสู้ทุกชั้น</summary>'+TOWER_FLOORS.map(({n,i},floor)=>'<div class="item">'+portrait('npc:'+n.cls,38)+'<div><b>ชั้น '+(floor+1)+' · '+esc(n.n)+'</b><small>Lv '+n.lv+' · '+esc(CLS[n.cls].n)+' · '+fmt(S.P.arena[i]?Math.round(n.gold*.3):n.gold)+' เหรียญ</small></div></div>').join('')+'</details></div>';};
+ const run=S.P.towerRun,used=run?.day===TOWER_UI.today;if(towerActive()&&run.restPending)return towerRestView();return '<div class="stack"><div class="row"><h2 class="grow">หอคอยประลองยุทธ</h2><button class="btn sm" data-a="go" data-v="town">กลับเมือง</button></div><div class="card stack"><h3>'+TOWER_FLOORS.length+' ชั้น · สถิติสูงสุด '+fmt(S.P.towerBest||0)+' ชั้น</h3><p>สู้ต่อเนื่องจากชั้น 1 ขึ้นไป ใช้เฉพาะอสูรในกระเป๋า ห้ามใช้ยาและออกไปรักษา จนกว่าจะเคลียร์หอคอยหรือตาย ใช้สกิลฮีลและพักฟื้นได้</p><p>จุดพักทุก 5 ชั้น · ผ่านชั้นครั้งแรกได้คูปอง 2 ใบ · แพ้ไม่เสีย EXP หรือเงิน · ก่อนเข้าและเมื่อจบฟื้น HP/MP ทุกตัวฟรี</p><p>วันละครั้ง · รีเซ็ต 00:00 เวลาไทย · รางวัลเป็นเงินเท่านั้น และคูปอง 2 ใบเมื่อผ่านแต่ละชั้นครั้งแรก · ไม่มี EXP หรือไอเท็ม</p><button class="btn pri full" data-a="towerConfirm" '+(TOWER_UI.busy||!TOWER_UI.ready||used?'disabled':'')+'>'+(TOWER_UI.busy?'กำลังตรวจสิทธิ์…':used?'วันนี้ใช้สิทธิ์แล้ว':'ยืนยันเข้าหอคอย · เริ่มชั้น 1')+'</button><button class="btn sm" data-a="towerRefresh">ตรวจสิทธิ์อีกครั้ง</button>'+(TOWER_UI.error?'<p role="alert">'+esc(TOWER_UI.error)+'</p>':'')+'</div><details class="card"><summary>ดูคู่ต่อสู้ทุกชั้น</summary>'+TOWER_FLOORS.map(({n,i,pets},floor)=>'<div class="item">'+portrait('npc:'+n.cls,38)+'<div><b>ชั้น '+(floor+1)+' · '+esc(n.n)+'</b><small>Lv '+n.lv+' · '+esc(CLS[n.cls].n)+' · อสูร '+pets.length+' ตัว · '+fmt(S.P.arena[i]?Math.round(n.gold*.3):n.gold)+' เหรียญ</small></div></div>').join('')+'</details></div>';};
 LBTAB.tower={n:'หอคอยประลองยุทธ',v:r=>fmt(r.towerBest||0)+' ชั้น',k:r=>r.towerBest||0};
 const towerBattleView=vBattle;
 vBattle=function(){let html=towerBattleView(),b=S.battle;if(!b?.towerRun)return html;html='<div class="tower-floor">หอคอยประลองยุทธ · ชั้น '+b.towerFloor+'/'+TOWER_FLOORS.length+'</div>'+html;html=html.replace(/<button\b[^>]*data-v="menu:(?:item|seal)"[^>]*>[\s\S]*?<\/button>/g,'');if(b.over)html=html.replace('data-v="done">ไปต่อ','data-v="done" '+(TOWER_UI.busy?'disabled':'')+'>'+(TOWER_UI.busy?'กำลังบันทึก…':b.over.res==='lose'?'จบการท้าทาย':b.towerFloor===TOWER_FLOORS.length?'เคลียร์หอคอย · กลับเมือง':b.towerFloor%5===0?'ไปจุดพัก':'ขึ้นชั้นถัดไป'));let actions='';if(!b.over)actions+='<button class="btn danger full" data-a="towerSurrender" '+(TOWER_UI.busy?'disabled':'')+'>ยอมแพ้ · ออกจากหอคอย</button>';if(TOWER_UI.error)actions+='<div class="card" role="alert">'+esc(TOWER_UI.error)+' · กดไปต่อเพื่อลองบันทึกอีกครั้ง</div>';return actions?html.slice(0,-12)+actions+html.slice(-12):html;};
@@ -9587,7 +9599,7 @@ function ordinaryBattleContext(battle,floor){
    });
    if(b.towerRun&&canLeaveFloor(b)){
      const leave=confirm.ownerDocument.createElement('button');leave.type='button';leave.textContent='ยอมแพ้และออกจากหอคอย';
-     leave.onclick=()=>{if(!TOWER_UI.busy)handlers.towerSurrender();};session.panel.append(leave);
+     leave.style.cssText='display:block;margin:10px auto 0';leave.onclick=()=>{if(!TOWER_UI.busy)handlers.towerSurrender();};session.panel.append(leave);
    }
    if(!b.towerRun&&b.over.res==='lose')queueMicrotask(()=>confirm.click());
  }
