@@ -66,6 +66,7 @@
    }
    if(!room?.battle)return;
    if(room.id!==worldRoomId){worldRoomId=room.id;worldCues=new Set();}
+   if(room.hexReplay?.input?.version>=3)return;
    const b=room.battle,turn=b.bossTurns||0;
    const valid=()=>S.screen==='world'&&WORLD.room?.id===room.id;
    if(room.status==='active'){

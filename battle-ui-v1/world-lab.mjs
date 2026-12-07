@@ -1,6 +1,6 @@
 // Run independent server, playback and preload simulations from the same room seed.
 export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
-  if(input.version!==1&&input.version!==2)throw Error('Unknown world raid version');
+  if(![1,2,3].includes(input.version))throw Error('Unknown world raid version');
   let seed=input.seed>>>0;
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
   const members=input.members.map(m=>({leader:m.units[0].art,beasts:m.units.slice(1).map(u=>u.art),
@@ -11,6 +11,7 @@ export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
       if(u.size===4){
         u.worldStartingHp=u.max=u.hp=input.bossHp;
         u.rotateElements=input.version>=2;
+        u.eightForms=input.version>=3;
       }
       u.criticalRate=input.bossCrit;
       u.strength=Math.max(1,input.bossAttack/48);
@@ -24,6 +25,7 @@ export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
     Object.assign(u,{name:raw.name,stab:raw.stab,types:raw.types,atkType:raw.atkType,bag:{},reserve:[]});
   }));
   function play(){
+    if(state.winner!==null)return null;
     const actor=H.current(state),round=state.round,before={...actor.pos},oldDamage=state.raid.damage;
     let plan=H.plan(state),path=[],action=null;
     if(actor.away){

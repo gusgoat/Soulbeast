@@ -65,5 +65,22 @@ sub('  b.damageTotal=run.state.raid.damage;', """  const finalBoss=run.state.uni
   b.damageTotal=run.state.raid.damage;""")
 sub('const score=Math.floor(r.battle.damageTotal/r.players.length/25);r.sharedScore=score;', 'const score=worldLabRules().worldScore(r.battle.damageTotal,r.battle.worldKills||0,r.players.length);r.sharedScore=score;')
 sub('room.hexReplay={input,turns};',"room.hexReplay={rules:'world-lab-v1',input,turns};")
+sub('while(run.state.winner===null&&turns<3000){run.step();turns++;}', 'while(run.state.winner===null&&turns<6000){run.step();turns++;}')
+sub("if(run.state.winner!==1)throw Error('world boss simulation incomplete');","if(run.state.winner!==1&&!(run.state.winner===0&&run.state.raid.kills===8))throw Error('world boss simulation incomplete');")
+sub("  b.allies.forEach(u=>u.hp=0);", """  b.worldCleared=run.state.winner===0;
+  for(let seat=0;seat<room.players.length;seat++){
+    const original=b.allies.filter(u=>u.owner===seat);
+    original.forEach((unit,slot)=>{
+      const fighter=run.state.units.find(u=>u.team===0&&u.partySlot?.seat===seat&&u.partySlot.slot===slot);
+      unit.hp=b.worldCleared?(fighter?.hp||0):0;
+      if(fighter&&b.worldCleared)unit.st={...unit.st,hp:fighter.max};
+    });
+  }""")
+sub("function balancePartyReward(r,score,roll,choice){","""function balancePartyReward(r,score,roll,choice){
+ if(r.hexReplay?.rules==='world-lab-v1'&&r.hexReplay.input.version>=3)
+   return worldLabRules().worldFormReward(r.battle.worldKills,r.players,score,roll,choice,Math.random(),WORLD_LEGENDS);
+ """)
+sub("blog('ทุกคนหมดสติ · จบการท้าทาย คะแนนต่อคน '+score)","blog((r.battle.worldCleared?'ชัยชนะ · โค่นครบ 8 ร่าง':'ทุกคนหมดสติ · จบการท้าทาย')+' คะแนนต่อคน '+score)")
+sub("log:['เริ่มท้าทายอาซารอธ · บอสอมตะ']", "log:[r.hexVersion?'เริ่มท้าทายอาซารอธ · 8 ร่าง':'เริ่มท้าทายอาซารอธ · บอสอมตะ']")
 subprocess.run([sys.executable,Path(__file__).with_name('build-lab.py'),p.with_name('duel-lab.mjs')],check=True)
 p.write_bytes((s.replace('\n','\r\n') if b'\r\n' in data else s).encode())

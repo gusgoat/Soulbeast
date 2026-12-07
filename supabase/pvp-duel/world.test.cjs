@@ -27,17 +27,50 @@ const fixture=require('./fixture.cjs');
    const actor=H.current(run.state),action=run.step();
    if(action?.id){skills.add(action.id);if(actor.partySlot?.slot===0&&!first.has(actor.id))first.set(actor.id,action.id);}
   }
-  assert.equal(run.state.winner,1);assert.equal(run.state.raid.damage,r.battle.damageTotal);
+  assert.equal(run.state.winner,r.battle.worldCleared?0:1);assert.equal(run.state.raid.damage,r.battle.damageTotal);
   assert.deepEqual(Object.fromEntries(run.seatDamage.entries()),{...r.battle.damageBy});
   assert.equal(run.state.raid.kills,r.battle.worldKills);
   assert.equal(r.sharedScore,Math.floor((run.state.raid.damage/25+100*r.battle.worldKills)/count));
   const boss=run.state.units.find(u=>u.worldForm);
-  assert.equal(boss.worldForm,1+r.battle.worldKills);
-  assert.equal(boss.max,Math.round(input.bossHp*1.2**r.battle.worldKills));
-  assert.equal(input.version,2);
+  assert.equal(boss.worldForm,Math.min(8,1+r.battle.worldKills));
+  const multiplier=[1,1.3,1.6][count-1];
+  assert.equal(boss.worldBase.hp,Math.round(input.bossHp*multiplier));
+  assert.equal(boss.worldBase.attack,Math.max(1,input.bossAttack/48)*multiplier);
+  assert.equal(boss.worldBase.defense,Math.max(1,1+input.bossDefense/160)*multiplier);
+  assert.equal(boss.max,Math.round(boss.worldBase.hp*1.2**(boss.worldForm-1)));
+  assert.equal(r.reward.gold,r.battle.worldKills*10000);
+  assert.equal(r.reward.tier,r.battle.worldKills);
+  const gear=['test-loot'],party=Array.from({length:count},()=>({lv:45}));
+  for(let k=0;k<=8;k++){
+    const reward=(members,roll)=>H.worldFormReward(k,members,9999,roll,0,0,gear);
+    const v=reward(party,0),chance=count===3?[0,.0025,.005,.0075,.01,.03,.05,.075,.1][k]:0;
+    assert.equal(v.chance,chance);assert.equal(v.loot['test-loot']||0,Number(chance>0));
+    assert.equal(reward(party,chance).loot['test-loot'],undefined);
+    assert.equal(reward([{lv:44},...party.slice(1)],0).chance,0);
+    assert.equal(reward([{lv:60,forfeit:true},...party.slice(1)],0).chance,0);
+    assert.equal(v.xp,k*12500);assert.equal(v.power,k*50);assert.equal(v.gold,k*10000);
+    assert.equal(v.coupon,Number(k>0));assert.equal(v.loot.eth||0,Number(k>0)+Number(k>=4)+Number(k===8));
+    assert.equal(v.loot.revivePotion||0,Number(k>=4));
+  }
+  for(const version of [1,2]){
+    const old=openWorldLab({...input,version},H,applyFighterProfile,commonBeastScale);
+    const b=old.state.units.find(u=>u.worldForm);
+    assert.equal(b.worldBase.hp,input.bossHp);assert.equal(b.eightForms,false);
+  }
+  const strong=structuredClone(input);
+  Object.assign(strong,{seed:42,bossHp:5,bossAttack:1,bossDefense:1});
+  for(const m of strong.members)for(const u of m.units)Object.assign(u.stats,{hp:20000,patk:4500,matk:4500,acc:1500});
+  const win=openWorldLab(strong,H,applyFighterProfile,commonBeastScale);
+  let steps=0;while(win.state.winner===null&&steps++<3000)win.step();
+  const defeated=win.state.units.find(u=>u.immortalWorld);
+  assert.equal(win.state.winner,0);assert.equal(win.state.raid.kills,8);
+  assert.equal(defeated.hp,0);assert.equal(defeated.worldForm,8);
+  const total=win.state.raid.damage;assert.equal(win.step(),null);assert.equal(win.state.raid.damage,total);
+  console.log('8-form victory',count,steps);
+  assert.equal(input.version,3);
   assert.deepEqual([...r.battle.enemies[0].types],H.worldPair(boss.worldForm));
   assert.equal(boss.hp,r.battle.enemies[0].hp);
-  assert(boss.hp>0&&boss.hp<=boss.max);
+  assert(boss.hp>=0&&boss.hp<=boss.max);
   if(count===1){
     // Force the first three health bars to break in a short match, including overkill.
     const replay=openWorldLab({...input,bossHp:1,seed:42},H,applyFighterProfile,commonBeastScale);
@@ -75,7 +108,7 @@ const fixture=require('./fixture.cjs');
     assert.deepEqual(H.elementResult(H.skills.wb_flame,prior,neutral).elements,['fire']);
     assert.equal(H.worldScore(251,2,3),70);
   }
-  for(const boss of run.state.units.filter(u=>u.immortalWorld)){assert(boss.hp>0);assert(boss.bossTurns>=1);}
+  for(const boss of run.state.units.filter(u=>u.immortalWorld)){assert.equal(boss.hp===0,r.battle.worldCleared);assert(boss.bossTurns>=1);}
   if(count>=2){assert.equal(first.get('slot-0-0'),'shadow_clone');assert.equal(first.get('slot-0-2'),'shadow_clone');}
   for(let i=0;i<count;i++){
    const poll=call(i,'poll',{room});
