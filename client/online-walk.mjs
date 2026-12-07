@@ -370,7 +370,13 @@ export function connectOnlineWalk(accountStorage,{client:providedClient}={}) {
    identity:async()=>client.request('/rest/v1/rpc/'+(context.environment==='live'?'sb_walk_live_identity':'sb_walk_test_identity'),{p_code:context.code},await client.sessions.token())
   });
  };
- return {flush, reloadWalk, heartbeat, walkRanks, invitations, island, social, socialTarget, pollWalkChallenge, walkRealtimeTest, openWalkRealtime, colosseumRankMail, dismissedMail, buyStatReset, statResetPending};
+ const territoryOwners=async()=>{
+  syncRevision();
+  const owners=await client.request('/rest/v1/rpc/sb_walk_territory_owners',{p_env:context.environment,p_code:context.code},await client.sessions.token());
+  syncRevision();
+  return owners;
+ };
+ return {territoryOwners,flush, reloadWalk, heartbeat, walkRanks, invitations, island, social, socialTarget, pollWalkChallenge, walkRealtimeTest, openWalkRealtime, colosseumRankMail, dismissedMail, buyStatReset, statResetPending};
 }
 
 export function mountDungeonInvitations(connection, peers) {

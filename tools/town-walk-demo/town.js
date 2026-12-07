@@ -13,7 +13,14 @@ const landscapeCountry=window.townTheme.id;
 const avatar=window.sealerSprites.create({preloadDirections:true});const syncAvatar=()=>avatar.sync().catch(e=>console.error('Player animation:',e));
 const buildingArt={};for(const id of ['shop','hospital','guild','hall','camp','tower','forge','gate','gacha','coupon','library']){const im=new Image();im.src=window.townTheme.asset(id+'-building-v'+(['forge','gate'].includes(id)?2:1)+'.png.webp');buildingArt[id]=im;}
 const fountainArt=new Image();fountainArt.src=window.townTheme.asset('fountain-v1.png.webp');
-const nationalFlag=new Image();nationalFlag.src='/Soulbeast/assets/ui/country-war/flag-'+(window.walkWar?.owner(sceneProfile.id)||window.townTheme.id)+'-v1.webp';
+const flagsByCountry={},emptyFlag=new Image();
+let nationalFlag=emptyFlag;
+for(const country of ['blue','green','red']){
+ const flag=new Image();
+ flag.onload=()=>{const tile=document.createElement('canvas');tile.width=104;tile.height=70;tile.getContext('2d').drawImage(flag,0,0,104,70);flag.raster=tile;};
+ flag.src='/Soulbeast/assets/ui/country-war/flag-'+country+'-v1.webp';
+ flagsByCountry[country]=flag;
+}
 const detailArt={};for(const [id,file]of Object.entries({npc:'npcs-v2.png.webp',tree:'ornamental-tree-v1.png.webp',sidegate:'side-gate-v3.png.webp',gateback:'gate-back-v1.png.webp',gatefront:'gate-front-v1.png.webp'})){const im=new Image();im.src=id==='npc'?window.NpcDialogue.serviceAtlas:window.townTheme.asset(file);detailArt[id]=im;}
 const sites=[
  {id:'gacha',x:1930,y:1110,w:95,h:75,name:'ตู้กาชาปอง',npc:'ตู้กาชาปองแห่งพันผนึก',color:'#d3ad59',kind:'machine',choices:[['gacha','เปิดเมนูกาชาปอง']]},
@@ -182,13 +189,13 @@ window.walkAtlas.bind({pause:reset,resume:reset,snapshot:()=>({kind:'town',place
 const sceneAudio=WalkAudio.create({kind:'town',music:window.townTheme.id==='green'||VILLAGE?'peace':'town',surface:VILLAGE?'forest':'stone',waterSources:VILLAGE?[]:[{x:970,y:1040,radius:120},{x:1510,y:1540,radius:120},{x:755,y:1530,radius:30}]});
 window.walkSocial.bind({canvas,place:()=>sceneProfile.id,canInteract:()=>!menu&&!overview&&!$('townDialog').open&&!window.walkAtlas.isOpen(),stop:reset,duel:()=>openMenu('pvp'),closeMenu:()=>{$('townMenu')?.remove();menu=false;reset();syncAvatar()}});
 addEventListener('pagehide',e=>{if(!e.persisted){groundTiles?.release();townShadows?.release();avatar.release();canvas.width=canvas.height=1}});
-function frame(now){const dt=Math.min((now-last)/1000||0,.04);last=now;t+=dt;
+function frame(now){nationalFlag=flagsByCountry[window.walkWar.owner(sceneProfile.id)]||emptyFlag;const dt=Math.min((now-last)/1000||0,.04);last=now;t+=dt;
  const previousX=p.x,previousY=p.y;
  update(dt);
  const dx=p.x-previousX,dy=(p.y-previousY)*F,length=Math.hypot(dx,dy);
  grassDisplacement=length>.02?{x:dx/length,y:dy/length}:null;
  if(!$('townMenu')&&!$('regionMenu'))draw(CountryDaylight.at(Date.now()));sceneAudio.tick(dt,{position:p,moving,running,blocked:menu});requestAnimationFrame(frame)}
-Promise.all([...(landscaping?Object.values(landscaping.art).map(image=>new Promise(resolve=>{image.onload=image.onerror=resolve;if(image.complete)resolve();})):[]),LivingEnvironment.ready(['ground-'+window.townTheme.id,...(window.townTheme.id==='red'?['ground-lava']:[]),...townLife.objects.map(o=>o.key),...Array.from({length:5},(_,i)=>treeKey(i+1))]),avatar.sync(),...[fountainArt,nationalFlag,...Object.values(buildingArt),...Object.values(detailArt),...Object.values(window.townEnvironment.images)].map(im=>new Promise((res,rej)=>{im.onload=res;im.onerror=rej;if(im.complete&&im.naturalWidth)res()}))]).then(()=>{window.cityWalls.setArt(window.townEnvironment.images);window.townDecor.setArt(window.townEnvironment.images);window.townEnvironment.makeGround(g,sites,SIZE,F,MAP_WIDTH,landscaping);makeMiniBase();groundTiles=CountryRenderBudget.groundTiles(ground,()=>document.createElement('canvas'),512,1);ground.width=ground.height=1;const flag=document.createElement('canvas');flag.width=104;flag.height=70;flag.getContext('2d').drawImage(nationalFlag,0,0,104,70);nationalFlag.raster=flag;window.WalkLoading.ready();$('loading').remove();if(new URLSearchParams(location.search).get('screen')==='hospital'){const hospital=sites.find(s=>s.id==='hospital');p.x=hospital.x;p.y=hospital.y+65;cam.x=p.x;cam.y=p.y;openMenu('hospital');WalkTutorial.onHospitalArrival(window.townQuests.read())}const returnRoom=new URLSearchParams(location.search).get('returnRoom');
+Promise.all([...(landscaping?Object.values(landscaping.art).map(image=>new Promise(resolve=>{image.onload=image.onerror=resolve;if(image.complete)resolve();})):[]),LivingEnvironment.ready(['ground-'+window.townTheme.id,...(window.townTheme.id==='red'?['ground-lava']:[]),...townLife.objects.map(o=>o.key),...Array.from({length:5},(_,i)=>treeKey(i+1))]),avatar.sync(),...[fountainArt,...Object.values(buildingArt),...Object.values(detailArt),...Object.values(window.townEnvironment.images)].map(im=>new Promise((res,rej)=>{im.onload=res;im.onerror=rej;if(im.complete&&im.naturalWidth)res()}))]).then(()=>{window.cityWalls.setArt(window.townEnvironment.images);window.townDecor.setArt(window.townEnvironment.images);window.townEnvironment.makeGround(g,sites,SIZE,F,MAP_WIDTH,landscaping);makeMiniBase();groundTiles=CountryRenderBudget.groundTiles(ground,()=>document.createElement('canvas'),512,1);ground.width=ground.height=1;window.WalkLoading.ready();$('loading').remove();if(new URLSearchParams(location.search).get('screen')==='hospital'){const hospital=sites.find(s=>s.id==='hospital');p.x=hospital.x;p.y=hospital.y+65;cam.x=p.x;cam.y=p.y;openMenu('hospital');WalkTutorial.onHospitalArrival(window.townQuests.read())}const returnRoom=new URLSearchParams(location.search).get('returnRoom');
 if(['pvp','camp','world'].includes(returnRoom)){
  const clean=new URL(location.href);clean.searchParams.delete('returnRoom');history.replaceState(history.state,'',clean);
  openMenu(returnRoom);
