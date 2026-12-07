@@ -1792,6 +1792,7 @@ const classicStatus={
   }
   function supplyTargets(s,id,reach=4){return s.units.filter(t=>validSupply(s,id,t,reach));}
   function useSupply(s,id,t,rng=Math.random){
+    if(s.economyMode==='tower')return false;
     if(!validSupply(s,id,t))return false;
     const u=current(s),item=supplyBook[id];u.bag[id]--;
     let caught=false;
@@ -5175,7 +5176,7 @@ async function flightContact(ms,approach){
  const same=(a,b)=>H.key(a)===H.key(b);
  const where=p=>String.fromCharCode(65+(H.edgeColumn(H.column(p),p.r,rightView())))+(p.r-H.firstRow+1);
  const tiles=new Map(),sprites=new Map();
- let trainingResult=null;let s,mode='walk',auto=false,petAuto=false,busy=false,epoch=0,timer,paths=new Map(),valid=[],positions,range;
+ let trainingResult=null,towerPaused=false;let s,mode='walk',auto=false,petAuto=false,busy=false,epoch=0,timer,paths=new Map(),valid=[],positions,range;
  const liveDungeon=false;
  let dungeonClient;
  const automatic=(u=H.current(s))=>liveDungeon?!dungeonClient?.manual():!!(u.pendingCast||u.team||auto||(petAuto&&!H.human(u)));
@@ -6291,6 +6292,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    $('basic').disabled=!manual||held||!H.available(s,u,'slash');
    $('skillMenu').disabled=!manual||held;
    for(const id of ['itemMenu','sealMenu','switchMenu'])$(id).disabled=!manual||held||!H.human(u)||!!H.taunter(s,u);
+   if(s.economyMode==='tower')$('itemMenu').disabled=$('sealMenu').disabled=true;
    $('homeActions').hidden=!home;$('skillList').hidden=panelPage!=='skills';$('subActions').hidden=home||panelPage==='skills';$('menuBack').hidden=home&&(!manual||mode==='walk'||held);
    if(s.afterSkill)$('homeActions').hidden=false;
    const list=$('subActions');list.replaceChildren();list.classList.toggle('companion-bag',panelPage==='companions');
@@ -6385,7 +6387,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    const u=H.current(s),ended=s.winner!==null,manual=!ended&&!busy&&!automatic(u);
    setBattleMusicActive(!planning&&!ended);
    syncPlaybackSpeed();
-   syncCommandClock(manual);
+   syncCommandClock(manual&&!towerPaused);
    const arriving=manual&&!!u.away;
    if(manual&&u.strike)mode=u.strike;
    const sk=H.skills[mode]?H.presentation(u,mode):null,aiming=manual&&!arriving&&!!sk?.shape;
@@ -6854,7 +6856,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
  }
  function schedule(singleStep=false){
    if(liveDungeon||lab.practice&&!singleStep&&!H.current(s).pendingCast)return;
-   clearTimeout(timer);if(s.winner!==null||busy||!automatic())return;
+   clearTimeout(timer);if(towerPaused||s.winner!==null||busy||!automatic())return;
    const version=epoch;
    timer=setTimeout(async()=>{
      const actor=H.current(s);let choice=H.plan(s);busy=true;render();
@@ -7495,12 +7497,19 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
        });
      }
    },spec);
-   const participants=new Set(s.units.filter(u=>u.sourceId!=null));
-   for(const u of s.units)for(const r of u.reserve||[])participants.add(r);
-   const hero=s.units.find(u=>u.sourceId==='P');
+
+   let hero=s.units.find(u=>u.sourceId==='P');
    hero.bag=Object.fromEntries(Object.keys(H.legacy.supplies).map(k=>[k,input.items[k]||0]));
    hero.coins=input.gold;s.captureSlots=input.captureSlots;s.captureLimit=input.captureLimit;s.captureCount=input.captureCount;
-   s.economyMode='walking-forest'; // Native reward settlement owns the encounter loot.
+   s.economyMode=input.tower?'tower':'walking-forest'; // The host settles rewards.
+   if(input.tower?.checkpoint){
+     s=JSON.parse(input.tower.checkpoint,(k,v)=>v?.__towerSet?new Set(v.__towerSet):v);
+     s.blocked=new Map();
+     for(const prop of s.props)for(const p of prop.parts)s.blocked.set(H.key(p),prop);
+   }
+   hero=s.units.find(u=>u.sourceId==='P');
+   const participants=new Set(s.units.filter(u=>u.sourceId!=null));
+   for(const u of s.units)for(const r of u.reserve||[])participants.add(r);
    requestedSpeed=input.speed===2?2:1;
    selected=hero;auto=!!input.auto;petAuto=!!input.petAuto;
    soundEnabled=!!input.sound;updateSoundButton();wakeSound();
@@ -7512,8 +7521,16 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      document.addEventListener('lab-sound-change',()=>input.soundChanged(soundEnabled));
    }
    window.trainingForestStarted=true;
+   if(input.tower){
+     window.pauseTowerField=paused=>{if(towerPaused===paused)return;towerPaused=paused;render();schedule();};
+     const leave=$('reset');leave.style.setProperty('display','inline-block','important');leave.onclick=input.tower.surrender;
+   }
    let finalSent=false;
    trainingResult=()=>{
+     if(input.tower&&!planning&&!busy&&!finalSent&&s.winner===null){
+       const {blocked,lastHits,multiHits,damageEvents,lastDodges,blockedHits,...board}=s;
+       input.tower.saveBoard(JSON.stringify(board,(k,v)=>v instanceof Set?{__towerSet:[...v]}:v));
+     }
      if(finalSent||s.winner===null)return;
      finalSent=true;
      const active=new Set(s.units);
@@ -7524,6 +7541,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      setTimeout(()=>complete(result),450);
    };
    $('start').onclick();
+   if(input.tower)$('reset').textContent='ยอมแพ้ · ชั้น '+input.tower.floor;
  };
 
 }

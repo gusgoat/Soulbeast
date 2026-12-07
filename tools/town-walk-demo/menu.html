@@ -5811,7 +5811,7 @@ handlers.towerRefresh=towerStatus;
 handlers.towerSurrender=function(){if(!towerActive()||TOWER_UI.busy)return;S.ui.confirm={msg:'ยอมแพ้และจบการท้าทายหอคอย? ไม่เสีย EXP หรือเงิน ฟื้น HP/MP และล้างสถานะทั้งหมดฟรี ใช้สิทธิ์ของวันนี้แล้ว',act:'towerSurrenderConfirm'};render();};
 function returnFromTowerToWalk(){
  if(window.parent!==window){parent.postMessage({type:'town-return'},location.origin);return;}
- const url=new URL('index.html',location.href),city=params.get('city')||(S.P.country||'green')+'-capital';
+ const url=new URL('index.html',location.href),city=new URLSearchParams(location.search).get('city')||(S.P.country||'green')+'-capital';
  url.searchParams.set('city',city);
  if(WALK_ONLINE){const ctx=JSON.parse(sessionStorage.getItem('soulbeast-online-walk-v1')||'null');if(ctx?.environment==='test')url.searchParams.set('world','test');}
  location.replace(url.href);
@@ -5837,7 +5837,7 @@ handlers.towerSurrenderConfirm=async function(){
  finally{TOWER_UI.busy=false;render();}
 };
 handlers.arena=()=>toast('เข้าหอคอยจากชั้น 1 ด้วยปุ่มยืนยันเท่านั้น');
-handlers.towerNext=async function(){const b=S.battle,run=S.P.towerRun;if(TOWER_UI.busy||!b?.over||b.towerRun!==run?.id)return;TOWER_UI.busy=true;TOWER_UI.error='';render();try{await confirmTowerFloor(b);const updated=S.P.towerRun;if(updated.active){towerResume();await towerSaveNow();}else{S.battle=null;S.screen=updated.outcome==='lose'?'hospital':'town';S.P.towerRun.checkpoint=null;await towerSaveNow();lbSubmit(true);}}catch(e){TOWER_UI.error=towerError(e.message);}finally{TOWER_UI.busy=false;save();render();}};
+handlers.towerNext=async function(){const b=S.battle,run=S.P.towerRun;if(TOWER_UI.busy||!b?.over||b.towerRun!==run?.id)return;TOWER_UI.busy=true;TOWER_UI.error='';render();try{await confirmTowerFloor(b);const updated=S.P.towerRun;if(updated.active){towerResume();await towerSaveNow();}else{S.battle=null;S.screen=updated.outcome==='lose'?'hospital':'town';S.P.towerRun.checkpoint=null;await towerSaveNow();lbSubmit(true);if(updated.outcome!=='lose')returnFromTowerToWalk();}}catch(e){TOWER_UI.error=towerError(e.message);}finally{TOWER_UI.busy=false;save();render();}};
 const towerEndBattle=endBattle;
 async function towerRecordResult(b){if(TOWER_UI.exitRun||TOWER_UI.busy||S.battle!==b||!b.over||b.towerResultSaved)return;TOWER_UI.busy=true;TOWER_UI.error='';render();try{await confirmTowerFloor(b);await towerSaveNow();if(!S.P.lbOff)lbSubmit(true);}catch(e){TOWER_UI.error=towerError(e.message);}finally{TOWER_UI.busy=false;render();}}
 endBattle=function(res){const b=S.battle,wasOver=b?.over;let out;if(b?.towerRun&&!wasOver){syncBack();const lines=[];if(res==='win'){const n=NPC[b.meta],first=!S.P.arena[b.meta],base=first?n.gold:Math.round(n.gold*.3),lucky=b.allies[0].pas.filter(k=>k==='lucky').length,gold=Math.round(base*(1+.25*lucky));S.P.gold+=gold;S.P.arena[b.meta]=(S.P.arena[b.meta]||0)+1;lines.push('เงินรางวัล '+fmt(gold)+' เหรียญ'+(first?' (ผ่านครั้งแรก)':''),'หอคอยไม่แจก EXP หรือไอเท็ม');b.over={res,title:'ชัยชนะ',lines};Sound.fx('win');}else{b.over={res,title:'จบการท้าทาย',lines:['พ่ายแพ้ที่ชั้น '+b.towerFloor,'ไม่เสีย EXP และเงิน · ฟื้น HP/MP และรักษาสถานะทั้งหมดฟรีเมื่อจบการท้าทาย']};Sound.fx('lose');}b.menu='end';}else out=towerEndBattle(res);if(b?.towerRun&&!wasOver&&b.over){towerCheckpoint();save();setTimeout(()=>towerRecordResult(b),0);}return out;};
@@ -9553,10 +9553,10 @@ function ordinaryBattleContext(battle,floor){
  let forestHexSession=null;
  // Map encounters can start during bootstrap, before the formation roster is ready.
  const mapBattle=b=>b?.countryMapHex||b?.islandMapHex||b?.dungeonMapHex;
- let mapEntryReady=!mapBattle(B());
+ let mapEntryReady=!(mapBattle(B())||B()?.towerRun||S.P.towerRun?.active);
  if(!mapEntryReady)queueMicrotask(()=>{mapEntryReady=true;mount();});
  const forestScenes={7:'training-1',1:'moon-1',2:'immortal-1',3:'desert-1',4:'dragon-1',5:'heaven-1',6:'castle-throne',8:'darkforest-1'};
- const trainingBattle=b=>!!b&&S.screen==='battle'&&(b.trainingForestHex||mapBattle(b)||forestScenes[S.zone?.id]&&forestFieldOwns(b));
+ const trainingBattle=b=>!!b&&S.screen==='battle'&&(b.towerRun||b.trainingForestHex||mapBattle(b)||forestScenes[S.zone?.id]&&forestFieldOwns(b));
  function closeTrainingHex(){
    if(!forestHexSession)return;
    clearTimeout(forestHexSession.timer);
@@ -9578,33 +9578,41 @@ function ordinaryBattleContext(battle,floor){
    button.onclick=()=>onClick(button);panel.append(button);container.append(panel);button.focus({preventScroll:true});return button;
  }
  function showForestOutcome(session){
-   const {b,el}=session,combat=session.started&&el.contentDocument?.getElementById('combat');
+   const {b,el}=session;session.outcome=JSON.stringify(b.over.lines);const combat=session.started&&el.contentDocument?.getElementById('combat');
    if(combat){combat.hidden=false;combat.classList.add('forest-ended');}
-   const confirm=forestPanel(session,combat||document.body,b.over.title,b.over.lines,b.over.res==='lose'?'ไปโรงพยาบาล':'รับผลและเดินต่อ',async button=>{
-     if(button.disabled||forestHexSession!==session)return;
+   const confirm=forestPanel(session,combat||document.body,b.over.title,b.over.lines,b.towerRun?ordinaryBattleContext(b).returnLabel:b.over.res==='lose'?'ไปโรงพยาบาล':'รับผลและเดินต่อ',async button=>{
+     if(button.disabled||forestHexSession!==session||b.towerRun&&TOWER_UI.busy)return;
      button.disabled=true;
      await finishBattle(b);
-     if(forestHexSession===session&&saveError){button.textContent=saveError;button.disabled=false;}
+     if(forestHexSession===session&&(saveError||b.towerRun)){button.textContent=saveError||TOWER_UI.error||ordinaryBattleContext(b).returnLabel;button.disabled=false;}
    });
-   if(b.over.res==='lose')queueMicrotask(()=>confirm.click());
+   if(b.towerRun&&canLeaveFloor(b)){
+     const leave=confirm.ownerDocument.createElement('button');leave.type='button';leave.textContent='ยอมแพ้และออกจากหอคอย';
+     leave.onclick=()=>{if(!TOWER_UI.busy)handlers.towerSurrender();};session.panel.append(leave);
+   }
+   if(!b.towerRun&&b.over.res==='lose')queueMicrotask(()=>confirm.click());
  }
  function openTrainingHex(b){
-   if(mapBattle(b)&&!mapEntryReady)return;
+   if((mapBattle(b)||b.towerRun)&&!mapEntryReady)return;
    if(forestHexSession?.b===b){
-     forestHexSession.el.hidden=false;
-     if(b.over&&!forestHexSession.panel)showForestOutcome(forestHexSession);
+     forestHexSession.el.hidden=!!(b.towerRun&&S.ui.confirm);
+     if(b.towerRun)forestHexSession.el.contentWindow?.pauseTowerField?.(!!S.ui.confirm);
+     if(b.over&&(!forestHexSession.panel||b.towerRun&&forestHexSession.outcome!==JSON.stringify(b.over.lines))){
+       showForestOutcome(forestHexSession);
+     }
+     if(b.towerRun&&forestHexSession.panel)forestHexSession.panel.hidden=!!S.ui.confirm;
      return;
    }
    closeTrainingHex();
    const el=document.createElement('iframe'),session={b,el,settled:false,started:false};
    forestHexSession=session;b.trainingForestHex=true;closing=false;saveError='';
    if(b.over){showForestOutcome(session);return;}
-   const reserves=carriedPets().filter(p=>!b.allies.some(u=>u.uid===p.uid)).map(petUnit);
+   const reserves=carriedPets().filter(p=>(!b.towerRun||S.P.towerRun.carried.includes(p.uid))&&!b.allies.some(u=>u.uid===p.uid)).map(petUnit);
    const positions=hexFormation(1,S.P.hexFormations,formationRoster().map(u=>u.key));
    function describe(u){
      const cell=u.side==='ally'?positions[u.id==='P'?'hero':String(u.uid)]:null;
      const extraSkills=u.kind==='player'?u.skills.filter(k=>!humanSkills(S.P.cls,S.P.lv,{}).includes(k)):[];
-     return {id:u.id,sp:u.sp,evo:u.evo,cls:u.cls,gender:u.gender,lv:u.lv,kind:u.kind,owner:u.owner,name:u.name,
+     return {id:u.id,sp:u.sp,evo:u.evo,cls:u.cls,gender:u.gender,lv:u.lv,kind:u.kind,owner:b.towerRun&&u.kind==='npcpet'?b.enemies[0].id:u.owner,name:u.name,
        st:{...u.st},hp:u.hp,mp:u.mp,types:u.kind==='player'?equipmentElements(S.P.eq):u.types,stab:u.stab,pas:u.pas,
        status:{...u.status},atkType:u.atkType,boss:u.boss,sealable:u.side==='enemy'&&sealable(u),extraSkills,
        start:cell?[cell.depth,cell.row-1]:undefined};
@@ -9639,12 +9647,12 @@ function ordinaryBattleContext(battle,floor){
      const captures=[];
      for(const e of b.enemies){
        const u=updates.get(e.id);
-       if(u.capture>0&&sealable(e)&&S.P.pets.length+captures.length<MAXPETS){
+       if(!b.towerRun&&u.capture>0&&sealable(e)&&S.P.pets.length+captures.length<MAXPETS){
          const p=mkPet(e.sp,e.lv,e.evo);const stats=calcPet(p);
          p.hp=Math.max(1,Math.round(stats.hp*Math.min(1,u.capture)));p.mp=stats.mp;captures.push([e,p]);
        }
      }
-     session.settled=true;
+     session.settled=true;delete b.towerHexBoard;
      for(const native of originals){
        const u=updates.get(native.id);
        native.hp=Math.max(u.hp>0?1:0,Math.round(native.st.hp*Math.min(1,u.hp)));
@@ -9675,15 +9683,25 @@ function ordinaryBattleContext(battle,floor){
      endBattle(result.winner===0?'win':'lose');
      if(forestHexSession===session&&S.screen==='battle'&&!session.panel)showForestOutcome(session);
    }
-   const mode=b.dungeonMapHex?'dungeon':b.islandMapHex?'island':b.countryMapHex?'country':'forest';
-   const scene=b.dungeonMapHex?'dungeon-'+dungeonFloor.floor:b.islandMapHex?'immortal-1':b.countryMapHex?'training-1':forestScenes[S.zone.id];
+   const mode=b.towerRun?'tower':b.dungeonMapHex?'dungeon':b.islandMapHex?'island':b.countryMapHex?'country':'forest';
+   const scene=b.towerRun?ordinaryBattleContext(b).stage:b.dungeonMapHex?'dungeon-'+dungeonFloor.floor:b.islandMapHex?'immortal-1':b.countryMapHex?'training-1':forestScenes[S.zone.id];
    if(mapBattle(b))input.backdrop=new URL(BattleScenery.resolve(b).art,document.baseURI).href;
-   input.nativeMapStats=!!(b.islandMapHex||b.dungeonMapHex);
+   input.nativeMapStats=!!(b.towerRun||b.islandMapHex||b.dungeonMapHex);
+   if(b.towerRun){
+     input.items={};input.captureSlots=0;
+     input.tower={floor:b.towerFloor,checkpoint:b.towerHexBoard,
+       saveBoard(board){
+         if(B()!==b||b.over||b.towerHexBoard===board||TOWER_UI.exitRun)return;
+         b.towerHexBoard=board;towerCheckpoint();save();
+       },
+       surrender(){if(B()===b&&canLeaveFloor(b)&&!TOWER_UI.busy)handlers.towerSurrender();}
+     };
+   }
    if(b.dungeonMapHex&&dungeonFloor.regional&&b.enemies.some(u=>u.boss)){
      input.regionalBossStarts=regionalBossSpots(b.enemies.length-1).map(p=>[p.depth,p.row-1]);
    }
    if(b.dungeonMapHex&&previewEncounter==='mine-boss')input.dungeonBossFloor=dungeonFloor.floor;
-   el.title=b.dungeonMapHex?'สนามต่อสู้'+dungeonFloor.name:b.islandMapHex?'สนามต่อสู้บนเกาะ':b.countryMapHex?'สนามต่อสู้ในแผนที่ประเทศ':'สนามต่อสู้'+(ZN.find(z=>z.id===Number(S.zone.id))?.n||'ในป่า');el.allow='autoplay';el.id='training-forest-hex';
+   el.title=b.towerRun?'หอคอยประลองยุทธ · ชั้น '+b.towerFloor:b.dungeonMapHex?'สนามต่อสู้'+dungeonFloor.name:b.islandMapHex?'สนามต่อสู้บนเกาะ':b.countryMapHex?'สนามต่อสู้ในแผนที่ประเทศ':'สนามต่อสู้'+(ZN.find(z=>z.id===Number(S.zone.id))?.n||'ในป่า');el.allow='autoplay';el.id='training-forest-hex';
    el.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#121c21;z-index:2147483000';
    el.onload=()=>{
      if(forestHexSession!==session)return;
@@ -9698,7 +9716,7 @@ function ordinaryBattleContext(battle,floor){
    };
    const encounter=b.enemies.some(u=>u.boss)?'boss':'normal';
    const dungeonQuery=b.dungeonMapHex?'&floor='+dungeonFloor.floor+'&encounter='+encounter:'';
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=secret-guard-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=tower-hex-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
@@ -9715,6 +9733,7 @@ function ordinaryBattleContext(battle,floor){
  }
  const awaitingOpening=new WeakSet();
  towerDeferTurn=b=>{
+  if(trainingBattle(b))return false;
   if(!towerFieldOwns(b)||(battle===b&&fieldReady&&!TOWER_UI.busy))return false;
   if(awaitingOpening.has(b))return true;
   awaitingOpening.add(b);render();
@@ -9812,7 +9831,7 @@ function ordinaryBattleContext(battle,floor){
   closeTrainingHex();
   if(!useStage(b)||S.screen!=='battle'){
    if(frame)removeStage();pendingForestOpening=null;battle=null;
-   if(S.screen==='arena'&&!TOWER_UI.exitRun){if(!towerWarm)towerWarm=createFrame('dungeon');}else discardWarm();
+   discardWarm();
    return;
   }
   if(battle!==b){towerControl?.stop();towerControl=null;battle=b;battleId=crypto.randomUUID();sequence=0;presenting=0;closing=false;forcedAuto=false;saveError='';recoveryReason='';fieldReady=false;requests.clear();recovery.start(battleId);}
@@ -9828,6 +9847,7 @@ function ordinaryBattleContext(battle,floor){
  // Keep the original engine's next turn behind the renderer's presentation barrier.
  battleLater=function(fn,ms){const b=B();
   if(towerFieldOwns(b)){
+   if(trainingBattle(b))return;
    const serial=(b.towerTimerSerial||0)+1;b.towerTimerSerial=serial;
    b.towerContinuation=fn===aiAct?'ai':fn===advance?'advance':'charge';
    const resume=()=>{
