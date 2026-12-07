@@ -1,9 +1,10 @@
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
 const fixture=require('./fixture.cjs');
-async function match(swap){
+async function match(swap,size=2){
  const players=[{job:'archer',lv:60},{job:'summoner',lv:16,team:1},{job:'thief',lv:60,team:0},{job:'merchant',lv:16,team:1}];
- const g=await fixture(players,'2v2'),H=g.duelLab;
+ if(size===3)players.push({job:'mage',lv:60,team:0},{job:'swordsman',lv:16,team:1});
+ const g=await fixture(players,size+'v'+size),H=g.duelLab;
  const call=(i,op,extra)=>{const out=g.send(i,op,extra);assert(out.ok,out.error);return out.room;};
  const seats=players.map((_,i)=>i);
  let r=call(0,'poll');
@@ -11,7 +12,13 @@ async function match(swap){
   r=call(0,'team',{target:1});
   r=call(1,'team',{response:'accept',swapId:r.teamSwap.id});
  }
- for(const i of seats)r=call(i,'ready',{teamRevision:r.teamRevision});
+ for(const i of seats){
+  assert.equal(r.status,'lobby');
+  r=call(i,'ready',{teamRevision:r.teamRevision});
+ }
+ assert.equal(r.wagers,null);
+ assert.equal(sidesCount(0),size);assert.equal(sidesCount(1),size);
+ function sidesCount(side){return r.players.filter(p=>p.side===side).length;}
  assert.equal(r.status,'active');assert.equal(r.hex.rules,'lab-v1');assert.equal(r.turnSeconds,30);
  const sides=r.players.map(p=>p.side);
  function verify(){
@@ -30,10 +37,10 @@ async function match(swap){
  for(const u of r.hex.state.units){
   const i=u.duelSeat,profile=g.profiles[i],nth=seats.filter(j=>sides[j]===sides[i]).indexOf(i);
   const raw=[...r.battle.allies,...r.battle.enemies].find(n=>n.id===u.nativeId);
-  const spot=profile.hexFormations[2][raw.cls?'hero':String(raw.uid)];
-  const row=H.firstRow+nth*3+spot.row;
+  const spot=profile.hexFormations[size][raw.cls?'hero':String(raw.uid)];
+  const row=H.firstRow+nth*(6/size)+spot.row;
   assert.equal(H.key(u.pos),H.key(H.cell(H.edgeColumn(spot.depth,row,sides[i]),row)));
-  assert.equal(u.partySlot.first,H.firstRow+3*nth);
+  assert.equal(u.partySlot.first,H.firstRow+(6/size)*nth);
   if(!raw.cls)assert.equal(r.hex.state.units.find(v=>v.id===u.owner).nativeId,'p'+i);
  }
  const owner=r.hex.owner,pass={skill:'hex:pass',request:randomUUID(),rev:r.rev};
@@ -53,4 +60,4 @@ async function match(swap){
  assert.equal(call(3,'poll').rev,r.rev);
  console.log({swap,sides,winner:r.winner,turns:r.battle.turns,revisions:r.hex.revision,owners:[...seen],clones:[...clones]});
 }
-(async()=>{await match(false);await match(true);})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{await match(false);await match(true);await match(false,3);await match(true,3);})().catch(e=>{console.error(e);process.exitCode=1;});

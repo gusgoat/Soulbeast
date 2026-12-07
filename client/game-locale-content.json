@@ -1,4 +1,10 @@
 {
+"สร้างห้อง 3 ต่อ 3 · ไม่มีเดิมพัน":{"en":"Create a 3v3 room · No wagers","zh-CN":"创建 3 对 3 房间 · 无赌注"},
+"PvP · 3 ต่อ 3 · ไม่มีเดิมพัน":{"en":"PvP · 3v3 · No wagers","zh-CN":"PvP · 3 对 3 · 无赌注"},
+"PvP · 3 ต่อ 3":{"en":"PvP · 3v3","zh-CN":"PvP · 3 对 3"},
+"ทีมที่จะเข้าร่วม (เฉพาะห้องแบบทีม)":{"en":"Team to join (team rooms only)","zh-CN":"选择队伍（仅限组队房间）"},
+"สลับทีมได้เฉพาะก่อนเริ่ม PvP แบบทีม":{"en":"You can switch teams before the match starts.","zh-CN":"仅可在比赛开始前换队。"},
+"ผู้เล่นครบแล้ว รอทุกคนยืนยัน":{"en":"The room is full. Waiting for everyone to ready up.","zh-CN":"玩家已到齐，等待所有人确认。"},
 "! ออกจากวงภายใน 2 วินาที":{"en":"Out of the belt within 2 seconds.","zh-CN":"! 2 秒内排除。"},
 "! เงาอสูร":{"en":"! Sweaters","zh-CN":"! 刀具"},
 "! โจรป่า":{"en":"The wild","zh-CN":"! 森林抢劫"},

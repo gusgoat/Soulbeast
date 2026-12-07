@@ -23,5 +23,24 @@ sub(" S={P:{gold:r.players[seat].gold},battle:r.battle};const u=uById(r.battle.c
  S={P:{gold:r.players[seat].gold},battle:r.battle};const u=uById(r.battle.cur);""")
 sub('cls: profile.cls, lv: profile.lv, gold: profile.gold, side, ready: false','cls: profile.cls, lv: profile.lv, gold: profile.gold, side, ready: false, duelSetup:duelTeamSetup(auth.P,profile.team)')
 sub("side:0,ready:false}],battle:{teamPvp:d.mode==='2v2'","side:0,ready:false,...(d.mode==='2v2'?{duelSetup:duelTeamSetup(auth.P,profile.team)}:{})}],battle:{teamPvp:d.mode==='2v2'")
+for old,new in [
+ ("['1v1','2v2'].includes(d.mode)", "['1v1','2v2','3v3'].includes(d.mode)"),
+ ("mode:d.mode==='2v2'?'2v2':'1v1'", "mode:d.mode||'1v1'"),
+ ('duelTeamSetup(auth.P,profile.team)}', 'duelTeamSetup(auth.P,profile.team,duelTeamSize(d.mode))}'),
+ ('duelSetup:duelTeamSetup(auth.P,profile.team)\n', 'duelSetup:duelTeamSetup(auth.P,profile.team,size)\n'),
+ ("if (room.status !== 'waiting' || room.players.length >= 4)", "const size=duelTeamSize(room.mode);\n if (room.status !== 'waiting' || room.players.length >= 2*size)"),
+ ('(side === 0 ? countA : countB) >= 2', '(side === 0 ? countA : countB) >= size'),
+ ('room.players.length === 4', 'room.players.length === 2*size'),
+ ('ผู้เล่นครบแล้ว รอทั้งสี่คนยืนยัน', 'ผู้เล่นครบแล้ว รอทุกคนยืนยัน'),
+ ('destination.length < 2', 'destination.length < duelTeamSize(room.mode)'),
+ ("opened?.r.mode==='2v2'", 'duelTeamSize(opened?.r.mode)>1'),
+ ("room.mode === '2v2'", 'duelTeamSize(room.mode)>1'),
+ ("room.mode !== '2v2'", 'duelTeamSize(room.mode)===1'),
+ ("r.mode==='2v2'", 'duelTeamSize(r.mode)>1'),
+ ("r.mode!=='2v2'", 'duelTeamSize(r.mode)===1'),
+ ("d.mode==='2v2'", 'duelTeamSize(d.mode)>1'),
+]:
+ assert old in s,old
+ s=s.replace(old,new)
 subprocess.run([sys.executable,Path(__file__).with_name('build-lab.py'),p.with_name('duel-lab.mjs')],check=True)
 p.write_bytes((s.replace('\n','\r\n') if b'\r\n' in data else s).encode())

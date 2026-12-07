@@ -1,8 +1,9 @@
 // The authenticated room dispatcher owns turns, receipts, stakes and rewards.
 const DUEL_TURN_MS=30000;
-function duelTeamSetup(P,units){
+function duelTeamSize(mode){return mode==='3v3'?3:mode==='2v2'?2:1;}
+function duelTeamSetup(P,units,size){
  const keys=units.map(u=>u.cls?'hero':String(u.uid));
- return {gender:P.gender,hexFormations:{2:hexFormation(2,P.hexFormations,keys)}};
+ return {gender:P.gender,hexFormations:{[size]:hexFormation(size,P.hexFormations,keys)}};
 }
 function duelStart(r){
  const profiles=r.players.map(p=>p.duelSetup||campRaw_(p.code).P);
@@ -32,7 +33,7 @@ function duelStart(r){
   Object.assign(u,{duelSeat:raw.owner,nativeId:raw.id,name:raw.name,stab:raw.stab||[],atkType:raw.atkType,
    types:raw.types||[],reserve:[],bag:{},partySlot:{seat:layout.member,slot:layout.units.indexOf(raw),first:layout.first,last:layout.last}});
  });
- if(r.mode==='2v2')s.teamLimit=H.rows*3;
+ if(duelTeamSize(r.mode)>1)s.teamLimit=H.rows*3;
  for(const u of s.units)u.coins=r.players[u.duelSeat].gold;
  H.placeObstacles(s);
  r.hex={rules:'lab-v1',revision:0,state:duelSnapshot(s)};
