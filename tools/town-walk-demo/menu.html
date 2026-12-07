@@ -3276,7 +3276,7 @@ function pvpPollDelay({room,me,now=Date.now(),clock=0,realtime=false,wake=false,
 
 let pvpRoomReaderPromise=null;
 async function pvpTryRoomRead(packet){
- if(!PVP_FAST_MODE||PVP.room?.status!=='active')return null;
+ if(!PVP_FAST_MODE||PVP.room?.hex||PVP.room?.status!=='active')return null;
  pvpRoomReaderPromise??=import(new URL('../../client/pvp-room-read.mjs?v=live-field-20261124-1',location.href).href)
   .then(m=>m.connectPvpRoomReader(walkStorage,JSON.parse(sessionStorage.getItem('soulbeast-online-walk-v1')))).catch(()=>null);
  const reader=await pvpRoomReaderPromise;return reader?reader.poll(packet,PVP.room,PVP.balanceVersion):null;
@@ -10043,20 +10043,33 @@ function createPvpReplaySteps(room, applyFrame=()=>{}) {
  const view=(room=playbackRoom||PVP.room)=>createPvpConnectedView(room,{revision,pending:PVP.pending,busy:PVP.busy,error:PVP.error,clock:PVP.clock,speed:BattleSpeed.value,skill:id=>pvpSkill(id,true),cost:costOf,cooldown:cooldownOf,element:effectiveElement});
  function post(type,extra={}){if(ready&&frame?.contentWindow)frame.contentWindow.postMessage({type,channel,...extra},location.origin)}
  function unmount(){frame?.remove();frame=null;ready=false;fieldReady=false;presenting=0;latest=null;playback=[];playbackRoom=null;recovery.stop();}
- function fallback(){if(roomId)failed.add(roomId);unmount();nativeRender();Music.sync();toast('กลับไปใช้สนาม PVP เดิมแล้ว · สถานะห้องยังคงเดิม')}
+ function fallback(){if(PVP.room?.hex){
+  unmount();
+  const wait=document.createElement('div');wait.id='pvp-battle-stage';wait.style.cssText='position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;background:#101b25';
+  const retry=document.createElement('button');retry.textContent='โหลดสนามประลองอีกครั้ง';retry.onclick=()=>{unmount();mount();};wait.append(retry);frame=wait;document.body.append(wait);return;
+ }if(roomId)failed.add(roomId);unmount();nativeRender();Music.sync();toast('กลับไปใช้สนาม PVP เดิมแล้ว · สถานะห้องยังคงเดิม')}
  const recovery=createOrdinaryStageRecovery({recover:fallback});
  for(const [owner,key]of [[Sound,'fx'],[Sound,'skill'],[Sound,'cry'],[ExtraAudio,'play'],[ExtraAudio,'skill']]){const original=owner[key];if(typeof original==='function')owner[key]=function(...args){if(frame&&eligible())return;return original.apply(this,args)}}
  const nativeMusicSync=Music.sync;Music.sync=function(...args){if(frame&&eligible()){Music.stop();return}return nativeMusicSync.apply(this,args)};
  if(typeof flushVfx==='function'){const nativeFlush=flushVfx;flushVfx=function(...args){if(frame&&eligible()){if(typeof VQ!=='undefined')VQ.length=0;return}return nativeFlush.apply(this,args)}}
  if(typeof reliabilityPvp==='function'){const nativeRequest=pvpRequest;pvpRequest=function(packet,silent=false){return frame&&eligible()?reliabilityPvp(packet,silent):nativeRequest(packet,silent)}}
- function publish(){if(!frame||!eligible())return;revision=PVP.room.rev;latest=view();if(!presenting)post('ordinary-state',{view:latest})}
+ function publish(){if(!frame||!eligible())return;revision=PVP.room.rev;
+  const r=PVP.room;
+  if(r.hex){
+   const active=r.status==='active',auto=!!r.players[r.me].auto;
+   const over=active?null:{title:r.winner<0?'เสมอ':r.winner===r.side?'ชัยชนะ':'พ่ายแพ้',lines:[r.reason].filter(Boolean)};
+   post('ordinary-state',{view:{battle:'pvp:'+r.id,revision:r.rev,hex:r.hex,auto,
+    canChoose:active&&!auto&&r.hex.owner===r.me,locked:PVP.busy,endsAt:r.deadline+PVP.clock,
+    presenting:!!r.hex.event,sequence:r.hex.revision,over}});return;
+  }
+  latest=view();if(!presenting)post('ordinary-state',{view:latest})}
  function mount(){
   if(!eligible()){if(frame)unmount();return;}
   if(roomId!==PVP.room.id){unmount();roomId=PVP.room.id;sequence=0;requests.clear();}
   if(!frame){
-   frame=document.createElement('iframe');frame.id='pvp-battle-stage';frame.title='สนาม PVP';frame.allow='autoplay';frame.src='/Soulbeast/battle-ui-v1/test-effects.html?connected=ordinary&ui=pvp-performance-v3';
+   frame=document.createElement('iframe');frame.id='pvp-battle-stage';frame.title='สนาม PVP';frame.allow='autoplay';frame.src=PVP.room.hex?'/Soulbeast/battle-ui-v1/hex-trial.html?liveDungeon=1&duel=1&seat='+PVP.room.me+'&v=duel-1':'/Soulbeast/battle-ui-v1/test-effects.html?connected=ordinary&ui=pvp-performance-v3';
    Object.assign(frame.style,{position:'fixed',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'2147483000',background:'#101b25'});document.body.append(frame);
-   frame.addEventListener('error',fallback);recovery.start('pvp:'+roomId);Music.stop();ExtraAudio.stop();Sound.stopAmb();
+   frame.addEventListener('error',fallback);if(!PVP.room.hex)recovery.start('pvp:'+roomId);Music.stop();ExtraAudio.stop();Sound.stopAmb();
   }
   publish();
  }
@@ -10069,10 +10082,11 @@ function createPvpReplaySteps(room, applyFrame=()=>{}) {
  // Completed auto matches contain authoritative replay frames. Keep their playback in this renderer.
  if(typeof localReplay==='function'){const nativeReplay=localReplay;localReplay=function(mode,room){if(mode==='pvp'&&S.screen==='pvp'&&!failed.has(room?.id))return;return nativeReplay(mode,room)}}
  pvpReceive=function(result){
-  const prior=PVP.room?JSON.parse(JSON.stringify(PVP.room)):null;
+  const prior=!result.room?.hex&&PVP.room?JSON.parse(JSON.stringify(PVP.room)):null;
   receiving=true;try{nativeReceive(result)}finally{receiving=false}
   const next=PVP.room;
   if(!eligible()){mount();return;}
+  if(next.hex){mount();return;}
   const steps=createPvpReplaySteps(next,typeof applyClass10Replay==='function'?applyClass10Replay:()=>{});
   if(steps.length&&!replayed.has(next.id)){if(!frame||roomId!==next.id)mount();replayed.add(next.id);playback=steps;playbackRoom=steps[0].before;publish();drainPlayback();return;}
   if(!frame||!fieldReady||presenting||!prior||prior.id!==next.id||next.rev<=prior.rev){mount();return;}
@@ -10098,7 +10112,19 @@ function createPvpReplaySteps(room, applyFrame=()=>{}) {
   playbackRoom=null;publish();
  }
  async function command(m){
-  const r=PVP.room,current=view(),decision=validatePvpConnectedCommand(r,m,{revision,presenting,busy:PVP.busy,pending:PVP.pending,skills:current?.skills});
+  const r=PVP.room;
+  if(r.hex){
+   if(m.command==='done'&&r.status==='finished'){handlers.pvpClear();mount();return;}
+   if(r.status!=='active'||PVP.busy||m.revision!==r.rev){publish();return;}
+   if(m.command==='leave'){await pvpRequest({action:'pvp_leave'});return;}
+   if(m.command==='auto'){await pvpRequest({action:'pvp_auto',enabled:!r.players[r.me].auto});publish();return;}
+   if(m.command==='hex'&&r.hex.owner===r.me&&typeof m.id==='string'&&m.id.length<=70){
+    await pvpRequest({action:'pvp_move',request:crypto.randomUUID(),rev:r.rev,skill:'hex:'+m.id,target:m.target,friend:m.friend});
+    if(PVP.error)post('ordinary-notice',{message:PVP.error});
+   }
+   publish();return;
+  }
+  const current=view(),decision=validatePvpConnectedCommand(r,m,{revision,presenting,busy:PVP.busy,pending:PVP.pending,skills:current?.skills});
   if(!decision.ok){
    if(m.command==='skill')post('ordinary-notice',{message:decision.reason==='target'?'เลือกเป้าหมายที่ใช้สกิลนี้ได้':decision.reason==='stale'?'เทิร์นเปลี่ยนแล้ว กรุณาเลือกคำสั่งอีกครั้ง':'ยังใช้สกิลนี้ไม่ได้ในจังหวะนี้'});
    publish();return;
@@ -10122,7 +10148,7 @@ function createPvpReplaySteps(room, applyFrame=()=>{}) {
   if(m?.type==='ordinary-ready'){ready=true;publish();return;}
   if(m?.type==='ordinary-render-error'&&(!ready||m.channel===channel)){fallback();return;}
   if(m?.channel!==channel||m.battle!=='pvp:'+roomId)return;
-  if(m.type==='ordinary-field-ready'){fieldReady=true;recovery.ready(m.battle);if(playback.length)drainPlayback();return;}
+  if(m.type==='ordinary-field-ready'){fieldReady=true;if(!PVP.room.hex)recovery.ready(m.battle);if(playback.length)drainPlayback();return;}
   if(m.type==='ordinary-heartbeat'){recovery.pulse(m.battle);return;}
   if(m.type==='ordinary-presented'&&m.sequence===presenting&&recovery.acknowledge(m.battle,m.sequence)){presenting=0;if(playback.length)drainPlayback();else{playbackRoom=null;publish()}return;}
   if(m.type==='ordinary-command'&&fieldReady)void command(m).catch(()=>{post('ordinary-notice',{message:'ตรวจสถานะห้องไม่สำเร็จ · ลองคำสั่งเดิมอีกครั้ง'});publish()});
