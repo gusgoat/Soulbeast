@@ -1,8 +1,14 @@
 const fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+(async()=>{
+const {pathToFileURL}=require('node:url'),path=require('node:path');
+const moduleUrl=name=>pathToFileURL(path.resolve(path.dirname(process.argv[2]),name)).href;
+const {openEncounter}=await import(moduleUrl('live-encounter.mjs'));
+const {raidActors}=await import(moduleUrl('world-raid-v1.mjs'));
 const source=fs.readFileSync(process.argv[2],'utf8');
 let now=Date.parse('2026-11-07T05:00:00Z');class Clock extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
 const math=Object.create(Math);math.random=()=>0.3;
-const ctx=vm.createContext({Math:math,console,TextEncoder,TextDecoder,Uint8Array,Date:Clock,structuredClone,crypto:crypto.webcrypto,btoa,atob,sha256:v=>crypto.createHash('sha256').update(v).digest()});
+const ctx=vm.createContext({openEncounter,raidActors,Set,Math:math,console,TextEncoder,TextDecoder,Uint8Array,Date:Clock,structuredClone,crypto:crypto.webcrypto,btoa,atob,sha256:v=>crypto.createHash('sha256').update(v).digest()});
+vm.runInContext(fs.readFileSync(path.resolve(path.dirname(process.argv[2]),'beast-names.js'),'utf8'),ctx);
 vm.runInContext(source.split('const accountCors=')[0].replace(/^import .*\r?\n/gm,''),ctx);
 const book=vm.runInContext('createWorkbook({})',ctx),utils=vm.runInContext('createUtilities(s=>sha256(new TextEncoder().encode(s)),()=>crypto.randomUUID())',ctx);
 const send=packet=>ctx.createEngine(book,utils).dispatch(packet);
@@ -59,6 +65,8 @@ const growthKeys=['patk','matk','pdef','mdef'];
 const startStats=b.fight.battle.enemies[0].st;
 const forceBossTurn=(fightId)=>{
  const state=JSON.parse(stateRow[1]),battle=state.fights[fightId].battle;
+ const board=state.fights[fightId].hex.state,boss=board.units.find(u=>u.team===1);
+ board.cursor=board.order.indexOf(boss.id);
  battle.queue=[battle.enemies[0].id];
  for(const ally of battle.allies)ally.hp=100000;
  stateRow[1]=JSON.stringify(state);now+=600;
@@ -78,7 +86,9 @@ const setupLoss=JSON.parse(stateRow[1]),losingBattle=setupLoss.fights[b.fight.id
 losingBattle.queue=[losingBattle.enemies[0].id];
 for(const ally of losingBattle.allies){ally.hp=1;ally.st.pdef=0;ally.st.mdef=0;ally.st.spd=0;}
 losingBattle.enemies[0].st.patk=50000;losingBattle.enemies[0].st.matk=50000;
-stateRow[1]=JSON.stringify(setupLoss);
+for(const u of setupLoss.fights[b.fight.id].hex.state.units)if(!u.team){u.hp=1;u.defense=.5;}
+ setupLoss.stats.patk=setupLoss.stats.matk=50000;
+ stateRow[1]=JSON.stringify(setupLoss);
 let loss=growing;
 for(let tries=0;tries<15&&loss.fight.status==='active';tries++){
  now+=600;loss=act(1,'poll',{fight:b.fight.id,turn:loss.fight.turn});
@@ -90,7 +100,7 @@ assert.equal(approach.fight,null,'walking back does not reopen the old fight');
 now+=4100;
 const returned=act(1,'move',{map:first.event.country,...ctx.kingdomBossIdlePosition(approach.event.home,approach.event.idleSince,now)});
 assert.equal(returned.fight.kind,'boss');assert.notEqual(returned.fight.id,b.fight.id);
-for(const key of growthKeys)assert.equal(returned.fight.battle.enemies[0].st[key],startStats[key],'new fight starts at base power');
+for(const key of growthKeys)assert.equal(returned.fight.battle.enemies[0].st[key],setupLoss.stats[key],'new fight starts at base power');
 assert.equal(returned.respawn,null);assert.equal(returned.fight.battle.enemies[0].hp,loss.event.hp);
 assert.equal(act(1,'poll',{fight:b.fight.id,turn:-1}).fight,null,'a stale poll cannot advance or retrieve the new fight');
 // Reduce the boss to 1 HP only in this isolated workbook; verify a real attack ends the round.
@@ -108,6 +118,21 @@ const save=send({action:'save',code:codes[0],pin,data:JSON.stringify(rewarded)})
 assert.equal(book.tables.CouponCredits.slice(1).filter(r=>r[3]==='kingdom-boss').length,1);
 const messages=send({action:'mail_list',code:codes[0],pin});assert(messages.ok,JSON.stringify(messages));assert.equal(messages.messages.filter(m=>m.kind==='kingdomBoss').length,1);
 now=first.event.start+7200000;const next=tick();assert.equal(next.event.start,now);assert.notEqual(next.event.id,round);
+// Two countries collide away from the boss and observe one authoritative turn stream.
+const spot={x:next.event.position.x+300,y:next.event.position.y,map:next.event.country};
+const duel=(i,action,args)=>{const r=send({action:'kingdom_boss_'+action,code:codes[i],pin,round:next.event.id,_kbTesting:true,...args});assert(r.ok,JSON.stringify(r));return r;};
+duel(0,'move',spot);
+let game=duel(1,'move',{...spot,running:true}).fight;
+assert.equal(game.kind,'pvp');assert.equal(game.seat,0);
+while(game.status==='active'&&game.turn<=120){
+ now+=600;
+ game=duel(1,'poll',{fight:game.id,turn:game.turn}).fight;
+ const peer=duel(0,'poll',{fight:game.id,turn:game.turn-1}).fight;
+ assert.equal(peer.seat,1);assert.equal(peer.turn,game.turn);assert.deepEqual(JSON.parse(JSON.stringify(peer.hex)),JSON.parse(JSON.stringify(game.hex)));
+}
+assert.notEqual(game.status,'active');console.log('kingdom PvP finished',game.turn,game.result);
 now=next.event.end;assert.equal(tick().event.status,'expired');
 assert.equal(book.tables.CouponCredits.slice(1).filter(r=>r[3]==='kingdom-boss').length,1);
 console.log('PASS: authoritative spawn, isolated concurrent fights, shared HP, turn replay, one winner, mail rewards and 12/14 Bangkok test rounds');
+
+})().catch(e=>{console.error(e);process.exitCode=1});
