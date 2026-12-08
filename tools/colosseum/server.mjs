@@ -26,7 +26,11 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
   }
   return rankProbe;
  }
- const allowed=req=>req.headers.get('origin')===(siteOrigin||new URL(req.url).origin);
+ const pagesOrigin='https://gusgoat.github.io', gameOrigin='https://soulbeast.online';
+ const origins=new Set([siteOrigin]);
+ if(siteOrigin===pagesOrigin||siteOrigin===gameOrigin){origins.add(pagesOrigin);origins.add(gameOrigin);}
+ const allowed=req=>siteOrigin?origins.has(req.headers.get('origin')):req.headers.get('origin')===new URL(req.url).origin;
+ const publicHeaders=req=>({'Access-Control-Allow-Origin':allowed(req)?req.headers.get('origin'):(siteOrigin||'*'),'Cache-Control':'no-store',Vary:'Origin'});
  const send=(peer,value)=>{
   if(peer.ws.readyState===WebSocket.OPEN&&peer.ws.bufferedAmount<96_000)peer.ws.send(JSON.stringify(value));
  };
@@ -451,14 +455,14 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
  }
  async function handle(req,url){
   if(url.pathname==='/healthz'&&['GET','HEAD'].includes(req.method)){
-   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','Access-Control-Allow-Origin':siteOrigin||'*','Cache-Control':'no-store'}});
+   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1',...publicHeaders(req)}});
   }
   if(['/ranked-health','/ranked-team-health'].includes(url.pathname)&&['GET','HEAD'].includes(req.method)){
    return new Response(null,{status:await rankedReady()?204:503,
-    headers:{'Access-Control-Allow-Origin':siteOrigin||'*','Cache-Control':'no-store'}});
+    headers:{...publicHeaders(req)}});
   }
   if(url.pathname==='/rankings'&&req.method==='GET'){
-   const headers={'Access-Control-Allow-Origin':siteOrigin||'*','Cache-Control':'no-store'};
+   const headers={...publicHeaders(req)};
    if(!ranking?.enabled)return Response.json({error:'กระดานคะแนนยังไม่พร้อมใช้งาน'},{status:503,headers});
    try{return Response.json({rows:await ranking.top()},{headers});}
    catch{return Response.json({error:'โหลดกระดานคะแนนไม่สำเร็จ'},{status:503,headers});}

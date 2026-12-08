@@ -74,7 +74,7 @@ function replayMovement(player,snapshot){
  advance(end);
  return predicted;
 }
-const gameWeb=location.pathname.toLowerCase().startsWith('/soulbeast/');
+const gameWeb=location.origin==='https://soulbeast.online'||location.pathname.toLowerCase().startsWith('/soulbeast/');
 const serverURL=document.querySelector('meta[name="colosseum-server"]').content;
 const params=new URLSearchParams(location.search);
 let selectedCharacter=null,accountContext=null,selectedRating=null;
