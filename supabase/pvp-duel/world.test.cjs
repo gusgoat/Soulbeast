@@ -33,7 +33,7 @@ const fixture=require('./fixture.cjs');
   assert.equal(r.sharedScore,Math.floor((run.state.raid.damage/25+100*r.battle.worldKills)/count));
   const boss=run.state.units.find(u=>u.worldForm);
   assert.equal(boss.worldForm,Math.min(3,1+r.battle.worldKills));
-  const multiplier=[1,1.4,1.8][count-1];
+  const multiplier=[1,1.8,2.6][count-1];
   assert.equal(boss.worldBase.hp,Math.round(input.bossHp*multiplier));
   assert.equal(boss.worldBase.attack,Math.max(1,input.bossAttack/48)*multiplier);
   assert.equal(boss.worldBase.defense,Math.max(1,1+input.bossDefense/160)*multiplier);
@@ -53,14 +53,14 @@ const fixture=require('./fixture.cjs');
     assert.equal(v.coupon,Number(k>0));assert.equal(v.loot.eth||0,Number(tier>0)+Number(tier>=4)+Number(tier===8));
     assert.equal(v.loot.revivePotion||0,Number(tier>=4));
   }
-  for(const version of [1,2,3,4]){
+  for(const version of [1,2,3,4,5]){
     const old=openWorldLab({...input,version},H,applyFighterProfile,commonBeastScale);
     const b=old.state.units.find(u=>u.worldForm);
-    const priorMultiplier=version===4?[1,1.2,1.35][count-1]:version===3?[1,1.3,1.6][count-1]:1;
+    const priorMultiplier=version===5?[1,1.4,1.8][count-1]:version===4?[1,1.2,1.35][count-1]:version===3?[1,1.3,1.6][count-1]:1;
     assert.equal(b.worldBase.hp,Math.round(input.bossHp*priorMultiplier));
     assert.equal(b.worldBase.attack,Math.max(1,input.bossAttack/48)*priorMultiplier);
     assert.equal(b.worldBase.defense,Math.max(1,1+input.bossDefense/160)*priorMultiplier);
-    assert.equal(b.worldFormLimit,version>=3?8:0);
+    assert.equal(b.worldFormLimit,version===5?3:version>=3?8:0);
   }
   const strong=structuredClone(input);
   Object.assign(strong,{seed:42,bossHp:5,bossAttack:1,bossDefense:1});
@@ -72,7 +72,7 @@ const fixture=require('./fixture.cjs');
   assert.equal(defeated.hp,0);assert.equal(defeated.worldForm,3);
   const total=win.state.raid.damage;assert.equal(win.step(),null);assert.equal(win.state.raid.damage,total);
   console.log('3-form victory',count,steps);
-  assert.equal(input.version,5);
+  assert.equal(input.version,6);
   assert.deepEqual([...r.battle.enemies[0].types],H.worldPair(boss.worldForm));
   assert.equal(boss.hp,r.battle.enemies[0].hp);
   assert(boss.hp>=0&&boss.hp<=boss.max);
