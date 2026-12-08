@@ -91,3 +91,21 @@ Deno.test('victorious hunter returns to the same map position and earns points o
   room.recordFalls(fight,fight.releasedAt+1);
   assert.equal(a.points,10);
 });
+
+Deno.test('five sealers per side can split into simultaneous three-on-three and two-on-two encounters',()=>{
+  const room=new Match('SPLIT',0,Math.random,'team');
+  const teams=[0,1].map(side=>Array.from({length:5},(_,i)=>room.join(player(side+'-'+i,'swordsman'),null,side)));
+  assert.throws(()=>room.join(player('overflow','mage'),null,1));
+  for(const p of teams.flat())room.command(p,{type:'ready',ready:true},0);
+  room.start(0);
+  const origin=teams[0][0].spawn;
+  for(const side of teams)side.forEach((p,i)=>Object.assign(p,{x:origin.x+i*5,y:origin.y,safeUntil:0}));
+  room.encounter(teams[0][0],teams[1][0],10000);
+  const first=room.battles.get(teams[0][0].battle);
+  assert.deepEqual(first.teams,teams.map(side=>side.slice(0,3).map(p=>p.id)));
+  for(const p of teams.flatMap(side=>side.slice(3)))assert.equal(p.phase,'walk');
+  room.encounter(teams[0][3],teams[1][3],10001);
+  const next=room.battles.get(teams[0][3].battle);
+  assert.deepEqual(next.teams,teams.map(side=>side.slice(3).map(p=>p.id)));
+  assert.equal(new Set([...first.roster,...next.roster]).size,10);
+});

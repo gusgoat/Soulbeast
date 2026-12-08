@@ -1,3 +1,4 @@
+import {ROOM_SIZE} from './team-limits.mjs';
 import {BASE_FIRE_RANGE, BASE_INFANTRY_SUPPORT_RANGE, CHEST_TARGET, COLS, FLAT, HEAL_TARGET, INFANTRY_HEAL_RANGE, RADIUS, RAID_TARGET, REPAIR_TARGET, TEAM_ARENA, WOUNDED_INFANTRY, canRaidBase, canSeeOpponent, cellCenter, distance, hasInfantrySupport, indexAt, nextCell, walkSpeed} from './arena.mjs?v=team-bot-tactics-1';
 import {inSight} from './sight.mjs';
 import {fogZone, insideFogSafe, walkInArena} from './survival-arena.mjs';
@@ -5,7 +6,7 @@ import {fogZone, insideFogSafe, walkInArena} from './survival-arena.mjs';
 export function startPractice(match, profile, now, character=null) {
  const player = match.join(profile,character);
  player.ready = true;
- for (let i = 1; i < (match.solo?10:6); i++) match.addBot(match.solo?0:i%2,player.lv);
+ for (let i = 1; i < ROOM_SIZE; i++) match.addBot(match.solo?0:i%2,player.lv);
  match.practice = true;
  match.start(now);
  return player;

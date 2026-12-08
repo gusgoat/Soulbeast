@@ -1,3 +1,4 @@
+import {ENCOUNTER_SIDE_SIZE, ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {ASSIST, BASES, BASE_CONTROL_MS, BASE_ATTACK_HP, BASE_ATTACK_MS, BASE_ATTACK_SCORE_MS, BASE_BOLT_MS, BASE_FIRE_MS, BASE_FIRE_RANGE, BASE_AURA_RANGE, BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_SCORE_MS, BASE_REPAIR_RANGE, BEAST_POINTS, BEAST_SPEED_SCALE, BOSS_INTERVAL, BOSS_POINTS, CELL, CHEST_COUNT, CLASSES, COLS, CONTACT, FLAT, HEAL_TARGET, INFANTRY_HEAL_RANGE, MATCH_MS, RADIUS, RAID_TARGET, SPEED, TEAM_SPEED, TEAM_START_SCORE, TEAMS, REPAIR_TARGET, canRaidBase, hasInfantrySupport, siegeProfile, WARP_ACCESS, WARP_TARGET, WOUNDED_INFANTRY,
  TEAM_ARENA, bushAt, capitalSpawn, cellCenter, distance, maze, spawns, warpArrival} from './arena.mjs?v=team-bot-tactics-1';
 import {teamResults, teamStats} from './ranking.mjs';
@@ -66,10 +67,10 @@ export class Match {
   if(count)this.note(`หีบสมบัติเกิดเพิ่ม ${count} หีบ`,now);
  }
  join(profile,character=null,assignedSide=null){
-  assert(this.phase==='lobby'&&this.players.length<(this.solo?10:6),'ห้องเต็มหรือเริ่มแล้ว');
+  assert(this.phase==='lobby'&&this.players.length<ROOM_SIZE,'ห้องเต็มหรือเริ่มแล้ว');
   assert(!character||!this.players.some(p=>p.character?.code===character.code),'ตัวละครนี้อยู่ในห้องแล้ว');
   const side=this.solo?0:assignedSide??(count(this,0)<=count(this,1)?0:1);
-  assert(this.solo||((side===0||side===1)&&count(this,side)<3),'ทีมนี้เต็มแล้ว');
+  assert(this.solo||((side===0||side===1)&&count(this,side)<TEAM_SIZE),'ทีมนี้เต็มแล้ว');
   const cls=character?.cls||(Object.hasOwn(CLASSES,profile.cls)||profile.botCareer&&careerInfo(profile.cls)?profile.cls:'swordsman');
   const career=careerInfo(cls);
   assert(career,'อาชีพของตัวละครไม่ถูกต้อง');
@@ -83,8 +84,8 @@ export class Match {
  }
  get host(){return this.ranked?null:this.players.find(p=>!p.bot)?.id;}
  addBot(side,level){
-  assert(this.phase==='lobby'&&this.players.length<(this.solo?10:6),'ห้องเต็มหรือเริ่มแล้ว');
-  assert(this.solo||((side===0||side===1)&&count(this,side)<3),'ทีมนี้เต็มแล้ว');
+  assert(this.phase==='lobby'&&this.players.length<ROOM_SIZE,'ห้องเต็มหรือเริ่มแล้ว');
+  assert(this.solo||((side===0||side===1)&&count(this,side)<TEAM_SIZE),'ทีมนี้เต็มแล้ว');
   const others=this.players.filter(p=>p.bot),teammates=others.filter(p=>p.side===side);
   const role=BOT_ROLES.find(role=>!teammates.some(p=>p.bot.role===role))||BOT_ROLES[others.length%BOT_ROLES.length];
   const loadout=botLoadout('บอท '+(this.botSerial+1),level,others,this.random);
@@ -99,7 +100,7 @@ export class Match {
   return !this.premade&&this.phase==='lobby'&&Boolean(this.host)&&(this.solo?this.players.length>=2:count(this,0)>0&&count(this,0)===count(this,1))&&this.players.every(p=>p.ready&&p.connected);
  }
  canSearchRankTeam(){
-  return this.premade&&this.phase==='lobby'&&Boolean(this.host)&&this.players.length===3&&this.players.every(p=>p.side===0&&p.ready&&p.connected);
+  return this.premade&&this.phase==='lobby'&&Boolean(this.host)&&this.players.length===TEAM_SIZE&&this.players.every(p=>p.side===0&&p.ready&&p.connected);
  }
  note(text,now,type='activity'){
   this.events.push({id:++this.eventSerial,text,at:now,type});if(this.events.length>6)this.events.shift();
@@ -265,7 +266,7 @@ export class Match {
     assert(!this.solo,'โหมดเอาตัวรอดไม่มีทีม');
     assert(m.side===0||m.side===1,'เลือกทีมไม่ถูกต้อง');
     if(m.side===p.side)return;
-    assert(count(this,m.side)<3,'ทีมนี้เต็มแล้ว');
+    assert(count(this,m.side)<TEAM_SIZE,'ทีมนี้เต็มแล้ว');
     p.side=m.side;p.ready=false;return;
    }
    if(m.type==='start'){
@@ -344,7 +345,7 @@ export class Match {
   this.finish(this.score[0]===this.score[1]?-1:this.score[0]>this.score[1]?0:1,'time',now);
  }
  encounter(a,b,now,neutral=false){
-  const group=p=>[p,...this.players.filter(q=>q!==p&&q.side===p.side&&fresh(q,now)&&distance(p,q)<=ASSIST&&this.arena.clearPath(p,q)).sort((a,b)=>distance(p,a)-distance(p,b)).slice(0,2)];
+  const group=p=>[p,...this.players.filter(q=>q!==p&&q.side===p.side&&fresh(q,now)&&distance(p,q)<=ASSIST&&this.arena.clearPath(p,q)).sort((a,b)=>distance(p,a)-distance(p,b)).slice(0,ENCOUNTER_SIDE_SIZE-1)];
   const teams=this.solo?(neutral?[[a],[]]:[[a],[b]]):
    neutral?[b.boss?group(a):[a],[]]:[a,b].sort((x,y)=>x.side-y.side).map(group);
   const contact={x:(a.x+b.x)/2,y:(a.y+b.y)/2};

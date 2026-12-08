@@ -1,3 +1,4 @@
+import {ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
 import {companionPortrait} from './companion-portraits.mjs';
 import {paintActionControl} from './control-art.mjs?v=ornate-controls-20261124';
@@ -98,7 +99,7 @@ const field=(await import('./connected-field.mjs?v=pace-1')).createConnectedFiel
 const practiceType=type=>type==='practice'||type==='survivalPractice';
 const onlineEnabled=!gameWeb||/^https:\/\//i.test(serverURL);
 function practiceSocket(){
- const worker=new Worker(new URL('./practice-worker.mjs?v=pace-1',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./practice-worker.mjs?v=team-five-1',import.meta.url),{type:'module'});
  const socket={readyState:WebSocket.OPEN,local:true,send:data=>worker.postMessage(JSON.parse(data)),close:()=>worker.terminate()};
  worker.onmessage=({data})=>socket.onmessage?.({data:JSON.stringify(data)});
  worker.onerror=()=>socket.onmessage?.({data:JSON.stringify({type:'error',message:'เปิดสนามทดลองไม่ได้'})});
@@ -318,8 +319,8 @@ function showRankQueue(message){
  $('entry').hidden=$('room').hidden=true;
  $('rank-queue').hidden=false;
  $('notice').textContent='';
- $('rank-queue-title').textContent=message.mode==='team'?'ค้นหาแมตช์ทีม 3 ต่อ 3':'ค้นหาแมตช์เอาตัวรอด 10 คน';
- const count=message.count+' / '+(message.mode==='team'?6:10)+' ผู้เล่นที่เข้ากลุ่มได้';
+ $('rank-queue-title').textContent=message.mode==='team'?'ค้นหาแมตช์ทีม 5 ต่อ 5':'ค้นหาแมตช์เอาตัวรอด 10 คน';
+ const count=message.count+' / '+ROOM_SIZE+' ผู้เล่นที่เข้ากลุ่มได้';
  if($('rank-queue-count').textContent!==count)$('rank-queue-count').textContent=count;
  const elapsed=message.elapsed;
  $('rank-queue-detail').textContent=elapsed<240_000?'ขยายช่วงระดับโล่ใน '+clock(240_000-elapsed):
@@ -350,8 +351,8 @@ function updateModeOptions(){
  $('ranked-premade').hidden=survival;
  $('ranked-premade-hint').hidden=survival;
  $('create-private').textContent=survival?'สร้างห้องเอาตัวรอด':'สร้างห้องทีม';
- $('practice-label').textContent=survival?'ทดลองเอาตัวรอด 10 คน':'ทดลอง 3 ต่อ 3 กับบอท';
- $('practice-detail').textContent=survival?'คุณ 1 คน · คู่แข่งบอท 9 ตัว':'เล่นคนเดียว · เพื่อนบอท 2 · คู่แข่งบอท 3';
+ $('practice-label').textContent=survival?'ทดลองเอาตัวรอด 10 คน':'ทดลอง 5 ต่อ 5 กับบอท';
+ $('practice-detail').textContent=survival?'คุณ 1 คน · คู่แข่งบอท 9 ตัว':'เล่นคนเดียว · เพื่อนบอท 4 · คู่แข่งบอท 5';
  for(const section of $('rules').querySelectorAll('[data-rules-mode]')){
   section.hidden=section.dataset.rulesMode!==selectedMode();
  }
@@ -556,9 +557,9 @@ function renderLobby(){
  const p=own();
  if(state.premade){
   const box=node('div',null,'roster'),list=node('ul');
-  box.append(node('h2',`ทีมของคุณ · ${state.players.length}/3`),list);
+  box.append(node('h2',`ทีมของคุณ · ${state.players.length}/${TEAM_SIZE}`),list);
   list.append(...state.players.map(lobbySeat));
-  if(state.canManageBots)box.append(addBotButton(0,state.players.length>=3,'เพิ่มบอท'));
+  if(state.canManageBots)box.append(addBotButton(0,state.players.length>=TEAM_SIZE,'เพิ่มบอท'));
   $('rosters').replaceChildren(box);$('rosters').classList.add('survival');
  }else if(state.mode==='survival'){
   const box=node('div',null,'roster'), list=node('ul');
@@ -570,13 +571,13 @@ function renderLobby(){
  $('rosters').classList.remove('survival');
  $('rosters').replaceChildren(...TEAMS.map((name,i)=>{
   const list=state.players.filter(u=>u.side===i), box=node('div',null,'roster');box.style.setProperty('--team',COLORS[i]);
-  box.append(node('h2',`${name} · ${list.length}/3`));
+  box.append(node('h2',`${name} · ${list.length}/${TEAM_SIZE}`));
   const ul=node('ul');
   ul.append(...list.map(lobbySeat));
   box.append(ul);
-  if(state.canManageBots)box.append(addBotButton(i,list.length>=3));
+  if(state.canManageBots)box.append(addBotButton(i,list.length>=TEAM_SIZE));
   if(p.side!==i){
-   const btn=node('button',`ย้ายไปทีม${name}`,'secondary');btn.disabled=list.length>=3;btn.onclick=()=>send({type:'team',side:i});box.append(btn);
+   const btn=node('button',`ย้ายไปทีม${name}`,'secondary');btn.disabled=list.length>=TEAM_SIZE;btn.onclick=()=>send({type:'team',side:i});box.append(btn);
   }
   return box;
  }));

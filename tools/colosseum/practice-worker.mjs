@@ -1,5 +1,5 @@
-import {Match} from './match.mjs?v=pace-1';
-import {startPractice} from './practice.mjs?v=team-bot-defense-1';
+import {Match} from './match.mjs?v=team-five-1';
+import {startPractice} from './practice.mjs?v=team-five-1';
 
 let room,player,timer,last,frame=0,battleKey;
 const send=message=>postMessage(message);
