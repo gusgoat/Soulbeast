@@ -162,7 +162,7 @@ body.in-battle{background:#060d14}
  dungeonParty:{name:'ดันเจี้ยนปาร์ตี้',dungeon:true,seats:[2,3]},
  tower:{name:'หอคอยประลองยุทธ์',scenes:['tower-lower','tower-upper'],foes:['swordsman-male','wisp','griffin']},
  pvp:{name:'PVP',scenes:['pvp-arena'],seats:[1,2],versus:true},
- colosseum:{name:'โคลอสเซียม',scenes:['colosseum-1','colosseum-2','colosseum-3','colosseum-4'],seats:[1,2,3],versus:true,auto:true,matchOnly:true,fixedSpeed:8,skipSignature:true},
+ colosseum:{name:'โคลอสเซียม',scenes:['colosseum-1','colosseum-2','colosseum-3','colosseum-4'],seats:[1,2,3],versus:true,auto:true,matchOnly:true,fixedSpeed:5,skipSignature:true},
  camp:{name:'จู่โจมค่าย',scenes:['raid-camp'],foes:['archer-female','redcap','swordsman-male'],auto:true},
  guild:{name:'สงครามกิลด์',scenes:['war-village','war-capital'],seats:[1,2,3],versus:true,auto:true},
  kingdom:{name:'สงครามอาณาจักร',scenes:['war-capital','war-village'],seats:[1,2,3],versus:true,auto:true},
@@ -7699,7 +7699,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
        if(liveColosseum){
          fieldViewerTeam=Number(livePacket.viewerTeam)===1?1:0;
          const speed=livePacket.replay.speed;
-         if(Number.isFinite(speed)&&speed>0)playbackSpeed=requestedSpeed=speed;
+         if(Number.isFinite(speed)&&speed>0)playbackSpeed=requestedSpeed=Math.min(fixedSpeed,speed);
        }
        const initialTurns=livePacket.replay.turns;
        let actionCount=0;
@@ -7745,7 +7745,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
          const actor=H.current(s);
          syncPlaybackSpeed();
          const backlog=livePacket.stream?livePacket.replay.turns-liveTurns:1;
-         playbackSpeed=requestedSpeed*Math.max(1,backlog);
+         playbackSpeed=Math.min(liveColosseum?fixedSpeed:5,requestedSpeed*Math.max(1,backlog));
          const oldKills=s.raid?.kills||0,boss=s.raid&&s.units.find(u=>u.id===s.raid.bossId);
          const step=liveRun.step();
          const action=liveColosseum&&step?{...step.action,before:step.before,path:step.path}:step;

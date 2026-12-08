@@ -26,7 +26,7 @@ for(const [name,teams,enemy] of [
   assert.equal(b.board.game.state.economyMode,'colosseum');
   if(enemy?.boss)assert.equal(b.board.game.state.units.filter(u=>u.dungeonBoss&&u.size===3).length,1);
   while(!b.finished){
-    const index=b.turns;
+    const index=b.turns,now=b.deadline;
     if(index===1)b.allies[0].hp=Math.max(1,b.allies[0].hp-7);
     advanceCombat(b,b.deadline);
     for(const view of viewers){
@@ -37,10 +37,11 @@ for(const [name,teams,enemy] of [
       assert.deepEqual(stateOf(view),stateOf(b.board.game));
     }
     assert.ok(b.turns<=100);
+    if(!b.finished)assert.ok(b.deadline>=now+130);
   }
   assert.ok(b.turns>1);
-  assert.ok(b.releasedAt>=15000 && b.releasedAt<=30000);
-  assert.ok(b.board.pace.speed>=1);
+  assert.ok(b.releasedAt>=15000 && b.releasedAt>=b.board.pace.duration);
+  assert.ok(b.board.pace.speed>=1 && b.board.pace.speed<=5);
   assert.deepEqual(combatView(b,'a').hex,combatView(b,'d').hex);
 
 });
@@ -59,7 +60,7 @@ Deno.test('survival duel settles once and both players see the same match winner
   if(fight.finished){
     assert.equal(room.phase,'match');
     for(const p of [a,b])assert.equal(room.battleSnapshot(p).finished,true);
-    assert.ok(fight.releasedAt-3000>=15000&&fight.releasedAt-3000<=30000);
+    assert.ok(fight.releasedAt-3000>=15000&&fight.releasedAt-3000>=fight.board.pace.duration);
     now=fight.releasedAt;
     room.tick(now,0);
   }

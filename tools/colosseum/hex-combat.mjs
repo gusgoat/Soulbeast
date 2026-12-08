@@ -43,6 +43,10 @@ function member(count,profile,units,boss){
 const attack=st=>Math.max(.2,Math.max(st.patk,st.matk)/48);
 const defense=st=>Math.max(.5,1+(st.pdef+st.mdef)/320);
 export const TURN_LIMIT=100;
+export const MAX_PLAYBACK_SPEED=5;
+export function beatMs(turn){
+ return (turn?.action?(turn.action.areaImpact?3200:2900):650)+125*(turn?.path?.length||0);
+}
 const OPENING_MS=1500, CLOSING_MS=1800;
 
 // Use an independent seeded board. Forecasting must never award points or consume a live turn.
@@ -53,15 +57,15 @@ function forecast(input){
  while(preview.state.winner===null&&beats.length<TURN_LIMIT){
   const turn=preview.step();
   if(!turn)break;
-  const base=turn.action?(turn.action.areaImpact?3200:2900):650;
-  beats.push(base+125*turn.path.length);
+  beats.push(beatMs(turn));
   const alive=[0,1].map(side=>preview.state.units.some(u=>u.team===side&&u.nativeId&&u.hp>0&&
    (u.pendingOwnerLoss||leaders.has(u.nativeId))));
   if(alive.includes(false))break;
  }
  const total=beats.reduce((sum,ms)=>sum+ms,0)||650;
- const duration=Math.min(28500,Math.max(17000,Math.round(OPENING_MS+total/2+CLOSING_MS)));
- const rate=total/(duration-OPENING_MS-CLOSING_MS);
+ const targetDuration=Math.min(28500,Math.max(17000,Math.round(OPENING_MS+total/2+CLOSING_MS)));
+ const rate=Math.min(MAX_PLAYBACK_SPEED,total/(targetDuration-OPENING_MS-CLOSING_MS));
+ const duration=Math.ceil(OPENING_MS+total/rate+CLOSING_MS);
  let elapsed=OPENING_MS;
  const offsets=beats.map(ms=>{const start=Math.round(elapsed);elapsed+=ms/rate;return start;});
  if(offsets.length>1)offsets[offsets.length-1]=Math.max(15000,offsets.at(-1));

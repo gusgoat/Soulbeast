@@ -1,15 +1,15 @@
-import {openArenaBoard,TURN_LIMIT} from './hex-combat.mjs?v=colosseum-pace-1';
+import {openArenaBoard,TURN_LIMIT,beatMs,MAX_PLAYBACK_SPEED} from './hex-combat.mjs?v=colosseum-pace-1';
 import '../../content/beast-names.js';
 import '../hemant-walk-demo/war-engine.generated.js?v=colosseum-lab-1';
 import rareArt from './rare-art.mjs';
 import {personalCombatBonus} from './arena.mjs';
 const core=globalThis.SoulbeastColosseumEngine();
-function nextBeat(b,now){
+function nextBeat(b,now,previousTurn){
  const {offsets,duration}=b.board.pace;
  b.openAt=now;
- // Fog, healing or a map buff can change the predicted ending. Reserve time for extra turns.
- const next=offsets[b.turns]===undefined?Math.max(now+125,b.startedAt+duration-1800):b.startedAt+offsets[b.turns];
- b.deadline=Math.min(next,b.startedAt+28000);
+ // Live effects or a late server tick can move us off the forecast. Give each played turn its full slot.
+ const earliest=b.turns?now+Math.ceil(beatMs(previousTurn)/MAX_PLAYBACK_SPEED):now;
+ b.deadline=Math.max(earliest,b.startedAt+(offsets[b.turns]??(duration-1800)));
 }
 function finishCombat(b,now){
  b.finished=true;b.cur=null;b.deadline=0;
@@ -203,7 +203,7 @@ export function advanceCombat(b,now){
  b.fx=[];b.effects=[];b.round=state.round;
  if(checkEnd(b,now))return;
  if(state.winner!==null){finishCombat(b,now);b.winningSide=state.winner;return;}
- b.cur=H.current(state).nativeId||H.current(state).id;nextBeat(b,now);
+ b.cur=H.current(state).nativeId||H.current(state).id;nextBeat(b,now,turn);
 }
 export function combatView(b,player){
  core.bind(b);

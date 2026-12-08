@@ -93,7 +93,7 @@ if(accountContext && selectedCharacter){
 }
 const channel=testArena?'soulbeast-colosseum-test-session':'soulbeast-colosseum-session';
 const endpoint=(path,base)=>new URL((testArena?'/test':'')+path,base);
-const field=(await import('./connected-field.mjs?v=console-1')).createConnectedField(
+const field=(await import('./connected-field.mjs?v=cap-5')).createConnectedField(
  (turn,skill,target)=>send({type:'combat',turn,skill,target}),
  enabled=>send({type:'combatAuto',enabled}),presentation);
 const practiceType=type=>type==='practice'||type==='survivalPractice';
