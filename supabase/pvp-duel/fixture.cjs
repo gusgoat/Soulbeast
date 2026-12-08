@@ -15,6 +15,13 @@ module.exports=async function fixture(options=[],mode='1v1'){
   const key=base==='summoner'?'summoner|mandrake,wisp':base+'|mandrake';
   const data=structuredClone(vm.runInContext('accountTemplates['+JSON.stringify(key)+']',ctx));
   Object.assign(data.P,{code:code[i],name:'Duel QA '+i,lv,cls:job,gender,gold:500,hexFormations:{1:{hero:{row:2,depth:2},[data.P.pets[0].uid]:{row:3,depth:1}}}});
+  if(options[i]?.petSpecies){
+   const starter=data.P.pets[0];
+   data.P.pets=options[i].petSpecies.map((sp,j)=>({...starter,uid:j+1,sp,lv,pts:{}}));
+   data.P.carried=data.P.pets.map(p=>p.uid);
+   data.P.party=data.P.carried.slice();
+   data.P.cleared=1;
+  }
   if(size>1){
    const rows=6/size;
    data.P.hexFormations[size]={hero:{row:i%rows,depth:(i+1)%3}};

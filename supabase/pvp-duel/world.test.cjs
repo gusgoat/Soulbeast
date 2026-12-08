@@ -15,6 +15,30 @@ const fixture=require('./fixture.cjs');
  const footprintHits=()=>{const pick=H.plan(board);return H.areaPreview(board,pick.id,pick.v,pick.rotation).targets.length;};
  board.legacyWorldBeastAuto=true;assert(footprintHits()<3);
  board.legacyWorldBeastAuto=false;assert.equal(footprintHits(),3);
+ // Account-owned Eclipse rewards are legal companions even when they cannot be sealed.
+ const eclipse=Object.entries(H.legacy.actors).filter(([,a])=>a.species&&H.beastTier(a.species,a.stage)===9&&a.noseal);
+ assert.equal(eclipse.length,8);
+ for(const [i,[art,pet]] of eclipse.entries()){
+  const g=await fixture([{job:'necro',lv:60,gender:i%2?'female':'male',petSpecies:[pet.species,'mandrake','wisp']}],'world');
+  const call=(op,data)=>g.send(0,'wb_'+op,data);
+  const excess=call('create',{hexVersion:1,pets:[1,2,3]});
+  assert.equal(excess.ok,false);
+  const made=call('create',{hexVersion:1,pets:[1,2]});
+  assert(made.ok,made.error);
+  const room=made.room.id;
+  assert(call('ready',{room}).ok);
+  const result=call('start',{room});assert(result.ok,result.error);
+  assert.equal(result.room.status,'finished');assert.equal(result.used,1);
+  const input=result.room.hexReplay.input;
+  assert.equal(input.members[0].units.length,3);assert.equal(input.members[0].units[1].art,art);
+  const replay=openWorldLab(input,H,applyFighterProfile,commonBeastScale);
+  assert.equal(replay.state.units.find(u=>u.partySlot?.slot===1).characterId,art);
+  for(let n=0;n<result.room.hexReplay.turns;n++)replay.step();
+  assert.equal(replay.state.raid.damage,result.room.battle.damageTotal);
+  assert.deepEqual(call('start',{room}).room.reward,result.room.reward);
+  assert.equal(g.book.tables.WorldEntries.length-1,1);assert.equal(g.book.tables.WorldRewards.length-1,1);
+ }
+ assert.equal(H.isCompanion('demonlord'),false);
  for(const count of [1,2,3]){
   const jobs=['thief','archer','mage'];
   const g=await fixture(jobs.map((job,i)=>({job,lv:count===1?8:60})),'world');
