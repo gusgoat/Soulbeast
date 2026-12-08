@@ -365,11 +365,17 @@ function readLabOptions(query){
 #forest-outcome button:focus-visible { outline: 2px solid #fff0c1; outline-offset: 2px; }
 #forest-outcome button:disabled { opacity: .65; }
 </style><style>.online-duel #itemMenu,.online-duel #sealMenu,.online-duel #switchMenu,.online-duel #labBar,.online-duel #labRepeat,.online-duel #labNext{display:none!important}.online-duel #reset:not([hidden]){display:inline-block!important}.camp-replay #auto,.camp-replay #labBack{display:none!important}</style><style>
-.world-form-aura circle{animation:raid-embers 2s ease-out infinite}
-@keyframes raid-embers{from{transform:translateY(0);opacity:.9}to{transform:translateY(-29px);opacity:0}}
+.world-aura-wisp{transform-origin:0 0;animation:raid-wisp 2.7s ease-in-out infinite alternate}
+.world-aura-stream{stroke-linecap:round;animation:raid-stream 2.8s ease-in-out infinite}
+.world-aura-coil{animation:raid-coil 2.8s linear infinite}
+@keyframes raid-coil{0%{transform:translate(0,8px);opacity:0}24%{opacity:.75}70%{opacity:.62}100%{transform:translate(0,-55px);opacity:0}}
+.world-aura-spark{animation:raid-rise 2.2s linear infinite}
+@keyframes raid-wisp{from{transform:skewX(-3deg) scaleY(.82);opacity:.52}to{transform:skewX(3deg) scaleY(1);opacity:.94}}
+@keyframes raid-stream{0%{stroke-dashoffset:28;opacity:0}22%{opacity:.85}78%{opacity:.72}100%{stroke-dashoffset:-98;opacity:0}}
+@keyframes raid-rise{0%{transform:translate(0,0);opacity:0}20%{opacity:.9}70%{opacity:.75}100%{transform:translate(var(--drift),var(--rise));opacity:0}}
 .sprite.world-fallen{opacity:.08;transition:opacity .45s}.sprite.world-reborn{animation:raid-return .8s ease-out}
 @keyframes raid-return{0%{opacity:.12}55%{filter:brightness(2)}100%{opacity:1}}
-@media(prefers-reduced-motion:reduce){.world-form-aura circle,.sprite.world-reborn{animation:none}}
+@media(prefers-reduced-motion:reduce){.world-aura-wisp,.world-aura-stream,.world-aura-spark,.world-aura-coil,.sprite.world-reborn{animation:none}.world-aura-coil{opacity:.35}.world-aura-spark{opacity:0}.world-aura-stream{opacity:.55}}
 </style></head><body><audio id="battleMusic" preload="none" loop></audio><nav id="labNav"><a id="labBack" href="index.html">‹ เลือกโหมด</a><b id="labTitle"></b><button type="button" id="labSound"></button><button id="labRepeat" type="button" hidden>เริ่มจังหวะเดิม</button><button id="labNext" type="button" hidden>ให้ฝ่ายตรงข้ามเล่น</button></nav><main>
 <header><h1>สนามทดลองหกเหลี่ยม</h1><label id="modeLabel">สนาม <select id="mode"><option value="normal">ปะทะ 3 ต่อ 3</option><option value="party">ปาร์ตี้ทดลอง · 2–3 คนต่อฝั่ง</option><option value="custom">จัดทีมเอง · 1–8 ต่อฝั่ง</option><option value="worldBoss">บอสโลก · ร่วมสู้ 1–3 คน</option><optgroup label="บอสดันเจี้ยน"><option value="dungeon-1">ชั้น 1 · วินเทอร์ฟาง เวนดิโกหิวโหย</option><option value="dungeon-2">ชั้น 2 · เคอร์เบอรัส</option><option value="dungeon-3">ชั้น 3 · เรดวิง มังกรตะวันตก</option><option value="dungeon-4">ชั้น 4 · เนวารอส ลิชน้ำแข็งนิรันดร์</option><option value="dungeon-5">ชั้น 5 · วาลดริเซีย ราชินีแวมไพร์</option><option value="dungeon-6">ชั้น 6 · ไตรเซฟาลอส มังกรสามเศียร</option><option value="dungeon-7">ชั้น 7 · เพนทาไพโรส มังกรห้าเศียรสุริยัน</option></optgroup><option value="boss">ท้าบอสจอมมาร</option></select></label></header>
 <section class="panel" id="pushReview" hidden><h2>เอฟเฟกต์สกิลผลัก</h2><div class="controls"><select id="pushFighter" aria-label="ตัวละครและสกิลผลัก"></select><button id="pushReplay">เล่นซ้ำ</button></div><p class="hint" id="pushDetail"></p><a href="?teams=8&amp;preset=tactics">กลับสนามทดลอง 8 ต่อ 8</a></section><section id="teamSetup" hidden><div id="teams"></div><a href="?preview=push" style="color:#eed6a6">ดูเอฟเฟกต์สกิลผลัก</a><details id="beast-specialties"><summary>รายชื่ออสูรและสกิลพิเศษ</summary><div id="specialtyList"></div></details></section><section class="field"><output id="raidScore" hidden></output><button type="button" id="rotateAim" hidden>↻ หมุนทิศ</button><svg class="board" id="board" viewBox="0 0 610 365" preserveAspectRatio="xMidYMax meet" role="group" aria-label="สนามรบหกเหลี่ยม"><defs><radialGradient id="binding-glass" cx="46%" cy="42%" r="60%"><stop stop-color="#ff7697" stop-opacity=".035"/><stop offset=".70" stop-color="#f34271" stop-opacity=".10"/><stop offset=".90" stop-color="#ff6087" stop-opacity=".30"/><stop offset="1" stop-color="#ffb4c7" stop-opacity=".48"/></radialGradient><linearGradient id="portalPillar" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#d5fffb" stop-opacity=".9"/><stop offset=".22" stop-color="#74dfff" stop-opacity=".72"/><stop offset=".63" stop-color="#a685ff" stop-opacity=".44"/><stop offset="1" stop-color="#9d83ff" stop-opacity="0"/></linearGradient><linearGradient id="portalThread" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#fff"/><stop offset="1" stop-color="#afffff" stop-opacity="0"/></linearGradient></defs><defs><linearGradient id="throneCeiling" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="black"/><stop offset=".14" stop-color="white"/></linearGradient><mask id="throneWallMask" maskUnits="userSpaceOnUse" x="0" y="-232" width="610" height="407"><rect x="0" y="-232" width="610" height="407" fill="url(#throneCeiling)"/></mask></defs><svg id="labBackdrop" width="610" height="365" preserveAspectRatio="none" pointer-events="none"><image id="labScenery" width="1000" height="1000" preserveAspectRatio="none"/></svg><g id="throneGround" pointer-events="none" hidden><image id="throneWall" mask="url(#throneWallMask)" x="0" y="-232" width="610" height="407"/><svg x="0" y="64" width="610" height="302" viewBox="0 620 1280 233" preserveAspectRatio="none" overflow="hidden"><image id="throneFloor" width="1280" height="853"/></svg></g><g id="tiles"></g><g id="sprites" aria-hidden="true"></g><g id="gaps" aria-hidden="true" pointer-events="none"></g><g id="combatCaptions" aria-hidden="true"></g></svg><div id="battleCards" hidden><button type="button" class="hex-unit" id="card0" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button><button type="button" class="hex-unit" id="card1" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button></div></section>
@@ -6343,6 +6349,60 @@ const fieldFlameSource='data:image/webp;base64,UklGRsYABABXRUJQVlA4TLkABAAv/8J/E
    meter.setAttribute('aria-valuenow',percent);
  }
 
+ function drawWorldAura(body,u,width,form){
+   body.querySelectorAll('.world-form-aura').forEach(layer=>layer.remove());
+   const pair=u.rotateElements?H.worldPair(form):[];
+   const fallback='hsl('+((290+(form-1)*33)%360)+' 95% 70%)';
+   const [primary,accent]=pair.length?pair.map(el=>hexCardElements.definitions[el].c):[fallback,fallback];
+   const atlas=HexMotion.spriteCatalog[u.characterId],scale=width*(atlas.renderScale??1)/atlas.body;
+   const height=(atlas.anchor[1]-89)*scale,foot=-width*.03;
+   const power=Math.min(3,form);
+   const attrs={class:'world-form-aura',transform:'translate(0 '+foot+') scale('+width*(.39+.025*power)/100+' '+height/100+')',
+     'pointer-events':'none','aria-hidden':'true','data-elements':pair.join(' ')};
+   const back=svg('g',attrs),front=svg('g',attrs),defs=svg('defs',{});
+   back.append(defs);
+   const prefix='world-aura-'+u.id;
+   const haze=svg('radialGradient',{id:prefix+'-haze'});
+   for(const [offset,opacity] of [[0,.34],[.55,.19],[1,0]])haze.append(svg('stop',{offset,'stop-color':primary,'stop-opacity':opacity}));
+   defs.append(haze);
+   back.append(svg('ellipse',{cx:0,cy:-44,rx:98,ry:55,fill:'url(#'+prefix+'-haze)'}));
+   for(const [side,color] of [[-1,primary],[1,accent]]){
+     const id=prefix+(side<0?'-left':'-right');
+     const gradient=svg('linearGradient',{id,x1:0,y1:1,x2:.22,y2:0});
+     for(const [offset,opacity] of [[0,.08],[.32,.58],[.73,.4],[1,.03]])gradient.append(svg('stop',{offset,'stop-color':color,'stop-opacity':opacity}));
+     defs.append(gradient);
+     const flank=svg('g',{transform:'scale('+side+' 1)'});
+     back.append(flank);
+     // Broad, tapering wisps sit behind the silhouette. Thin rising trails cross in front of the legs.
+     for(let i=0;i<power+1;i++){
+       const fan=svg('g',{transform:'translate('+(i*8-5)+' 0) scale('+(1-i*.08)+' '+(1-i*.14)+')'});
+       const wisp=svg('path',{class:'world-aura-wisp',fill:'url(#'+id+')',
+         d:'M 4,0 C 42,-15 79,-37 63,-64 Q 56,-79 76,-98 C 62,-71 95,-58 77,-32 Q 66,-9 28,0 Z'});
+       wisp.style.animationDelay=(-i*.71-side*.38)+'s';fan.append(wisp);flank.append(fan);
+     }
+     const trail=svg('path',{class:'world-aura-stream',d:side<0?'M 34,-2 C 8,-15 -69,-18 -62,-42 S -42,-73 -51,-88':'M -42,-5 C -8,-22 64,-30 57,-54 S 42,-81 62,-97',
+       fill:'none',stroke:color,'stroke-width':1.9+power*.3,pathLength:100,'stroke-dasharray':'28 110'});
+     trail.style.animationDelay=(side<0?'-.45s':'-1.8s');front.append(trail);
+   }
+   // Two staggered sweeps wrap across the shins and lift toward the belt, in front of the armor.
+   const sheen=svg('linearGradient',{id:prefix+'-sheen',x1:0,y1:0,x2:1,y2:0});
+   for(const [offset,color] of [[0,primary],[.4,accent],[.56,'#fff6e3'],[.75,primary],[1,accent]])
+     sheen.append(svg('stop',{offset,'stop-color':color}));
+   defs.append(sheen);
+   for(let i=0;i<2;i++){
+     const coil=svg('path',{class:'world-aura-coil',fill:'url(#'+prefix+'-sheen)',
+       d:'M -64,-5 C -43,2 45,-14 62,-37 C 64,-16 -29,6 -56,0 Q -64,-1 -64,-5 Z'});
+     coil.style.animationDelay=(-.42-i*1.4)+'s';front.append(coil);
+   }
+   for(let i=0;i<4+2*power;i++){
+     const spark=svg('circle',{class:'world-aura-spark',cx:((i*37+7)%122)-61,cy:-2-(i%3)*3,r:i%3===0?2.2:1.4,fill:i%2?accent:primary});
+     spark.style.setProperty('--rise',(-57-(i*11)%34)+'px');
+     spark.style.setProperty('--drift',(i%2?12:-9)+'px');
+     spark.style.animationDelay=(-i*.37-.21)+'s';front.append(spark);
+   }
+   body.prepend(back);body.append(front);
+ }
+
  function drawActors(targets=[]){
    H.observeAilments(s,triggerFieldAilment);
    const turnOwner=!planning&&!pushReview&&s.winner===null?H.current(s):null;
@@ -6413,25 +6473,7 @@ const fieldFlameSource='data:image/webp;base64,UklGRsYABABXRUJQVlA4TLkABAAv/8J/E
      const form=u.shownWorldForm||u.worldForm;
      if(form&&g.dataset.form!==String(form)){
        g.dataset.form=String(form);
-       const body=g.firstChild;
-       body.querySelector('.world-form-aura')?.remove();
-       const aura=svg('g',{class:'world-form-aura','pointer-events':'none','aria-hidden':'true'});
-       const power=1-1/form,legacyColor='hsl('+((290+(form-1)*33)%360)+' 95% 70%)';
-       const pair=u.rotateElements?H.worldPair(form):[];
-       const [color,second]=pair.length?pair.map(el=>hexCardElements.definitions[el].c):[legacyColor,legacyColor];
-       aura.dataset.elements=pair.join(' ');
-       const glow=svg('ellipse',{cx:0,cy:-2,rx:37+power*17,ry:9+power*7,fill:color,opacity:.14+power*.16});
-       aura.append(glow);
-       for(let ring=0;ring<Math.min(5,form+(pair.length?1:0));ring++){
-         const halo=svg('ellipse',{cx:0,cy:-2-ring*2,rx:36+ring*4+power*9,ry:10+ring+power*2,fill:'none',stroke:ring%2?second:color,'stroke-width':1+power,'stroke-dasharray':ring?'6 5':'none'});
-         aura.append(halo);
-       }
-       for(let j=0;j<Math.min(16,form*2);j++){
-         const x=(((j*31+11)%88)-44)*(1+power*.35);
-         const spark=svg('circle',{cx:x,cy:-7-(j*11)%30-power*j,r:.9+power,fill:j%2?second:color});
-         spark.style.animationDelay=(-j*.37)+'s';aura.append(spark);
-       }
-       body.insertBefore(aura,body.firstChild);
+       drawWorldAura(g.firstChild,u,width,form);
      }
      syncHunterAura(u,showStatus);
      if(u.forestBoss&&u.characterId==='solar-ferroth')drawBindingShield(g,u,width,showStatus);
