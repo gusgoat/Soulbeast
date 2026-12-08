@@ -1,4 +1,4 @@
-import {createArenaHexView} from './hex-view.mjs?v=arena-hex-1';
+import {createArenaHexView} from './hex-view.mjs?v=arena-lab-1';
 // Present the current encounter. The Colosseum match owns turns, targeting and results.
 export function encounterView(b, me, mode, now, pending, spectator=false) {
   const ownSide = b.teams[1].includes(me.id) ? 1 : 0;

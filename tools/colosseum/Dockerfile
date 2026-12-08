@@ -6,7 +6,8 @@ COPY content/beast-names.js ./content/beast-names.js
 COPY tools/hemant-walk-demo/war-engine.generated.js ./tools/hemant-walk-demo/
 COPY tools/labyrinth-demo/traps.js ./tools/labyrinth-demo/
 
-COPY battle-ui-v1/live-encounter.mjs battle-ui-v1/world-raid-v1.mjs ./battle-ui-v1/
+COPY battle-ui-v1/colosseum-lab.mjs ./battle-ui-v1/
+COPY supabase/functions/soulbeast-dungeon-party/party-lab.mjs ./supabase/functions/soulbeast-dungeon-party/
 
 USER deno
 RUN deno cache --no-config tools/colosseum/server.mjs

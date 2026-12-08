@@ -11,3 +11,8 @@
 !battle-ui-v1/
 !battle-ui-v1/live-encounter.mjs
 !battle-ui-v1/world-raid-v1.mjs
+!battle-ui-v1/colosseum-lab.mjs
+!supabase/
+!supabase/functions/
+!supabase/functions/soulbeast-dungeon-party/
+!supabase/functions/soulbeast-dungeon-party/party-lab.mjs

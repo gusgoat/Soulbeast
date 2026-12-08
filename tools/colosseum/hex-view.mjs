@@ -14,7 +14,7 @@ export function createArenaHexView(sound){
    if(e.origin!==location.origin||!frame||e.source!==frame.contentWindow||e.data?.type!=='hex-world-ready')return;
    const child=e.source;
    child.worldRaidEffectsBus=()=>frame?.contentWindow===child&&!document.hidden?sound.effectsBus():null;
-   const button=frame.contentDocument.getElementById('raidSound');
+   const button=frame.contentDocument.getElementById(current?.hex.rules==='colosseum-lab-v1'?'labSound':'raidSound');
    if(button){
      const refresh=()=>button.textContent=sound.enabled?'ปิดเสียง':'เปิดเสียง';
      button.onclick=()=>{sound.toggle();if(!sound.enabled)child.stopWorldRaidAudio?.();refresh();};
@@ -27,7 +27,7 @@ export function createArenaHexView(sound){
    if(room!==b.id||viewer!==who.id){close();room=b.id;viewer=who.id;stageUrl=background;
      frame=document.createElement('iframe');frame.title=spectator?'ชมสนามหกเหลี่ยม':'โคลอสเซียม · สนามหกเหลี่ยม';frame.allow='autoplay';
      Object.assign(frame.style,{position:'fixed',inset:'0',width:'100%',height:spectator?'calc(100% - 60px - env(safe-area-inset-bottom,0px))':'100%',border:'0',zIndex:'10000',background:'#101b25'});
-     frame.src=new URL('../../battle-ui-v1/hex-trial.html?liveWorld=1&arena=1&v=arena-hex-1',location.href);document.body.append(frame);
+     frame.src=new URL(b.hex.rules==='colosseum-lab-v1'?'../../battle-ui-v1/training-forest/arena.html?mode=colosseum&arenaStream=1&v=1':'../../battle-ui-v1/hex-trial.html?liveWorld=1&arena=1&v=arena-hex-1',import.meta.url);document.body.append(frame);
    }
    current=b;push();return true;
  }};

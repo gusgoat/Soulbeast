@@ -1,6 +1,6 @@
-import {openEncounter} from '../../battle-ui-v1/live-encounter.mjs';
-import {raidActors} from '../../battle-ui-v1/world-raid-v1.mjs';
-
+import {openColosseumLab,vital} from '../../battle-ui-v1/colosseum-lab.mjs';
+import {createColosseumRules} from '../../supabase/functions/soulbeast-dungeon-party/party-lab.mjs';
+const {H,applyFighterProfile,commonBeastScale}=createColosseumRules();
 // The formation normalizer below is shared with saved game profiles at build time.
 function hexFormation(count, saved, keys) {
   if (![1, 2, 3].includes(count)) throw Error('invalid party size');
@@ -29,50 +29,56 @@ function hexFormation(count, saved, keys) {
 
 
 
-const beasts=new Map(Object.entries(raidActors).filter(([,a])=>a.species).map(([k,a])=>[a.species+'/'+a.stage,k]));
-function member(count,profile,units){
+const beasts=new Map(Object.entries(H.legacy.actors).filter(([,a])=>a.species).map(([k,a])=>[a.species+'/'+(a.stage||0),k]));
+function member(count,profile,units,boss){
  const keys=units.map(u=>u.kind==='player'?'hero':String(u.uid??u.id));
  const formation=hexFormation(count,profile?.hexFormations,keys);
  return {spots:keys.map(key=>formation[key]),units:units.map(u=>{
-   const art=u.kind==='player'?u.cls+'-'+(u.gender||profile?.gender||'male'):beasts.get(u.sp+'/'+(u.evo||0));
-   return {id:u.id,art,level:u.lv,name:u.name,hp:u.hp,maxHp:u.st.hp,mp:u.mp,maxMp:u.st.mp,speed:u.st.spd,
-     attack:Math.max(u.st.patk,u.st.matk),defense:(u.st.pdef+u.st.mdef)/2,crit:u.st.crit??5,
-     deadly:u.pas?.includes('deadly'),noCritical:u.pas?.includes('nocrit')};
+  const hero=u.kind==='player';
+  const art=hero?u.cls+'-'+(u.gender||profile?.gender||'male'):beasts.get(u.sp+'/'+(u.evo||0));
+  return {id:u.id,art,hero,boss,level:u.lv,name:u.name,hp:u.hp,mp:u.mp,stats:{...u.st},status:{...u.status},
+   passives:u.pas||[],skills:u.equipmentSkills||[],types:u.types||[],stab:u.stab||[],atkType:u.atkType};
  })};
 }
+const attack=st=>Math.max(.2,Math.max(st.patk,st.matk)/48);
+const defense=st=>Math.max(.5,1+(st.pdef+st.mdef)/320);
 export function openArenaBoard(b,teams){
  const sides=[b.allies,b.enemies].map((units,side)=>teams[side].length?teams[side].map(p=>
-   member(teams[side].length,p.character||p.bot?.loadout,units.filter(u=>b.roster[u.owner]===p.id))):[member(1,null,units)]);
- const input={seed:crypto.getRandomValues(new Uint32Array(1))[0],version:3,sides};
- const game=openEncounter(input),patches=[];
+  member(teams[side].length,p.character||p.bot?.loadout,units.filter(u=>b.roster[u.owner]===p.id),false)):[member(1,null,units,!!b.boss)]);
+ const input={seed:crypto.getRandomValues(new Uint32Array(1))[0],version:1,sides};
+ const game=openColosseumLab(input,H,applyFighterProfile,commonBeastScale),patches=[];
  const native=new Map([...b.allies,...b.enemies].map(u=>[u.id,u]));
- const base=new Map(game.state.units.map(u=>[u.nativeId,{hp:u.hp,mp:u.mp,strength:u.strength,defense:u.defense}]));
+ const baseline=new Map([...native].map(([id,n])=>[id,{hp:n.hp,mp:n.mp,status:JSON.stringify(n.status||{}),atk:attack(n.st),def:defense(n.st)}]));
  function step(){
-   const before=game.state.units.map(u=>[u.hp,u.mp]);
-   const changes=[];
-   for(const u of game.state.units){
-     const old=base.get(u.nativeId),source=native.get(u.nativeId);
-     if(!source||!old)continue;
-     const patch={};
-     if(source.hp!==old.hp)patch.hp=source.hp;
-     if(source.mp!==old.mp)patch.mp=source.mp;
-     const strength=Math.max(.2,Math.max(source.st.patk,source.st.matk)/48),defense=Math.max(.5,1+(source.st.pdef+source.st.mdef)/320);
-     if(strength!==old.strength)patch.strength=strength;
-     if(defense!==old.defense)patch.defense=defense;
-     if(Object.keys(patch).length){Object.assign(u,patch);changes.push([u.id,patch]);}
-   }
-   if(changes.length)patches.push({turn:b.turns,changes});
-   const turn=game.step();
-   if(!turn)return null;
-   const source=native.get(turn.actor.nativeId)||native.get(game.state.units.find(v=>v.id===turn.actor.owner)?.nativeId);
-   for(const [i,u] of game.state.units.entries()){
-     const real=native.get(u.nativeId);if(!real)continue;
-     real.hp=u.hp;real.mp=u.mp;real.pendingOwnerLoss=u.pendingOwnerLoss;
-     base.set(u.nativeId,{hp:u.hp,mp:u.mp,strength:u.strength,defense:u.defense});
-     if(!real.hp&&before[i]?.[0]>0&&source&&source.side!==real.side)b.colosseumFalls.set(real.id,source.owner);
-   }
-   if(turn.action?.hits.length&&source)b.onContribution?.(b.roster[source.owner]);
-   return turn;
+  const changes=[],before=new Map();
+  for(const u of game.state.units){
+   const n=native.get(u.nativeId),old=baseline.get(u.nativeId);
+   if(!n||!old)continue;
+   const atk=attack(n.st),def=defense(n.st),patch={};
+   if(JSON.stringify(n.status||{})!==old.status)patch.status={...n.status};
+   if(n.hp!==old.hp)patch.hp=vital(n.hp,n.st.hp,u.max);
+   if(n.mp!==old.mp)patch.mp=vital(n.mp,n.st.mp,u.maxMp);
+   if(atk!==old.atk)patch.strength=u.strength*atk/old.atk;
+   if(def!==old.def)patch.defense=u.defense*def/old.def;
+   if(Object.keys(patch).length){Object.assign(u,patch);changes.push([u.id,patch]);}
+   Object.assign(old,{atk,def});
+   before.set(n.id,[u.hp,u.mp]);
+  }
+  if(changes.length)patches.push({turn:b.turns,changes});
+  const turn=game.step();if(!turn)return null;
+  const source=native.get(turn.actor.nativeId||turn.actor.arenaOwner);
+  for(const u of game.state.units){
+   const n=native.get(u.nativeId);if(!n)continue;
+   const [hp,mp]=before.get(n.id);
+   n.status={...u.status};
+   if(u.hp!==hp)n.hp=vital(u.hp,u.max,n.st.hp);
+   if(u.mp!==mp)n.mp=vital(u.mp,u.maxMp,n.st.mp);
+   n.pendingOwnerLoss=game.state.units.find(v=>v.id===u.pendingOwnerLoss)?.nativeId;
+   Object.assign(baseline.get(n.id),{hp:n.hp,mp:n.mp,status:JSON.stringify(n.status)});
+   if(!n.hp&&hp>0&&source&&source.side!==n.side)b.colosseumFalls.set(n.id,source.owner);
+  }
+  if(turn.action?.hits.length&&source)b.onContribution?.(b.roster[source.owner]);
+  return turn;
  }
  return {input,game,patches,step,native};
 }

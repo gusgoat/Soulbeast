@@ -2117,7 +2117,7 @@ const classicStatus={
   }
   function usesBeastTactics(s,actor){
     return !human(actor)&&(s.economyMode==='pvp'||
-      s.economyMode==='dungeonParty'||s.economyMode==='kingdomBoss'&&!actor.kingdomBoss||
+      s.economyMode==='dungeonParty'||s.economyMode==='colosseum'||s.economyMode==='kingdomBoss'&&!actor.kingdomBoss||
       s.economyMode==='worldBoss'&&actor.team===0&&!s.legacyWorldBeastAuto);
   }
   function revivePlan(s) {
@@ -3222,3 +3222,4 @@ if(typeof module!=='undefined')module.exports=HexBattle;
 return {H:HexBattle,applyFighterProfile,commonBeastScale};
 }
 export const partyLab=createRules('dungeonParty');
+export const createColosseumRules=()=>createRules('colosseum');

@@ -1380,7 +1380,7 @@ Deno.test('two WebSocket sessions join, start, move and resume their own seat',a
   const resumed=await wait(again,m=>m.phase==='match');eq(resumed.me,first.me);
   const solo=await open();solo.send({type:'practice',name:'Solo'});
   const practice=await wait(solo,m=>m.practice&&m.phase==='match');
-  eq(practice.players.filter(p=>p.bot).length,9);
+  eq(practice.players.filter(p=>p.bot).length,5);
   const closed=new Promise(resolve=>solo.ws.addEventListener('close',resolve,{once:true}));
   solo.send({type:'leavePractice'});eq((await closed).reason,'left');
   const outsider=await open();outsider.send({type:'join',code:practice.code});

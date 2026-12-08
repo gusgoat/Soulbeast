@@ -3994,7 +3994,7 @@ function colosseumAuto(u){
  const buff=colosseumTeamBuff(u,foes);
  return buff||move;
 }
-return {colosseum:()=>({profile:pvpTeam_,gear:npcEq,botEquipment:colosseumBotEquipment,
+return {colosseum:()=>({profile:pvpTeam_,gear:npcEq,botEquipment:colosseumBotEquipment,learnedSkills:(cls,lv)=>humanSkills(cls,lv,{}),
  baseCareers:()=>Object.keys(CLS).filter(cls=>baseOf(cls)===cls),petLimit:cls=>clsSum(cls),
  botBeasts:()=>{const {beast,rare}=gachaPools();return [...beast,...rare];},shadow:wildUnit,rareBeasts:()=>gachaPools().rare,
  skill:id=>id==='defend'?colosseumDefendSkill:pvpSkill(id),act:colosseumAct,turnStart,takeFreeForm,auto:colosseumAuto,

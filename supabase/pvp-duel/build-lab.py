@@ -21,5 +21,5 @@ export function guildWarRules(){return guild??=createRules('guild').H;}
 export {duelLab,applyFighterProfile,commonBeastScale};
 """
 if '--party' in sys.argv:
-    exports = "\nreturn {H:HexBattle,applyFighterProfile,commonBeastScale};\n}\nexport const partyLab=createRules('dungeonParty');\n"
+    exports = "\nreturn {H:HexBattle,applyFighterProfile,commonBeastScale};\n}\nexport const partyLab=createRules('dungeonParty');\nexport const createColosseumRules=()=>createRules('colosseum');\n"
 Path(sys.argv[1]).write_bytes((preamble + rulebook + exports).encode('utf8'))

@@ -1,11 +1,11 @@
 import {openArenaBoard} from './hex-combat.mjs';
 import '../../content/beast-names.js';
-import '../hemant-walk-demo/war-engine.generated.js?v=colosseum-walk-tools-1';
+import '../hemant-walk-demo/war-engine.generated.js?v=colosseum-lab-1';
 import rareArt from './rare-art.mjs';
 import {personalCombatBonus} from './arena.mjs';
 const core=globalThis.SoulbeastColosseumEngine();
-const SHOW_MS=850;
-const BOT_ACT_MS=500;
+const SHOW_MS=850/8;
+const BOT_ACT_MS=500/8;
 const BASE_AURA_STATS=['patk','matk','pdef','mdef'];
 const units=b=>[...b.allies,...b.enemies];
 const find=(b,id)=>units(b).find(u=>u.id===id);
@@ -131,6 +131,8 @@ export function makeCombat(id,teams,shadow,now,auraOwners=new Map(),teamSiege=fa
    u.side=side?'enemy':'ally';
    u.sealer=p.id;
    if(u.kind==='player'){
+    const learned=core.learnedSkills(u.cls,u.lv);
+    u.equipmentSkills=u.skills.filter(id=>!learned.includes(id));
     if(Number.isFinite(p.hp))u.hp=Math.max(1,Math.min(u.hp,p.hp));
     if(Number.isFinite(p.mp))u.mp=Math.max(0,Math.min(u.mp,p.mp));
     Object.assign(u.status,p.ailments);
@@ -203,7 +205,7 @@ export function combatView(b,player){
  const commands=[];
  const show=u=>({id:u.id,owner:u.owner,name:u.name,kind:u.kind,cls:u.cls,baseCls:careerInfo(u.cls)?.base,sp:u.sp,lv:u.lv,hp:u.hp,mp:u.mp,maxHp:u.st.hp,maxMp:u.st.mp,
   pendingOwnerLoss:u.pendingOwnerLoss,gender:u.gender,evo:u.evo,form:u.form,types:u.types,statuses:Object.keys(u.status||{}),badges:battleBadges(u),baseAura:u.baseAura,personalPoints:u.personalPoints});
- return {id:b.id,hex:{input:b.board.input,turns:b.turns,patches:b.board.patches},teams:b.teams,roster:b.roster,allies:b.allies.map(show),enemies:b.enemies.map(show),commands,boss:b.boss,
+ return {id:b.id,hex:{rules:'colosseum-lab-v1',input:b.board.input,turns:b.turns,patches:b.board.patches},teams:b.teams,roster:b.roster,allies:b.allies.map(show),enemies:b.enemies.map(show),commands,boss:b.boss,
   round:b.round,turn:b.turn,cur:b.cur,deadline:actionDeadline(b,cur),openAt:b.openAt,finished:b.finished,last:b.last,auto,
   fx:b.fx,effects:b.effects,log:b.log.slice(-5)};
 }
