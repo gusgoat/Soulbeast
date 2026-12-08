@@ -7702,6 +7702,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
          if(Number.isFinite(speed)&&speed>0)playbackSpeed=requestedSpeed=speed;
        }
        const initialTurns=livePacket.replay.turns;
+       let actionCount=0;
        liveRun=openRaid(livePacket.replay.input);s=liveRun.state;
        $('mode').value=livePacket.stream?'custom':'worldBoss';if(livePacket.stream)$('side').value=livePacket.viewerTeam?'left':'right';planning=false;busy=true;auto=true;mode='walk';
        $('board').classList.remove('planning');$('battleCards').hidden=false;$('combat').hidden=false;
@@ -7739,7 +7740,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
            for(const event of livePacket.replay.patches||[])if(event.turn===liveTurns)for(const [id,patch] of event.changes){
              const unit=s.units.find(u=>u.id===id);if(unit)Object.assign(unit,patch);
            }
-           if(liveTurns+2<initialTurns){liveRun.step();liveTurns++;continue;}
+           if(liveTurns+2<initialTurns){if(liveRun.step()?.action)actionCount++;liveTurns++;continue;}
          }
          const actor=H.current(s);
          syncPlaybackSpeed();
@@ -7751,6 +7752,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
          if(boss&&oldKills!==s.raid.kills)boss.shownWorldForm=oldKills+1;
          if(actor.immortalWorld&&action?.id==='wb_storm')say('crush');
          liveTurns++;
+         if(action?.id)actionCount++;
          if(action?.path?.length){
            const steps=action.path;let from=mid(action.before);
            try{for(const p of steps){if(version!==epoch)return;const next=mid(p);faceToward(actor,from.x,next.x);actor.displayPos=p;const visual=players.get(actor.id);
@@ -7784,6 +7786,12 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
          if(boss)delete boss.shownWorldForm;
          if(version!==epoch)return;
          render();
+         if(liveColosseum&&action?.id&&window.colosseumPainted){
+           const turn=liveTurns,n=actionCount,id=action.id;
+           requestAnimationFrame(()=>requestAnimationFrame(()=>{
+             if(!document.hidden)window.colosseumPainted(turn,n,id);
+           }));
+         }
          if(!liveColosseum)await sleep(action?750:550);
        }
        if(version===epoch&&!livePacket.stream)liveResult();
