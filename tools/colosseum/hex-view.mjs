@@ -1,4 +1,4 @@
-const audit=new URLSearchParams(location.search).has('fightTiming')?(await import('./fight-timing.mjs')).fightTiming():null;
+const audit=new URLSearchParams(location.search).has('fightTiming')?(await import('./fight-timing.mjs?v=console-1')).fightTiming():null;
 export function createArenaHexView(sound){
  let frame,room,viewer,ready=false,last='',current,stageUrl;
  function close(){
