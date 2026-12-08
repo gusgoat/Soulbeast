@@ -3073,16 +3073,23 @@ const classicStatus={
     }
     return after-before;
   }
-  function samuraiCommandPlan(s,actor,enemies,best){
-    if(!actor.kit.includes('sh_army')||!aimCells(s,'sh_army').length||!enemies.length)return null;
+  function teamBuffPlan(s,actor,enemies,best,id='sh_army'){
+    if(!actor.kit.includes(id)||!aimCells(s,id).length||!enemies.length)return null;
     const sk=skills[best?.id];
     if(sk?.power&&!sk.heal){
       const victims=sk.shape?areaPreview(s,best.id,best.v,best.rotation||0,best.at)?.targets:[best.v];
       if(victims?.some(t=>t?.id&&t.team!==actor.team&&expectedHit(sk,actor,protector(s,t))>=protector(s,t).hp))return null;
     }
-    const command=skills.sh_army;
-    const allies=areaPreview(s,'sh_army',actor.pos).targets;
+    const command=skills[id];
+    const allies=areaPreview(s,id,actor.pos).targets;
     if(allies.length<2)return null;
+    if(id==='ms_merchant40'){
+      // Keep enough money for another hire, and avoid overwriting an active team buff.
+      if(wallet(s,actor).coins-coinCost(s,actor,id)<10||sk?.raw?.rev||sk?.heal)return null;
+      const stats=Object.entries(command.raw.bf);
+      if(allies.some(u=>stats.some(([k,v])=>(u.mods[k]?.value||0)>v)))return null;
+      if(allies.filter(u=>stats.some(([k,v])=>(u.mods[k]?.value||0)<v)).length<2)return null;
+    }
     const buffed=new Map(allies.map(u=>{
       const mods={...u.mods};
       for(const [stat,value] of Object.entries(command.raw.bf))mods[stat]={value,turns:command.turns};
@@ -3098,7 +3105,7 @@ const classicStatus={
       const horizon=command.turns*Math.min(1,enemy.hp/enemy.max);
       gain-=commandAttackEstimate(s,enemy,allies,buffed)*horizon;
     }
-    return gain>Math.max(0,best?.score||0)?{at:actor.pos,id:'sh_army',v:actor.pos}:null;
+    return gain>Math.max(0,best?.score||0)?{at:actor.pos,id,v:actor.pos}:null;
   }
 
   function sealmasterPlan(s,actor,enemies,best){
@@ -3307,6 +3314,16 @@ const classicStatus={
 
 
   function plan(s) {
+    const actor=current(s);
+    const best=standardPlan(s);
+    if(s.legacyMerchantAuto||jobOf(actor)!=='merchant'||s.afterSkill||actor.pendingCast||
+        actor.strike||actor.away||taunter(s,actor))return best;
+    if(available(s,actor,'hire_merc'))return {at:actor.pos,id:'hire_merc',v:actor};
+    if(!available(s,actor,'ms_merchant40'))return best;
+    const enemies=s.units.filter(u=>u.team!==actor.team&&u.hp>0&&visibleTo(u,actor.team));
+    return teamBuffPlan(s,actor,enemies,best,'ms_merchant40')||best;
+  }
+  function standardPlan(s) {
     if(current(s).pendingCast)return releasePlan(s,current(s));
     const caster=current(s);
     if(s.darkForestDuo&&caster.forestBoss&&!s.afterSkill){
@@ -3438,7 +3455,7 @@ const classicStatus={
       let pick={at,score:-100-near-path.length*.03};
       for(const id of actor.kit){
         const sk=skills[id];
-        if(sk.command||sealSupport&&(id==='summon_golem'||id==='sm_bind'))continue;
+        if(sk.command||id==='ms_merchant40'&&!s.legacyMerchantAuto&&jobOf(actor)==='merchant'||sealSupport&&(id==='summon_golem'||id==='sm_bind'))continue;
         if(sk.raw?.t==='form'&&/^wildgod-(male|female)$/.test(actor.originalActor||actor.characterId))continue;
         const valid=targets(s,id,at);
         if(sk.shape&&available(s,actor,id)&&!taunter(s,actor,at)){
@@ -3570,7 +3587,7 @@ const classicStatus={
       const support=sealmasterPlan(s,actor,enemies,best);
       if(support)return support;
     }
-    return samuraiCommandPlan(s,actor,enemies,best)||defensiveWallPlan(s,actor,enemies,best);
+    return teamBuffPlan(s,actor,enemies,best)||defensiveWallPlan(s,actor,enemies,best);
   }
   function breaksStealth(sk){return !!sk.taunt||sk.tactic==='scatter'||!!sk.debuff||!!sk.power&&!sk.heal;}
   return {worldPair,worldSkillElement,worldScore,worldFormReward,withRandom,merchantWall,merchantWallHp,skillReach,wallParts,leapLanding,wallet,coinCost,canPayCoins,armorPierce,keepsTurn,freeSkillGroup,observeAilments,observeForestBossVoice,charmTarget,elementResult,defenseElements,revivePlan,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
@@ -7613,7 +7630,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      if(e.data.replay?.rules!=='world-lab-v1')return;
      livePacket=e.data;
      try{
-       const {openWorldLab}=await import('../world-lab.mjs?v=6');
+       const {openWorldLab}=await import('../world-lab.mjs?v=7');
        const openRaid=input=>openWorldLab(input,H,applyFighterProfile,commonBeastScale);
        raidAudio=sounds;dodgeMotion=dodgeAt;
        void sounds.warm('dodge');

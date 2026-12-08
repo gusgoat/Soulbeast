@@ -53,14 +53,15 @@ const fixture=require('./fixture.cjs');
     assert.equal(v.coupon,Number(k>0));assert.equal(v.loot.eth||0,Number(tier>0)+Number(tier>=4)+Number(tier===8));
     assert.equal(v.loot.revivePotion||0,Number(tier>=4));
   }
-  for(const version of [1,2,3,4,5]){
+  for(const version of [1,2,3,4,5,6]){
     const old=openWorldLab({...input,version},H,applyFighterProfile,commonBeastScale);
     const b=old.state.units.find(u=>u.worldForm);
-    const priorMultiplier=version===5?[1,1.4,1.8][count-1]:version===4?[1,1.2,1.35][count-1]:version===3?[1,1.3,1.6][count-1]:1;
+    assert.equal(old.state.legacyMerchantAuto,true);
+    const priorMultiplier=version===6?[1,1.8,2.6][count-1]:version===5?[1,1.4,1.8][count-1]:version===4?[1,1.2,1.35][count-1]:version===3?[1,1.3,1.6][count-1]:1;
     assert.equal(b.worldBase.hp,Math.round(input.bossHp*priorMultiplier));
     assert.equal(b.worldBase.attack,Math.max(1,input.bossAttack/48)*priorMultiplier);
     assert.equal(b.worldBase.defense,Math.max(1,1+input.bossDefense/160)*priorMultiplier);
-    assert.equal(b.worldFormLimit,version===5?3:version>=3?8:0);
+    assert.equal(b.worldFormLimit,version>=5?3:version>=3?8:0);
   }
   const strong=structuredClone(input);
   Object.assign(strong,{seed:42,bossHp:5,bossAttack:1,bossDefense:1});
@@ -72,11 +73,29 @@ const fixture=require('./fixture.cjs');
   assert.equal(defeated.hp,0);assert.equal(defeated.worldForm,3);
   const total=win.state.raid.damage;assert.equal(win.step(),null);assert.equal(win.state.raid.damage,total);
   console.log('3-form victory',count,steps);
-  assert.equal(input.version,6);
+  assert.equal(input.version,7);
   assert.deepEqual([...r.battle.enemies[0].types],H.worldPair(boss.worldForm));
   assert.equal(boss.hp,r.battle.enemies[0].hp);
   assert(boss.hp>=0&&boss.hp<=boss.max);
   if(count===1){
+    for(const [art,def] of Object.entries(H.legacy.actors)){
+      if(def.base!=='merchant')continue;
+      assert(!H.book(art,39).includes('ms_merchant40'));
+      assert(H.book(art,40).includes('ms_merchant40'));
+      const match=structuredClone(input),leader=match.members[0].units[0];
+      Object.assign(leader,{art,level:60});
+      match.seed=204031;
+      const {state}=openWorldLab(match,H,applyFighterProfile,commonBeastScale);
+      assert.equal(state.legacyMerchantAuto,false);
+      const merchant=state.units.find(u=>u.partySlot?.slot===0);
+      state.cursor=state.order.indexOf(merchant.id);
+      assert.equal(H.current(state),merchant);
+      assert(H.available(state,merchant,'hire_merc'));
+      assert.equal(H.plan(state).id,'hire_merc');
+      merchant.coins=5;
+      assert(!H.available(state,merchant,'hire_merc'));
+      assert.notEqual(H.plan(state).id,'ms_merchant40');
+    }
     // Force the first three health bars to break in a short match, including overkill.
     const replay=openWorldLab({...input,bossHp:1,seed:42},H,applyFighterProfile,commonBeastScale);
     const b=replay.state.units.find(u=>u.worldForm);
