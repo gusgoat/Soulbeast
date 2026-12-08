@@ -9646,6 +9646,7 @@ function ordinaryBattleContext(battle,floor){
    const input={allies:b.allies.map(describe),enemies:b.enemies.map(describe),reserve:reserves.map(describe),
      items:{...S.P.items},gold:S.P.gold,captureLimit:MAXPETS,captureCount:S.P.pets.length,captureSlots:Math.max(0,MAXPETS-S.P.pets.length),
      speed:BattleSpeed.value,auto:S.ui.autoTeam,petAuto:S.ui.autoPet,sound:Sound.enabled};
+   if(b.kind==='secret'||b.kind==='riddleMirror')input.forestChallenge=b.kind;
    input.bossVoice=(id,cue)=>{
      window.SoulbeastFallenVoiceReady?.then(()=>{
        if(forestHexSession===session)window.SoulbeastForestBossVoice?.(b,id,cue);
@@ -9742,7 +9743,7 @@ function ordinaryBattleContext(battle,floor){
    };
    const encounter=b.enemies.some(u=>u.boss)?'boss':'normal';
    const dungeonQuery=b.dungeonMapHex?'&floor='+dungeonFloor.floor+'&encounter='+encounter:'';
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=battle-sound-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=forest-challenge-balance-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 

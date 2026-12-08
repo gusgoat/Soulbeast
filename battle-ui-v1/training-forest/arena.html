@@ -175,6 +175,16 @@ const trainingForestBosses=[
  {id:'wisp',name:'ราชันย์วิลโอเดอะวิสป์'},
  {id:'mandrake',name:'ราชันย์แมนเดรก'}
 ];
+const forestChallengeBalance={
+  "training-1": {"secret": {"health": 0.28, "attack": 0.437}},
+  "moon-1": {"secret": {"health": 1.39, "attack": 1.239, "helpers": ["kappa"]}, "riddleMirror": {"health": 0.88, "attack": 0.92}},
+  "immortal-1": {"secret": {"health": 1.45, "attack": 1.273, "helpers": ["kinnaree"]}, "riddleMirror": {"health": 0.739, "attack": 0.822}},
+  "desert-1": {"secret": {"health": 1.297, "attack": 1.184, "helpers": ["basilisk", "sphinx"]}},
+  "dragon-1": {"secret": {"health": 1.309, "attack": 1.191, "helpers": ["hydra", "hydra"]}, "riddleMirror": {"health": 0.777, "attack": 0.849}},
+  "heaven-1": {"secret": {"health": 1.919, "attack": 1.528, "helpers": ["ammit", "jormungandr"]}},
+  "castle-throne": {"secret": {"health": 1.92, "attack": 1.528, "helpers": ["wendigo-hungry", "kitsune"]}, "riddleMirror": {"health": 0.949, "attack": 0.967}},
+  "darkforest-1": {"secret": {"health": 2.28, "attack": 1.709}, "riddleMirror": {"health": 0.85, "attack": 0.9}},
+};
 const forestBossStages={
  'training-1':{name:'ป่าฝึกหัด',level:5,teamKey:'trainingBoss',bosses:trainingForestBosses},
  'moon-1':{name:'ป่าแสงจันทร์',level:9,addEqualLevelHelper:true,teamKey:'moonBoss',bosses:[
@@ -7910,6 +7920,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      u.hp=Math.max(raw.hp>0?1:0,Math.round(u.max*raw.hp/raw.st.hp));
      u.mp=Math.round(u.maxMp*raw.mp/Math.max(1,raw.st.mp));
    }
+   const challenge=lab.id==='forest'&&forestChallengeBalance[lab.scene]?.[input.forestChallenge];
    const boss=input.enemies.find(e=>e.boss);
    let spec=null;
    if(boss){
@@ -7921,6 +7932,9 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      spec={...preset,id:definition?.id||id,name:boss.name,level:boss.lv,helpers:helpers.map((e,i)=>({
        id:actorId(e),level:preset?.helpers[i]?.level??e.lv,commander:!!preset?.helpers[i]?.commander
      }))};
+     if(challenge?.helpers){
+       for(const id of challenge.helpers)spec.helpers.push({id,level:boss.lv});
+     }
      if(input.regionalBossStarts)spec.starts=input.regionalBossStarts;
      if(bosses[1]){
        if(bosses[1].sp===boss.sp)spec.pair=true;
@@ -7929,7 +7943,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    }
    s=H.create('custom',false,teams,(u,skills,scale,encounter)=>{
      const raw=findRaw(u);
-     if(!input.nativeMapStats&&u.team===1&&(u.forestBoss||lab.forestStage)){
+     if(!input.nativeMapStats&&u.team===1&&(u.forestBoss||lab.forestStage||(!raw&&challenge?.helpers))){
        prepareManualFighter(u,skills,scale,encounter);
        // Extra equal-level helpers are tactical units without a separate walking-game reward.
        u.liveSealable=!!raw?.sealable;
@@ -7950,6 +7964,14 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      }
    },spec);
 
+   if(challenge){
+     for(const unit of s.units.filter(unit=>unit.team===1)){
+       const fraction=unit.hp/unit.max;
+       unit.max=Math.max(1,Math.round(unit.max*challenge.health));
+       unit.hp=fraction>0?Math.max(1,Math.round(unit.max*fraction)):0;
+       unit.strength*=challenge.attack;
+     }
+   }
    let hero=s.units.find(u=>u.sourceId==='P');
    hero.bag=Object.fromEntries(Object.keys(H.legacy.supplies).map(k=>[k,input.items[k]||0]));
    hero.coins=input.gold;s.captureSlots=input.captureSlots;s.captureLimit=input.captureLimit;s.captureCount=input.captureCount;
