@@ -4109,7 +4109,11 @@ const partyCombat = {
     u.hp = Math.max(0, Math.min(u.st.hp, Number(source.hp) || 0));
     u.mp = Math.max(0, Math.min(u.st.mp, Number(source.mp) || 0));
     u.status = JSON.parse(JSON.stringify(source.ailments || source.status || {}));
-    if (u.kind === 'player') u.gender = raw.gender;
+    if (u.kind === 'player') {
+     u.gender = raw.gender;
+     const learned=humanSkills(raw.cls,raw.lv,{});
+     u.equipmentSkills=u.skills.filter(id=>!learned.includes(id));
+    }
    }
    return result;
   } finally { S = previous; }

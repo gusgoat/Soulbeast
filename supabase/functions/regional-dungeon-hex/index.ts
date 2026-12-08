@@ -1,3 +1,4 @@
+import {partyLab} from '../soulbeast-dungeon-party/party-lab.mjs';
 import {Pool} from 'npm:pg@8.16.3';
 import {createHash,randomUUID} from 'node:crypto';
 import {createEngine,createWorkbook,createUtilities} from '../soulbeast-dungeon-party/engine.mjs';
@@ -10,7 +11,7 @@ import {encounterEnemies,floors} from './enemies.mjs';
 const pool=new Pool({connectionString:Deno.env.get('SUPABASE_DB_URL'),max:2,statement_timeout:10000});
 const engine=createEngine(createWorkbook(),createUtilities(v=>createHash('sha256').update(v).digest(),randomUUID)).partyCombat;
 const saves=partySaveRepository({engine,spawnPoint:()=>({x:0,y:0})});
-const combat=partyCombatRuntime({engine,soloEnemies:(_,enemy)=>enemy.units}),rewards=partyRewardAdapter({engine});
+const combat=partyCombatRuntime({partyLab,engine,soloEnemies:(_,enemy)=>enemy.units}),rewards=partyRewardAdapter({engine});
 const url=Deno.env.get('SUPABASE_URL'),key=Deno.env.get('SUPABASE_ANON_KEY');
 const origins=new Set(['https://soulbeast.online','https://www.soulbeast.online','https://gusgoat.github.io']);
 const sessions=new Map<string,{id:string,until:number}>();

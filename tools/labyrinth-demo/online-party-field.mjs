@@ -52,10 +52,10 @@ export function partyField({frame,floor,receive,fallback,regional=false}){
   if(packet?.run.id!==run.id){
    clearTimeout(ackTimer);visible=false;locked=null;stamp=null;view=null;animating=null;lastSequence=null;acked=null;watch(30000);
   }
-  const desired=run.hex?'hex':'legacy';
+  const desired=run.hex?.rules==='party-lab-v1'?'party-lab':run.hex?'hex':'legacy';
   if(format!==desired){
    format=desired;packet=next;view=null;stamp=null;visible=false;animating=null;acked=null;
-   frame.src=desired==='hex'?hexUrl:legacyUrl;watch(30000);return;
+   frame.src=desired==='party-lab'?'../../battle-ui-v1/training-forest/arena.html?mode=dungeonParty&duel=1&floor='+encodeURIComponent(floor)+'&v=party-lab-1':desired==='hex'?hexUrl:legacyUrl;watch(30000);return;
   }
   const before=view;
   if(locked&&(locked.turn!==run.waiting?.turn||locked.actor!==run.waiting?.actor))locked=null;

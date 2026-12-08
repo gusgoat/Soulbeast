@@ -74,7 +74,7 @@
     },
     {
       "file": "source/server/accounts/dungeon-party-combat-runtime.mjs",
-      "sha256": "aa110b1d888bffaee9357c6b2da3765b47dae56a93ab7492c320485ff1f3605c"
+      "sha256": "381d1b75ba87cb70b257559a29cec3f321955151004cc7ca6989dde1f20e5813"
     },
     {
       "file": "source/server/accounts/dungeon-party-respawn.mjs",
@@ -90,7 +90,7 @@
     },
     {
       "file": "source/server/accounts/dungeon-party-app.mjs",
-      "sha256": "1a4537875a5d5439cf0dde56a5e3b7af3273ba27fe973f47872b6cdbfa75168b"
+      "sha256": "f6697fbaa60bc272d2ea140ff220e4164d6b04485a2726ddd656534cc64268ac"
     },
     {
       "file": "solo-combat.mjs",
@@ -119,6 +119,18 @@
     {
       "file": "source/server/accounts/dungeon-party-personal.mjs",
       "sha256": "16b728e31644064e8c629fbd2685aba22a16e3c2ede1275d2363aaed87b06f91"
+    },
+    {
+      "file": "engine.mjs",
+      "sha256": "a485d8fc0fc38ad34c7110734d43b62fb79277d47bcd5e4538634295d615f1a0"
+    },
+    {
+      "file": "dungeon-hex.mjs",
+      "sha256": "6f278aa2b2df2cc0d86c22bd8e543eb6080c8576b6bdc633cb7db070094cc7fe"
+    },
+    {
+      "file": "party-lab.mjs",
+      "sha256": "f7773a41b2ba5c88765458162cabda3e206878502492c0f36f5058c3faec3127"
     }
   ]
 }

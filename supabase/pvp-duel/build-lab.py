@@ -20,4 +20,6 @@ export function campRules(){return camp??=createRules('camp').H;}
 export function guildWarRules(){return guild??=createRules('guild').H;}
 export {duelLab,applyFighterProfile,commonBeastScale};
 """
-Path(sys.argv[1]).write_text(preamble + rulebook + exports, encoding='utf8')
+if '--party' in sys.argv:
+    exports = "\nreturn {H:HexBattle,applyFighterProfile,commonBeastScale};\n}\nexport const partyLab=createRules('dungeonParty');\n"
+Path(sys.argv[1]).write_bytes((preamble + rulebook + exports).encode('utf8'))

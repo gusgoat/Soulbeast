@@ -1,3 +1,4 @@
+import {partyLab} from '../../../party-lab.mjs';
 import {dungeonPartyStore} from './dungeon-party-store.mjs';
 import {dungeonPartyHttp} from './dungeon-party-http.mjs';
 import {partySaveRepository} from './dungeon-party-saves.mjs';
@@ -24,7 +25,7 @@ export function createDungeonPartyApp({pool,createEngine,verifyToken,origins,env
     return typeof method==='function'?method.bind(combatEngine):method;
    }});
    const enemies=partyEnemyAdapter({engine,now:()=>serverNow}),rewards=partyRewardAdapter({engine,map});
-   return {...map,...enemies,...partyCombatRuntime({engine,soloEnemies:enemies.soloEnemies,now:()=>serverNow,turnMs:350}),...rewards,
+   return {...map,...enemies,...partyCombatRuntime({partyLab,engine,soloEnemies:enemies.soloEnemies,now:()=>serverNow,turnMs:350}),...rewards,
     evacuate:partyRespawnAdapter({engine}),
     inventory(room,member,data){const result=engine.inventory(member.save.P,data.op||null,data);
      for(const key of ['hp','mp','maxHp','maxMp','ailments'])member[key]=result[key];return result;},

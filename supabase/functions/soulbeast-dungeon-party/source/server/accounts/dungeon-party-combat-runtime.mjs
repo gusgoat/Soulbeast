@@ -1,7 +1,7 @@
 // Uses the extracted current account engine; it never rolls rewards or writes
 // saves. The transaction adapter must persist member.save and settle rewards.
 import {startDungeonHex,dungeonStep,dungeonAutoTurn} from '../../../dungeon-hex.mjs';
-export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs=600,manual=true}) {
+export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs=600,manual=true,partyLab=null}) {
  if (!Number.isFinite(turnMs)||turnMs<100) throw Error('invalid_turn_interval');
  function start(room,members,enemies,id,kind,enemyId) {
   const wallets={};
@@ -15,7 +15,7 @@ export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs
   const run={id,kind,enemyId,participants:members.map(m=>m.code),status:'active',wallets,
    nextTurnAt:now()+turnMs,startedAt:now(),loading:{pending:members.map(m=>m.code),deadline:now()+90000},
    battle:{kind:'dungeonParty',allies,enemies:structuredClone(enemies),round:0,turns:0,queue:[],cur:null,log:[],fx:[],effects:[]}};
-  if(members.length<=3&&(room.proximityHex||members.every(m=>room.personal?.[m.code]?.hexVersion===1)))startDungeonHex(run,members,null,engine);
+  if(members.length<=3&&(room.proximityHex||members.every(m=>room.personal?.[m.code]?.hexVersion===1)))startDungeonHex(run,members,null,engine,members.length>1?partyLab:null);
   return run;
  }
  function sync(room,run) {
@@ -34,7 +34,7 @@ export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs
  }
  function controls(room,run){return {allowCapture:run.kind==='solo'&&room.dungeon.enemies[run.enemyId]?.kind==='shadow',allowEscape:run.kind==='solo',players:Object.fromEntries(room.members.map(m=>[m.code,m.save.P])),manualOwners:manual?room.members.filter(m=>!room.autoPlayers?.[m.code]).map(m=>m.code):[],inventories:Object.fromEntries(room.members.map(m=>[m.code,m.save.P.items||{}]))};}
  function advanceStep(room,run,command){
-  return run.hex?dungeonStep(room,run,engine,command):engine.step(run.battle,run.wallets,{...controls(room,run),command});
+  return run.hex?dungeonStep(room,run,engine,command,partyLab):engine.step(run.battle,run.wallets,{...controls(room,run),command});
  }
  function present(room,run,step,time,remaining){
   if(!run.battle.effects?.length)return;
