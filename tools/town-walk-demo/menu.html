@@ -10274,7 +10274,7 @@ handlers.hexPlace=v=>{
     frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101b25;z-index:2147483000';
     frame.title=mode.title+' · สนามหกเหลี่ยม';frame.allow='autoplay';
     const replayMode=({'camp-lab-v1':'camp','guild-lab-v1':'guild','kingdom-lab-v1':'kingdom'})[room.hexReplay.rules];
-    frame.src=new URL(room.hexReplay.rules==='world-lab-v1'?'../../battle-ui-v1/training-forest/arena.html?mode=worldBoss&play=match&worldReplay=1&v=world-merchant-7':replayMode?'../../battle-ui-v1/training-forest/arena.html?mode='+replayMode+'&scene='+(replayMode==='camp'?'raid-camp':replayMode==='kingdom'&&String(room.target).includes('village')?'war-village':'war-capital')+'&play=match&replay=1&seat='+(replayMode==='kingdom'&&room.me===1?1:0)+'&v=kingdom-field-1':'../../battle-ui-v1/hex-trial.html?liveWorld=1&v=rescue-1',location.href).href;
+    frame.src=new URL(room.hexReplay.rules==='world-lab-v1'?'../../battle-ui-v1/training-forest/arena.html?mode=worldBoss&play=match&worldReplay=1&v=world-beast-8':replayMode?'../../battle-ui-v1/training-forest/arena.html?mode='+replayMode+'&scene='+(replayMode==='camp'?'raid-camp':replayMode==='kingdom'&&String(room.target).includes('village')?'war-village':'war-capital')+'&play=match&replay=1&seat='+(replayMode==='kingdom'&&room.me===1?1:0)+'&v=kingdom-field-1':'../../battle-ui-v1/hex-trial.html?liveWorld=1&v=rescue-1',location.href).href;
     viewer={id:room.id,frame};document.body.append(frame);
   }
   window.addEventListener('message',e=>{
@@ -10295,7 +10295,7 @@ handlers.hexPlace=v=>{
     }else if(e.data?.type==='world-lab-voice'&&S.screen==='world'&&r.hexReplay.rules==='world-lab-v1'&&e.data.id===r.id){
       const cue=e.data.cue,view=viewer;
       if(cue==='stop'){view.voiceEnded=true;window.SoulbeastGameVoice?.refresh();return;}
-      if(['return','kneel','defeated'].includes(cue)){
+      if(['return','kneel','enough','defeated'].includes(cue)&&e.data.ticket){
         const frame=e.source,ticket=e.data.ticket;
         const active=()=>viewer===view&&!view.voiceEnded&&S.screen==='world'&&WORLD.room?.id===r.id;
         void Promise.resolve(window.SoulbeastFallenVoiceReady)
@@ -10303,7 +10303,7 @@ handlers.hexPlace=v=>{
           .finally(()=>{if(active())frame.postMessage({type:'world-voice-ended',id:r.id,ticket},location.origin);});
         return;
       }
-      if(!['challenge','enough','crush'].includes(cue))return;
+      if(!['challenge','crush'].includes(cue))return;
       const valid=()=>viewer===view&&!view.voiceEnded&&S.screen==='world'&&WORLD.room?.id===r.id;
       void Promise.resolve(window.SoulbeastFallenVoiceReady).then(()=>{if(valid())window.SoulbeastGameVoice?.play('boss-voice/'+cue,valid);});
     }else if(e.data?.type==='hex-world-ready'){
@@ -10467,5 +10467,5 @@ handlers.hexPlace=v=>{
 
 }
 
-</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=boss-portrait-1"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=world-eight-1"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=live-gacha-20261123"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=live-gacha-20261123"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script></body>
+</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=boss-portrait-1"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=world-form3-1"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=live-gacha-20261123"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=live-gacha-20261123"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script></body>
 </html>

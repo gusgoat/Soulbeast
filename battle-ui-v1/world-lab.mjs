@@ -1,6 +1,6 @@
 // Run independent server, playback and preload simulations from the same room seed.
 export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
-  if(![1,2,3,4,5,6,7].includes(input.version))throw Error('Unknown world raid version');
+  if(![1,2,3,4,5,6,7,8].includes(input.version))throw Error('Unknown world raid version');
   let seed=input.seed>>>0;
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
   const members=input.members.map(m=>({leader:m.units[0].art,beasts:m.units.slice(1).map(u=>u.art),
@@ -28,6 +28,7 @@ export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
     Object.assign(u,{name:raw.name,stab:raw.stab,types:raw.types,atkType:raw.atkType,bag:{},reserve:[]});
   }));
   state.legacyMerchantAuto=input.version<7;
+  state.legacyWorldBeastAuto=input.version<8;
   function play(){
     if(state.winner!==null)return null;
     const actor=H.current(state),round=state.round,before={...actor.pos},oldDamage=state.raid.damage;

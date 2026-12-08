@@ -71,10 +71,9 @@
    const valid=()=>S.screen==='world'&&WORLD.room?.id===room.id;
    if(room.status==='active'){
     if(turn<=1)once(worldCues,'challenge',()=>bossVoice('challenge',valid));
-    if(turn>=6)once(worldCues,'enough',()=>bossVoice('enough',valid));
     const spell=b.effects?.find(effect=>effect.k==='cast'&&effect.skill===SP.demonlord.sig&&
      b.enemies?.some(unit=>unit.id===effect.uid&&(unit.immortalWorld||unit.id==='worldboss')));
-    if(spell&&turn!==6)once(worldCues,'crush',()=>bossVoice('crush',valid));
+    if(spell)once(worldCues,'crush',()=>bossVoice('crush',valid));
    }
    const defeated=b.enemies?.some(unit=>unit.id==='worldboss'&&!unit.immortalWorld&&unit.hp<=0);
    if(room.status==='finished'&&defeated)once(worldCues,'win',()=>{

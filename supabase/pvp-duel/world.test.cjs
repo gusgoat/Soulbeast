@@ -4,6 +4,17 @@ const fixture=require('./fixture.cjs');
  const {worldLabRules,applyFighterProfile,commonBeastScale}=await import('../functions/soulbeast-accounts/duel-lab.mjs');
  const {openWorldLab}=await import('../../battle-ui-v1/world-lab.mjs');
  const H=worldLabRules();
+ // A ground-targeted blast can hit all three opponents only from an empty centre.
+ const team=ids=>ids.map(id=>({id,level:60}));
+ const board=H.create('custom',false,[team(['kappa']),team(['mandrake','mandrake','mandrake'])]);
+ const [caster,...victims]=board.units;
+ board.props=[];board.blocked=new Map();board.cursor=board.order.indexOf(caster.id);
+ caster.kit=['water_aoe'];caster.mp=2000;
+ [[1,2],[3,2],[5,2],[4,3]].forEach(([x,y],i)=>board.units[i].pos=H.cell(x,y));
+ board.spent=H.movementBudget(board);
+ const footprintHits=()=>{const pick=H.plan(board);return H.areaPreview(board,pick.id,pick.v,pick.rotation).targets.length;};
+ board.legacyWorldBeastAuto=true;assert(footprintHits()<3);
+ board.legacyWorldBeastAuto=false;assert.equal(footprintHits(),3);
  for(const count of [1,2,3]){
   const jobs=['thief','archer','mage'];
   const g=await fixture(jobs.map((job,i)=>({job,lv:count===1?8:60})),'world');
@@ -53,11 +64,12 @@ const fixture=require('./fixture.cjs');
     assert.equal(v.coupon,Number(k>0));assert.equal(v.loot.eth||0,Number(tier>0)+Number(tier>=4)+Number(tier===8));
     assert.equal(v.loot.revivePotion||0,Number(tier>=4));
   }
-  for(const version of [1,2,3,4,5,6]){
+  for(const version of [1,2,3,4,5,6,7]){
     const old=openWorldLab({...input,version},H,applyFighterProfile,commonBeastScale);
     const b=old.state.units.find(u=>u.worldForm);
-    assert.equal(old.state.legacyMerchantAuto,true);
-    const priorMultiplier=version===6?[1,1.8,2.6][count-1]:version===5?[1,1.4,1.8][count-1]:version===4?[1,1.2,1.35][count-1]:version===3?[1,1.3,1.6][count-1]:1;
+    assert.equal(old.state.legacyMerchantAuto,version<7);
+    assert.equal(old.state.legacyWorldBeastAuto,true);
+    const priorMultiplier=version>=6?[1,1.8,2.6][count-1]:version===5?[1,1.4,1.8][count-1]:version===4?[1,1.2,1.35][count-1]:version===3?[1,1.3,1.6][count-1]:1;
     assert.equal(b.worldBase.hp,Math.round(input.bossHp*priorMultiplier));
     assert.equal(b.worldBase.attack,Math.max(1,input.bossAttack/48)*priorMultiplier);
     assert.equal(b.worldBase.defense,Math.max(1,1+input.bossDefense/160)*priorMultiplier);
@@ -73,7 +85,8 @@ const fixture=require('./fixture.cjs');
   assert.equal(defeated.hp,0);assert.equal(defeated.worldForm,3);
   const total=win.state.raid.damage;assert.equal(win.step(),null);assert.equal(win.state.raid.damage,total);
   console.log('3-form victory',count,steps);
-  assert.equal(input.version,7);
+  assert.equal(input.version,8);
+  assert.equal(run.state.legacyWorldBeastAuto,false);
   assert.deepEqual([...r.battle.enemies[0].types],H.worldPair(boss.worldForm));
   assert.equal(boss.hp,r.battle.enemies[0].hp);
   assert(boss.hp>=0&&boss.hp<=boss.max);

@@ -2495,6 +2495,10 @@ const classicStatus={
     return cells.filter(p=>distanceToCell(parts,p)===1&&!s.blocked.has(key(p))&&
       !s.units.some(v=>!v.sealed&&!(v.bossHelper&&!v.hp)&&footprint(v).some(c=>key(c)===key(p))));
   }
+  function usesBeastTactics(s,actor){
+    return !human(actor)&&(s.economyMode==='pvp'||
+      s.economyMode==='worldBoss'&&actor.team===0&&!s.legacyWorldBeastAuto);
+  }
   function revivePlan(s) {
     const actor=current(s);
     if(combatRevision<3||actor.hp<=0||actor.away||s.afterSkill||actor.strike)return;
@@ -2503,7 +2507,7 @@ const classicStatus={
     fallen.sort((a,b)=>Number(b.id===actor.pendingOwnerLoss)-Number(a.id===actor.pendingOwnerLoss));
     const spells=actor.kit.filter(id=>(skills[id]?.raw?.rev||skills[id]?.raw?.revAll)&&available(s,actor,id));
     if(!spells.length)return;
-    if(s.economyMode==='pvp'&&!human(actor))return beastRevivePlan(s,actor,fallen,spells);
+    if(usesBeastTactics(s,actor))return beastRevivePlan(s,actor,fallen,spells);
     const positions=[actor.pos,...Array.from(routes(s).values()).filter(path=>path.length).sort((a,b)=>a.length-b.length).map(path=>path.at(-1))];
     for(const owner of fallen)for(const at of positions)for(const id of spells){
       if(!skills[id].shape){
@@ -2798,7 +2802,7 @@ const classicStatus={
       next(s);return true;
     }
     if(sk.tactic==='hide'){
-      if(s.economyMode==='pvp'&&!human(actor)){
+      if(usesBeastTactics(s,actor)){
         const foes=s.units.filter(v=>v.team!==actor.team&&v.hp>0&&visibleTo(v,actor.team));
         actor.beastHideRetreat=beastThreats(s,actor,foes,[actor]).some(({hits})=>hits.get(actor)>=actor.hp||hits.has(actor)&&actor.hp<=actor.max*.35);
       }
@@ -3381,8 +3385,8 @@ const classicStatus={
       }
       if(canStorm)return storm();
     }
-    const beastPvp=s.economyMode==='pvp'&&!human(actor)&&!actor.temporary;
-    if(s.justHid&&actor.hiddenTurns&&(!beastPvp||actor.beastHideRetreat)){
+    const tacticalBeast=usesBeastTactics(s,actor)&&!actor.temporary;
+    if(s.justHid&&actor.hiddenTurns&&(!tacticalBeast||actor.beastHideRetreat)){
       let at=actor.pos,best=-Infinity;
       for(const path of routes(s).values()){
         if(!path.length)continue;
@@ -3393,14 +3397,14 @@ const classicStatus={
       return {at};
     }
     if(actor.away){
-      const score=p=>beastPvp&&enemies.length?beastLandingValue(s,actor,enemies,p,actor.away):
+      const score=p=>tacticalBeast&&enemies.length?beastLandingValue(s,actor,enemies,p,actor.away):
         Math.min(20,...enemies.map(v=>separation(actor,v,p)))+distance(actor.pos,p)*.01;
-      const landing=landings(s).sort((a,b)=>beastPvp?score(b)-score(a):score(a)-score(b))[0];
+      const landing=landings(s).sort((a,b)=>tacticalBeast?score(b)-score(a):score(a)-score(b))[0];
       return {at:actor.pos,landing};
     }
     if(actor.strike){const options=targets(s,actor.strike);
       const value=v=>{const t=protector(s,v),hit=expectedHit(skills[actor.strike],actor,t);return Math.min(t.hp,hit)+Number(hit>=t.hp)*1000;};
-      const v=options.sort((a,b)=>beastPvp?value(b)-value(a):a.hp-b.hp)[0];return {at:actor.pos,id:v?actor.strike:null,v};}
+      const v=options.sort((a,b)=>tacticalBeast?value(b)-value(a):a.hp-b.hp)[0];return {at:actor.pos,id:v?actor.strike:null,v};}
     if(!s.afterSkill&&actor.kit.includes('detect')&&available(s,actor,'detect')&&s.units.some(v=>v.hp>0&&v.team!==actor.team&&v.hiddenTurns))
       return {at:actor.pos,id:'detect',v:actor};
     if(!s.afterSkill&&actor.kit.includes('force_wave')&&available(s,actor,'force_wave')&&enemies.some(v=>v.guard)){
@@ -3422,7 +3426,7 @@ const classicStatus={
     }
     const blocking=s.afterSkill||taunter(s,actor)?new Map():wallsBlockingGunners(s,actor,enemies);
     const sealSupport=actor.characterId.startsWith('sealmaster-')&&!actor.temporary&&!taunter(s,actor);
-    const role=beastPvp&&!s.afterSkill&&actor.kit.find(k=>{const sk=skills[k];return sk.guard||sk.taunt||['hide','fly','burrow'].includes(sk.tactic)||sk.raw?.summon==='hair';});
+    const role=tacticalBeast&&!s.afterSkill&&actor.kit.find(k=>{const sk=skills[k];return sk.guard||sk.taunt||['hide','fly','burrow'].includes(sk.tactic)||sk.raw?.summon==='hair';});
     const attacks={};
     function considerStrike(id,v,at,rotation,path,victims){
       const sk=skills[id];
@@ -3460,7 +3464,7 @@ const classicStatus={
         const valid=targets(s,id,at);
         if(sk.shape&&available(s,actor,id)&&!taunter(s,actor,at)){
           let candidates;
-          if(beastPvp)candidates=aimCells(s,id,at);
+          if(tacticalBeast)candidates=aimCells(s,id,at);
           else if(id==='wl_split'&&actor.characterId.startsWith('warlord-')){
             // An empty centre hex can catch enemies on both edges of the sweep.
             candidates=aimCells(s,id,at);
@@ -3472,11 +3476,11 @@ const classicStatus={
           }
           const angles=sk.shape==='triangle'?[0,1,2,3,4,5]:[0];
           for(const point of candidates)for(const angle of angles){
-            const area=areaPreview(s,id,point,angle,at,false,beastPvp);
+            const area=areaPreview(s,id,point,angle,at,false,tacticalBeast);
             if(!area)continue;
             considerStrike(id,point,at,angle,path,area.targets);
             const score=area.targets.filter(t=>!t.hiddenTurns||t.team===actor.team).reduce((sum,t)=>{
-              if(beastPvp)return sum+beastAreaValue(s,actor,sk,t);
+              if(tacticalBeast)return sum+beastAreaValue(s,actor,sk,t);
               if(sk.heal)return sum+Math.min(t.max-t.hp,sk.power);
               if(sk.helpful)return sum+(sk.command&&t.command?0:8);
               return sum+(sk.power?Math.min(t.hp,expectedHit(sk,actor,t)):9);
@@ -7630,7 +7634,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      if(e.data.replay?.rules!=='world-lab-v1')return;
      livePacket=e.data;
      try{
-       const {openWorldLab}=await import('../world-lab.mjs?v=7');
+       const {openWorldLab}=await import('../world-lab.mjs?v=8');
        const openRaid=input=>openWorldLab(input,H,applyFighterProfile,commonBeastScale);
        raidAudio=sounds;dodgeMotion=dodgeAt;
        void sounds.warm('dodge');
@@ -7670,11 +7674,9 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
          const actor=H.current(s);
          playbackSpeed=requestedSpeed;syncPlaybackSpeed();
          const oldKills=s.raid.kills,boss=s.units.find(u=>u.id===s.raid.bossId);
-         const bossTurn=actor.immortalWorld?actor.bossTurns:0;
-         if(bossTurn>=6)say('enough');
          const action=liveRun.step();
          if(oldKills!==s.raid.kills)boss.shownWorldForm=oldKills+1;
-         if(actor.immortalWorld&&action?.id==='wb_storm'&&bossTurn!==6)say('crush');
+         if(actor.immortalWorld&&action?.id==='wb_storm')say('crush');
          liveTurns++;
          if(action?.path?.length){
            const steps=action.path;let from=mid(action.before);
@@ -7703,7 +7705,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
            sprite?.children[2]?.setAttribute('width',44);
            $('raidScore').textContent=worldFormTitle(boss,form)+' · HP '+Math.round(boss.worldBase.hp*1.2**(form-1)).toLocaleString('th-TH')+' · โค่น '+(form-1)+' ร่าง';
            $('actor').textContent='บอสโลกเกิดใหม่ · ร่าง '+form;
-           await formVoice('kneel',form,version);
+           await formVoice(form===3?'enough':'kneel',form,version);
            sprite?.classList.remove('world-reborn');
          }
          delete boss.shownWorldForm;
