@@ -5448,7 +5448,7 @@ async function flightContact(ms,approach){
    speedButton.disabled=!!fixedSpeed;
    speedButton.textContent='×'+requestedSpeed;
    speedButton.setAttribute('aria-pressed',String(requestedSpeed===2));
-   speedButton.title=fixedSpeed?'ความเร็วอัตโนมัติ ×'+fixedSpeed:playbackSpeed!==requestedSpeed?'เปลี่ยนความเร็วเมื่อจบท่าปัจจุบัน':'สลับความเร็ว ×1 / ×2';
+   speedButton.title=fixedSpeed?'ความเร็วอัตโนมัติ ×'+requestedSpeed:playbackSpeed!==requestedSpeed?'เปลี่ยนความเร็วเมื่อจบท่าปัจจุบัน':'สลับความเร็ว ×1 / ×2';
  }
  speedButton.onclick=()=>{
    if(!canSpeedUp)return;
@@ -7598,12 +7598,15 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    const label=actor.name+' ใช้ '+sk.name+(el?' · '+hexCardElements.definitions[el].n:'');
    $('log').textContent=label;$('actor').textContent=label;
    const source=players.get(actor.id);
-   if(source)await motion.prepareAction(source,phase)?.catch(()=>{});
+   function waitForArt(promise,ms){
+     return liveColosseum?Promise.race([promise,sleep(ms)]):promise;
+   }
+   if(source)await waitForArt(motion.prepareAction(source,phase)?.catch(()=>{}),200);
    if(!current())return;
    const group=skillGroup(actor,id,action.damageEvents.some(e=>e.crit));
    if(raidAudio)await Promise.race([Promise.all([raidAudio.warm(group),action.dodges.length&&raidAudio.warm('dodge')]),waitReal(350)]);
    if(!current())return;
-   const cast=()=>animateUnit(actor,phase,version);
+   const cast=()=>waitForArt(animateUnit(actor,phase,version),850);
    const release=()=>{if(current()&&group!=='staffHit')raidAudio?.play(group);};
    const evading=[];
    let approached=false;
@@ -7622,7 +7625,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      for(const r of evading)r.finish();
      showDamageNumbers(fx,action.damageEvents);
      if(group==='staffHit'&&action.hits.length)raidAudio?.play(group);
-     return Promise.all(action.hits.map(id=>s.units.find(u=>u.id===id)).filter(Boolean).map(u=>animateUnit(u,'hit',version)));
+     return waitForArt(Promise.all(action.hits.map(id=>s.units.find(u=>u.id===id)).filter(Boolean).map(u=>animateUnit(u,'hit',version))),650);
    };
    const cleanup=()=>{for(const r of evading){r.clear();retreats.delete(r);}};
    if(action.areaImpact){
@@ -7639,7 +7642,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    if(!current())return;
    const fx=areaEffects.forActor(id,actor);
    try{
-     await fx.shotReady;
+     await waitForArt(fx.shotReady,200);
      if(!current())return;
      const origin=spriteCenter(actor),pose=cast();fx.cast(origin);
      const windup=Math.max(380,fx.timing.castDuration);
@@ -7693,7 +7696,12 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
        const openRaid=input=>open(input,H,applyFighterProfile,commonBeastScale);
        raidAudio=sounds;dodgeMotion=dodgeAt;
        void sounds.warm('dodge');
-       if(liveColosseum)fieldViewerTeam=Number(livePacket.viewerTeam)===1?1:0;
+       if(liveColosseum){
+         fieldViewerTeam=Number(livePacket.viewerTeam)===1?1:0;
+         const speed=livePacket.replay.speed;
+         if(Number.isFinite(speed)&&speed>0)playbackSpeed=requestedSpeed=speed;
+       }
+       const initialTurns=livePacket.replay.turns;
        liveRun=openRaid(livePacket.replay.input);s=liveRun.state;
        $('mode').value=livePacket.stream?'custom':'worldBoss';if(livePacket.stream)$('side').value=livePacket.viewerTeam?'left':'right';planning=false;busy=true;auto=true;mode='walk';
        $('board').classList.remove('planning');$('battleCards').hidden=false;$('combat').hidden=false;
@@ -7719,16 +7727,24 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
        while(version===epoch&&s.winner===null&&(livePacket.stream||liveTurns<livePacket.replay.turns)){
          if(livePacket.stream){
            if(liveTurns>=livePacket.replay.turns){
-             if(livePacket.finished)return;
+             if(livePacket.finished){
+               if(liveColosseum&&livePacket.replay.winningSide!==undefined){
+                 const side=livePacket.replay.winningSide;
+                 $('actor').textContent=side===null?'เสมอ':side===fieldViewerTeam?'ฝ่ายเราชนะ':'ฝ่ายศัตรูชนะ';
+               }
+               return;
+             }
              await sleep(100);continue;
            }
            for(const event of livePacket.replay.patches||[])if(event.turn===liveTurns)for(const [id,patch] of event.changes){
              const unit=s.units.find(u=>u.id===id);if(unit)Object.assign(unit,patch);
            }
-           if(liveTurns+2<livePacket.replay.turns){liveRun.step();liveTurns++;continue;}
+           if(liveTurns+2<initialTurns){liveRun.step();liveTurns++;continue;}
          }
          const actor=H.current(s);
-         playbackSpeed=requestedSpeed;syncPlaybackSpeed();
+         syncPlaybackSpeed();
+         const backlog=livePacket.stream?livePacket.replay.turns-liveTurns:1;
+         playbackSpeed=requestedSpeed*Math.max(1,backlog);
          const oldKills=s.raid?.kills||0,boss=s.raid&&s.units.find(u=>u.id===s.raid.bossId);
          const step=liveRun.step();
          const action=liveColosseum&&step?{...step.action,before:step.before,path:step.path}:step;
@@ -7768,7 +7784,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
          if(boss)delete boss.shownWorldForm;
          if(version!==epoch)return;
          render();
-         await sleep(action?750:550);
+         if(!liveColosseum)await sleep(action?750:550);
        }
        if(version===epoch&&!livePacket.stream)liveResult();
      }catch(error){console.error(error);liveResult();}

@@ -2,7 +2,7 @@ import {ASSIST, BASES, BASE_CONTROL_MS, BASE_ATTACK_HP, BASE_ATTACK_MS, BASE_ATT
  TEAM_ARENA, bushAt, capitalSpawn, cellCenter, distance, maze, spawns, warpArrival} from './arena.mjs?v=team-bot-tactics-1';
 import {teamResults, teamStats} from './ranking.mjs';
 import {inSight} from './sight.mjs?v=colosseum-ranges';
-import {advanceCombat, bossUnit, botLoadout, careerInfo, combatAction, combatView, demoProfile, makeCombat, rareSpecies, setCombatAuto, settleCombat, syncCombatBonuses} from './combat.mjs?v=colosseum-walk-tools-1';
+import {advanceCombat, bossUnit, botLoadout, careerInfo, combatAction, combatView, demoProfile, makeCombat, rareSpecies, setCombatAuto, settleCombat, syncCombatBonuses} from './combat.mjs?v=colosseum-pace-1';
 import rareArt from './rare-art.mjs';
 import {dispatchTeamDefense, resetBotRoute, stepBot} from './practice.mjs?v=team-bot-defense-1';
 import {applyTrap,createArenaTraps,trapTypes} from './arena-traps.mjs?v=blast-vfx-20261121';
@@ -419,7 +419,9 @@ export class Match {
    if(killer)rewards.push({killer,victimPoints,revenge:bonuses.revenge});
    changed=true;
    if(this.solo&&!b.beastId){
-    const winner=[...b.allies,...b.enemies].find(u=>u.kind==='player'&&u.sealer!==p.id&&u.hp>0);
+    const units=[...b.allies,...b.enemies];
+    const winner=units.find(u=>u.kind==='player'&&u.sealer!==p.id&&
+     (u.hp>0||units.some(pet=>pet.hp>0&&pet.pendingOwnerLoss===u.id)));
     const survivor=winner&&this.players.find(player=>player.id===winner.sealer);
     if(survivor){
      this.addSurvivalPoints(survivor,SURVIVAL_POINTS.player,now);
@@ -858,6 +860,11 @@ export class Match {
  }
  tick(now,dt){
   if(this.phase!=='match')return;
+  // Score a completed duel before a map-wide elimination can select its winner as the lowest scorer.
+  if(this.solo&&now>=this.nextEliminationAt){
+   for(const b of this.battles.values())if(b.finished)this.recordFalls(b,now);
+   if(this.phase!=='match')return;
+  }
   if(this.solo){this.updateFog(now);this.eliminateByScore(now);}
   else{
    this.awardBaseControl(now);
@@ -867,7 +874,14 @@ export class Match {
   }
   if(this.phase!=='match')return;
   for(const b of this.battles.values()){
-   advanceCombat(b,now);this.recordFalls(b,now);
+   do{
+    advanceCombat(b,now);
+    if(!b.finished)this.recordFalls(b,now);
+    if(this.phase!=='match')return;
+   }while(!b.finished&&now>=b.deadline);
+   // Send the decisive turn to both screens before removing their battlefield.
+   if(b.finished&&now<b.releasedAt)continue;
+   if(b.finished)this.recordFalls(b,now);
    if(this.phase!=='match')return;
    if(b.finished&&now>=b.releasedAt){
     for(const hero of [...b.allies,...b.enemies].filter(u=>u.kind==='player')){

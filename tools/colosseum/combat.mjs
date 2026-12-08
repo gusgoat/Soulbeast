@@ -1,11 +1,20 @@
-import {openArenaBoard} from './hex-combat.mjs';
+import {openArenaBoard,TURN_LIMIT} from './hex-combat.mjs?v=colosseum-pace-1';
 import '../../content/beast-names.js';
 import '../hemant-walk-demo/war-engine.generated.js?v=colosseum-lab-1';
 import rareArt from './rare-art.mjs';
 import {personalCombatBonus} from './arena.mjs';
 const core=globalThis.SoulbeastColosseumEngine();
-const SHOW_MS=850/8;
-const BOT_ACT_MS=500/8;
+function nextBeat(b,now){
+ const {offsets,duration}=b.board.pace;
+ b.openAt=now;
+ // Fog, healing or a map buff can change the predicted ending. Reserve time for extra turns.
+ const next=offsets[b.turns]===undefined?Math.max(now+125,b.startedAt+duration-1800):b.startedAt+offsets[b.turns];
+ b.deadline=Math.min(next,b.startedAt+28000);
+}
+function finishCombat(b,now){
+ b.finished=true;b.cur=null;b.deadline=0;
+ b.releasedAt=Math.max(now+1750,b.startedAt+b.board.pace.duration);
+}
 const BASE_AURA_STATS=['patk','matk','pdef','mdef'];
 const units=b=>[...b.allies,...b.enemies];
 const find=(b,id)=>units(b).find(u=>u.id===id);
@@ -155,7 +164,7 @@ export function makeCombat(id,teams,shadow,now,auraOwners=new Map(),teamSiege=fa
  for(const p of roster)if(auraOwners.has(p.id))b.log.push(`◆ ${p.name} · ออร่าฐาน โจมตีและป้องกัน +${auraOwners.get(p.id)}%`);
  b.board=openArenaBoard(b,teams);
  const actor=b.board.game.H.current(b.board.game.state);
- b.cur=actor.nativeId;b.round=1;b.turn=1;b.openAt=now+SHOW_MS;b.deadline=b.openAt+BOT_ACT_MS;
+ b.cur=actor.nativeId;b.round=1;b.turn=1;b.startedAt=now;nextBeat(b,now);
  return b;
 }
 function checkEnd(b,now){
@@ -166,8 +175,9 @@ function checkEnd(b,now){
  }
  for(const pet of units(b))if(pet.pendingOwnerLoss&&find(b,pet.pendingOwnerLoss)?.hp>0){delete pet.pendingOwnerLoss;delete pet.rescueStarted;}
  const alive=t=>t.some(u=>u.hp>0&&(u.pendingOwnerLoss||['player','beast'].includes(u.kind)));
- if(!alive(b.allies)||!alive(b.enemies)||b.turns>=100){
-  b.finished=true;b.cur=null;b.deadline=0;b.releasedAt=now+1500;
+ if(!alive(b.allies)||!alive(b.enemies)||b.turns>=TURN_LIMIT){
+  finishCombat(b,now);
+  b.winningSide=alive(b.allies)===alive(b.enemies)?null:alive(b.allies)?0:1;
   b.log.push(!alive(b.allies)&&!alive(b.enemies)?'ทั้งสองฝั่งล้มลง':!alive(b.allies)?'ฝั่งขวาชนะ':!alive(b.enemies)?'ฝั่งซ้ายชนะ':'ครบจำนวนเทิร์น การต่อสู้จบลง');
   return true;
  }
@@ -178,9 +188,6 @@ export function settleCombat(b,now){
 }
 // Older clients can still submit this message. Arena combat always stays automatic.
 export function setCombatAuto(){return false;}
-function actionDeadline(b,u){
- return b.autoOwners.has(b.roster[u?.owner])?b.openAt+BOT_ACT_MS:b.deadline;
-}
 export function combatAction(){return false;}
 export function advanceCombat(b,now){
  if(b.finished||now<b.deadline)return;
@@ -195,17 +202,16 @@ export function advanceCombat(b,now){
  }
  b.fx=[];b.effects=[];b.round=state.round;
  if(checkEnd(b,now))return;
- if(state.winner!==null){b.finished=true;b.cur=null;b.releasedAt=now+1500;return;}
- b.cur=H.current(state).nativeId||H.current(state).id;b.openAt=now+SHOW_MS;b.deadline=b.openAt+BOT_ACT_MS;
+ if(state.winner!==null){finishCombat(b,now);b.winningSide=state.winner;return;}
+ b.cur=H.current(state).nativeId||H.current(state).id;nextBeat(b,now);
 }
 export function combatView(b,player){
  core.bind(b);
- const cur=find(b,b.cur);
  const auto=b.autoOwners.has(player);
  const commands=[];
  const show=u=>({id:u.id,owner:u.owner,name:u.name,kind:u.kind,cls:u.cls,baseCls:careerInfo(u.cls)?.base,sp:u.sp,lv:u.lv,hp:u.hp,mp:u.mp,maxHp:u.st.hp,maxMp:u.st.mp,
   pendingOwnerLoss:u.pendingOwnerLoss,gender:u.gender,evo:u.evo,form:u.form,types:u.types,statuses:Object.keys(u.status||{}),badges:battleBadges(u),baseAura:u.baseAura,personalPoints:u.personalPoints});
- return {id:b.id,hex:{rules:'colosseum-lab-v1',input:b.board.input,turns:b.turns,patches:b.board.patches},teams:b.teams,roster:b.roster,allies:b.allies.map(show),enemies:b.enemies.map(show),commands,boss:b.boss,
-  round:b.round,turn:b.turn,cur:b.cur,deadline:actionDeadline(b,cur),openAt:b.openAt,finished:b.finished,last:b.last,auto,
+ return {id:b.id,hex:{rules:'colosseum-lab-v1',input:b.board.input,speed:b.board.pace.speed,winningSide:b.winningSide,turns:b.turns,patches:b.board.patches},teams:b.teams,roster:b.roster,allies:b.allies.map(show),enemies:b.enemies.map(show),commands,boss:b.boss,
+  round:b.round,turn:b.turn,cur:b.cur,deadline:b.deadline,openAt:b.openAt,finished:b.finished,last:b.last,auto,
   fx:b.fx,effects:b.effects,log:b.log.slice(-5)};
 }

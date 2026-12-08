@@ -39,6 +39,8 @@ for(const [name,teams,enemy] of [
     assert.ok(b.turns<=100);
   }
   assert.ok(b.turns>1);
+  assert.ok(b.releasedAt>=15000 && b.releasedAt<=30000);
+  assert.ok(b.board.pace.speed>=1);
   assert.deepEqual(combatView(b,'a').hex,combatView(b,'d').hex);
 
 });
@@ -52,8 +54,14 @@ Deno.test('survival duel settles once and both players see the same match winner
   let now=3000;
   while(!fight.finished&&room.phase==='match'){
     now=fight.deadline;
-    advanceCombat(fight,now);
-    room.recordFalls(fight,now);
+    room.tick(now,0);
+  }
+  if(fight.finished){
+    assert.equal(room.phase,'match');
+    for(const p of [a,b])assert.equal(room.battleSnapshot(p).finished,true);
+    assert.ok(fight.releasedAt-3000>=15000&&fight.releasedAt-3000<=30000);
+    now=fight.releasedAt;
+    room.tick(now,0);
   }
   const results=[a,b].map(p=>room.snapshot(p,now));
   assert.ok([a.name,b.name].includes(results[0].winnerName));

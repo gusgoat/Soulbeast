@@ -42,6 +42,31 @@ function member(count,profile,units,boss){
 }
 const attack=st=>Math.max(.2,Math.max(st.patk,st.matk)/48);
 const defense=st=>Math.max(.5,1+(st.pdef+st.mdef)/320);
+export const TURN_LIMIT=100;
+const OPENING_MS=1500, CLOSING_MS=1800;
+
+// Use an independent seeded board. Forecasting must never award points or consume a live turn.
+function forecast(input){
+ const preview=openColosseumLab(input,H,applyFighterProfile,commonBeastScale);
+ const leaders=new Set(input.sides.flat().flatMap(m=>m.units.filter(raw=>raw.hero||!m.units[0].hero).map(raw=>raw.id)));
+ const beats=[];
+ while(preview.state.winner===null&&beats.length<TURN_LIMIT){
+  const turn=preview.step();
+  if(!turn)break;
+  const base=turn.action?(turn.action.areaImpact?3200:2900):650;
+  beats.push(base+125*turn.path.length);
+  const alive=[0,1].map(side=>preview.state.units.some(u=>u.team===side&&u.nativeId&&u.hp>0&&
+   (u.pendingOwnerLoss||leaders.has(u.nativeId))));
+  if(alive.includes(false))break;
+ }
+ const total=beats.reduce((sum,ms)=>sum+ms,0)||650;
+ const duration=Math.min(28500,Math.max(17000,Math.round(OPENING_MS+total/2+CLOSING_MS)));
+ const rate=total/(duration-OPENING_MS-CLOSING_MS);
+ let elapsed=OPENING_MS;
+ const offsets=beats.map(ms=>{const start=Math.round(elapsed);elapsed+=ms/rate;return start;});
+ if(offsets.length>1)offsets[offsets.length-1]=Math.max(15000,offsets.at(-1));
+ return {offsets,speed:Math.max(1,Math.ceil(rate*10)/10),duration};
+}
 export function openArenaBoard(b,teams){
  const sides=[b.allies,b.enemies].map((units,side)=>teams[side].length?teams[side].map(p=>
   member(teams[side].length,p.character||p.bot?.loadout,units.filter(u=>b.roster[u.owner]===p.id),false)):[member(1,null,units,!!b.boss)]);
@@ -80,5 +105,5 @@ export function openArenaBoard(b,teams){
   if(turn.action?.hits.length&&source)b.onContribution?.(b.roster[source.owner]);
   return turn;
  }
- return {input,game,patches,step,native};
+ return {input,game,patches,step,native,pace:forecast(input)};
 }
