@@ -5,6 +5,16 @@ function duelTeamSetup(P,units,size){
  const keys=units.map(u=>u.cls?'hero':String(u.uid));
  return {gender:P.gender,hexFormations:{[size]:hexFormation(size,P.hexFormations,keys)}};
 }
+function duelApplyLiveProfile(H,u,raw,factor=commonBeastScale(u.tier,u.level)){
+  const extra=raw.cls?raw.skills.filter(k=>!humanSkills(raw.cls,raw.lv,{}).includes(k)):[];
+  const stats=Object.fromEntries(Object.entries(raw.st).map(([key,n])=>[key,Math.round(n*factor)]));
+  applyFighterProfile(u,H.skills,{stats,eq:raw.cls?{}:null,passives:raw.pas,types:raw.types||[],
+   skills:extra.map(id=>H.skills[id]?id:'original_'+id).filter(id=>H.skills[id])});
+}
+function duelRosterArt(H,u,gender){
+  return u.cls?u.cls+'-'+(gender==='female'?'female':'male'):
+   Object.keys(H.legacy.actors).find(id=>H.legacy.actors[id].species===u.sp&&(H.legacy.actors[id].stage||0)===(u.evo||0));
+}
 function duelStart(r,profiles=r.players.map(p=>p.duelSetup||campRaw_(p.code).P),H=duelLab){
  const rosters=[r.battle.allies,r.battle.enemies];
  const war=r.battle.countryWar;
@@ -18,18 +28,13 @@ function duelStart(r,profiles=r.players.map(p=>p.duelSetup||campRaw_(p.code).P),
  });
  const teams=rosters.map(team=>team.map(u=>{
   const seat=u.owner,layout=layouts[seat],spot=layout.spots[u.cls?'hero':String(u.uid)];
-  const art=u.cls?u.cls+'-'+(profiles[seat].gender==='female'?'female':'male'):
-   Object.keys(H.legacy.actors).find(id=>H.legacy.actors[id].species===u.sp&&(H.legacy.actors[id].stage||0)===(u.evo||0));
+  const art=duelRosterArt(H,u,profiles[seat].gender);
   return {id:art,level:u.lv,start:[spot.depth,layout.first+spot.row],
    owner:u.cls?-1:team.findIndex(hero=>hero.owner===seat&&hero.kind==='player'),reserve:[]};
  }));
  const s=H.create('custom',false,teams,u=>{
   const raw=rosters[u.team][Number(u.id.split('-').at(-1))];
-  const extra=raw.cls?raw.skills.filter(k=>!humanSkills(raw.cls,raw.lv,{}).includes(k)):[];
-  const factor=commonBeastScale(u.tier,u.level);
-  const stats=Object.fromEntries(Object.entries(raw.st).map(([key,n])=>[key,Math.round(n*factor)]));
-  applyFighterProfile(u,H.skills,{stats,eq:raw.cls?{}:null,passives:raw.pas,types:raw.types||[],
-   skills:extra.map(id=>H.skills[id]?id:'original_'+id).filter(id=>H.skills[id])});
+  duelApplyLiveProfile(H,u,raw);
   const layout=layouts[raw.owner];
   Object.assign(u,{duelSeat:raw.owner,nativeId:raw.id,name:raw.name,stab:raw.stab||[],atkType:raw.atkType,
    types:raw.types||[],reserve:[],bag:{},partySlot:{seat:layout.member,slot:layout.units.indexOf(raw),first:layout.first,last:layout.last}});
@@ -60,7 +65,10 @@ function duelOwner(r){
  return actor.duelSeat??actor.team;
 }
 function duelView(r,seat){
- const x=r.hex,s=structuredClone(x.state),side=pvpSide_(r,seat);
+ return duelSideView(r,pvpSide_(r,seat));
+}
+function duelSideView(r,side){
+ const x=r.hex,s=structuredClone(x.state);
  const hidden=new Set();
  for(const u of s.units){
   if(u.team!==side&&u.hiddenTurns){hidden.add(u.id);u.pos={q:-99,r:-99};delete u.displayPos;}
@@ -89,7 +97,7 @@ function duelStep(r,cmd,replayRules=null){
   for(const unit of s.units.slice(originalCount))unit.duelSeat=seat;
   if(isLab)for(const unit of s.units)if(unit.shadowOwner)delete unit.nativeId;
   if(isLab){
-   if(!r.battle.countryWar){const hero=s.units.find(u=>u.nativeId==='p'+seat);r.players[seat].gold=hero.coins;}
+   if(!r.battle.countryWar&&r.battle.kind!=='kingdomBoss'){const hero=s.units.find(u=>u.nativeId==='p'+seat);r.players[seat].gold=hero.coins;}
   }
   else r.players[actor.team].gold-=gold;
   action={id,actor:actor.id,target:v.id,point:at,rotation,hits:(s.lastHits||[]).filter(h=>h.amount>0).map(h=>h.recipient.id),dodges:s.lastDodges||[],damageEvents:s.damageEvents||[],area:area?{area:[...area.area],targets:area.targets.map(t=>t.id)}:null};
@@ -125,6 +133,7 @@ function duelStep(r,cmd,replayRules=null){
  }
  const next=H.current(s),turnEnded=next!==actor||round!==s.round||s.winner!==null,b=r.battle;
  x.revision++;x.event={revision:x.revision,actor:actor.id,from,path,action};x.state=isLab?duelSnapshot(s):kbHexSnapshot(s);
+ if(b.kind==='kingdomBoss')return;
  if(!b.countryWar)for(const n of [...b.allies,...b.enemies]){
   const u=s.units.find(v=>v.nativeId===n.id);if(u){n.hp=u.hp;n.mp=u.mp;n.status={...u.status};}
  }

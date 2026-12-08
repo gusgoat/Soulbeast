@@ -1,7 +1,7 @@
 import {dungeonView} from '../tools/labyrinth-demo/online-party-field.mjs?v=dungeon-entry-1';
 import {partySkills} from '../tools/labyrinth-demo/party-skill-display.mjs';
 
-export function kingdomBattleField(frame,code,terrain,withdraw,fallback,seat=null){
+export function kingdomBattleField(frame,code,terrain,withdraw,fallback,seat=null,lab=false){
  const channel=crypto.randomUUID();
  let prior=null,visible=false,speed=1,waiting=null,timer;
  const button=document.createElement('button');
@@ -51,7 +51,7 @@ export function kingdomBattleField(frame,code,terrain,withdraw,fallback,seat=nul
   if(m.type==='ordinary-command'&&m.command==='done'&&prior.over)return {type:'party-battle-done',battle:m.battle};
   if(m.type==='ordinary-command'&&m.command==='speed'&&[1,2].includes(m.speed)){speed=m.speed;prior={...prior,speed};if(waiting===null)post('ordinary-state',{view:prior});}
  }
- const url=new URL(seat===null?'../battle-ui-v1/test-effects.html?connected=ordinary&ui=activity-v1':'../battle-ui-v1/hex-trial.html?liveDungeon=1&kingdom=1&seat='+seat+'&v=kb-hex-1',import.meta.url);
+ const url=new URL(lab?'../battle-ui-v1/training-forest/arena.html?mode=kingdomBoss&duel=1&seat='+seat+'&v=kb-lab-1':seat===null?'../battle-ui-v1/test-effects.html?connected=ordinary&ui=activity-v1':'../battle-ui-v1/hex-trial.html?liveDungeon=1&kingdom=1&seat='+seat+'&v=kb-hex-1',import.meta.url);
  watch();frame.allow='autoplay';frame.src=url;
  return {show,message,stop(){clearTimeout(timer);button.remove();}};
 }

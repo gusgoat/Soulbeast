@@ -179,11 +179,11 @@ function mount(scene,context){
   const opened=frame;
   const legacy=()=>{if(opened!==frame)return;field?.stop();field=null;ready=visible=false;clearTimeout(polling);waitTurn=null;frame.src=new URL('../tools/town-walk-demo/menu.html?v=projectile-2&partyBattle=1&kingdomBoss=1&city='+scene.country+'-capital',import.meta.url);};
   if((context.environment==='live'||(context.environment==='test'&&sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))){
-   import('./kingdom-battle-field.mjs?v=kb-hex-1').then(({kingdomBattleField})=>{
+   import('./kingdom-battle-field.mjs?v=kb-lab-1').then(({kingdomBattleField})=>{
     if(opened!==frame)return;
     field=kingdomBattleField(frame,context.code,scene.country==='blue'?'moon-1':scene.country==='red'?'dragon-1':'training-1',()=>{
      if(fight?.status==='active'&&!withdrawing&&!requesting){withdrawing=true;clearTimeout(polling);void advance(true);}
-    },legacy,data.fight.hex?data.fight.seat:null);
+    },legacy,data.fight.hex?data.fight.seat:null,data.fight.hex?.rules==='lab-v1');
    }).catch(legacy);
   }else legacy();
   frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:#122b40';

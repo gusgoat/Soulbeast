@@ -33,25 +33,45 @@ function kbHexSnapshot(board){
  return JSON.parse(JSON.stringify(state,(_,v)=>v instanceof Set?[...v]:v));
 }
 function kbInitHex(s,f,profiles){
- const sides=[f.battle.allies,f.battle.enemies].map((team,i)=>{
-  const raw=profiles[i],keys=team.map(u=>u.kind==='player'?'hero':String(u.uid));
-  const layout=hexFormation(1,raw?.hexFormations,keys);
-  return [{spots:keys.map(k=>layout[k]),units:team.map(u=>{
-   const art=u.cls?u.cls+'-'+(raw?.gender==='female'?'female':'male'):Object.keys(raidActors).find(id=>raidActors[id].species===u.sp&&(raidActors[id].stage||0)===(u.evo||0));
-   return {id:u.id,art,name:u.name,level:u.lv,hp:u.hp,maxHp:u.st.hp,mp:u.mp,maxMp:u.st.mp,speed:u.st.spd,
-    attack:Math.max(u.st.patk,u.st.matk),defense:(u.st.pdef+u.st.mdef)/2,crit:u.st.crit??5,deadly:u.pas.includes('deadly'),noCritical:u.pas.includes('nocrit')};
-  })}];
+ const H=f.kind==='pvp'?duelLab:kingdomBossRules(),rosters=[f.battle.allies,f.battle.enemies];
+ const teams=rosters.map((team,side)=>{
+  const profile=profiles[side],keys=team.map(n=>n.cls?'hero':String(n.uid)),layout=hexFormation(1,profile?.hexFormations,keys);
+  return team.map((n,i)=>({id:duelRosterArt(H,n,profile?.gender),level:n.lv,
+   start:[layout[keys[i]].depth,H.firstRow+layout[keys[i]].row],owner:profile&&i?0:-1,reserve:[]}));
  });
- f.hexInput={version:3,seed:Math.floor(Math.random()*4294967296),sides};
- const {H,state}=openEncounter(f.hexInput);
+ const state=H.create('custom',false,teams,u=>{
+  const slot=Number(u.id.split('-').at(-1)),n=rosters[u.team][slot];
+  duelApplyLiveProfile(H,u,n,n.kingdomBoss?1:undefined);
+  Object.assign(u,{nativeId:n.id,name:n.name,duelSeat:u.team,types:n.types||[],stab:n.stab||[],atkType:n.atkType,
+   bag:{},reserve:[],coins:profiles[u.team]?.gold||0,partySlot:{seat:0,slot,first:H.firstRow,last:H.firstRow+H.rows-1}});
+  if(n.kingdomBoss){
+   u.kingdomBoss=true;u.hp=s.hp;u.mp=s.mp;
+   u.kit=u.kit.filter(id=>!H.skills[id]?.raw?.summon&&!H.skills[id]?.raw?.seal);
+  }else{n.st={...n.st,hp:u.max,mp:u.maxMp};n.hp=u.hp;n.mp=u.mp;}
+ });
  if(f.kind==='boss'){
-  const boss=state.units.find(u=>u.team===1);boss.size=3;
+  const boss=state.units.find(u=>u.kingdomBoss);boss.size=3;
   boss.pos=H.cells.filter(p=>H.footprint(boss,p).every(c=>H.inside(c)&&!state.units.some(u=>!u.team&&H.key(u.pos)===H.key(c)))).sort((a,b)=>H.distance(a,boss.pos)-H.distance(b,boss.pos))[0];
  }
- H.placeObstacles(state);
- f.hex={revision:0,state:kbHexSnapshot(state)};
+ H.placeObstacles(state);f.hex={rules:'lab-v1',revision:0,state:duelSnapshot(state)};
+}
+function kbLabTurn(s,f,now){
+ const H=f.kind==='pvp'?duelLab:kingdomBossRules(),x=f.hex,state=x.state,b=f.battle,actor=H.current(state),boss=state.units.find(u=>u.kingdomBoss);
+ if(boss){
+  boss.hp=s.hp;boss.mp=s.mp;boss.status={};
+  if(actor===boss&&f.bossPowerRound!==state.round){
+   f.bossPowerRound=state.round;
+   const factor=1+.1*++f.bossPowerTurns,n=b.enemies[0];
+   for(const k of ['patk','matk','pdef','mdef'])n.st[k]=Math.round(s.stats[k]*factor);
+   boss.strength=Math.max(.2,Math.max(n.st.patk,n.st.matk)/48);
+   boss.defense=1+(n.st.pdef+n.st.mdef)/320;
+  }
+ }
+ duelStep(f,null,H);
+ return kbSettleHex(s,f,now,x.state,actor,x.state.units.find(u=>u.kingdomBoss));
 }
 function kbHexTurn(s,f,now){
+ if(f.hex.rules==='lab-v1')return kbLabTurn(s,f,now);
  const b=f.battle,x=f.hex,run=openEncounter({...f.hexInput,seed:(f.hexInput.seed+Math.imul(x.revision+1,2654435761))>>>0});
  const {state,H}=run;Object.assign(state,x.state);
  for(const u of state.units)for(const k of ['usedOnce','attackers','previousAttackers'])if(u[k])u[k]=new Set(u[k]);
@@ -69,6 +89,11 @@ function kbHexTurn(s,f,now){
  const {actor,path,action,before}=run.step();
  x.revision++;x.event={revision:x.revision,actor:actor.id,from:before,path,action:action?{id:action.id,actor:actor.id,target:action.target,point:action.point,hits:action.hits,dodges:action.dodges,damageEvents:action.damageEvents,
   area:action.areaImpact?{area:[...action.areaImpact.area],targets:action.areaImpact.targets.map(v=>v.id)}:null}:null};
+ x.state=kbHexSnapshot(state);
+ return kbSettleHex(s,f,now,x.state,actor,boss&&x.state.units.find(u=>u.id===boss.id));
+}
+function kbSettleHex(s,f,now,state,actor,boss){
+ const b=f.battle,x=f.hex;
  for(const u of state.units){const n=[...b.allies,...b.enemies].find(v=>v.id===u.nativeId);if(n){n.hp=u.hp;n.mp=u.mp;}}
  b.turns=x.revision;b.round=state.round;b.cur=actor.nativeId;b.effects=[{k:'hex'}];f.touched=now;f.nextAt=now+450;
  if(boss){
@@ -78,7 +103,6 @@ function kbHexTurn(s,f,now){
   f.loser=state.winner===0?f.members[1]:state.winner===1?f.members[0]:null;
   kingdomBossResolve(s,f.id,f.turn,{loser:f.loser,draw:!f.loser},now);
  }else f.turn++;
- x.state=kbHexSnapshot(state);
  if(s.status==='defeated')kbFinish(s,now);
  return true;
 }
@@ -143,7 +167,7 @@ function kbView(s,code,requestedFight=null){
  }
  const seat=f.members.indexOf(code);if(seat<0)return {event:summary,fight:null};
  const battle=structuredClone(f.battle);
- const hex=f.hex&&structuredClone(f.hex);
+ const hex=f.hex?.rules==='lab-v1'?duelSideView(f,seat):f.hex&&structuredClone(f.hex);
  if(hex&&f.kind==='boss'){const boss=hex.state.units.find(u=>u.nativeId===battle.enemies[0].id);boss.hp=s.hp;boss.mp=s.mp;}
  if(f.kind==='boss'){battle.enemies[0].hp=s.hp;battle.enemies[0].mp=s.mp;}
  if(seat===1)[battle.allies,battle.enemies]=[battle.enemies,battle.allies];

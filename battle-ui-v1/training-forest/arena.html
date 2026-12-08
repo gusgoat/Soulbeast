@@ -1323,7 +1323,7 @@ const extraElements={"valsaroth_axe_seal":{"t":"p","el":"fire"},"valsaroth_shado
       elementalRoster[unit.originalActor || unit.characterId]?.passives?.includes(name);
   }
   function statusImmune(unit, status) {
-    return defenseElements(unit).some(type => IMM[status]?.includes(type)) ||
+    return unit.kingdomBoss===true || defenseElements(unit).some(type => IMM[status]?.includes(type)) ||
       elementalRoster[unit.originalActor || unit.characterId]?.immunities?.includes(status) ||
       (status === 'poison' && hasPassive(unit,'yuria_gorgon_blood'));
   }
@@ -2507,6 +2507,7 @@ const classicStatus={
   }
   function usesBeastTactics(s,actor){
     return !human(actor)&&(s.economyMode==='pvp'||
+      s.economyMode==='kingdomBoss'&&!actor.kingdomBoss||
       s.economyMode==='worldBoss'&&actor.team===0&&!s.legacyWorldBeastAuto);
   }
   function revivePlan(s) {
@@ -5500,7 +5501,7 @@ async function flightContact(ms,approach){
  const tiles=new Map(),sprites=new Map();
  let trainingResult=null,towerPaused=false;let s,mode='walk',auto=false,petAuto=false,busy=false,epoch=0,timer,paths=new Map(),valid=[],positions,range;
  const campReplay=['camp','guild','kingdom'].includes(lab.id)&&parent!==window&&new URLSearchParams(location.search).get('replay')==='1';
- const liveDungeon=campReplay||lab.id==='pvp'&&parent!==window&&new URLSearchParams(location.search).get('duel')==='1';
+ const liveDungeon=campReplay||['pvp','kingdomBoss'].includes(lab.id)&&parent!==window&&new URLSearchParams(location.search).get('duel')==='1';
  let dungeonClient;
  const automatic=(u=H.current(s))=>liveDungeon?!dungeonClient?.manual():!!(u.pendingCast||u.team||auto||(petAuto&&!H.human(u)));
  let aim=null,rotation=0;
@@ -7809,7 +7810,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
  else if(new URLSearchParams(location.search).has('party'))$('mode').value='party';
  else if(new URLSearchParams(location.search).get('teams')==='8')$('mode').value='custom';
  $('reset').onclick=reset;$('mode').onchange=reset;$('fastTrial').onchange=reset;$('side').onchange=()=>{if(planning&&custom())reset()};if(liveRaid){attachLiveRaid();}else if(liveDungeon){
-  if(campReplay)document.body.classList.add('camp-replay');
+  if(campReplay||lab.id==='kingdomBoss')document.body.classList.add('camp-replay');
   (campReplay?import('../camp-playback.mjs?v=kingdom-field-1').then(m=>m.attachCampReplay):import('../dungeon-field.mjs?v=camp-field-1').then(m=>m.attachDungeonField)).then(attach=>{
    dungeonClient=attach({
     open(floor){
@@ -7817,7 +7818,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      $('mode').value='custom';$('side').value=new URLSearchParams(location.search).get('seat')==='1'?'left':'right';document.body.classList.add('in-battle','online-duel');$('labScenery').setAttribute('href',labScenes[lab.scene]);
      for(const name of ['formation','teamSetup','partySetup','reset','throneGround','raidScore','raidResult','petAuto'])$(name).hidden=true;
      $('board').classList.remove('planning');$('combat').hidden=false;$('battleCards').hidden=false;
-     const leave=$('reset');leave.hidden=false;leave.textContent=campReplay?'ข้ามรีเพลย์':'ยอมแพ้';
+     const leave=$('reset');leave.hidden=lab.id==='kingdomBoss';leave.textContent=campReplay?'ข้ามรีเพลย์':'ยอมแพ้';
      leave.onclick=()=>{if(campReplay||confirm('ยอมแพ้และจบการประลอง?'))dungeonClient.toggle('leave');};
      document.body.style.setProperty('--cmd-frame','url('+art.commandFrame+')');
      for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
@@ -7843,7 +7844,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      const result=$('raidResult');result.hidden=false;result.replaceChildren();
      const title=document.createElement('strong');title.textContent=over.title;result.append(title);
      for(const line of over.lines){const text=document.createElement('p');text.textContent=line;result.append(text);}
-     $('reset').hidden=true;result.append(menuButton(lab.id==='kingdom'?'กลับหน้าสงครามอาณาจักร':lab.id==='guild'?'กลับหน้าสงครามกิล':campReplay?'กลับหน้าค่าย':'กลับห้องประลอง',done));
+     $('reset').hidden=true;result.append(menuButton(lab.id==='kingdomBoss'?'กลับแผนที่':lab.id==='kingdom'?'กลับหน้าสงครามอาณาจักร':lab.id==='guild'?'กลับหน้าสงครามกิล':campReplay?'กลับหน้าค่าย':'กลับห้องประลอง',done));
     }
    });
   }).catch(error=>{console.error(error);parent.postMessage({type:'ordinary-render-error'},location.origin);});

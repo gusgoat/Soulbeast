@@ -4,10 +4,13 @@ const {pathToFileURL}=require('node:url'),path=require('node:path');
 const moduleUrl=name=>pathToFileURL(path.resolve(path.dirname(process.argv[2]),name)).href;
 const {openEncounter}=await import(moduleUrl('live-encounter.mjs'));
 const {raidActors}=await import(moduleUrl('world-raid-v1.mjs'));
+// Seed the imported arena rulebook as well as the VM's event scheduler.
+let arenaSeed=194327;
+Math.random=()=>((arenaSeed=(Math.imul(arenaSeed,1664525)+1013904223)>>>0)/2**32);
 const source=fs.readFileSync(process.argv[2],'utf8');
 let now=Date.parse('2026-11-07T05:00:00Z');class Clock extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
 const math=Object.create(Math);math.random=()=>0.3;
-const ctx=vm.createContext({openEncounter,raidActors,Set,Math:math,console,TextEncoder,TextDecoder,Uint8Array,Date:Clock,structuredClone,crypto:crypto.webcrypto,btoa,atob,sha256:v=>crypto.createHash('sha256').update(v).digest()});
+const ctx=vm.createContext({...await import(moduleUrl('duel-lab.mjs')),openEncounter,raidActors,Set,Math:math,console,TextEncoder,TextDecoder,Uint8Array,Date:Clock,structuredClone,crypto:crypto.webcrypto,btoa,atob,sha256:v=>crypto.createHash('sha256').update(v).digest()});
 vm.runInContext(fs.readFileSync(path.resolve(path.dirname(process.argv[2]),'beast-names.js'),'utf8'),ctx);
 vm.runInContext(source.split('const accountCors=')[0].replace(/^import .*\r?\n/gm,''),ctx);
 const book=vm.runInContext('createWorkbook({})',ctx),utils=vm.runInContext('createUtilities(s=>sha256(new TextEncoder().encode(s)),()=>crypto.randomUUID())',ctx);
@@ -28,6 +31,8 @@ const act=(i,action,extra={})=>{
 const a=act(0,'move',{map:first.event.country,x,y}),b=act(1,'move',{map:first.event.country,x,y});
 assert.equal(a.fight.kind,'boss');assert.equal(b.fight.kind,'boss');assert.notEqual(a.fight.id,b.fight.id);
 assert.equal(a.fight.battle.enemies[0].noseal,true);
+assert.equal(a.fight.hex.rules,'lab-v1');
+assert.equal(a.fight.hex.state.units.find(u=>u.kingdomBoss).size,3);
 now+=550;
 const after=act(0,'poll',{fight:a.fight.id,turn:0});assert.equal(after.fight.turn,1);assert(after.fight.battle.turns===1);
 assert.equal(act(0,'poll',{fight:a.fight.id,turn:0}).fight.turn,1);
@@ -61,12 +66,31 @@ assert(confirmed.ok,JSON.stringify(confirmed));
 assert.equal(confirmed.fight.kind,'boss');
 assert.equal(confirmed.fight.battle.allies[0].lv,60);
 assert.equal(request({confirmContact:confirm,expectedSaveAt:savedAt()}).fight.id,confirmed.fight.id);
+const lab=ctx.kingdomBossRules();
+for(const job of ['thief','archer']){
+ const jobNow=now,isolated=ctx.createWorkbook({}),run=packet=>ctx.createEngine(isolated,utils).dispatch(packet);
+ const jobCode=job==='thief'?'KBTHIEF000000001':'KBARCHER00000001';
+ const data=structuredClone(vm.runInContext('accountTemplates['+JSON.stringify(job+'|mandrake')+']',ctx));
+ Object.assign(data.P,{code:jobCode,name:job,country:'red',lv:60});
+ assert(run({action:'save',code:jobCode,pin,data:JSON.stringify(data)}).ok);
+ const ev=run({action:'kingdom_boss_tick',_kbInternal:true,_kbTesting:true}).event;
+ const jobAct=(action,args)=>{const res=run({action:'kingdom_boss_'+action,code:jobCode,pin,round:ev.id,_kbTesting:true,...args});assert(res.ok,res.error);return res.fight;};
+ let jobFight=jobAct('move',{map:ev.country,...ev.position});
+ const hero=jobFight.hex.state.units.find(u=>u.nativeId==='p0');
+ const reference=lab.create('custom',false,[[{id:hero.characterId,level:60}],['redcap']]).units[0];
+ assert.deepEqual([...hero.kit].sort(),[...reference.kit].sort());
+ for(let i=0;i<16&&jobFight.hex.event?.actor!==hero.id;i++){
+  now+=600;jobFight=jobAct('poll',{fight:jobFight.id,turn:jobFight.turn});
+ }
+ assert.equal(jobFight.hex.event?.action?.id,'shadow_clone',job);
+ assert(jobFight.hex.state.units.some(u=>u.shadowOwner===hero.id));now=jobNow;
+}
 const growthKeys=['patk','matk','pdef','mdef'];
 const startStats=b.fight.battle.enemies[0].st;
 const forceBossTurn=(fightId)=>{
  const state=JSON.parse(stateRow[1]),battle=state.fights[fightId].battle;
  const board=state.fights[fightId].hex.state,boss=board.units.find(u=>u.team===1);
- board.cursor=board.order.indexOf(boss.id);
+ board.round++;board.cursor=board.order.indexOf(boss.id);
  battle.queue=[battle.enemies[0].id];
  for(const ally of battle.allies)ally.hp=100000;
  stateRow[1]=JSON.stringify(state);now+=600;
@@ -104,7 +128,12 @@ for(const key of growthKeys)assert.equal(returned.fight.battle.enemies[0].st[key
 assert.equal(returned.respawn,null);assert.equal(returned.fight.battle.enemies[0].hp,loss.event.hp);
 assert.equal(act(1,'poll',{fight:b.fight.id,turn:-1}).fight,null,'a stale poll cannot advance or retrieve the new fight');
 // Reduce the boss to 1 HP only in this isolated workbook; verify a real attack ends the round.
-const row=book.tables.GuildState.find(r=>r[0]==='kb:'+round),weak=JSON.parse(row[1]);weak.hp=1;const replay=weak.fights[a.fight.id].battle;replay.queue=[];for(const ally of replay.allies){ally.hp=ally.st.hp;ally.st.spd=50000;ally.st.patk=50000;ally.status={};ally.dots=[];ally.buffs=[];}row[1]=JSON.stringify(weak);
+const row=book.tables.GuildState.find(r=>r[0]==='kb:'+round),weak=JSON.parse(row[1]);weak.hp=1;const replay=weak.fights[a.fight.id].battle;replay.queue=[];for(const ally of replay.allies){ally.hp=ally.st.hp;ally.st.spd=50000;ally.st.patk=50000;ally.status={};ally.dots=[];ally.buffs=[];}const winBoard=weak.fights[a.fight.id].hex.state;
+const hitter=winBoard.units.find(u=>!u.team),target=winBoard.units.find(u=>u.kingdomBoss);
+winBoard.cursor=winBoard.order.indexOf(hitter.id);
+hitter.strength=2000;hitter.aimStats={acc:9999,eva:100};hitter.hp=hitter.max;
+weak.stats.patk=weak.stats.matk=1;target.strength=.2;
+row[1]=JSON.stringify(weak);
 let result=after;for(let tries=0;tries<15&&result.event.status==='active';tries++){
  now+=600;result=act(0,'poll',{fight:a.fight.id,turn:result.fight.turn});
 }
@@ -123,12 +152,16 @@ const spot={x:next.event.position.x+300,y:next.event.position.y,map:next.event.c
 const duel=(i,action,args)=>{const r=send({action:'kingdom_boss_'+action,code:codes[i],pin,round:next.event.id,_kbTesting:true,...args});assert(r.ok,JSON.stringify(r));return r;};
 duel(0,'move',spot);
 let game=duel(1,'move',{...spot,running:true}).fight;
-assert.equal(game.kind,'pvp');assert.equal(game.seat,0);
+assert.equal(game.kind,'pvp');assert.equal(game.seat,0);assert.equal(game.hex.state.economyMode,'pvp');
 while(game.status==='active'&&game.turn<=120){
  now+=600;
  game=duel(1,'poll',{fight:game.id,turn:game.turn}).fight;
  const peer=duel(0,'poll',{fight:game.id,turn:game.turn-1}).fight;
- assert.equal(peer.seat,1);assert.equal(peer.turn,game.turn);assert.deepEqual(JSON.parse(JSON.stringify(peer.hex)),JSON.parse(JSON.stringify(game.hex)));
+ assert.equal(peer.seat,1);assert.equal(peer.turn,game.turn);assert.equal(peer.hex.revision,game.hex.revision);assert.deepEqual(peer.hex.state.order,game.hex.state.order);
+ assert.equal(peer.hex.state.cursor,game.hex.state.cursor);
+ for(const u of game.hex.state.units){
+  const v=peer.hex.state.units.find(v=>v.id===u.id);assert.equal(v.team,1-u.team);assert.equal(v.hp,u.hp);
+ }
 }
 assert.notEqual(game.status,'active');console.log('kingdom PvP finished',game.turn,game.result);
 now=next.event.end;assert.equal(tick().event.status,'expired');

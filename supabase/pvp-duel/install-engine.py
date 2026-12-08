@@ -9,7 +9,10 @@ def sub(a,b):
  global s
  assert s.count(a)==1,a
  s=s.replace(a,b)
-sub("import {openEncounter}", "import {campRules,guildWarRules,kingdomWarRules,worldLabRules,duelLab,applyFighterProfile,commonBeastScale} from './duel-lab.mjs';\nimport {openEncounter}")
+sub("import {openEncounter}", "import {campRules,guildWarRules,kingdomWarRules,kingdomBossRules,worldLabRules,duelLab,applyFighterProfile,commonBeastScale} from './duel-lab.mjs';\nimport {openEncounter}")
+kingdom_source=(Path(__file__).resolve().parents[1]/'kingdom-boss/engine-body.js').read_text('utf8')
+for begin,end in [('function kbInitHex(', 'function kbStart('), ('function kbView(', 'function kbCleanup(')]:
+ s=s[:s.index(begin)]+kingdom_source[kingdom_source.index(begin):kingdom_source.index(end)]+s[s.index(end):]
 sub("import {openRaid,raidActors}","import {openRaid,raidActors,makeRaidRules}")
 sub("function pvpAutoStep_(r,timeout=false){",Path(__file__).with_name('duel.js').read_text(encoding='utf8')+"\nfunction pvpAutoStep_(r,timeout=false){if(r.hex){if(r.status!=='active'||(!timeout&&((!r.players[duelOwner(r)].auto&&!r.hex.state.units.find(u=>u.id===r.hex.state.order[r.hex.state.cursor])?.pendingCast)||Date.now()<r.hexNextAt)))return false;duelStep(r,null);return true;}")
 sub("room:{mode:r.mode||'1v1',side:pvpSide_", "room:{...(r.hex?{hex:duelView(r,seat)}:{}),mode:r.mode||'1v1',side:pvpSide_")
