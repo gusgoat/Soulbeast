@@ -55,7 +55,7 @@ export function partyField({frame,floor,receive,fallback,regional=false}){
   const desired=run.hex?.rules==='party-lab-v1'?'party-lab':run.hex?'hex':'legacy';
   if(format!==desired){
    format=desired;packet=next;view=null;stamp=null;visible=false;animating=null;acked=null;
-   frame.src=desired==='party-lab'?'../../battle-ui-v1/training-forest/arena.html?mode=dungeonParty&duel=1&floor='+encodeURIComponent(floor)+'&v=party-lab-1':desired==='hex'?hexUrl:legacyUrl;watch(30000);return;
+   frame.src=new URL(desired==='party-lab'?'../../battle-ui-v1/training-forest/arena.html?mode=dungeonParty&duel=1&floor='+encodeURIComponent(floor)+'&v=party-lab-2':desired==='hex'?hexUrl:legacyUrl,import.meta.url).href;watch(30000);return;
   }
   const before=view;
   if(locked&&(locked.turn!==run.waiting?.turn||locked.actor!==run.waiting?.actor))locked=null;
@@ -117,7 +117,7 @@ export function partyField({frame,floor,receive,fallback,regional=false}){
  }
  const hexUrl='../../battle-ui-v1/hex-trial.html?liveDungeon=1'+(regional?'&regional=1&v=party-menu-2':'&v=party-hex-1');
  const legacyUrl='../../battle-ui-v1/test-effects.html?connected=ordinary&ui=colosseum-v3&entry=dungeon';
- return {show,message,setFloor(next){floor=next;},waitForRenderer(){watch(30000);},start(){frame.dataset.loadingOwner='field';format='hex';frame.src=hexUrl;},
+ return {show,message,setFloor(next){floor=next;},waitForRenderer(){watch(30000);},start(){frame.dataset.loadingOwner='field';format='hex';frame.src=new URL(hexUrl,import.meta.url).href;},
   stop(){clearTimeout(timer);clearTimeout(ackTimer);},
   replied(request,ok){if(request===locked?.request&&!ok){locked=null;show(packet);post('ordinary-notice',{message:'คำสั่งยังไม่สำเร็จ กรุณาลองอีกครั้ง'});}}};
 }

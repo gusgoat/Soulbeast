@@ -1,4 +1,4 @@
-import {partyField} from '../../../tools/labyrinth-demo/online-party-field.mjs?v=party-lab-1';
+import {partyField} from '../../../tools/labyrinth-demo/online-party-field.mjs?v=party-lab-2';
 import {connectOnlineWalk} from '../../../client/online-walk.mjs?v=revision-retry-1';
 
 export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,onError,encounterLabel,onUnavailable}){
