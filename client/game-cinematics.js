@@ -28,7 +28,9 @@
     }
   }
 
-  function show(queue, {muted = false, volume = 1, syncMusic, onFinish}) {
+  const drawMedia = new URL('../assets/video/gacha/', document.currentScript.src);
+
+  function show(queue, {muted = false, volume = 1, syncMusic, onFinish, signal}) {
     if (!queue.length || active || typeof HTMLDialogElement === 'undefined') return false;
     const dialog = document.createElement('dialog');
     dialog.className = 'game-cinematic';
@@ -70,6 +72,7 @@
     function finish() {
       if (finished) return;
       finished = true;
+      signal?.removeEventListener('abort', finish);
       unload();
       dialog.remove();
       const wasActive = active;
@@ -124,7 +127,7 @@
       });
       stage.append(current);
       timer = setTimeout(() => { if (video === current) advance(); }, 10000);
-      current.src = base + clip.path;
+      current.src = clip.url || base + clip.path;
       void tryPlay(current);
     }
 
@@ -144,6 +147,7 @@
       return false;
     }
     active = true;
+    signal?.addEventListener('abort', finish, {once: true});
     syncMusic?.();
     loadClip();
     return true;
@@ -173,5 +177,10 @@
     return show([{title: label('สงครามอาณาจักร', 'Kingdom War', '王国战争'), path: 'kingdom-war/v1/intro.mp4'}], audio);
   }
 
-  window.SoulbeastCinematics = {gacha, countryWar, playCountryWar, playAutomatically, isOpen: () => active};
+  function summon(count, options) {
+    const file = count === 10 ? 'celestial-tenfold-v1.mp4' : 'celestial-single-v1.mp4';
+    return show([{title: label('แท่นอัญเชิญ', 'Summoning altar', '召唤祭坛'), url: new URL(file, drawMedia).href}], options);
+  }
+
+  window.SoulbeastCinematics = {gacha, summon, countryWar, playCountryWar, playAutomatically, isOpen: () => active};
 })();
