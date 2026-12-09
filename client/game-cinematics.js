@@ -178,7 +178,7 @@
     const queue = rewards
       .filter(reward => reward.type === 'pet' && Object.hasOwn(clips, reward.key))
       .map(reward => ({title: nameFor(reward.key) || reward.key, url: clips[reward.key]}));
-    show(queue, audio);
+    show(queue, {...audio, portrait: true});
   }
 
   let inCountryWar = false;
