@@ -30,10 +30,11 @@
 
   const drawMedia = new URL('../assets/video/gacha/', document.currentScript.src);
 
-  function show(queue, {muted = false, volume = 1, syncMusic, onFinish, signal}) {
+  function show(queue, {muted = false, volume = 1, syncMusic, onFinish, signal, portrait = false}) {
     if (!queue.length || active || typeof HTMLDialogElement === 'undefined') return false;
     const dialog = document.createElement('dialog');
     dialog.className = 'game-cinematic';
+    if (portrait) dialog.classList.add('summon-fullscreen');
     dialog.translate = false;
     dialog.setAttribute('aria-labelledby', 'game-cinematic-name');
 
@@ -58,6 +59,13 @@
     let video;
     let timer;
     let finished = false;
+    let ownsFullscreen = false;
+    function restoreViewport() {
+      if (ownsFullscreen && document.fullscreenElement === document.documentElement) {
+        ownsFullscreen = false;
+        document.exitFullscreen().catch(() => {});
+      }
+    }
     function unload() {
       clearTimeout(timer);
       const previous = video;
@@ -75,6 +83,7 @@
       signal?.removeEventListener('abort', finish);
       unload();
       dialog.remove();
+      restoreViewport();
       const wasActive = active;
       active = false;
       if (wasActive) syncMusic?.();
@@ -113,7 +122,7 @@
       const current = document.createElement('video');
       video = current;
       current.playsInline = true;
-      current.controls = true;
+      current.controls = !portrait;
       current.preload = 'auto';
       current.muted = muted;
       current.volume = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1;
@@ -150,6 +159,14 @@
     signal?.addEventListener('abort', finish, {once: true});
     syncMusic?.();
     loadClip();
+    const root = document.documentElement;
+    if (portrait && document.fullscreenEnabled && !document.fullscreenElement &&
+        navigator.userActivation?.isActive && matchMedia('(orientation: portrait)').matches) {
+      root.requestFullscreen({navigationUI: 'hide'}).then(() => {
+        ownsFullscreen = true;
+        if (finished) restoreViewport();
+      }).catch(() => {}); // Inline playback already fills the game viewport.
+    }
     return true;
   }
 
@@ -179,7 +196,7 @@
 
   function summon(count, options) {
     const file = count === 10 ? 'celestial-tenfold-v1.mp4' : 'celestial-single-v1.mp4';
-    return show([{title: label('แท่นอัญเชิญ', 'Summoning altar', '召唤祭坛'), url: new URL(file, drawMedia).href}], options);
+    return show([{title: label('แท่นอัญเชิญ', 'Summoning altar', '召唤祭坛'), url: new URL(file, drawMedia).href}], {...options, portrait: true});
   }
 
   window.SoulbeastCinematics = {gacha, summon, countryWar, playCountryWar, playAutomatically, isOpen: () => active};

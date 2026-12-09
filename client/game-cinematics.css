@@ -35,3 +35,39 @@
 @media (orientation: landscape) and (max-height: 420px) {
   .game-cinematic video { height: min(64dvh, calc(96dvh - 94px)); }
 }
+
+.game-cinematic.summon-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  background: #000;
+}
+.summon-fullscreen::backdrop { background: #000; }
+.summon-fullscreen h2 { display: none; }
+.summon-fullscreen .game-cinematic-stage,
+.summon-fullscreen video { width: 100%; height: 100%; background: #000; }
+@media (orientation: portrait) {
+  .summon-fullscreen video { object-fit: cover; }
+}
+.summon-fullscreen .game-cinematic-actions {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  margin: 0;
+}
+.summon-fullscreen button {
+  border: 0;
+  background: transparent;
+  color: white;
+  text-shadow: 0 1px 4px black, 0 0 2px black;
+}
