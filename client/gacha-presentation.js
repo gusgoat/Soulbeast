@@ -44,10 +44,7 @@ gachaCall = async function(draw = 0) {
   await movie;
   if (S.screen !== 'gacha') return;
   presentingDraw = false;
-  gachaRevealSync();
-  // The cinematic takes the place of the old face-down deal before the card flip.
-  GachaReveal.entryAt -= gachaDealDuration();
-  handlers.gachaRevealAll();
+  render();
  } finally {
   clearTimeout(timeout);
   controller.abort();

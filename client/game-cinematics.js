@@ -2,15 +2,21 @@
   'use strict';
 
   const base = 'https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-videos/';
+  const drawMedia = new URL('../assets/video/gacha/', document.currentScript.src);
+  const solarMedia = base + 'gacha-solar/v1/';
   const clips = Object.freeze({
-    solar_heliotheon: 'heliotheon',
-    solar_ferroth: 'ferroth',
-    solar_cryostag: 'cryostag',
-    solar_aureolith: 'aureolith',
-    solar_mortivar: 'mortivar',
-    solar_raijaku: 'raijaku',
-    solar_thalassyr: 'thalassyr',
-    solar_pentadrake: 'pentadrake',
+    solar_heliotheon: solarMedia + 'heliotheon.mp4',
+    solar_ferroth: solarMedia + 'ferroth.mp4',
+    solar_cryostag: solarMedia + 'cryostag.mp4',
+    solar_aureolith: solarMedia + 'aureolith.mp4',
+    solar_mortivar: solarMedia + 'mortivar.mp4',
+    solar_raijaku: solarMedia + 'raijaku.mp4',
+    solar_thalassyr: solarMedia + 'thalassyr.mp4',
+    solar_pentadrake: solarMedia + 'pentadrake.mp4',
+    'violet-dread-rider': new URL('violet-dread-rider-v1.mp4', drawMedia).href,
+    'crimson-wing-demon': new URL('crimson-wing-demon-v1.mp4', drawMedia).href,
+    'golden-staff-monkey': new URL('golden-staff-monkey-v1.mp4', drawMedia).href,
+    'fel-axe-drake': new URL('fel-axe-drake-v1.mp4', drawMedia).href,
   });
   const label = (th, en, zh) => {
     const lang = document.documentElement.lang.toLowerCase();
@@ -27,8 +33,6 @@
       await video.play();
     }
   }
-
-  const drawMedia = new URL('../assets/video/gacha/', document.currentScript.src);
 
   function show(queue, {muted = false, volume = 1, syncMusic, onFinish, signal, portrait = false}) {
     if (!queue.length || active || typeof HTMLDialogElement === 'undefined') return false;
@@ -173,7 +177,7 @@
   function gacha(rewards, {nameFor, ...audio}) {
     const queue = rewards
       .filter(reward => reward.type === 'pet' && Object.hasOwn(clips, reward.key))
-      .map(reward => ({title: nameFor(reward.key) || reward.key, path: 'gacha-solar/v1/' + clips[reward.key] + '.mp4'}));
+      .map(reward => ({title: nameFor(reward.key) || reward.key, url: clips[reward.key]}));
     show(queue, audio);
   }
 
