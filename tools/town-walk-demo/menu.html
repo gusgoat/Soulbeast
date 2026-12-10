@@ -2461,7 +2461,7 @@ swordsman:{n:'นักดาบ',w:'sword',em:'🤺',m:{hp:1.15,mp:.7,patk:1.2,
   kensei:{n:'เคนเซย์',p:'samurai',m:{patk:1.1,acc:1.1},pas:['deadly'],sk:[[40,'ke_thousand']],d:'ปรมาจารย์ดาบ ฟันรัว 5 ครั้ง คริติคอลแรง ×2'},
   shogun:{n:'โชกุน',p:'samurai',m:{hp:1.15,pdef:1.1},pas:['intimidate'],sk:[[40,'sh_army']],d:'แม่ทัพซามูไร บัฟทั้งทีม ข่มขวัญศัตรู'},
  spellblade:{n:'ดาบเวทย์',p:'swordsman',m:{matk:1.7,mp:1.5},pas:['mpregen'],sk:[[25,'sb_thunder'],[32,'sb_frost']],d:'ผสานเวทย์เข้ากับคมดาบ โจมตีแบบผสมกายภาพและเวทย์'},
-  sbsummon:{n:'ดาบเวทย์อัญเชิญ',p:'spellblade',m:{matk:1.1},pas:['guardian'],sum:2,sk:[[40,'sbs_unite']],d:'นำอสูรออกสู้ได้ 2 ตัว ผสานพลังกับอสูร'},
+  sbsummon:{n:'ดาบเวทย์อัญเชิญ',p:'spellblade',m:{matk:1.1},pas:['guardian'],sum:2,sk:[[40,'sbs_unite']],d:'ผสานพลังดาบเวทกับอสูร'},
   sbwar:{n:'ดาบเวทย์สงคราม',p:'spellblade',m:{hp:1.2,patk:1.375,matk:1.54},pas:['pierce'],sk:[[40,'sbw_doom']],d:'ดาบเวทย์ทำลายล้างหมู่ เมินเกราะ'},
 gladiator:{n:'กลาดิเอเตอร์',w:'axe',em:'🛡️',m:{hp:1.4,mp:.6,patk:1.05,matk:.5,pdef:1.4,mdef:1.2,eva:.6,spd:.85,crit:.8},pas:['nocrit'],sk:[[1,'gl_shield'],[4,'gl_taunt'],[8,'gl_wall'],[12,'gl_quake'],[17,'gl_counter'],[22,'gl_roar']],
  d:'ปราการแนวหน้า ยั่วยุให้ศัตรูโจมตีตัวเอง',pro:'HP และป้องกันสูงสุด ไม่โดนคริติคอล ปกป้องอสูรได้',con:'ช้า หลบหลีกต่ำ ดาเมจไม่สูง'},
@@ -2475,7 +2475,7 @@ archer:{n:'นักธนู',w:'bow',em:'🏹',m:{hp:.9,mp:.8,patk:1.15,matk:.
  d:'ยิงไกล แม่นยำ คริติคอลสูง',pro:'แม่นยำและเร็ว มีทั้งสกิลเดี่ยวและหมู่ ธนูติดสถานะ',con:'HP และป้องกันต่ำ'},
  ranger:{n:'พรานป่า',p:'archer',m:{patk:1.1,acc:1.1},pas:['keen'],sk:[[25,'ra_falcon'],[32,'ra_trap']],d:'นายพรานกับเหยี่ยวคู่ใจ วางกับดัก'},
   sniper:{n:'เทพธนู',p:'ranger',w:'bow',m:{patk:1.1,crit:1.2},pas:['deadly'],sk:[[40,'sn_heart']],d:'ผู้เชี่ยวชาญธนู ยิงศรแม่นยำและคริติคอลรุนแรง'},
-  wildlord:{n:'นายพรานพงไพร',p:'ranger',m:{spd:1.1},pas:['swift'],sum:2,sk:[[40,'wd_storm']],d:'นำอสูรออกล่าได้ 2 ตัว'},
+  wildlord:{n:'นายพรานพงไพร',p:'ranger',m:{spd:1.1},pas:['swift'],sum:2,sk:[[40,'wd_storm']],d:'นำฝูงอสูรออกล่า'},
  bard:{n:'นักกวี',p:'archer',m:{matk:1.5,mp:1.3},pas:['swift'],sk:[[25,'bd_rally'],[32,'bd_lullaby']],d:'ร้องเพลงเสริมพลังทีมและกล่อมศัตรู'},
   maestro:{n:'คีตกวีสวรรค์',p:'bard',m:{mdef:1.1},pas:['healer'],sk:[[40,'ma_heal']],d:'บทเพลงเยียวยาทั้งทีม'},
   dirge:{n:'นักดนตรีมรณะ',p:'bard',m:{matk:1.15},pas:['imm_mind'],sk:[[40,'di_requiem']],d:'บทเพลงแห่งความตายโจมตีหมู่'},
@@ -2507,7 +2507,7 @@ druid:{n:'ดรูอิด',w:'staff',em:'🌿',m:{hp:1.05,mp:1.2,matk:1.1,mde
  d:'แปลงร่างเป็นสัตว์ป่า แต่ละร่างมีสกิลของตัวเอง',pro:'ปรับตัวได้ทุกสถานการณ์ ฟื้น HP เองทุกตา',con:'เสียตาตอนแปลงร่าง ร่างคนค่าสถานะกลาง ๆ'},
  feral:{n:'ราชันย์สัตว์ป่า',p:'druid',m:{patk:1.2},pas:['rage'],sk:[[25,'fe_saber'],[32,'fe_instinct']],d:'ร่างเสือเขี้ยวดาบ เน้นบุกหนัก'},
   wildgod:{n:'เทพอสูรพงไพร',p:'feral',m:{patk:1.1,matk:1.1},pas:['adapt'],sk:[[40,'wg_dragon']],d:'แปลงร่างเป็นมังกรพงไพร'},
-  packlord:{n:'จ้าวแห่งฝูง',p:'feral',m:{spd:1.1},pas:['swift'],sum:2,sk:[[40,'pk_howl']],d:'นำอสูรออกสู้ได้ 2 ตัว นำฝูงบุก'},
+  packlord:{n:'จ้าวแห่งฝูง',p:'feral',m:{spd:1.1},pas:['swift'],sum:2,sk:[[40,'pk_howl']],d:'นำฝูงอสูรบุก'},
  grove:{n:'ผู้พิทักษ์พงไพร',p:'druid',m:{matk:1.2},pas:['healer'],sk:[[25,'gv_rain'],[32,'gv_storm']],d:'เวทพฤกษา รักษาและโจมตีหมู่'},
   archdruid:{n:'อาร์คดรูอิด',p:'grove',m:{matk:1.1},pas:['mpregen'],sk:[[40,'ad_moon']],d:'แปลงร่างเป็นวิญญาณจันทรา'},
   stormcaller:{n:'ผู้เรียกพายุ',p:'grove',m:{matk:1.15},pas:['imm_para'],sk:[[40,'sc_tempest']],d:'พายุอสนีโกลาหลถล่มทั้งสนาม'},
@@ -2520,12 +2520,12 @@ thief:{n:'โจร',w:'dagger',em:'🥷',m:{hp:.72,mp:.8,patk:1.1,matk:.6,pdef:
   ninja:{n:'นินจา',p:'assassin',m:{spd:1.1,eva:1.1},pas:['swift'],sk:[[40,'nj_shuriken'],[46,'nj_clone']],d:'ดาวกระจายและคาถาแยกร่าง'},
   ronin:{n:'โรนิน',p:'assassin',m:{patk:1.15},pas:['keen'],sk:[[40,'rn_wander'],[46,'rn_masterless']],d:'ซามูไรไร้นาย ดาบพเนจรฟันเดียวตาย'},
 summoner:{n:'นักอัญเชิญ',w:'whip',em:'🔔',m:{hp:.9,mp:1.4,patk:.6,matk:1.1,pdef:.85,mdef:1.1},pas:[],sum:2,sk:[[1,'su_empower'],[4,'su_mend'],[8,'su_ward'],[12,'su_link'],[17,'su_command'],[22,'su_revive']],
- d:'นำอสูรออกสู้ 2 ตัวพร้อมกัน เน้นเสริมพลังอสูร',pro:'อสูรออกสู้หลายตัว บัฟและรักษาอสูรเก่ง',con:'ตัวเองโจมตีอ่อน HP ต่ำ'},
+ d:'เน้นเสริมพลังและรักษาอสูรในทีม',pro:'อสูรออกสู้หลายตัว บัฟและรักษาอสูรเก่ง',con:'ตัวเองโจมตีอ่อน HP ต่ำ'},
  tamer:{n:'ผู้ฝึกอสูร',p:'summoner',m:{matk:1.1},pas:['swift'],sk:[[25,'tm_double'],[32,'tm_instinct']],d:'ปลุกพลังอสูรขั้นสูง'},
-  beastking:{n:'ราชันย์อสูร',p:'tamer',m:{hp:1.1},pas:['intimidate'],sum:3,sk:[[40,'bk_order']],d:'นำอสูรออกสู้ได้ 3 ตัว'},
+  beastking:{n:'ราชันย์อสูร',p:'tamer',m:{hp:1.1},pas:['intimidate'],sum:3,sk:[[40,'bk_order']],d:'บัญชาการฝูงอสูร'},
   sealmaster:{n:'ปรมาจารย์ผนึก',p:'tamer',m:{mp:1.1},pas:['sealer'],sum:2,sk:[[40,'sm_bind']],d:'ผนึกอสูรสำเร็จง่ายขึ้น 50%'},
  soullink:{n:'ผู้เชื่อมวิญญาณ',p:'summoner',m:{mdef:1.15},pas:['healer'],sk:[[25,'sl_share'],[32,'sl_spirit']],d:'เชื่อมวิญญาณกับอสูร แบ่งปันชีวิต'},
-  soulsage:{n:'ปราชญ์วิญญาณ',p:'soullink',m:{mp:1.1},pas:['regen'],sum:3,sk:[[40,'ss_rebirth']],d:'อสูร 3 ตัว ชุบชีวิตทั้งทีมได้'},
+  soulsage:{n:'ปราชญ์วิญญาณ',p:'soullink',m:{mp:1.1},pas:['regen'],sum:3,sk:[[40,'ss_rebirth']],d:'ชุบชีวิตทั้งทีมได้'},
   spiritlord:{n:'เจ้าแห่งภูติ',p:'soullink',m:{matk:1.2},pas:['mpregen'],sum:2,sk:[[40,'sp_storm']],d:'พายุภูติโจมตีหมู่'},
 }),
 ADDSK:()=>({swordsman:[[6,'sw_quick'],[15,'sw_charge']],gladiator:[[6,'gl_crush'],[15,'gl_stance']],archer:[[6,'ar_pin'],[15,'ar_charge']],mage:[[8,'mg_slow'],[12,'mg_chant']],
@@ -4300,7 +4300,7 @@ function starterSel(){const n=basePetLimit(S.ui.cls||'swordsman');let a=(S.ui.st
 const TOWN_ART=SoulbeastContent.TOWN_ART();
 const CAREER_GUIDE=SoulbeastContent.CAREER_GUIDE();
 function careerGuide(cls){return CAREER_GUIDE[cls]||CAREER_GUIDE[baseOf(cls)]||{pro:'เลือกอุปกรณ์และทีมให้เหมาะกับสายอาชีพ',con:'ควรตรวจทักษะและค่าสถานะก่อนเลื่อนขั้น'};}
-function careerLines(cls){const g=careerGuide(cls);return `<span class="career-good"><b>ข้อดี</b> ${esc(g.pro)}</span><span class="career-caution"><b>ข้อเสีย / ควรระวัง</b> ${esc(g.con)}</span>`;}
+function careerLines(cls){const g=careerGuide(cls),limit=clsSum(cls);return `<span class="career-good"><b>ข้อดี</b> ${esc(g.pro)}</span><span class="career-caution"><b>ข้อเสีย / ควรระวัง</b> ${esc(g.con)}</span><span class="sub career-beast-limit" translate="no">${ct(`นำอสูรออกสู้ได้สูงสุด ${limit} ตัว`,`Up to ${limit} beasts in battle`,`最多可派出 ${limit} 只异兽参战`)}</span>`;}
 function careerPanel(cls){return `<div class="career-guide">${careerLines(cls)}</div>`;}
 function townTile(action,value,art,title,description,tag='',opt={}){return `<button type="button" class="town-tile ${opt.hero?'town-forest':''} ${opt.feature?'town-feature':''} ${opt.className||''}" data-a="${action}" data-v="${value}" ${opt.disabled?'disabled':''}><img src="${art}" alt="" decoding="async" ${opt.hero?'fetchpriority="high"':'loading="lazy"'}>${tag?`<span class="town-tag">${tag}</span>`:''}<span class="town-tile-copy"><strong>${title}</strong><small>${description}</small><span class="town-tile-cta">${opt.cta||'เข้าร่วมกิจกรรม'} <span aria-hidden="true">→</span></span></span></button>`;}
 function townNavArt(key){const p=party()[0],src=key==='quests'?ITEM_ART.seal1:key==='town'?BUILTIN_SCENES[1]:key==='wild'?latestForestArt():key==='hero'?(IMG.player||classPortraitSource(S.P.cls,S.P.gender)):key==='team'?(BUILTIN_ART[p?.sp+':'+(p?.form||0)]||BUILTIN_ART[p?.sp]||BUILTIN_ART.kappa):(ITEM_ART.chest||ITEM_ART.pot);return `<img class="town-nav-art" src="${src}" alt="" decoding="async">`;}
@@ -4452,7 +4452,7 @@ function vHero(){const P=S.P,s=pStats(),tab=S.ui.hero||'stat',w=EQ[P.eq.weapon],
  const tabs=`<div class="tabs">${[['stat','สถานะ'],['skill','สกิล'],['gear','อุปกรณ์']].map(([k,n])=>`<button class="${tab===k?'on':''}" data-a="herotab" data-v="${k}">${n}</button>`).join('')}</div>`;
  const head=`<div class="card row unit-frame" data-hero-summary ${UnitFrames.attributes({kind:'player',cls:P.cls})}>${UnitFrames.decoration()}${portrait('player',68)}<div class="grow"><h2><span data-user-content>${esc(P.name)}</span></h2>${countryPlayerFlag('hero')}<div class="sub">${ch.map(c=>CLS[c].n).join(' → ')} · โบนัสแต้ม ${focusFor(P.cls).map(k=>LBL[k]).join(" / ")} +${Math.round(focusBonus(P.cls,focusFor(P.cls)[0])*100)}% · <span class="num">Lv ${P.lv}</span></div>${bar(P.lv>=MAXLV?1:P.exp,P.lv>=MAXLV?1:need(P.lv),'xp')}<div class="sub num">${P.lv>=MAXLV?'เลเวลสูงสุด':`EXP ${fmt(P.exp)}/${fmt(need(P.lv))}`}${P.cleared?' · 🏆 ผู้ปราบจอมมาร':''} · อสูรออกสู้ได้ ${clsSum(P.cls)} ตัว</div>
   <div class="row wrap" style="gap:6px;margin-top:6px">${IMG.player?'':''}</div></div></div>`;
- const promo=canPromote(P)?`<div class="card stack" data-panel-art="promotion" style="border-color:var(--gold)"><h3>เลื่อนอาชีพได้แล้ว!</h3>${childrenOf(P.cls).map(c=>`<div class="item">${portrait('cls:'+c,40)}<div class="grow"><b>${CLS[c].n}</b><small>${CLS[c].d}<br>${careerLines(c)}<br>สกิล: ${CLS[c].sk.map(([l,k])=>`${SK[k].n} (Lv ${l})`).join(', ')}${CLS[c].pas.length?' · ความสามารถ: '+CLS[c].pas.map(k=>PAS[k].n).join(', '):''}${CLS[c].sum?` · อสูรออกสู้ ${CLS[c].sum} ตัว`:''}</small></div><button class="btn sm pri" data-a="promote" data-v="${c}">เลือก</button></div>`).join('')}</div>`:'';
+ const promo=canPromote(P)?`<div class="card stack" data-panel-art="promotion" style="border-color:var(--gold)"><h3>เลื่อนอาชีพได้แล้ว!</h3>${childrenOf(P.cls).map(c=>`<div class="item">${portrait('cls:'+c,40)}<div class="grow"><b>${CLS[c].n}</b><small>${CLS[c].d}<br>${careerLines(c)}<br>สกิล: ${CLS[c].sk.map(([l,k])=>`${SK[k].n} (Lv ${l})`).join(', ')}${CLS[c].pas.length?' · ความสามารถ: '+CLS[c].pas.map(k=>PAS[k].n).join(', '):''}</small></div><button class="btn sm pri" data-a="promote" data-v="${c}">เลือก</button></div>`).join('')}</div>`:'';
  let body='';
  if(tab==='stat')body=`<div class="card stack" data-panel-art="stats"><div class="row"><h3 class="grow">ค่าสถานะ</h3>${P.free>0?`<span class="badge">แต้มเหลือ ${P.free}</span>`:''}</div>
   <div class="row"><span class="grow sub">HP / MP ปัจจุบัน</span><span class="num">${P.hp}/${s.hp} · ${P.mp}/${s.mp}</span></div>
