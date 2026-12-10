@@ -684,15 +684,19 @@
   },
  ];
  // The native fallback still uses its own capture and auto controls.
- const fieldBattle={id:'fieldBattle',title:'การต่อสู้ในสนาม',pages:[
+ const fieldBattle={id:'fieldBattle',title:'การต่อสู้บนกระดานหกเหลี่ยม',pages:[
+  {art:'ui/walk-tutorial/field-hex-movement.webp',
+   body:'เมื่อถึงตาของผู้ผนึกหรืออสูรในทีม แตะช่องหกเหลี่ยมที่ไฮไลต์เพื่อเดิน ดูจำนวนก้าวที่เหลือเหนือปุ่มคำสั่ง และขยับเข้าให้ถึงระยะของท่าที่จะใช้',
+   en:'On a team member’s turn, tap a highlighted hex to move. Check the remaining steps above the command buttons and move into range.',
+   zh:'轮到己方角色时，点击亮起的六角格移动。查看指令上方的剩余步数，走到招式范围内。'},
   {art:'ui/walk-tutorial/field-commands.webp',
    body:'แถวรูประหว่างสนามกับปุ่มคำสั่งบอกลำดับตา เมื่อถึงตาของคุณ กด “โจมตีปกติ” หรือกด “สกิล” แล้วเลือกท่าที่มี MP พอ',
    en:'The portraits above the commands show turn order. On your turn, tap Normal Attack, or open Skills and pick a move you have enough MP to use.',
    zh:'指令上方的头像显示行动顺序。轮到你时点「普通攻击」，或打开「技能」选择魔力足够的招式。'},
   {art:'ui/walk-tutorial/field-target.webp',highlight:{size:[390,310],box:[27,19,149,184]},
-   body:'หลังเลือกท่าเดี่ยว ให้แตะตัวที่เรืองแสงในสนาม ท่าโจมตีชี้ศัตรู ท่ารักษาชี้พวกเดียวกัน ส่วนท่าที่ใช้กับตัวเองหรือทั้งทีมจะออกทันที',
-   en:'For a single-target move, tap a highlighted fighter on the field. Attacks target enemies and heals target allies. Self and team moves take effect immediately.',
-   zh:'选择单体招式后，点场上发光的目标。攻击选择敌方，治疗选择友方。自身或全队招式会立即施放。'},
+   body:'หลังเลือกท่าเดี่ยว ให้แตะตัวที่เรืองแสงในสนาม ท่าโจมตีชี้ศัตรู ท่ารักษาชี้พวกเดียวกัน ท่าหมู่จะแสดงช่องที่จะโดน แตะช่องเป้าหมายและหมุนทิศได้เมื่อมีปุ่มหมุน',
+   en:'For a single-target move, tap a highlighted fighter on the field. Attacks target enemies and heals target allies. For area skills, check the highlighted cells, tap the target hex and rotate when the control is available.',
+   zh:'选择单体招式后，点场上发光的目标。攻击选择敌方，治疗选择友方。范围招式会标出受影响的格子。选择目标格，并在有旋转按钮时调整方向。'},
   {art:'ui/walk-tutorial/field-vitals.webp',
    body:'ดูธาตุและ HP บนการ์ดอสูรก่อนเลือกสกิล เช่น ใช้ท่าไฟกับอสูรธาตุพืชเพื่อเพิ่มความเสียหาย ถ้า MP ไม่พอ ยังใช้โจมตีปกติได้',
    en:'Check the beast’s element and HP on its card before choosing a skill. For example, fire deals extra damage to grass. Use Normal Attack if you are low on MP.',
@@ -710,7 +714,7 @@
  ]};
  const fieldAuto={id:'fieldAuto',title:autoBattle.title,level:autoBattle.level,pages:[
   {art:'ui/walk-tutorial/field-auto.webp',
-   body:'กด “ออโต้ทีม” ให้ทั้งทีมเลือกคำสั่งเอง หรือเปิดเฉพาะ “อสูรออโต้” เพื่อสั่งผู้ผนึกเอง กดปุ่มเดิมอีกครั้งเพื่อปิด',
+   body:'กด “ออโต้ทีม” ให้ทั้งทีมเลือกคำสั่งเอง หรือเปิดเฉพาะ “ออโต้สูร” เพื่อสั่งผู้ผนึกเอง ปุ่ม ×1 / ×2 ปรับความเร็วของการต่อสู้',
    en:'Tap Team Auto to automate the whole team, or turn on only Beast Auto to keep controlling the Sealer. Tap the same button again to turn it off.',
    zh:'点「全队自动」让整队自动行动，或仅开「异兽自动」来手动控制封印师。再次点击同一按钮即可关闭。'},
  ]};
@@ -726,7 +730,7 @@
   stats:['Leveling up and allocating character and beast points','Open Character and select Stats to allocate points.','角色和异兽升级与加点','打开「角色」，选择「属性」来分配点数。'],
   shop:['Buying equipment, potions, seals, and teleport scrolls','Talk to the merchant in town to browse their goods.','购买装备、药剂、封印道具和传送卷轴','与城镇商人交谈以查看商品。'],
   enterForest:['Entering a forest','Inspect the entrance to see what is inside.','进入森林','调查入口可查看森林详情。'],
-  fieldBattle:['Fighting on the battlefield','','战场指令',''],
+  fieldBattle:['Fighting on the hex board','','六角战棋战斗',''],
   fieldCapture:['Seal a beast','','封印异兽',''],
   fieldAuto:['Auto Battle','','自动战斗',''],
   forestTrail:['Exploring a forest','Choose a path to move deeper.','探索森林','选择一条路继续深入。'],

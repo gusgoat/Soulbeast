@@ -5690,7 +5690,7 @@ async function flightContact(ms,approach){
  }
  function prepare(u,phase){
    const actor=players.get(u.id);
-   if(actor)motion.prepareAction(actor,phase)?.catch(()=>{});
+   return actor&&motion.prepareAction(actor,phase)?.catch(()=>{});
  }
  function animateUnit(u,phase,version){
    const actor=players.get(u.id);
@@ -7864,6 +7864,16 @@ const SealVFX=(()=>{
    if(s.raid)drawTerrain();
    drawFormation();
  }
+ async function presentBattleOpening(){
+   const version=epoch,units=s.units.filter(u=>u.hp>0&&!u.sealed);
+   const poses=units.map(u=>prepare(u,'buff'));
+   await Promise.race([Promise.allSettled(poses),waitReal(700)]);
+   if(version!==epoch)return;
+   try{hostedOpening?.(soundEnabled);}catch(error){console.warn('Battle opening sound',error);}
+   await Promise.race([Promise.allSettled(units.map(u=>animateUnit(u,'buff',version))),waitReal(2100)]);
+   if(version===epoch)ready();
+ }
+ let hostedOpening=null,skipHostedOpening=false;
  $('start').onclick=()=>{
    $('partySetup').hidden=true;
    $('teamSetup').hidden=true;
@@ -7875,7 +7885,10 @@ const SealVFX=(()=>{
    $('mode').disabled=true;$('formation').hidden=true;$('combat').hidden=false;document.querySelector('.tools').hidden=false;
    $('board').classList.remove('planning');$('reset').textContent='กลับไปจัดทัพ';
    for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
-   render();schedule();
+   const opening=!lab.practice&&!skipHostedOpening;
+   if(opening)busy=true;
+   render();
+   if(opening)void presentBattleOpening();else schedule();
  };
  const cellAt=el=>el?.dataset?.cell?H.cells.find(p=>H.key(p)===el.dataset.cell):null;
  document.addEventListener('pointerdown',e=>{
@@ -8465,6 +8478,25 @@ const SealVFX=(()=>{
      document.addEventListener('lab-sound-change',()=>input.soundChanged(soundEnabled));
    }
    window.trainingForestStarted=true;
+   hostedOpening=input.playOpening;
+   skipHostedOpening=!!(input.tower?.checkpoint||input.skipOpening);
+   if(input.hexGuide){
+     const guide=document.createElement('details'),title=document.createElement('summary'),steps=document.createElement('ol');
+     guide.id='hex-battle-guide';
+     guide.style.cssText='margin:6px;padding:8px 12px;border:1px solid #8b7655;border-radius:8px;background:#142630;color:#f9efdc;text-align:left';
+     title.textContent='วิธีเล่นบนกระดานหกเหลี่ยม';
+     for(const text of [
+       'ดูรูปตัวละครเหนือปุ่มคำสั่งเพื่อเช็กลำดับตา เมื่อถึงตาฝ่ายคุณ แตะช่องที่ไฮไลต์เพื่อเดินเข้าไปในระยะ',
+       'เลือกโจมตีปกติหรือสกิล แล้วแตะศัตรูหรือช่องที่เกมไฮไลต์ ท่าหมู่แสดงพื้นที่ที่จะโดน และบางท่าหมุนทิศได้',
+       'ผนึกได้ในตาของผู้ผนึก เลือกผนึกแล้วแตะอสูรที่ยังมีชีวิตและผนึกได้ ถ้า HP เหลือน้อยจะมีโอกาสสำเร็จสูงขึ้น',
+       'กดผ่านตาเมื่อพร้อม ปุ่มออโต้ทีมสั่งทั้งทีม ส่วนออโต้สูรสั่งเฉพาะอสูร และปุ่ม ×1 / ×2 ปรับความเร็ว',
+     ]){
+       const step=document.createElement('li');step.textContent=text;steps.append(step);
+     }
+     guide.append(title,steps);
+     $('controlsScroll').prepend(guide);
+     guide.addEventListener('toggle',()=>{if(guide.open)input.hexGuideSeen?.();});
+   }
    if(input.tower){
      window.pauseTowerField=paused=>{if(towerPaused===paused)return;towerPaused=paused;render();schedule();};
      const leave=$('reset');leave.style.setProperty('display','inline-block','important');leave.onclick=input.tower.surrender;

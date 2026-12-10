@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%89%3C/text%3E%3C/svg%3E">
 <!-- ===== ตั้งค่ากระดานคะแนน: วาง Web app URL ของ Google ระบบออนไลน์ ระหว่างเครื่องหมายคำพูด ===== -->
 <script>if(location.hostname==='gusgoat.github.io'&&/^\/Soulbeast\/(?:index\.html)?$/.test(location.pathname))location.replace('./accounts.html'+location.search+location.hash);window.WALK_LEADER_URL="https://zycmmtvubzyxduxqpuzl.supabase.co/functions/v1/soulbeast-api";window.SHEET_URL="";</script>
-<link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/quest-events.css?v=quest-touch-1"><script src="/Soulbeast/tools/town-walk-demo/walk-tutorial.js?v=scene-guide-1"></script><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/forest-walk.css?v=surrender-20261125"><script src="/Soulbeast/tools/town-walk-demo/sealer-sprite-catalog.js"></script><script src="/Soulbeast/tools/town-walk-demo/sealer-sprites.js?v=beasts-3d-six-20261121"></script><script src="/Soulbeast/tools/town-walk-demo/training-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/moonlight-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/desert-forest-scenes.js?v=desert-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/dragon-forest-scenes.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-quest-sites.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/heaven-forest-scenes.js?v=heaven-waterfall-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-room-plan.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-forest-scenes.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/binding-forest-scenes.js?v=binding-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-walk.js?v=forest-pack-5"></script><link rel="stylesheet" href="client/game-menu-art.css?v=5"><style>.hex-editor .hex-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px }
+<link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/quest-events.css?v=quest-touch-1"><script src="/Soulbeast/tools/town-walk-demo/walk-tutorial.js?v=hex-guide-1"></script><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/forest-walk.css?v=surrender-20261125"><script src="/Soulbeast/tools/town-walk-demo/sealer-sprite-catalog.js"></script><script src="/Soulbeast/tools/town-walk-demo/sealer-sprites.js?v=beasts-3d-six-20261121"></script><script src="/Soulbeast/tools/town-walk-demo/training-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/moonlight-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/desert-forest-scenes.js?v=desert-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/dragon-forest-scenes.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-quest-sites.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/heaven-forest-scenes.js?v=heaven-waterfall-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-room-plan.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-forest-scenes.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/binding-forest-scenes.js?v=binding-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-walk.js?v=forest-pack-5"></script><link rel="stylesheet" href="client/game-menu-art.css?v=5"><style>.hex-editor .hex-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px }
 .hex-editor button[aria-pressed=true] { outline:2px solid #ffd587; outline-offset:-2px }
 .hex-roster { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
 .hex-pick { display:flex; align-items:center; justify-content:flex-start; gap:3px; min-width:0; padding:5px; background:#172d39; border:1px solid #53626a; border-radius:8px; color:#ffe8ba; font:inherit; cursor:pointer }
@@ -3623,7 +3623,6 @@ function startBattle(enemies,kind,meta,pre,entry){VQ.length=0;if(S.zone&&['bandi
  const P=S.P,allies=[playerUnit()],used=[];
  party().filter(p=>p.hp>0).slice(0,clsSum(P.cls)).forEach(p=>{allies.push(petUnit(p));used.push(p.uid)});
  enemies.forEach(e=>{if(e.sp)markFormSeen(e.sp,e.evo||0)});
- if(kind!=='npc')enemies.filter(e=>e.sp).slice(0,3).forEach((e,i)=>Sound.cry(e.sp,false,i*.18));
  S.battle={v:4,kind,meta,enemies,allies,round:0,queue:[],cur:null,log:[],target:0,atarget:allies.length>1&&baseOf(P.cls)==='summoner'?1:0,menu:'wait',over:null,used,fx:[]};
  if(S.zone?.walk?.phase==='resolving'&&S.zone.walk.map!=='landmark')S.battle.forestWalk=true;
  S.screen='battle';if(pre)blog(pre);
@@ -3633,7 +3632,11 @@ function startBattle(enemies,kind,meta,pre,entry){VQ.length=0;if(S.zone&&['bandi
    if(entry==='countryHex')S.battle.countryMapHex=true;
    else if(entry==='dungeonHex')S.battle.dungeonMapHex=true;
    else S.battle.islandMapHex=true;
- }else newRound()}
+ }else newRound();
+ if(kind!=='npc'&&!['countryHex','islandHex','dungeonHex','towerHex'].includes(entry)&&!forestFieldOwns?.(S.battle)){
+   enemies.filter(e=>e.sp).slice(0,3).forEach((e,i)=>Sound.cry(e.sp,false,i*.18));
+ }
+}
 function blog(t){const b=B();b.log.push(t);if(b.log.length>60)b.log.shift()}
 const allU=()=>[...B().allies,...B().enemies];
 const uById=id=>allU().find(u=>u.id===id);
@@ -7128,7 +7131,7 @@ const tutorialSettings=vSettings;vSettings=function(){const t=Tutorial.state();r
 Object.assign(handlers,{
  tutorialNext:()=>Tutorial.next(),tutorialSkip:()=>Tutorial.skip(),
  tutorialToggle:()=>{const t=Tutorial.state();if(!t)Tutorial.init();else t.enabled=!t.enabled;Tutorial.release();save();render();},
- tutorialReview:()=>{if(!Tutorial.state())Tutorial.init();const t=Tutorial.state();t.enabled=true;t.reviewBasic=true;for(const k of ['stats','forest','training','fork'])delete t.done[k];t.active=Tutorial.free()?'stats':'forest';S.screen='town';save();render();},
+ tutorialReview:()=>{if(!Tutorial.state())Tutorial.init();const t=Tutorial.state();t.enabled=true;t.reviewBasic=true;for(const k of ['stats','forest','training','fork','hexGuide'])delete t.done[k];t.active=Tutorial.free()?'stats':'forest';S.screen='town';save();render();},
  tutorialDefenseSave:()=>Tutorial.defenseSave(),tutorialRaidStrike:()=>Tutorial.strike(),
  tutorialRaidDone:()=>{if(!Tutorial.state()?.raidClaimed)return;Tutorial.finish('raid');S.screen='town';save();render();gsSave(false);},
  tutorialRaidLater:()=>{const t=Tutorial.state();if(!t||!['raidDefense','raidPractice'].includes(t.active)||(!t.raidError&&carriedPets().length))return;t.active=null;t.enabled=false;S.screen='town';save();render();}
@@ -9646,6 +9649,19 @@ function ordinaryBattleContext(battle,floor){
    const input={allies:b.allies.map(describe),enemies:b.enemies.map(describe),reserve:reserves.map(describe),
      items:{...S.P.items},gold:S.P.gold,captureLimit:MAXPETS,captureCount:S.P.pets.length,captureSlots:Math.max(0,MAXPETS-S.P.pets.length),
      speed:BattleSpeed.value,auto:S.ui.autoTeam,petAuto:S.ui.autoPet,sound:Sound.enabled};
+   input.skipOpening=!!b.hexOpeningPlayed;
+   input.playOpening=enabled=>{
+     if(forestHexSession!==session||B()!==b||b.hexOpeningPlayed)return;
+     b.hexOpeningPlayed=true;
+     const beasts=b.enemies.filter(e=>e.hp>0&&e.sp);
+     if(enabled&&beasts.length)Sound.cry(beasts[Math.floor(Math.random()*beasts.length)].sp);
+   };
+   input.hexGuide=Tutorial.enabled()&&!Tutorial.state()?.done.hexGuide;
+   input.hexGuideSeen=()=>{
+     const tutorial=Tutorial.state();
+     if(forestHexSession!==session||B()!==b||!tutorial||tutorial.done.hexGuide)return;
+     tutorial.done.hexGuide=true;Tutorial.store();
+   };
    if(b.kind==='secret'||b.kind==='riddleMirror')input.forestChallenge=b.kind;
    input.bossVoice=(id,cue)=>{
      window.SoulbeastFallenVoiceReady?.then(()=>{
@@ -9743,7 +9759,7 @@ function ordinaryBattleContext(battle,floor){
    };
    const encounter=b.enemies.some(u=>u.boss)?'boss':'normal';
    const dungeonQuery=b.dungeonMapHex?'&floor='+dungeonFloor.floor+'&encounter='+encounter:'';
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=webkit-motion-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=hex-opening-guide-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
