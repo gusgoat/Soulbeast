@@ -5552,6 +5552,60 @@ async function flightContact(ms,approach){
 }
 
  const svg=(tag,attrs)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el};
+ const useNativeSpriteImage=/AppleWebKit/i.test(navigator.userAgent)&&
+     (/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.vendor==='Apple Computer, Inc.');
+ const htmlBattleEffects=new Map();
+ let htmlEffectFrame=0,htmlEffectLayer;
+ // The SVG node remains an anchor. WebKit paints the live canvas or HTML
+ // beside the board, using the same board or unit transform.
+ function requestBattleEffectSync(){
+   if(!htmlEffectFrame)htmlEffectFrame=requestAnimationFrame(syncBattleEffects);
+ }
+ function mountBattleEffect(surface,parent,before=null,persistent=false){
+   parent.insertBefore(surface,before);
+   if(!useNativeSpriteImage)return;
+   if(!htmlEffectLayer){
+     htmlEffectLayer=document.createElement('div');
+     htmlEffectLayer.className='webkit-battle-effects';
+     htmlEffectLayer.setAttribute('aria-hidden','true');
+     htmlEffectLayer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';
+     const board=$('board');
+     board.after(htmlEffectLayer);
+     const resize=new ResizeObserver(requestBattleEffectSync);
+     resize.observe(board);
+     resize.observe(htmlEffectLayer);
+   }
+   const overlay=document.createElement('div');
+   overlay.style.cssText='position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 0';
+   overlay.append(...surface.childNodes);
+   if(before===$('sprites'))htmlEffectLayer.prepend(overlay);
+   else htmlEffectLayer.append(overlay);
+   htmlBattleEffects.set(surface,{overlay,persistent});
+   requestBattleEffectSync();
+ }
+ function syncBattleEffects(){
+   htmlEffectFrame=0;
+   const bounds=htmlEffectLayer.getBoundingClientRect();
+   const board=$('board'),boardMatrix=board.getScreenCTM();
+   let animated=false;
+   for(const [surface,{overlay,persistent}] of htmlBattleEffects){
+     if(!surface.isConnected){overlay.remove();htmlBattleEffects.delete(surface);continue;}
+     animated||=!persistent;
+     const parent=surface.parentNode;
+     const m=parent===board?boardMatrix:parent.getScreenCTM();
+     const hidden=!m||surface.style.visibility==='hidden'||parent.style.display==='none';
+     overlay.style.visibility=hidden?'hidden':'';
+     overlay.style.opacity=surface.style.opacity;
+     if(hidden)continue;
+     const {x,y,width,height}=surface;
+     const offsetX=x.baseVal.value,offsetY=y.baseVal.value;
+     overlay.style.width=width.baseVal.value+'px';
+     overlay.style.height=height.baseVal.value+'px';
+     overlay.style.transform='matrix('+[m.a,m.b,m.c,m.d,
+       m.e+m.a*offsetX+m.c*offsetY-bounds.left,m.f+m.b*offsetX+m.d*offsetY-bounds.top].join(',')+')';
+   }
+   if(animated)requestBattleEffectSync();
+ }
  const radius=43, tileWidth=Math.sqrt(3)*radius;
  // Project the floor onto the screen; sprites remain upright at their foot positions.
  const floorScale=Math.cos(Math.PI/4);
@@ -5763,9 +5817,11 @@ function playSkillFx(id,actor,at,targets=[],points=[at],charge=false,passive=fal
  const frame=document.createElement('canvas'),scale=Math.min(2,Math.max(1,board.getBoundingClientRect().width/width*devicePixelRatio));
  frame.width=Math.round(width*scale);frame.height=Math.round(height*scale);
  frame.style.cssText='width:100%;height:100%;display:block;pointer-events:none';
- surface.append(frame);board.insertBefore(surface,$('gaps'));
+ surface.append(frame);
  const back=effect.fx.style&&(effect.fx.style.iceBurst||effect.fx.sk?.raw?.el==='ice'||effect.fx.style.impact==='blizzard-burst')?surface.cloneNode(true):null;
- if(back)board.insertBefore(back,$('sprites'));
+ const backFrame=back?.firstChild;
+ mountBattleEffect(surface,board,$('gaps'));
+ if(back)mountBattleEffect(back,board,$('sprites'));
  const stamp=epoch,started=performance.now(),token=++fxCounter;
  if(!passive)for(const layer of nativeLayers){layer.dataset.owner=token;layer.style.visibility='hidden'}
  let offset=0;
@@ -5786,7 +5842,7 @@ function playSkillFx(id,actor,at,targets=[],points=[at],charge=false,passive=fal
  function draw(now){
   const t=(now-started)/1000*rate+offset;
   if(stamp!==epoch||t>effect.end||!surface.isConnected){stop();return}
-  try{effect.draw(frame,t,back?.firstChild)}catch(error){console.warn('Skill fallback',id,error.message);stop();return}
+  try{effect.draw(frame,t,backFrame)}catch(error){console.warn('Skill fallback',id,error.message);stop();return}
   requestAnimationFrame(draw);
  }
  draw(started);return true;
@@ -5820,7 +5876,7 @@ const areaEffects = (() => {
   const original=document.createElement('div');
   Object.assign(original.style,{position:'absolute',inset:0,pointerEvents:'none',isolation:'isolate'});
   layer.append(original);nativeLayers.add(layer);
-  $('board').insertBefore(layer,$('gaps'));
+  mountBattleEffect(layer,$('board'),$('gaps'),true);
   const ctx = canvas.getContext('2d');
   const clamp = t=>Math.max(0,Math.min(t,1));
   const fade = t=>Math.min(1,t*6,(1-t)*3);
@@ -6300,7 +6356,7 @@ const fieldFlameSource='data:image/webp;base64,UklGRsYABABXRUJQVlA4TLkABAAv/8J/E
    const canvas=document.createElement('canvas');
    canvas.width=144;canvas.height=168;
    canvas.style.cssText='width:100%;height:100%;display:block;pointer-events:none';
-   h.append(canvas);group.append(h);
+   h.append(canvas);mountBattleEffect(h,group);
    const entry={host:h,ctx:canvas.getContext('2d'),cycles:new Map(),events:new Map(),painted:false};
    fieldEffects.set(group,entry);
    return entry;
@@ -6638,13 +6694,11 @@ const fieldFlameSource='data:image/webp;base64,UklGRsYABABXRUJQVlA4TLkABAAv/8J/E
  function showSmoke(point,kind){
    const runtime=skillRuntime();if(!runtime||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
    const host=svg('foreignObject',{x:point.x-90,y:point.y-150,width:180,height:190,'pointer-events':'none'});
-   const cv=document.createElement('canvas');cv.width=180;cv.height=190;host.append(cv);$('board').insertBefore(host,$('gaps'));
+   const cv=document.createElement('canvas');cv.width=180;cv.height=190;host.append(cv);mountBattleEffect(host,$('board'),$('gaps'));
    const stamp=epoch,now=performance.now();
    function draw(time){const f=(time-now)*playbackSpeed/450;if(stamp!==epoch||f>=1){host.remove();return}runtime.smoke(cv,kind,f);requestAnimationFrame(draw)}
    requestAnimationFrame(draw);
  }
-   const useNativeSpriteImage=/AppleWebKit/i.test(navigator.userAgent)&&
-     (/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.vendor==='Apple Computer, Inc.');
  function drawActors(targets=[]){
    for(const [id,last] of smokeHistory){
      if(last.epoch!==epoch||!s.units.some(v=>v.id===id&&v.hp)){
@@ -7042,7 +7096,7 @@ const SealVFX=(()=>{
   
   faceToward(user,src.x,dest.x);
   
-  surface.append(canvas);board.insertBefore(surface,$('gaps'));
+  surface.append(canvas);mountBattleEffect(surface,board,$('gaps'));
   const start=performance.now();
   try{
    void animateUnit(user,'ranged',version).catch(()=>{});
