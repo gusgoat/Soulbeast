@@ -42,6 +42,13 @@ const OBJECT_SITES=maze.flatMap((row,y)=>row.flatMap((walk,x)=>{
  return walk&&bushAt(p)===null&&BASES.every(b=>distance(p,b)>470)?[p]:[];
 }));
 const BOSS_SITES=OBJECT_SITES.filter(p=>Math.floor(p.x/CELL)===Math.floor(COLS/2));
+// Environmental elimination is final even if a companion has a rescue turn.
+function endEliminatedDuel(b,now){
+ const alive=side=>side.some(u=>u.kind==='player'&&u.hp>0);
+ const left=alive(b.allies),right=b.beastId?b.enemies.some(u=>u.hp>0):alive(b.enemies);
+ Object.assign(b,{finished:true,cur:null,deadline:0,releasedAt:now,winningSide:left===right?null:left?0:1});
+}
+
 export class Match {
  constructor(code,now,random=Math.random,mode='team'){
   this.code=code;this.id=crypto.randomUUID();this.created=now;this.players=[];this.score=[TEAM_START_SCORE,TEAM_START_SCORE];this.phase='lobby';this.events=[];
@@ -500,7 +507,7 @@ export class Match {
    const hero=this.battleHero(eliminated),battle=this.battles.get(eliminated.battle);
    if(hero)hero.hp=0;
    this.fall(eliminated,now,`คัดคะแนนต่ำสุด (${eliminated.points} คะแนน)`);
-   if(battle)settleCombat(battle,now);
+   if(battle)endEliminatedDuel(battle,now);
    this.checkScore(now);
    if(this.phase==='match')this.spawnSurvivalChests(now);
   }
@@ -562,7 +569,10 @@ export class Match {
    if(battle){battle.fogVersion=(battle.fogVersion??0)+1;fights.add(battle);}
    if(unit.hp===0)this.fall(p,now,'หมอกพิษ');
   }
-  for(const battle of fights)settleCombat(battle,now);
+  for(const battle of fights){
+   if(battle.roster.some(id=>this.players.some(p=>p.id===id&&p.phase==='dead')))endEliminatedDuel(battle,now);
+   else settleCombat(battle,now);
+  }
   this.checkScore(now);
  }
  battleHero(p){

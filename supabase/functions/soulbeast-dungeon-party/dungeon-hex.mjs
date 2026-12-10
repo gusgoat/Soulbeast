@@ -195,7 +195,7 @@ function step(room,run,engine,command,labRules=null,random=null){
     if(gained>0)inventory[item]=(inventory[item]||0)+gained;
    }
   }
-  if(id)effect={id,actor:actor.id,target:target.id,point,rotation,hits:(s.lastHits||[]).filter(h=>h.amount>0).map(h=>h.recipient.id),dodges:s.lastDodges||[],damageEvents:s.damageEvents||[],
+  if(id)effect={id,charging:actor.pendingCast?.id===id,actor:actor.id,target:target.id,point,rotation,hits:(s.lastHits||[]).filter(h=>h.amount>0).map(h=>h.recipient.id),dodges:s.lastDodges||[],damageEvents:s.damageEvents||[],
    area:impact?{area:[...impact.area],targets:impact.targets.map(v=>v.id)}:null};
  }
  if(labRules){

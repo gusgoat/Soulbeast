@@ -38,6 +38,7 @@ function loadSkillBook(data, skills, coverage) {
       learned.add(key);
     }
     for(const key of extras[actor.base]||[])learned.add(key);
+    if(actor.base==='merchant'&&lv>=17)learned.add('me_trap');
     if(actor.base==='gunner'&&lv>=25)learned.add('raise_wall');
     if(actor.base==='thief'&&lv>=45)learned.add('assassin_art');
     if(actor.base==='archer'&&lv>=10)learned.add('shadow_clone');
@@ -221,6 +222,7 @@ const HexBattle = (() => {
   const cooldownBySkill=new Map(cooldownTiers.flatMap((ids,tier)=>ids.map(id=>[id,tier])));
   const skills = {
     teleport:{name:'เทเลพอร์ต',range:'self',terrain:'teleport',label:'เลือกช่องว่างทั่วสนาม'},
+    me_trap:{name:'หีบกลลวง',range:'near',terrain:'trap'},
     raise_wall:{name:'สร้างปราการ',range:'near',terrain:'build'},
     demolish:{name:'รื้อสิ่งกีดขวาง',range:'medium',terrain:'remove'},
     gn_rapid:{name:'ยิงรัว',range:'far'},
@@ -282,6 +284,7 @@ const HexBattle = (() => {
     if(id==='detect')sk.mp=8;
     if(sk.guard)sk.cooldown=2;
     if(sk.terrain){sk.mp=sk.terrain==='build'?8:6;sk.cooldown=1;}
+    if(sk.terrain==='trap'){sk.mp=6;sk.cooldown=3;sk.original='me_trap';}
     if(sk.terrain==='teleport'){sk.original='su_mend';sk.mp=8;sk.cooldown=2;}
     if(sk.tactic==='scatter'){sk.original='flying_m1';sk.mp=10;sk.cooldown=2;}
     sk.scale=progression({...meta,mp:sk.mp,cooldown:sk.oncePerBattle?4:sk.cooldown})*coverageScale[shape];
@@ -300,7 +303,21 @@ const HexBattle = (() => {
     delete raw.cure;
     delete raw.cureOne;
   }
+  Object.assign(legacy.skills.ms_archer50,{pattern:'F7',all:1});
+  delete legacy.skills.ms_archer50.hits;delete legacy.skills.ms_archer50.rt;
+  legacy.skills.s_dragon.pattern='F3';
   const book=(typeof module!=='undefined'?require('./skill-book.js'):loadSkillBook)(legacy,skills,coverageScale);
+  Object.assign(skills.ms_gunner30,{range:'far',maxRange:4,delivery:'projectile',label:'ไกล 4 ช่อง · เป้าเดียว'});
+  Object.assign(skills.mk_bullseye,{range:'medium',maxRange:3,delivery:'projectile',label:'ระยะ 3 ช่อง · เป้าเดียว'});
+  for(const id of ['ws_whip1','ws_whip2','ws_whip4']){
+    Object.assign(skills[id],{range:'medium',maxRange:2,label:'ระยะ 2 ช่อง · เป้าเดียว'});
+  }
+  const bowAndGunArts=new Set(['arrow','doubleArrow','tripleArrow','arrowRain','bullet','scatter','barrage','precision','cannon','bombard']);
+  for(const sk of Object.values(skills)){
+    if(sk.range!=='near'||!sk.physical||!sk.power||!bowAndGunArts.has(sk.raw?.arch))continue;
+    const area=sk.shape==='arc'?'ยิงกระจาย 3 ช่อง':'เป้าเดียว';
+    Object.assign(sk,{range:'medium',maxRange:3,delivery:'projectile',label:'ระยะ 3 ช่อง · '+area});
+  }
   skills.assassin_art={name:'วิชาลับนักฆ่า',original:'th_ambush',range:'self',helpful:true,delivery:'direct',mp:0,cooldown:5,power:0,
     tip:'จบตาเมื่อใช้ · หลบฮิตแรกที่จะโดน 1 ครั้งต่อตาของผู้ใช้ นาน 3 ตา · คูลดาวน์ 5 เทิร์นร่วมกับร่างเงา'};
   skills.gl_endurance={name:'อึดทน',original:'sw_endure',range:'self',helpful:true,delivery:'direct',
@@ -802,13 +819,30 @@ const HexBattle = (() => {
       steps=path.slice(0,stop);
     }
     s.bumped=contacts;
+    s.chestHits=[];
+    for(const [i,step] of steps.entries()){
+      actor.pos=step;
+      const occupied=new Set(footprint(actor,step).map(key));
+      for(const chest of (s.chests||[]).filter(ch=>ch.team!==actor.team&&occupied.has(key(ch.pos)))){
+        s.chests=s.chests.filter(ch=>ch!==chest);
+        const owner=s.units.find(v=>v.id===chest.owner);
+        if(!owner)continue;
+        const amount=Math.round(damage(skills.sw_bash,owner,actor)*1.75);
+        const dealt=loseHp(s,actor,amount,owner.team);
+        s.chestHits.push({pos:chest.pos,owner:chest.owner,step:i,damage:dealt});
+        if(!actor.hp)break;
+      }
+      if(!actor.hp){steps=steps.slice(0,i+1);break;}
+    }
     actor.pos=steps.at(-1)||actor.pos;s.spent+=steps.length;
+    if(s.chestHits.length){deathPassives(s);settleRescueTurns(s,null);}
+    if(!actor.hp){next(s);return steps;}
     if(s.afterSkill&&s.spent>=movementBudget(s))next(s);
     return steps;
   }
   const reachesState=(v,sk)=>!v.away||(v.away==='flying_p2'?sk.hitsAir:sk.hitsBurrow);
   const eligible = (u,v,sk) => (v.hp>0||((sk.raw?.rev||sk.raw?.revAll)&&!v.sealed))&&reachesState(v,sk)&&(!v.hiddenTurns||v.team===u.team)&&(sk.range==='self'?v===u:(sk.heal||sk.helpful)?v.team===u.team&&(!sk.heal||v.hp<v.max||sk.raw?.cure)&&(!sk.beastsOnly||!v.characterId.match(/-(male|female)$/)):v.team!==u.team);
-  const cooldownLeft=(s,u,id)=>Math.min(skills[id].cooldown,Math.max(0,(u.cooldowns[id]||0)-s.round));
+  const cooldownLeft=(s,u,id)=>id==='me_trap'?(u.chestCooldown||0):Math.min(skills[id].cooldown,Math.max(0,(u.cooldowns[id]||0)-s.round));
   const skillCost=(u,id)=>Math.round((id==='wukong_hair_clone'&&u.magicHair?8:skills[id].mp)*(elementalPassive(u,'mpsave')?.7:1));
   const hasPassive=(u,id)=>!u.cloneOwner&&six.actors[u.characterId]?.passive===id;
   function freeSkillGroup(u,id){
@@ -876,7 +910,7 @@ const HexBattle = (() => {
     return dq*(2*q+r)+dr*(q+2*r)>0;
   }
   function skillReach(u,sk){
-    return ranges[sk.range]+(sk.range!=='self'&&jobOf(u)==='gunner'?2:0);
+    return sk.maxRange??(ranges[sk.range]+(sk.range!=='self'&&jobOf(u)==='gunner'?2:0));
   }
   function canReachCell(sk,origin,p,blockers,u){
     const destination=blockers?.get(key(p));
@@ -1136,6 +1170,12 @@ const classicStatus={
     s.props.splice(s.props.indexOf(prop),1);
     s.terrainVersion=(s.terrainVersion||0)+1;
   }
+  function wallFactor(s,wall,attacker,aim,area){
+    const builder=s.units.find(u=>u.id===wall.builderId);
+    if(!builder||jobOf(builder)!=='merchant')return 1;
+    const parts=area?wall.parts.filter(p=>area.has(key(p))):aim?[aim]:wall.parts;
+    return parts.some(p=>distanceToCell(footprint(attacker),p)<=1)?1:.5;
+  }
   function hitWall(s,wall,amount){
     wall.hp=Math.max(0,wall.hp-amount);
     if(wall.hp===0)removeProp(s,wall);
@@ -1167,6 +1207,9 @@ const classicStatus={
     if(!sk.terrain&&(!sk.power||sk.heal||sk.shape||sk.raw?.rt))return [];
     const origin=footprint(u,at),blockers=sk.delivery==='projectile'?shotMap(s,u):null;
     return cells.filter(p=>{
+      if(sk.terrain==='trap')return distance(at,p)<=1&&!s.blocked.has(key(p))&&
+        !s.units.some(other=>other!==u&&occupies(other)&&visibleTo(other,u.team)&&footprint(other).some(c=>key(c)===key(p)))&&
+        !(s.chests||[]).some(ch=>ch.team===u.team&&ch.owner!==u.id&&key(ch.pos)===key(p));
       if(sk.terrain==='teleport')return key(p)!==key(at)&&freeAt(s,u,p);
       const prop=s.blocked.get(key(p));
       if(!canReachCell(sk,origin,p,blockers,u))return false;
@@ -1225,7 +1268,9 @@ const classicStatus={
     const blockers=sk.delivery==='projectile'?shotMap(s,actor):null;
     return cells.filter(p=>{
       const d=distanceToCell(origin,p);
-      return sk.shape==='arc'?d===1||d>1&&jobOf(actor)==='gunner'&&d<=skillReach(actor,sk):canReachCell(sk,origin,p,blockers,actor);
+      if(sk.shape!=='arc')return canReachCell(sk,origin,p,blockers,actor);
+      if(sk.delivery==='projectile')return d>0&&canReachCell(sk,origin,p,blockers,actor);
+      return d===1||d>1&&jobOf(actor)==='gunner'&&d<=skillReach(actor,sk);
     });
   }
   function areaPreview(s,id,p,rotation=0,at=current(s).pos,friendlyFire=false,knownAim=false){
@@ -1284,6 +1329,7 @@ const classicStatus={
     const attacks=[...new Set(kit)].filter(id=>id!=='slash'&&skills[id]?.power&&!skills[id].heal);
     const close=attacks.filter(id=>{
       const sk=skills[id];
+      if(sk.delivery==='projectile')return false;
       return sk.jumpSteps!==undefined||sk.shape==='arc'||sk.shape==='ring'||(sk.range==='near'&&sk.physical&&contactArts.has(sk.raw?.arch||sk.elementDefinition?.arch));
     });
     return close.length>attacks.length/2;
@@ -1325,7 +1371,7 @@ const classicStatus={
     gn_rapid:'normal_p1',sw_twin:'sw_break',ke_thousand:'sa_iai',ar_double:'ar_fire',
     gs_infinite:'gn_execute',th_double:'normal_p1',as_sonic:'th_back',
     s_cerberus:'s_griffin',s_kraken:'s_garuda',s_neko:'s_kappa',
-    ms_swordsman10:'ms_gunner10',ms_archer10:'ar_ice',ms_archer50:'ms_thief50',
+    ms_swordsman10:'ms_gunner10',ms_archer10:'ar_ice',
     ms_mage10:'mg_rock',ms_gunner40:'ms_gunner30',ms_thief10:'ws_dagger2',
     ms_thief40:'ms_thief20',mist_sig_dusk_panther:'mist_sig_ember_jackal',
     mist_sig_infinite_sea_serpent:'abyss_rend',tricephal_breath:'wb_lance',
@@ -1340,6 +1386,9 @@ const classicStatus={
     const ratio=skill.raw.rt ? 1.18 : (skill.raw.st ? 1.02 : 1.06);
     skill.power=peer.power*ratio/fullHits;
   }
+  // The old volley dealt one full hit and three half hits to a lone target.
+  const arrowRainSingleTargetRatio=1.18*(1+3*.5)/4;
+  skills.ms_archer50.power=skills.ms_thief50.power*arrowRainSingleTargetRatio*.80;
   skills.wukong_heaven_gate_strikes.tip='กระบองโจมตีเป้าเดิม 3 ฮิต';
   skills.wukong_seventy_two_forms.tip='โจมตีเป้าเดิม 4 ฮิต ถ้ามีร่างแยกจะร่วมโจมตีอีก 1 ฮิต';
 
@@ -1376,6 +1425,47 @@ const classicStatus={
   for(const [id,[peerId]] of Object.entries(chargeComparisons)){
     const skill=skills[id],peer=skills[peerId];
     skill.beastPower=peer.beastPower*skill.power/peer.power;
+  }
+  skills.ms_archer50.beastPower=skills.ms_thief50.beastPower*arrowRainSingleTargetRatio*.80;
+  // Apply after the single-target power budgets (including beast power) are complete.
+  const highTierAreaSkills={
+    sb_thunder:'triangle',
+    al_acid:'triangle',
+    wk_curse:'triangle',
+    aurora_spear:'triangle',
+    yuria_stonebreaker_staff:'triangle',
+    sinthurin_mind_reflection:'burst',
+
+    solar_aureolith_s1:'arc',
+    ms_godhammer:'arc',
+    solar_pentadrake_s2:'triangle',
+    ga_transmute:'triangle',
+    solar_raijaku_s5:'field',
+    velkar_otherworld_charge:'triangle',
+    solar_cryostag_s5:'ring',
+    rn_wander:'arc',
+    solar_mortivar_s5:'burst',
+    solar_thalassyr_s2:'triangle',
+    solar_aureolith_s3:'triangle',
+    solar_heliotheon_s2:'triangle'
+  };
+  const convertedAreaDamage={arc:.90,triangle:.90,ring:.80,burst:.80,field:.70};
+  for(const [id,shape] of Object.entries(highTierAreaSkills)){
+    const sk=skills[id];
+    if(!sk?.power||sk.shape||sk.heal||sk.helpful||sk.raw?.hits>1){
+      throw new Error(`Expected a single-target attack for ${id}`);
+    }
+    const ratio=convertedAreaDamage[shape];
+    const footprint=shape==='field'?'ศัตรูทั้งสนาม':shape==='arc'?'กวาดด้านหน้า 3 ช่อง':shape==='ring'?
+      'รอบตัว 7 ช่อง':`พื้นที่ ${shape==='triangle'?3:7} ช่อง`;
+    const reach=sk.maxRange??ranges[sk.range];
+    const label=shape==='field'||shape==='ring'?footprint:`${rangeNames[sk.range]} ${reach} ช่อง · ${footprint}`;
+    Object.assign(sk,{shape,label,areaDamageRatio:ratio,power:sk.power*ratio,beastPower:sk.beastPower*ratio});
+    if(shape==='arc'||shape==='ring'){
+      // These patterns originate at the caster, so they do not trigger single-target leaps.
+      sk.jumpSteps=0;
+      delete sk.leapReach;
+    }
   }
   function* strikeTargets(s,actor,sk,selected,redirect){
     const assisted=sk.id==='wukong_seventy_two_forms'&&s.units.some(t=>t.hp&&t.cloneOwner===actor.id);
@@ -1952,7 +2042,8 @@ const classicStatus={
         strike.event=resolveImpact(s,actor,recipient,sk,amount,critical>1,context);
         if(strike.event?.parry)parried.add(recipient);
         else if(strike.event){
-          economicHit(s,actor,recipient,sk);
+          // A converted area transmutation still pays once per cast.
+          if(!sk.areaDamageRatio||!sk.raw?.gold||!landed.size)economicHit(s,actor,recipient,sk);
           landed.add(recipient);immune.delete(original);parried.delete(recipient);
           s.lastHits.push({original,recipient,amount:Math.max(0,received-(strike.event.absorbed||0)),matchup:element.matchup,bonus:element.bonus});
         }
@@ -2200,6 +2291,7 @@ const classicStatus={
     }while(current(s).hp<=0);
     s.actorTurns++;
     const rescuer=current(s);
+    if(rescuer.chestCooldown)rescuer.chestCooldown--;
     if(rescuer.assassinDodge){
       if(--rescuer.assassinDodge.turns>0)rescuer.assassinDodge.ready=true;
       else delete rescuer.assassinDodge;
@@ -2310,7 +2402,8 @@ const classicStatus={
     const sk=skills[id];
     actor.mp-=skillCost(actor,id);
     if(sk.oncePerBattle)actor.usedOnce.add(id);
-    if(sk.cooldown)actor.cooldowns[id]=s.round+sk.cooldown+1;
+    if(id==='me_trap')actor.chestCooldown=sk.cooldown;
+    else if(sk.cooldown)actor.cooldowns[id]=s.round+sk.cooldown+1;
   }
   function releasePlan(s,actor){
     const {id,targetId,cell,rotation}=actor.pendingCast;
@@ -2400,6 +2493,10 @@ const classicStatus={
       next(s);return true;
     }
     if(sk.tactic==='scatter')s.scattered=scatter(s,affected.filter(t=>elementResult(sk,actor,t).factor!==0&&(combatRevision<4||!t.mods.class10_parry)),area);
+    if(terrainCast&&sk.terrain==='trap'){
+      s.chests=(s.chests||[]).filter(ch=>ch.owner!==actor.id);
+      s.chests.push({owner:actor.id,team:actor.team,pos:{...v}});
+    }
     if(terrainCast&&sk.terrain==='build'){
       const beast=catalog.trialBeasts[actor.characterId];
       const hp=merchantWallHp(actor);
@@ -2436,7 +2533,7 @@ const classicStatus={
     const offensive=!!sk.power&&!sk.heal;
     if(offensive){
       const attackBonus=spendHunterBonus(s,actor);
-      for(const wall of walls)hitWall(s,wall,Math.round(damage(sk,actor,wall)*(fromStealth?passiveCritical(actor,wall,sk,true):1))*attackBonus);
+      for(const wall of walls)hitWall(s,wall,Math.round(Math.round(damage(sk,actor,wall)*(fromStealth?passiveCritical(actor,wall,sk,true):1))*attackBonus*wallFactor(s,wall,actor,v,area)));
       const result=resolveOffense(s,actor,id,v,affected,redirect,fromStealth,attackBonus);
       const {parried,immune}=result;
       affected=result.affected;
@@ -3103,6 +3200,7 @@ const classicStatus={
             const score=area.targets.filter(t=>!t.hiddenTurns||t.team===actor.team).reduce((sum,t)=>{
               if(tacticalBeast)return sum+beastAreaValue(s,actor,sk,t);
               if(sk.heal)return sum+Math.min(t.max-t.hp,sk.power);
+              if(s.economyMode==='colosseum'&&id==='sg_barrier'&&t.mods.pdef?.turns>1&&t.mods.mdef?.turns>1)return sum;
               if(sk.helpful)return sum+(sk.command&&t.command?0:8);
               return sum+(sk.power?Math.min(t.hp,expectedHit(sk,actor,t)):9);
             },0)-path.length*.1;
@@ -3215,7 +3313,7 @@ const classicStatus={
     return teamBuffPlan(s,actor,enemies,best)||defensiveWallPlan(s,actor,enemies,best);
   }
   function breaksStealth(sk){return !!sk.taunt||sk.tactic==='scatter'||!!sk.debuff||!!sk.power&&!sk.heal;}
-  return {scaleOwnedBeast,worldPair,worldSkillElement,worldScore,worldFormReward,withRandom,merchantWall,merchantWallHp,skillReach,wallParts,leapLanding,wallet,coinCost,canPayCoins,armorPierce,keepsTurn,freeSkillGroup,observeAilments,observeForestBossVoice,charmTarget,elementResult,defenseElements,revivePlan,isCompanion,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
+  return {scaleOwnedBeast,worldPair,worldSkillElement,worldScore,worldFormReward,withRandom,wallFactor,merchantWall,merchantWallHp,skillReach,wallParts,leapLanding,wallet,coinCost,canPayCoins,armorPierce,keepsTurn,freeSkillGroup,observeAilments,observeForestBossVoice,charmTarget,elementResult,defenseElements,revivePlan,isCompanion,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
 })();
 if(typeof module!=='undefined')module.exports=HexBattle;
 

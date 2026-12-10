@@ -1,3 +1,4 @@
+import {advanceCombat} from './combat.mjs';
 import {strict as assert} from 'node:assert';
 import {Match} from './match.mjs';
 import {serve} from './server.mjs';
@@ -71,23 +72,17 @@ Deno.test('shield cutoffs have no missing scores',()=>{
 
 
 Deno.test('an actual PvP knockout is credited once to the owner of the finishing unit',()=>{
- const room=populate('team',4);
+ const room=populate('team',2);
  const [a,b]=room.players;
  for(const player of room.players){delete player.character;player.helpedFight=false;}
  room.encounter(a,b,4000);
  const battle=room.battles.get(a.battle);
- const attacker=battle.allies.find(unit=>unit.kind==='player'&&unit.sealer===a.id);
- const target=battle.enemies.find(unit=>unit.kind==='player'&&unit.sealer===b.id);
- target.hp=1;
- target.pas=[];
- battle.cur=attacker.id;
- const random=Math.random;
- try{
-  Math.random=()=>.01;
-  room.command(a,{type:'combat',turn:battle.turn,skill:'attack',target:target.id},battle.openAt);
- }finally{
-  Math.random=random;
- }
+ const target=battle.enemies[0];
+ for(const unit of battle.enemies)unit.hp=1;
+ for(let i=0;!battle.finished&&i<100;i++)advanceCombat(battle,battle.deadline);
+ assert.ok(battle.finished);
+ assert.equal(room.combatCredit(battle,target),a);
+ room.recordFalls(battle,battle.releasedAt);
  assert.equal(target.hp,0);
  assert.equal(a.kills,1);
  assert.equal(a.helpedFight,true);

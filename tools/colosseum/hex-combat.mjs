@@ -36,7 +36,7 @@ function member(count,profile,units,boss){
  return {spots:keys.map(key=>formation[key]),units:units.map(u=>{
   const hero=u.kind==='player';
   const art=hero?u.cls+'-'+(u.gender||profile?.gender||'male'):beasts.get(u.sp+'/'+(u.evo||0));
-  return {id:u.id,art,hero,boss,level:u.lv,name:u.name,hp:u.hp,mp:u.mp,stats:{...u.st},status:{...u.status},
+  return {id:u.id,art,hero,boss,baseAura:u.baseAura||0,level:u.lv,name:u.name,hp:u.hp,mp:u.mp,stats:{...u.st},status:{...u.status},
    passives:u.pas||[],skills:u.equipmentSkills||[],types:u.types||[],stab:u.stab||[],atkType:u.atkType};
  })};
 }

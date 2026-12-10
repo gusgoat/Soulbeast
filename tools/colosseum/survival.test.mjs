@@ -176,6 +176,7 @@ Deno.test('the score cut runs every two minutes, cuts one tied low scorer and gr
  eq(room.snapshot(a,120_000).nextEliminationAt,240_000);
  eq(room.snapshot(c,120_000).eliminationCause,'คัดคะแนนต่ำสุด (5 คะแนน)');
  eq(c.phase,'dead');eq(fight.finished,true);eq(b.phase,'walk');eq(d.points,10);eq(d.baseHeal,undefined);
+ eq(d.phase,'walk');eq(d.kills,0);eq(room.battles.has(fight.id),false);
  room.eliminateByScore(239_999);eq(b.phase,'walk');
  room.eliminateByScore(240_000);eq(b.phase,'dead');eq(room.snapshot(a,240_000).survivors,2);
  room.eliminateByScore(360_000);eq(room.winner,a.id);eq(room.snapshot(a,360_000).nextEliminationAt,null);
@@ -210,6 +211,8 @@ Deno.test('fog removes 10% of original area every 30 seconds, blocks leaving and
  room.updateFog(FOG_INTERVAL+1000);
  eq(a.phase,'dead');eq(duel.finished,true);eq(rival.hp,b.maxHp-Math.round(b.maxHp*.02));
  eq(b.baseHeal,undefined);eq(room.phase,'match');eq(c.hp,c.maxHp);
+ room.tick(FOG_INTERVAL+1000,0);
+ eq(b.phase,'walk');eq(b.kills,0);eq(b.points,0);eq(room.battles.has(duel.id),false);
 });
 
 Deno.test('survival practice plays a ten-seat match with nine independent bots to a result',()=>{

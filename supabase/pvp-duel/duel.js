@@ -70,12 +70,16 @@ function duelView(r,seat){
 function duelSideView(r,side){
  const x=r.hex,s=structuredClone(x.state);
  const hidden=new Set();
+ // Project private terrain before rewriting team identifiers for the caller.
+ const ownTrap=x.event?.action?.id==='me_trap'&&s.units.some(u=>u.id===x.event.actor&&u.team===side);
+ if(s.chests)s.chests=s.chests.filter(ch=>ch.team===side).map(ch=>({...ch,team:0}));
+ delete s.chestHits;
  for(const u of s.units){
   if(u.team!==side&&u.hiddenTurns){hidden.add(u.id);u.pos={q:-99,r:-99};delete u.displayPos;}
   u.team=u.team===side?0:1;
  }
  if(s.winner===0||s.winner===1)s.winner=s.winner===side?0:1;
- const event=hidden.has(x.event?.actor)?null:x.event;
+ const event=hidden.has(x.event?.actor)?null:x.event?.action?.id==='me_trap'&&!ownTrap?{...x.event,action:null}:x.event;
  return {rules:x.rules,revision:x.revision,state:s,event,owner:duelOwner(r)};
 }
 function duelStep(r,cmd,replayRules=null){
@@ -100,7 +104,7 @@ function duelStep(r,cmd,replayRules=null){
    if(!r.battle.countryWar&&r.battle.kind!=='kingdomBoss'){const hero=s.units.find(u=>u.nativeId==='p'+seat);r.players[seat].gold=hero.coins;}
   }
   else r.players[actor.team].gold-=gold;
-  action={id,actor:actor.id,target:v.id,point:at,rotation,hits:(s.lastHits||[]).filter(h=>h.amount>0).map(h=>h.recipient.id),dodges:s.lastDodges||[],damageEvents:s.damageEvents||[],area:area?{area:[...area.area],targets:area.targets.map(t=>t.id)}:null};
+  action={id,charging:actor.pendingCast?.id===id,actor:actor.id,target:v.id,point:at,rotation,hits:(s.lastHits||[]).filter(h=>h.amount>0).map(h=>h.recipient.id),dodges:s.lastDodges||[],damageEvents:s.damageEvents||[],area:area?{area:[...area.area],targets:area.targets.map(t=>t.id)}:null};
   return true;
  }
  if(cmd){

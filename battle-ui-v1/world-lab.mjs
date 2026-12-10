@@ -42,7 +42,7 @@ export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
         const {id,v,rotation=0}=plan,sk=H.skills[id];
         if(!state.afterSkill&&sk&&v&&H.available(state,actor,id)){
           const point={...(v.pos||v)},areaImpact=sk.shape?H.areaPreview(state,id,v,rotation):null;
-          if(H.act(state,id,v,rotation))action={id,actor:actor.id,target:v.id,point,areaImpact,
+          if(H.act(state,id,v,rotation))action={id,charging:actor.pendingCast?.id===id,actor:actor.id,target:v.id,point,areaImpact,
             hits:[...new Set((state.lastHits||[]).filter(h=>h.amount>0).map(h=>h.recipient.id))],
             dodges:[...(state.lastDodges||[])],damageEvents:state.damageEvents||[]};
         }

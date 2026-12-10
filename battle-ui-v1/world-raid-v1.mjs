@@ -3027,6 +3027,7 @@ function loadSkillBook(data, skills, coverage) {
       const key=specialised.has(original)&&!useSpecial?'original_'+original:original;
       learned.add(key);
     }
+    if(actor.base==='merchant'&&lv>=17)learned.add('me_trap');
     for(const key of extras[actor.base]||[])learned.add(key);
     if(beast&&beast.ability!=='agile') {
       const origin=beast.ability;
@@ -3066,6 +3067,7 @@ function makeRaidRules(seed,combatRevision){
   const cooldownBySkill=new Map(cooldownTiers.flatMap((ids,tier)=>ids.map(id=>[id,tier])));
   const skills = {
     teleport:{name:'เทเลพอร์ต',range:'self',terrain:'teleport',label:'เลือกช่องว่างทั่วสนาม'},
+    me_trap:{name:'หีบกลลวง',range:'near',terrain:'trap'},
     raise_wall:{name:'สร้างกำแพง',range:'near',terrain:'build'},
     demolish:{name:'รื้อสิ่งกีดขวาง',range:'medium',terrain:'remove'},
     gn_rapid:{name:'ยิงรัว',range:'far'},
@@ -3127,6 +3129,7 @@ function makeRaidRules(seed,combatRevision){
     if(id==='detect')sk.mp=8;
     if(sk.guard)sk.cooldown=2;
     if(sk.terrain){sk.mp=sk.terrain==='build'?8:6;sk.cooldown=1;}
+    if(sk.terrain==='trap'){sk.mp=6;sk.cooldown=3;sk.original='me_trap';}
     if(sk.terrain==='teleport'){sk.original='su_mend';sk.mp=8;sk.cooldown=2;}
     if(sk.tactic==='scatter'){sk.original='flying_m1';sk.mp=10;sk.cooldown=2;}
     sk.scale=progression({...meta,mp:sk.mp,cooldown:sk.oncePerBattle?4:sk.cooldown})*coverageScale[shape];
@@ -3148,6 +3151,63 @@ function makeRaidRules(seed,combatRevision){
       power:raw.base?Math.round(34*Math.sqrt(raw.base/125)*scale):heal?25:0,
       label:'Lv. '+raw.level+' · '+rangeNames[raw.range]+(raw.range==='self'?'':' '+ranges[raw.range]+' ช่อง')+' · '+
         ({arc:'กวาด 3 ช่อง',triangle:'กลุ่ม 3 ช่อง',burst:'กลุ่ม 7 ช่อง',ring:'รอบตัว 7 ช่อง',field:'ทั้งฝ่าย'}[raw.shape]||'เป้าเดียว')};
+  }
+  Object.assign(skills.ms_gunner30,{range:'far',maxRange:4,delivery:'projectile',label:'ไกล 4 ช่อง · เป้าเดียว'});
+  Object.assign(skills.mk_bullseye,{range:'medium',maxRange:3,delivery:'projectile',label:'ระยะ 3 ช่อง · เป้าเดียว'});
+  for(const id of ['ws_whip1','ws_whip2','ws_whip4']){
+    Object.assign(skills[id],{range:'medium',maxRange:2,label:'ระยะ 2 ช่อง · เป้าเดียว'});
+  }
+  const bowAndGunArts=new Set(['arrow','doubleArrow','tripleArrow','arrowRain','bullet','scatter','barrage','precision','cannon','bombard']);
+  for(const sk of Object.values(skills)){
+    if(sk.range!=='near'||!sk.physical||!sk.power||!bowAndGunArts.has(sk.raw?.arch))continue;
+    const area=sk.shape==='arc'?'ยิงกระจาย 3 ช่อง':'เป้าเดียว';
+    Object.assign(sk,{range:'medium',maxRange:3,delivery:'projectile',label:'ระยะ 3 ช่อง · '+area});
+  }
+
+  Object.assign(skills.ms_archer50,{shape:'burst',range:'far',power:Math.round(skills.ms_archer50.power*.8),areaDamageRatio:.8});
+  skills.ms_archer50.raw={...skills.ms_archer50.raw,all:1,pattern:'F7'};
+  delete skills.ms_archer50.raw.hits;delete skills.ms_archer50.raw.rt;
+  Object.assign(skills.s_dragon,{shape:'triangle',range:'far',delivery:'projectile'});
+  skills.s_dragon.raw={...skills.s_dragon.raw,pattern:'F3'};
+  // Apply after the single-target power budgets (including beast power) are complete.
+  const highTierAreaSkills={
+    sb_thunder:'triangle',
+    al_acid:'triangle',
+    wk_curse:'triangle',
+    aurora_spear:'triangle',
+    yuria_stonebreaker_staff:'triangle',
+    sinthurin_mind_reflection:'burst',
+
+    solar_aureolith_s1:'arc',
+    ms_godhammer:'arc',
+    solar_pentadrake_s2:'triangle',
+    ga_transmute:'triangle',
+    solar_raijaku_s5:'field',
+    velkar_otherworld_charge:'triangle',
+    solar_cryostag_s5:'ring',
+    rn_wander:'arc',
+    solar_mortivar_s5:'burst',
+    solar_thalassyr_s2:'triangle',
+    solar_aureolith_s3:'triangle',
+    solar_heliotheon_s2:'triangle'
+  };
+  const convertedAreaDamage={arc:.90,triangle:.90,ring:.80,burst:.80,field:.70};
+  for(const [id,shape] of Object.entries(highTierAreaSkills)){
+    const sk=skills[id];
+    if(!sk)continue; if(!sk.power||sk.shape||sk.heal||sk.helpful||sk.raw?.hits>1){
+      throw new Error(`Expected a single-target attack for ${id}`);
+    }
+    const ratio=convertedAreaDamage[shape];
+    const footprint=shape==='field'?'ศัตรูทั้งสนาม':shape==='arc'?'กวาดด้านหน้า 3 ช่อง':shape==='ring'?
+      'รอบตัว 7 ช่อง':`พื้นที่ ${shape==='triangle'?3:7} ช่อง`;
+    const reach=sk.maxRange??ranges[sk.range];
+    const label=shape==='field'||shape==='ring'?footprint:`${rangeNames[sk.range]} ${reach} ช่อง · ${footprint}`;
+    Object.assign(sk,{shape,label,areaDamageRatio:ratio,power:sk.power*ratio,...(sk.beastPower!=null?{beastPower:sk.beastPower*ratio}:{})});
+    if(shape==='arc'||shape==='ring'){
+      // These patterns originate at the caster, so they do not trigger single-target leaps.
+      sk.jumpSteps=0;
+      delete sk.leapReach;
+    }
   }
   const roster = [
     ['swordsman-female','นักดาบ',0,1,32,135,1,1,['slash','gl_taunt','protect','focus_p']],
@@ -3489,13 +3549,31 @@ function makeRaidRules(seed,combatRevision){
       steps=path.slice(0,stop);
     }
     s.bumped=contacts;
+    s.chestHits=[];
+    for(const [i,step] of steps.entries()){
+      actor.pos=step;
+      const occupied=new Set(footprint(actor,step).map(key));
+      for(const chest of (s.chests||[]).filter(ch=>ch.team!==actor.team&&occupied.has(key(ch.pos)))){
+        s.chests=s.chests.filter(ch=>ch!==chest);
+        const owner=s.units.find(v=>v.id===chest.owner);
+        if(!owner)continue;
+        const amount=Math.round(damage(skills.sw_bash,owner,actor)*1.75);
+        const dealt=loseHp(s,actor,amount,owner.team);
+        s.chestHits.push({pos:chest.pos,owner:chest.owner,step:i,damage:dealt});
+        if(!actor.hp)break;
+      }
+      if(!actor.hp){steps=steps.slice(0,i+1);break;}
+    }
     actor.pos=steps.at(-1)||actor.pos;s.spent+=steps.length;
+    if(s.chestHits.length){deathPassives(s);settleRescueTurns(s,null);}
+    if(!actor.hp){next(s);return steps;}
+
     if(s.afterSkill&&s.spent>=movementBudget(s))next(s);
     return steps;
   }
   const reachesState=(v,sk)=>!v.away||(v.away==='flying_p2'?sk.hitsAir:sk.hitsBurrow);
   const eligible = (u,v,sk) => (v.hp>0||((sk.raw?.rev||sk.raw?.revAll)&&!v.sealed))&&reachesState(v,sk)&&(!v.hiddenTurns||v.team===u.team)&&(sk.range==='self'?v===u:(sk.heal||sk.helpful)?v.team===u.team&&(!sk.heal||v.hp<v.max||sk.raw?.cure)&&(!sk.beastsOnly||!v.characterId.match(/-(male|female)$/)):v.team!==u.team);
-  const cooldownLeft=(s,u,id)=>Math.min(skills[id].cooldown,Math.max(0,(u.cooldowns[id]||0)-s.round));
+  const cooldownLeft=(s,u,id)=>id==='me_trap'?(u.chestCooldown||0):Math.min(skills[id].cooldown,Math.max(0,(u.cooldowns[id]||0)-s.round));
   const skillCost=(u,id)=>id==='wukong_hair_clone'&&u.magicHair?8:skills[id].mp;
   const hasPassive=(u,id)=>!u.cloneOwner&&six.actors[u.characterId]?.passive===id;
   function available(s,u,id){
@@ -3544,7 +3622,7 @@ function makeRaidRules(seed,combatRevision){
   function canReachCell(sk,origin,p,blockers){
     const destination=blockers?.get(key(p));
     if(sk.delivery==='projectile'&&destination&&!destination.id&&!destination.wall)return false;
-    return origin.some(start=>distance(start,p)<=ranges[sk.range]&&(sk.delivery!=='projectile'||
+    return origin.some(start=>distance(start,p)<=(sk.maxRange??ranges[sk.range])&&(sk.delivery!=='projectile'||
       between(start,p).every(k=>!blockers.has(k)||blockers.get(k)===destination)));
   }
   function protector(s,target){
@@ -3563,6 +3641,12 @@ function makeRaidRules(seed,combatRevision){
     s.props.splice(s.props.indexOf(prop),1);
     s.terrainVersion=(s.terrainVersion||0)+1;
   }
+  function wallFactor(s,wall,attacker,aim,area){
+    const builder=s.units.find(u=>u.id===wall.builderId);
+    if(!builder||legacy.actors[builder.originalActor||builder.characterId]?.base!=='merchant')return 1;
+    const parts=area?wall.parts.filter(p=>area.has(key(p))):aim?[aim]:wall.parts;
+    return parts.some(p=>distanceToCell(footprint(attacker),p)<=1)?1:.5;
+  }
   function hitWall(s,wall,amount){
     wall.hp=Math.max(0,wall.hp-amount);
     if(wall.hp===0)removeProp(s,wall);
@@ -3574,6 +3658,9 @@ function makeRaidRules(seed,combatRevision){
     if(!sk.terrain&&(!sk.power||sk.heal||sk.shape))return [];
     const origin=footprint(u,at),blockers=sk.delivery==='projectile'?shotMap(s,u):null;
     return cells.filter(p=>{
+      if(sk.terrain==='trap')return distance(at,p)<=1&&!s.blocked.has(key(p))&&
+        !s.units.some(other=>other!==u&&occupies(other)&&visibleTo(other,u.team)&&footprint(other).some(c=>key(c)===key(p)))&&
+        !(s.chests||[]).some(ch=>ch.team===u.team&&ch.owner!==u.id&&key(ch.pos)===key(p));
       if(sk.terrain==='teleport')return key(p)!==key(at)&&freeAt(s,u,p);
       const prop=s.blocked.get(key(p));
       if(!canReachCell(sk,origin,p,blockers))return false;
@@ -3669,7 +3756,7 @@ function makeRaidRules(seed,combatRevision){
     return (forced?[forced]:s.units).filter(v=>eligible(u,v,sk)&&footprint(v).some(p=>canReachCell(sk,origin,p,blockers)));
   }
   function rangePreview(s,id) {
-    const u=current(s),sk=skills[id],radius=ranges[sk.range],origin=footprint(u);
+    const u=current(s),sk=skills[id],radius=sk.maxRange??ranges[sk.range],origin=footprint(u);
     if(taunter(s,u)){
       const legal=targets(s,id);
       return {area:new Set(legal.flatMap(v=>footprint(v).map(key))),steps:new Map(legal.map(v=>[v,0]))};
@@ -3956,7 +4043,7 @@ function makeRaidRules(seed,combatRevision){
       s.cursor=(s.cursor+1)%s.order.length;
       if(s.cursor===0)s.round++;
     }while(current(s).hp<=0);
-    const rescuer=current(s);
+    const rescuer=current(s);if(rescuer.chestCooldown)rescuer.chestCooldown--;
     if(rescuer.pendingOwnerLoss)rescuer.rescueStarted=rescuer.pendingOwnerLoss;
     if(current(s).immortalWorld)startWorldBossTurn(current(s));
     if(current(s).undying)current(s).undyingStarted=true;
@@ -3992,7 +4079,7 @@ function makeRaidRules(seed,combatRevision){
     if(!returning){
       actor.mp-=skillCost(actor,id);
       if(sk.oncePerBattle)actor.usedOnce.add(id);
-      if(sk.cooldown)actor.cooldowns[id]=s.round+sk.cooldown+1;
+      if(id==='me_trap')actor.chestCooldown=sk.cooldown;else if(sk.cooldown)actor.cooldowns[id]=s.round+sk.cooldown+1;
     }
     s.lastHits=[];
     s.lastDodges=[];
@@ -4001,9 +4088,13 @@ function makeRaidRules(seed,combatRevision){
       actor.mods.class10_parry={value:1,turns:sk.raw.tn||3};actor.parryCastThisTurn=true;return true;
     }
     if(sk.tactic==='scatter')s.scattered=scatter(s,affected.filter(t=>combatRevision<4||!t.mods.class10_parry),area);
+    if(terrainCast&&sk.terrain==='trap'){
+      s.chests=(s.chests||[]).filter(ch=>ch.owner!==actor.id);
+      s.chests.push({owner:actor.id,team:actor.team,pos:{...v}});
+    }
     if(terrainCast&&sk.terrain==='build'){
       const beast=catalog.trialBeasts[actor.characterId];
-      const wall={name:beast?.title||'กำแพง',wall:true,art:beast?.element==='grass'?'tree':'ruins',width:58,parts:[v],hp:80,max:80,defense:1};
+      const wall={name:beast?.title||'กำแพง',wall:true,builderId:actor.id,art:beast?.element==='grass'?'tree':'ruins',width:58,parts:[v],hp:80,max:80,defense:1};
       s.props.push(wall);s.blocked.set(key(v),wall);s.terrainVersion=(s.terrainVersion||0)+1;
     }else if(terrainCast&&sk.terrain==='remove')removeProp(s,s.blocked.get(key(v)));
     if(terrainCast&&sk.terrain==='teleport')actor.pos=v;
@@ -4024,7 +4115,7 @@ function makeRaidRules(seed,combatRevision){
     // Determine simultaneous interceptions before any HP is removed.
     const offensive=!!sk.power&&!sk.heal;
     if(offensive){
-      for(const wall of walls)hitWall(s,wall,damage(sk,actor,wall));
+      for(const wall of walls)hitWall(s,wall,Math.round(damage(sk,actor,wall)*wallFactor(s,wall,actor,v,area)));
       const totals=new Map(),criticals=new Set();
       for(const original of affected){
         const discovered=original.hiddenTurns&&['arc','triangle','ring','burst'].includes(sk.shape);

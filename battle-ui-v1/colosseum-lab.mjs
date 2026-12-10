@@ -18,7 +18,7 @@ export function openColosseumLab(input,H,applyFighterProfile,commonBeastScale){
   const stats=Object.fromEntries(Object.entries(raw.stats).map(([k,v])=>[k,Math.round(v*factor)]));
   const skills=raw.skills.map(id=>H.skills[id]?id:'original_'+id).filter(id=>H.skills[id]);
   applyFighterProfile(u,H.skills,{stats,eq:raw.hero?{}:null,skills,passives:raw.passives,types:raw.types});
-  Object.assign(u,{nativeId:raw.id,partySlot,name:raw.name,stab:raw.stab,atkType:raw.atkType,types:raw.types,
+  Object.assign(u,{nativeId:raw.id,baseAura:raw.baseAura||0,partySlot,name:raw.name,stab:raw.stab,atkType:raw.atkType,types:raw.types,
    hp:vital(raw.hp,raw.stats.hp,u.max),mp:vital(raw.mp,raw.stats.mp,u.maxMp),status:{...raw.status},reserve:[],bag:{}});
   if(raw.boss){u.size=3;u.dungeonBoss=true;u.kit=u.kit.filter(id=>!H.skills[id]?.raw?.summon);}
  }));
@@ -41,8 +41,15 @@ export function openColosseumLab(input,H,applyFighterProfile,commonBeastScale){
     if(!state.afterSkill&&sk&&v&&H.available(state,actor,id)){
      const point={...(v.pos||v)},areaImpact=sk.shape?H.areaPreview(state,id,v,rotation):null,count=state.units.length;
      if(H.act(state,id,v,rotation)){
-      for(const spawned of state.units.slice(count)){delete spawned.nativeId;spawned.arenaOwner=actor.arenaOwner||actor.nativeId;}
-      action={id,target:v.id,point,areaImpact,hits:(state.lastHits||[]).filter(h=>h.amount>0).map(h=>h.recipient.id),
+      for(const spawned of state.units.slice(count)){delete spawned.nativeId;spawned.arenaOwner=actor.arenaOwner||actor.nativeId;
+       // Golems are built from a fresh profile, without the native team's base bonus.
+       if(id==='summon_golem'&&actor.baseAura){
+        spawned.baseAura=actor.baseAura;
+        const factor=1+actor.baseAura/100;
+        spawned.strength*=factor;
+        spawned.defense=1+(spawned.defense-1)*factor;
+       }}
+      action={id,charging:actor.pendingCast?.id===id,target:v.id,point,areaImpact,hits:(state.lastHits||[]).filter(h=>h.amount>0).map(h=>h.recipient.id),
        dodges:state.lastDodges||[],damageEvents:state.damageEvents||[]};
      }
     }

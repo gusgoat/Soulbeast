@@ -641,12 +641,16 @@ Deno.test('friendly main base aura covers PvE and summoned golems while shadow a
  r.encounter(a,shadow,3000,true);
  const fight=r.battles.get(a.battle), reference=makeCombat('no-aura',[[a],[]],shadow,3000,new Map(),true);
  const summon=battle=>{
-  battle.cur=battle.allies[0].id;
-  ok(combatAction(battle,a.id,{turn:battle.turn,skill:'summon_golem',target:battle.enemies[0].id},battle.openAt));
-  return battle.allies.find(u=>u.sp==='bastion_golem');
+  const {state}=focusHex(battle,['summon_golem']);
+  advanceCombat(battle,battle.deadline);
+  eq(battle.last?.skillId,'summon_golem');
+  return state.units.find(u=>u.characterId==='golem'&&u.arenaOwner===battle.allies[0].id);
  };
  checkAura(fight.enemies[0],reference.enemies[0],0);
- checkAura(summon(fight),summon(reference),30);
+ const boosted=summon(fight),normal=summon(reference);
+ eq(boosted.baseAura,30);
+ ok(Math.abs(boosted.strength/normal.strength-1.3)<1e-6);
+ ok(Math.abs((boosted.defense-1)/(normal.defense-1)-1.3)<1e-6);
  r.spawnBoss(BOSS_INTERVAL);const boss=r.bosses[0];Object.assign(boss,at);
  r.encounter(a,boss,BOSS_INTERVAL,true);
  const bossFight=r.battles.get(a.battle);
@@ -714,14 +718,14 @@ Deno.test('waiting to respawn can spectate living allies and returns to the play
  eq(r.snapshot(a,13_000).spectating,undefined);
  eq(r.viewedBattle(a),null);
 });
-Deno.test('nearest ally within 400 units; allies alone never fight; far enemy coordinates are omitted',()=>{
+Deno.test('two nearest allies within 400 units; allies alone never fight; far enemy coordinates are omitted',()=>{
  const {r,p}=match(6);start(r,p);
  const center=cellCenter(15,21), [a,b,help,far,further,tooFar]=p;
  Object.assign(b,{x:a.x+SIGHT_RANGE+1,y:a.y});
  eq(r.snapshot(a,0).players.find(q=>q.id===b.id).x,undefined);
  for(const [u,dx] of [[a,0],[b,20],[help,200],[far,440],[further,-250],[tooFar,450]])Object.assign(u,center,{x:center.x+dx});
  r.tick(3000,0);
- const duel=r.battles.get('1');eq(duel.teams,[[a.id,help.id],[b.id]]);
+ const duel=r.battles.get('1');eq(duel.teams,[[a.id,help.id,further.id],[b.id]]);
  ok(distance(a,help)<=ASSIST);
  duel.fallen.push(b.id);r.recordFalls(duel,4000);r.recordFalls(duel,4001);
  eq(r.score[1],270);eq(b.phase,'dead');eq(b.respawnAt,14_000);
@@ -904,52 +908,48 @@ Deno.test('personal points boost only the sealer and cap at 60 percent',()=>{
  }
  eq([0,4,5,299,300,999].map(personalCombatBonus),[0,0,1,59,60,60]);
 });
-Deno.test('combat command must be current, authorized and targeted to the appropriate side',()=>{
- const {r,p:[a,b]}=match();start(r,[a,b]);
- const at=cellCenter(15,21);Object.assign(a,at);Object.assign(b,at);r.tick(3000,0);
- const duel=r.battles.get('1');
- const actor=duel.roster[[...duel.allies,...duel.enemies].find(x=>x.id===duel.cur).owner];
- const other=actor===a.id?b.id:a.id, view=combatView(duel,actor);
- const skill=view.commands.find(s=>s.id==='attack');ok(skill?.targets.length);
- const action={turn:view.turn,skill:skill.id,target:skill.targets[0]},now=duel.openAt;
- eq(combatAction(duel,actor,action,now-1),false);
- eq(combatAction(duel,other,action,now),false);
- eq(combatAction(duel,actor,{...action,target:duel.cur},now),false);
- eq(combatAction(duel,actor,action,now),true);
- eq(combatAction(duel,actor,action,now),false);
- eq(duel.last.skill,skill.name);
+// Prepare a specific decision on the actual hex board, not the legacy combat queue.
+function focusHex(b,kit){
+ const {H,state}=b.board.game,hero=state.units[0];
+ state.cursor=state.order.indexOf(hero.id);
+ state.props=[];state.blocked.clear();
+ if(kit)hero.kit=kit;
+ return {H,state,hero,pet:state.units[1],enemy:state.units.find(u=>u.team===1)};
+}
+function scenario(cls,team=true,bot=false){
+ const player=(id,cls)=>({id,name:id,lv:60,cls});
+ return makeCombat('hex-ai',[[{...player('a',cls),...(bot?{bot:{}}:{})}],[player('b','mage')]],null,0,new Map(),team);
+}
+function adjacent(H,state,u,anchor){
+ u.pos=H.cells.find(p=>H.distance(p,anchor.pos)===1&&!state.units.some(v=>H.key(v.pos)===H.key(p)));
+ ok(u.pos);
+}
+Deno.test('hex rejects stale, forged and manual combat orders without consuming a turn',()=>{
+ const b=scenario('mage'),now=b.deadline;
+ for(const id of ['a','b','outsider'])for(const turn of [b.turn-1,b.turn]){
+  eq(combatView(b,id).commands,[]);
+  eq(combatAction(b,id,{turn,skill:'attack',target:b.enemies[0].id},now),false);
+ }
+ eq([b.turns,b.deadline],[0,now]);advanceCombat(b,now);eq(b.turns,1);
 });
-Deno.test('a team battle bot can summon a golem when its own group still has a slot',()=>{
- const {p:[summoner,mage,ally,foe]}=match(4);
- const b=makeCombat('golem',[[{...summoner,bot:{}},ally],[mage,foe]],null,0,new Map(),true);
- const hero=b.allies[0];
- ok(b.allies.length>4);
- b.cur=hero.id;
- b.openAt=0;
- b.deadline=500;
- advanceCombat(b,500);
- eq(b.last.skillId,'summon_golem');
- const golem=b.allies.find(u=>u.kind==='summon');
- eq([golem.sp,golem.owner],['bastion_golem',hero.owner]);
- ok(b.queue.includes(golem.id)||b.cur===golem.id);
+Deno.test('exposed team sealmaster bot calls a golem for its own seat',()=>{
+ const b=scenario('sealmaster',true,true);
+ const {H,state,hero,enemy}=focusHex(b);
+ adjacent(H,state,enemy,hero);
+ advanceCombat(b,b.deadline);
+ eq(b.last?.skillId,'summon_golem');
+ const g=state.units.find(u=>u.characterId==='golem');
+ eq([g.owner,g.arenaOwner,g.team],[hero.id,hero.nativeId,hero.team]);
+ ok(state.order.includes(g.id));
 });
-Deno.test('team Colosseum merchants hire without affecting character gold, manually and as bots',()=>{
- for(const automated of [false,true]){
-  const merchant={id:'merchant',name:'Merchant',cls:'merchant',lv:20,gold:4321,...(automated?{bot:{}}:{})};
-  const rival={id:'foe',name:'Opponent',cls:'mage',lv:20};
-  const b=makeCombat('hire',[[merchant],[rival]],null,0,new Map(),true);
-  const human=b.allies[0];
-  b.cur=human.id;b.openAt=0;b.deadline=500;
-  const order={turn:b.turn,skill:'hire_merc',target:b.enemies[0].id};
-  if(automated)advanceCombat(b,500);
-  else ok(combatAction(b,merchant.id,order,100));
-  eq(b.last.skillId,'hire_merc');
-  const hired=b.allies.find(u=>u.kind==='summon');
-  eq([hired.name,hired.lv,hired.owner],['ทหารรับจ้าง',17,human.owner]);
-  eq(merchant.gold,4321);
-  const solo=makeCombat('hire-solo',[[merchant],[rival]],null,0);
-  solo.cur=solo.allies[0].id;solo.openAt=0;solo.deadline=500;
-  eq(combatAction(solo,merchant.id,{...order,turn:solo.turn,target:solo.enemies[0].id},100),false);
+Deno.test('hex merchants hire from their battle wallet only for players and bots',()=>{
+ for(const bot of [false,true]){
+  const b=scenario('merchant',true,bot),{state,hero}=focusHex(b);
+  const profile=b.scoreOwners.get('a');profile.gold=12345;
+  const coins=hero.coins;
+  advanceCombat(b,b.deadline);
+  eq(b.last?.skillId,'hire_merc');eq(profile.gold,12345);
+  eq(hero.coins,coins*.9);ok(state.units.some(u=>u.arenaOwner===hero.nativeId&&u.temporary));
  }
 });
 Deno.test('walking HP is visible for nearby opponents and hidden for distant opponents',()=>{
@@ -963,91 +963,31 @@ Deno.test('walking HP is visible for nearby opponents and hidden for distant opp
  const far=r.snapshot(a,3000).players.find(p=>p.id===b.id);
  eq([far.hp,far.maxHp,far.x],[undefined,undefined,undefined]);
 });
-function autoDecisionBattle(cls,bot){
- const players=[[{id:'test-a',name:'A',cls,lv:45,...(bot?{bot:{}}:{})}],
-  [{id:'test-b',name:'B',cls:'swordsman',lv:45}]];
- const battle=makeCombat('auto-audit',players,null,0,new Map(),true);
- const hero=battle.allies[0];
- battle.cur=hero.id;
- battle.openAt=0;
- battle.deadline=bot?500:12000;
- if(!bot)setCombatAuto(battle,'test-a',true);
- return {battle,hero};
-}
-Deno.test('gunners take opening priority, with speed deciding between them in either mode',()=>{
- for(const teamSiege of [true,false]){
-  const players=[[{id:'a',name:'A',cls:'druid',lv:45}],[{id:'b',name:'B',cls:'gunner',lv:45}]];
-  const make=()=>makeCombat('gunner-opening',players,null,0,new Map(),teamSiege);
-  const slow=make();
-  eq(slow.cur,slow.enemies[0].id);
-  const nextRound=make();
-  players[0][0]={...players[0][0],cls:'gunner',lv:60};
-  const faster=make();
-  eq(faster.cur,faster.allies[0].id);
-  // The opening passive applies only in round one.
-  const gunner=nextRound.enemies[0],fasterPet=nextRound.allies[1];
-  gunner.st.spd=1;fasterPet.st.spd=10000;nextRound.queue=[];
-  ok(combatAction(nextRound,'b',{turn:nextRound.turn,skill:'defend'},nextRound.openAt));
-  eq([nextRound.round,nextRound.cur],[2,fasterPet.id]);
+Deno.test('gunner opening respects the hex speed order including companions',()=>{
+ for(const team of [false,true]){
+  const b=scenario('gunner',team),{state,H}=b.board.game;
+  const first=H.current(state);
+  eq(b.cur,first.nativeId);
+  eq(first.speed,Math.max(...state.units.map(u=>u.speed)));
+  advanceCombat(b,b.deadline);eq(b.turns,1);
  }
 });
-Deno.test('manual and automatic rest, defend, and pet revival work in both modes',()=>{
- for(const teamSiege of [true,false])for(const control of ['manual','auto','bot']){
-  function prepare(cls){
-   const {battle,hero}=autoDecisionBattle(cls,control==='bot',teamSiege);
-   if(control==='manual')setCombatAuto(battle,'test-a',false);
-   return {battle,hero};
-  }
-  const act=(battle,id,target)=>{
-   if(control==='manual'){
-    const command=combatView(battle,'test-a').commands.find(skill=>skill.id===id);
-    eq(command.targets,[target.id]);
-    ok(combatAction(battle,'test-a',{turn:battle.turn,skill:id,target:target.id},0));
-   }else advanceCombat(battle,500);
-   eq(battle.last?.skillId,id);
-  };
-  const rest=prepare('mage');
-  rest.hero.mp=0;
-  act(rest.battle,'rest',rest.hero);
-  eq(rest.hero.mp,Math.round(rest.hero.st.mp*.3));
-
-  const defending=prepare('swordsman');
-  // No effective attack gives the shared AI a reason to choose defend.
-  defending.hero.skills=['rest'];
-  act(defending.battle,'defend',defending.hero);
-  eq(defending.hero.buffs.map(({st,amt,tn})=>[st,amt,tn]),[['pdef',.5,1],['mdef',.5,1]]);
-  eq(combatView(defending.battle,'test-b').allies[0].badges.map(badge=>badge.icon),['⬟↑','◇↑']);
-
-  const revival=prepare('summoner'),pet=revival.battle.allies[1];
-  pet.hp=0;pet.status={burn:2};
-  if(control==='manual'){
-   const illegal={turn:revival.battle.turn,skill:'su_revive',target:revival.battle.enemies[0].id};
-   eq(combatAction(revival.battle,'test-a',illegal,0),false);
-  }
-  act(revival.battle,'su_revive',pet);
-  eq(pet.hp,Math.round(pet.st.hp*.4));eq(pet.status,{});
-  ok(revival.battle.effects.some(effect=>effect.k==='heal'&&effect.id===pet.id));
+Deno.test('hex protection redirects hits and summoner revives a fallen pet in both modes',()=>{
+ for(const team of [true,false]){
+  const b=scenario('gladiator',team),{H,state,hero,pet,enemy}=focusHex(b,['protect']);
+  adjacent(H,state,pet,hero);adjacent(H,state,enemy,hero);
+  advanceCombat(b,b.deadline);eq(b.last?.skillId,'protect');eq(H.protector(state,pet).id,hero.id);
+  const r=scenario('summoner',team),f=focusHex(r,['su_revive']);
+  f.pet.hp=r.allies[1].hp=0;
+  advanceCombat(r,r.deadline);eq(r.last?.skillId,'su_revive');ok(f.pet.hp>0&&r.allies[1].hp>0);
  }
 });
-Deno.test('team revival restores companions of active sealers only',()=>{
- const player=(id,cls)=>({id,name:id,cls,lv:45});
- for(const auto of [false,true]){
-  const battle=makeCombat('revive-party',[[player('a','soulsage'),player('b','mage')],[player('c','swordsman')]],null,0,new Map(),true);
-  const [hero,...allies]=battle.allies;
-  const pets=allies.filter(unit=>unit.kind==='pet'&&unit.owner===hero.owner);
-  ok(hero.skills.includes('ss_rebirth'));
-  for(const unit of allies)unit.hp=0;
-  battle.cur=hero.id;battle.openAt=0;battle.deadline=12000;
-  if(auto){setCombatAuto(battle,'a',true);advanceCombat(battle,500);}
-  else{
-   const skill=combatView(battle,'a').commands.find(skill=>skill.id==='ss_rebirth');
-   eq(skill.targets,[hero.id]);
-   ok(combatAction(battle,'a',{turn:battle.turn,skill:skill.id,target:hero.id},0));
-  }
-  ok(globalThis.SoulbeastColosseumEngine().skill(battle.last?.skillId)?.revAll);
-  ok(pets.every(unit=>unit.hp>0));
-  ok(allies.filter(unit=>unit.owner!==hero.owner).every(unit=>unit.hp===0));
- }
+Deno.test('field revival restores eligible companions and excludes sealed units',()=>{
+ const b=scenario('soulsage'),{state,hero,pet}=focusHex(b,['ss_rebirth']);
+ const blocked=state.units[2];eq(blocked.team,0);
+ pet.hp=b.allies[1].hp=blocked.hp=b.allies[2].hp=0;blocked.sealed=true;
+ advanceCombat(b,b.deadline);eq(b.last?.skillId,'ss_rebirth');
+ ok(pet.hp>0&&b.allies[1].hp>0);eq(blocked.hp,0);
 });
 Deno.test('battle snapshots expose live status icons for both sides',()=>{
  for(const teamSiege of [true,false]){
@@ -1068,65 +1008,46 @@ Deno.test('battle snapshots expose live status icons for both sides',()=>{
   ok(!combatView(battle,'b').allies[0].badges.some(badge=>[3,22].includes(badge.icon)));
  }
 });
-Deno.test('druid bots and autoplay transform and expose the form portrait in the combat snapshot',()=>{
- for(const cls of ['druid','wildgod','archdruid'])for(const bot of [true,false]){
-  const {battle,hero}=autoDecisionBattle(cls,bot);
-  advanceCombat(battle,500);
-  eq(globalThis.SoulbeastColosseumEngine().skill(battle.last.skillId).t,'form');
-  ok(hero.form);
-  for(const viewer of ['test-a','test-b']){
-   const shown=combatView(battle,viewer).allies.find(u=>u.id===hero.id);
-   eq(shown.form,hero.form);
-   ok(pvpCardArt['form:'+shown.form]?.idle);
-  }
- }
-});
-Deno.test('bot and player auto recover MP when the shared decision chooses rest',()=>{
+Deno.test('druid form changes the hex portrait and keeps the native identity',()=>{
  for(const bot of [true,false]){
-  const {battle,hero}=autoDecisionBattle('mage',bot);
-  hero.mp=0;
-  advanceCombat(battle,500);
-  eq(battle.last.skillId,'rest');
-  eq(hero.mp,Math.round(hero.st.mp*.3));
+  const b=scenario('druid',true,bot),{hero}=focusHex(b,['dr_wolf']);
+  advanceCombat(b,b.deadline);
+  eq([hero.characterId,hero.nativeId,b.last?.skillId],['wolf',b.allies[0].id,'dr_wolf']);
+  eq(combatView(b,'a').hex.turns,1);
  }
 });
-Deno.test('auto finishes a vulnerable enemy unless a living opponent forces a taunt',()=>{
- const {battle}=autoDecisionBattle('gunner',true);
- const [enemy,pet]=battle.enemies;
- enemy.hp=1;
- advanceCombat(battle,500);
- eq(battle.last.target,enemy.id);
- const next=autoDecisionBattle('gunner',false).battle;
- next.enemies[0].hp=1;
- next.enemies[1].taunt=3;
- advanceCombat(next,500);
- eq(next.last.target,pet.id);
+Deno.test('hex auto rests to recover MP when offensive skills are unaffordable',()=>{
+ for(const bot of [true,false]){
+  const b=scenario('gunner',true,bot),{hero}=focusHex(b);
+  hero.mp=b.allies[0].mp=0;
+  advanceCombat(b,b.deadline);eq(b.last?.skillId,'rest');ok(hero.mp>0&&b.allies[0].mp>0);
+ }
 });
-Deno.test('auto buffs a healthy team but does not immediately duplicate that buff',()=>{
- const {battle,hero}=autoDecisionBattle('sage',false);
- hero.skills=['attack','sg_barrier'];
- advanceCombat(battle,500);
- eq(battle.last.skillId,'sg_barrier');
- ok(battle.allies[1].buffs.some(buff=>buff.st==='pdef'&&buff.amt>0));
- battle.cur=hero.id;
- battle.openAt=500;
- advanceCombat(battle,1000);
- eq(battle.last.skillId,'attack');
+Deno.test('hex auto prioritizes a lethal hit unless a living nearby enemy taunts',()=>{
+ for(const taunt of [false,true]){
+  const b=scenario('gunner'),{H,state,hero,enemy}=focusHex(b,['slash']);
+  const other=state.units.find(u=>u.team===1&&u!==enemy);
+  adjacent(H,state,enemy,hero);adjacent(H,state,other,hero);
+  enemy.hp=b.enemies[0].hp=1;
+  if(taunt)other.tauntTurns=3;
+  advanceCombat(b,b.deadline);eq(b.last?.target,(taunt?other:enemy).nativeId);
+ }
 });
-Deno.test('battle auto uses the active owner and can be toggled off without resetting the clock',()=>{
- const {r,p:[a,b]}=match();start(r,[a,b]);
- r.encounter(a,b,3000);
- const duel=r.battles.get('1'), active=[...duel.allies,...duel.enemies].find(u=>u.id===duel.cur);
- const owner=r.players.find(p=>p.id===duel.roster[active.owner]), other=owner===a?b:a;
- const deadline=duel.deadline, openedAt=duel.openAt, turn=duel.turn;
- const auto=(p,enabled)=>r.command(p,{type:'combatAuto',enabled},openedAt);
- auto(other,true);eq(r.battleSnapshot(owner).deadline,deadline);
- auto(owner,'false');eq(r.battleSnapshot(owner).auto,false);
- auto(owner,true);eq(r.battleSnapshot(owner).commands,[]);eq(r.battleSnapshot(other).deadline,openedAt+500);
- auto(owner,false);eq(r.battleSnapshot(owner).deadline,deadline);ok(r.battleSnapshot(owner).commands.length>0);
- auto(owner,true);
- r.tick(openedAt+499,0);eq(duel.turn,turn);
- r.tick(openedAt+500,0);eq(duel.last.actor,active.id);
+Deno.test('hex barrier covers nearby allies and is not immediately duplicated',()=>{
+ const b=scenario('sage'),{H,state,hero,pet}=focusHex(b,['sg_barrier']);
+ adjacent(H,state,pet,hero);
+ advanceCombat(b,b.deadline);eq(b.last?.skillId,'sg_barrier');
+ ok(hero.mods.pdef.value>0&&pet.mods.mdef.value>0);
+ state.cursor=state.order.indexOf(hero.id);state.afterSkill=false;
+ ok(H.plan(state).id!=='sg_barrier');
+});
+Deno.test('arena stays automatic and toggle requests cannot reset the hex deadline',()=>{
+ const b=scenario('gunner'),deadline=b.deadline;
+ for(const id of ['a','b'])for(const enabled of [false,true,'false']){
+  eq(setCombatAuto(b,id,enabled,b.openAt),false);
+  const view=combatView(b,id);eq([view.auto,view.commands,view.deadline],[true,[],deadline]);
+ }
+ advanceCombat(b,deadline-1);eq(b.turns,0);advanceCombat(b,deadline);eq(b.turns,1);
 });
 Deno.test('ten distinct random chest sites; only first opener earns 5–20 points',()=>{
  const {r,p:[a,b]}=match();start(r,[a,b]);
@@ -1380,7 +1301,8 @@ Deno.test('two WebSocket sessions join, start, move and resume their own seat',a
   const resumed=await wait(again,m=>m.phase==='match');eq(resumed.me,first.me);
   const solo=await open();solo.send({type:'practice',name:'Solo'});
   const practice=await wait(solo,m=>m.practice&&m.phase==='match');
-  eq(practice.players.filter(p=>p.bot).length,5);
+  eq(practice.players.filter(p=>p.bot).length,9);
+  for(const side of [0,1])eq(practice.players.filter(p=>p.side===side).length,5);
   const closed=new Promise(resolve=>solo.ws.addEventListener('close',resolve,{once:true}));
   solo.send({type:'leavePractice'});eq((await closed).reason,'left');
   const outsider=await open();outsider.send({type:'join',code:practice.code});
