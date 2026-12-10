@@ -57,4 +57,7 @@ const mediaBySkill={"slash":["bash-sweep"],"ar_rain":["shot-assets/skill-vfx-v1/
 function warm(id){
  for(const key of mediaBySkill[id]||[])void images[key];
 }
-window.skillFx={warm,smoke,bindEffect,ids:[...stylesByKey.keys()],soundClips,soundGroups,previewSoundOverrides,bossExtraSounds,soundRoutes};
+function readySkillArt(id){
+ return Promise.allSettled((mediaBySkill[id]||[]).map(key=>images[key]?.decode()));
+}
+window.skillFx={warm,ready:readySkillArt,smoke,bindEffect,ids:[...stylesByKey.keys()],soundClips,soundGroups,previewSoundOverrides,bossExtraSounds,soundRoutes};

@@ -5132,7 +5132,7 @@ function installBattleSprites(getSpeed,repaintFlightShadows){
    const clip=data.actions[player.paintedPhase],cell=clip?.sourceCell??data.cell;const frame=clip?.sourceFrames?.[player.paintedFrame]??player.paintedFrame,image=player.paintedImage;
    if(image && frame>=0)context.drawImage(image,(frame%7)*cell,Math.floor(frame/7)*cell,cell,cell,x,y,width,height);
   };
-  try{const idleImage=await load(data.actions.idle.src);player.idleImage=idleImage;if(player.phase==="idle")player.image=idleImage;if(players.get(actor)!==player)return;actor.sprite.dataset.animationReady='true';}catch(e){if(players.get(actor)===player){console.error('Animation unavailable',actor.characterId,e);detach(actor)}}
+  try{const idleImage=await load(data.actions.idle.src);player.idleImage=idleImage;if(player.phase==="idle")player.image=idleImage;if(players.get(actor)!==player)return;}catch(e){if(players.get(actor)===player){console.error('Animation unavailable',actor.characterId,e);detach(actor)}}
  }
  function tick(now){
   let hasFlight=false;
@@ -5211,6 +5211,7 @@ function installBattleSprites(getSpeed,repaintFlightShadows){
     paintRestingCloth(p,frame,now);
    }else {const source=clip.sourceFrames?.[frame]??frame;p.ctx.drawImage(p.image,(source%7)*src,Math.floor(source/7)*src,src,src,0,0,cell,cell);}
    p.paintedFrame=frame;p.paintedImage=p.image;p.paintedPhase=p.phase;
+   if(!actor.sprite.dataset.animationReady)actor.sprite.dataset.animationReady='true';
    if(actor.sprite.dataset.spriteClip!==p.phase)actor.sprite.dataset.spriteClip=p.phase;
    if(actor.sprite.dataset.spriteFrame!==String(frame))actor.sprite.dataset.spriteFrame=String(frame);
    if(p.phase!=='idle')(p.renderedFrames??=new Set()).add(frame);
@@ -5552,7 +5553,7 @@ async function flightContact(ms,approach){
 }
 
  const svg=(tag,attrs)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el};
- const useNativeSpriteImage=/AppleWebKit/i.test(navigator.userAgent)&&
+ const useWebKitBattleLayers=/AppleWebKit/i.test(navigator.userAgent)&&
      (/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.vendor==='Apple Computer, Inc.');
  const htmlBattleEffects=new Map();
  let htmlEffectFrame=0,htmlEffectLayer;
@@ -5561,14 +5562,14 @@ async function flightContact(ms,approach){
  function requestBattleEffectSync(){
    if(!htmlEffectFrame)htmlEffectFrame=requestAnimationFrame(syncBattleEffects);
  }
- function mountBattleEffect(surface,parent,before=null,persistent=false){
+ function mountBattleEffect(surface,parent,before=null,persistent=false,unit=null){
    parent.insertBefore(surface,before);
-   if(!useNativeSpriteImage)return;
+   if(!useWebKitBattleLayers)return;
    if(!htmlEffectLayer){
      htmlEffectLayer=document.createElement('div');
      htmlEffectLayer.className='webkit-battle-effects';
      htmlEffectLayer.setAttribute('aria-hidden','true');
-     htmlEffectLayer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';
+     htmlEffectLayer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;isolation:isolate';
      const board=$('board');
      board.after(htmlEffectLayer);
      const resize=new ResizeObserver(requestBattleEffectSync);
@@ -5580,7 +5581,8 @@ async function flightContact(ms,approach){
    overlay.append(...surface.childNodes);
    if(before===$('sprites'))htmlEffectLayer.prepend(overlay);
    else htmlEffectLayer.append(overlay);
-   htmlBattleEffects.set(surface,{overlay,persistent});
+   if(unit)overlay.dataset.battleSprite=unit.dataset.unitId;
+   htmlBattleEffects.set(surface,{overlay,persistent,unit,bg:before===$('sprites')});
    requestBattleEffectSync();
  }
  function syncBattleEffects(){
@@ -5588,14 +5590,23 @@ async function flightContact(ms,approach){
    const bounds=htmlEffectLayer.getBoundingClientRect();
    const board=$('board'),boardMatrix=board.getScreenCTM();
    let animated=false;
-   for(const [surface,{overlay,persistent}] of htmlBattleEffects){
+   const order=new Map();
+   [...$('sprites').children].forEach((sprite,index)=>order.set(sprite,index));
+   for(const [surface,{overlay,persistent,unit,bg}] of htmlBattleEffects){
      if(!surface.isConnected){overlay.remove();htmlBattleEffects.delete(surface);continue;}
      animated||=!persistent;
      const parent=surface.parentNode;
      const m=parent===board?boardMatrix:parent.getScreenCTM();
-     const hidden=!m||surface.style.visibility==='hidden'||parent.style.display==='none';
+     const hidden=!m||surface.style.visibility==='hidden'||parent.style.display==='none'||unit?.style.display==='none';
      overlay.style.visibility=hidden?'hidden':'';
-     overlay.style.opacity=surface.style.opacity;
+     overlay.style.zIndex=bg?'0':unit?String((order.get(unit)||0)+1):String(order.size+2);
+     if(unit){
+       const classes=unit.getAttribute('class')||'';
+       if(overlay.className!==classes)overlay.className=classes;
+       overlay.style.transition='none';
+       overlay.style.opacity=String(Number(unit.style.opacity||1)*Number(parent.style.opacity||1));
+       overlay.style.filter=parent.style.filter;
+     }else overlay.style.opacity=surface.style.opacity;
      if(hidden)continue;
      const {x,y,width,height}=surface;
      const offsetX=x.baseVal.value,offsetY=y.baseVal.value;
@@ -5781,9 +5792,18 @@ async function flightContact(ms,approach){
  // Paint in the SVG board's own units, using the exact cells committed by areaPreview.
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='../skill-fx/stage.html';
+skillStage.src='../skill-fx/stage.html?v=webkit-motion-1';
+const skillStageReady=new Promise(resolve=>skillStage.addEventListener('load',resolve,{once:true}));
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;
+const sharedBattleEffects={haste:'normal_st',fighting_aoe:'gl_quake',normal_m1:'fighting_m1',normal_m2:'fairy_m2',steel_aoe:'at_grenade',wb_guard:'protect'};
+async function warmBattleSkill(id,original){
+ await Promise.race([(async()=>{
+   if(!skillRuntime())await skillStageReady;
+   const api=skillRuntime();
+   await Promise.all([api?.ready(sharedBattleEffects[id]||id),original!==id&&api?.ready(original)]);
+ })().catch(()=>{}),waitReal(550)]);
+}
 const nativeLayers=new Set();
 let fxCounter=0;const passiveHistory=new WeakMap();
 const contactsByActor=new WeakMap();
@@ -5802,8 +5822,7 @@ function playSkillFx(id,actor,at,targets=[],points=[at],charge=false,passive=fal
  try{
   const request={id,from,at,returning:id==='flying_p2'&&actor!==targets[0]&&targets.length>0,
   summons:s.units.filter(v=>v.bossHelper&&v.hp&&v.team===actor.team).map(spriteCenter),targets:targets.filter(u=>!u.hiddenTurns||!opponent(u)).map(spriteCenter),points,charge,ally:ally&&spriteCenter(ally)};
-  const shared={haste:'normal_st',fighting_aoe:'gl_quake',normal_m1:'fighting_m1',normal_m2:'fairy_m2',steel_aoe:'at_grenade',wb_guard:'protect'};
-  effect=api.bindEffect({...request,id:shared[id]||id});
+  effect=api.bindEffect({...request,id:sharedBattleEffects[id]||id});
   if(!effect&&H.skills[id]?.original&&H.skills[id].original!==id)effect=api.bindEffect({...request,id:H.skills[id].original});
  }catch(err){console.warn('Skill fallback',id,err.message);return false}
  if(!effect)return false;
@@ -6747,21 +6766,8 @@ const fieldFlameSource='data:image/webp;base64,UklGRsYABABXRUJQVlA4TLkABAAv/8J/E
          Object.assign(poster.style,{inset:'auto',width:data.cell*ratio*100+'%',height:data.cell*ratio*100+'%',
            left:(.5-data.anchor[0]*ratio)*100+'%',top:(.97-data.anchor[1]*ratio)*100+'%'});
        }
-       card.append(poster);host.append(card);foreign.append(host);body.append(foreign);
-       if(useNativeSpriteImage){
-         // WebKit can paint positioned HTML in foreignObject outside its SVG transform.
-         // Keep the motion player for combat timing and paint the standing pose in SVG.
-         const boss=skin==='demonlord'||skin==='demonlord-story';
-         const data=HexMotion.spriteCatalog[skin],ratio=(data.renderScale??1)/data.body;
-         const size=boss?width*data.cell*ratio:width;
-         const stand=svg('image',{class:'native-sprite-image',href:poster.src,
-           x:boss?-width*data.anchor[0]*ratio:-width/2,
-           y:boss?-width*(.03+data.anchor[1]*ratio):-width,
-           width:size,height:size,'pointer-events':'none','aria-hidden':'true'});
-         stand.addEventListener('error',()=>stand.setAttribute('href',art[skin]||poster.src),{once:true});
-         foreign.style.visibility='hidden';
-         body.insertBefore(stand,foreign);
-       }
+       card.append(poster);host.append(card);foreign.append(host);
+       mountBattleEffect(foreign,body,null,false,g);
        const actor={characterId:skin,sprite:host,card,pose:'idle',hp:u.hp,idleAnimationSeed:(s.units.indexOf(u)+1)*733};
        players.set(u.id,actor);motion.attach(actor);
        const bg=svg('rect',{x:-23,y:7,width:46,height:5,rx:2,fill:'#101921'});
@@ -7093,9 +7099,9 @@ const SealVFX=(()=>{
   const ctx=canvas.getContext('2d');ctx.scale(2,2);
   const body=sprites.get(target.id),before=body?.style.opacity,original=body?.style.transform;
   const sealCenter=30*factor+4;
-  
+
   faceToward(user,src.x,dest.x);
-  
+
   surface.append(canvas);mountBattleEffect(surface,board,$('gaps'));
   const start=performance.now();
   try{
@@ -7495,6 +7501,7 @@ const SealVFX=(()=>{
    if(!(tileTarget?H.terrainCells(s,id).some(p=>same(p,target)):H.targets(s,id).includes(target)))return;
    const sound=skillGroup(actor,id);
    await Promise.race([Promise.all([sounds.warm(sound),sounds.warm('dodge'),sk.raw?.ct&&sounds.warm('shield')]),waitReal(420)]);
+   if(useWebKitBattleLayers)await warmBattleSkill(id,sk.original);
    if(version!==epoch||await beginCharge(id,target,0,version))return;
    const redirect=H.charmTarget(s,id,requested);
    if(redirect){target=redirect.target;aimCell=null;}
@@ -7920,6 +7927,7 @@ const SealVFX=(()=>{
    if(!impact)return;
    const sound=skillGroup(actor,id);
    await Promise.race([Promise.all([sounds.warm(sound),sounds.warm('dodge'),H.skills[id].raw?.ct&&sounds.warm('shield')]),waitReal(420)]);
+   if(useWebKitBattleLayers)await warmBattleSkill(id,H.presentation(actor,id).original);
    if(version!==epoch||await beginCharge(id,p,angle,version))return;
    const requested=p,originalAngle=angle,redirect=H.charmTarget(s,id,p,angle);
    if(redirect){p=redirect.target;angle=redirect.angle;impact={area:redirect.area,targets:redirect.targets};}
@@ -8054,6 +8062,8 @@ const SealVFX=(()=>{
  async function showRaidSkill(actor,action,version){
    const id=action.id,sk=H.presentation(actor,id),phase=phaseFor(sk);
    if(id==='me_trap')return;
+   if(useWebKitBattleLayers)await warmBattleSkill(id,sk.original);
+   if(version!==epoch)return;
    if(action.charging){playSkillFx(id,actor,spriteCenter(actor),[],[],true);await animateUnit(actor,'buff',version);return;}
    const current=()=>epoch===version, point=mid(action.point);
    const target=s.units.find(u=>u.id===action.target);
