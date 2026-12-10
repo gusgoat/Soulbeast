@@ -143,7 +143,7 @@ function step(room,run,engine,command,labRules=null,random=null){
  const wait=()=>({actor:actor.id,ownerCode:owner,turn:x.revision,choices:[]});
  if(manual&&!command)return {waiting:wait()};
  if(command&&(!manual||command.ownerCode!==owner||command.actor!==actor.id||command.turn!==x.revision))throw Error('stale_turn');
- let id,target,point,rotation=0,path=[],impact,pathStart={...actor.pos},effect,escaped=false;
+ let seal,id,target,point,rotation=0,path=[],impact,pathStart={...actor.pos},effect,escaped=false;
  const member=room.members.find(m=>m.code===owner),raw=member?.save.P;
  const pFrom=str=>{const p=H.cells.find(c=>H.key(c)===str);if(!p)illegal();return p;};
  if(command){
@@ -162,6 +162,7 @@ function step(room,run,engine,command,labRules=null,random=null){
    const n=b.enemies.find(v=>v.id===t.nativeId);
    if(supply.seal&&(!n||!engine.canHexCapture(n,raw)||room.dungeon.enemies[run.enemyId]?.kind!=='shadow'))illegal();
    if(!H.useSupply(s,item,t,random||H.roll))illegal();
+   if(supply.seal)seal={id:item,target:t.id,caught:!!t.sealed};
    raw.items[item]--;if(supply.seal&&t.sealed)engine.keepHexCapture(raw,n);
   }else if(op.startsWith('deploy/')){
    const old=command.friend?s.units.find(v=>v.id===command.friend):null;
@@ -210,7 +211,7 @@ function step(room,run,engine,command,labRules=null,random=null){
   H.next(s);
  }
  x.revision++;
- x.event={revision:x.revision,actor:actor.id,from:pathStart,path,action:effect};
+ x.event={revision:x.revision,actor:actor.id,from:pathStart,path,action:effect,...(seal?{seal}:{})};
  x.state=labRules?packLab(s):pack(s);
  const all=[...b.allies,...b.enemies,...(b.hexReserves||[]),...(b.retiredUnits||[])];
  for(const u of s.units){
@@ -223,7 +224,7 @@ function step(room,run,engine,command,labRules=null,random=null){
  b.retiredUnits=pets.filter(v=>!active.has(v.id)&&!b.hexReserves?.some(r=>r.id===v.id&&!(r.wasDeployed)));
  for(const n of b.hexReserves||[])if(active.has(n.id))n.wasDeployed=true;
  b.turns=x.revision;b.round=s.round;b.cur=H.current(s).id;b.queue=s.order;
- b.effects=effect||path.length?[{k:'hex',id:actor.id}]:[];
+ b.effects=seal||effect||path.length?[{k:'hex',id:actor.id}]:[];
  const result=escaped?'abandoned':s.winner===0?'win':s.winner===1?'lose':x.revision>=1000?'draw':null;
  const next=H.current(s),nextOwner=next.ownerCode||s.units.find(v=>v.id===next.owner)?.ownerCode;
  return {actor:actor.id,skill:id||'hex',result,sameTurn:actor===next&&s.round===round&&s.winner===null,waiting:!result&&!next.team&&nextOwner&&!dungeonAutoTurn(room,next,nextOwner)?{actor:next.id,ownerCode:nextOwner,turn:x.revision,choices:[]}:undefined};
