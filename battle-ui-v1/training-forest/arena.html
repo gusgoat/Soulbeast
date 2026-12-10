@@ -6643,6 +6643,8 @@ const fieldFlameSource='data:image/webp;base64,UklGRsYABABXRUJQVlA4TLkABAAv/8J/E
    function draw(time){const f=(time-now)*playbackSpeed/450;if(stamp!==epoch||f>=1){host.remove();return}runtime.smoke(cv,kind,f);requestAnimationFrame(draw)}
    requestAnimationFrame(draw);
  }
+   const useNativeSpriteImage=/AppleWebKit/i.test(navigator.userAgent)&&
+     (/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.vendor==='Apple Computer, Inc.');
  function drawActors(targets=[]){
    for(const [id,last] of smokeHistory){
      if(last.epoch!==epoch||!s.units.some(v=>v.id===id&&v.hp)){
@@ -6692,6 +6694,20 @@ const fieldFlameSource='data:image/webp;base64,UklGRsYABABXRUJQVlA4TLkABAAv/8J/E
            left:(.5-data.anchor[0]*ratio)*100+'%',top:(.97-data.anchor[1]*ratio)*100+'%'});
        }
        card.append(poster);host.append(card);foreign.append(host);body.append(foreign);
+       if(useNativeSpriteImage){
+         // WebKit can paint positioned HTML in foreignObject outside its SVG transform.
+         // Keep the motion player for combat timing and paint the standing pose in SVG.
+         const boss=skin==='demonlord'||skin==='demonlord-story';
+         const data=HexMotion.spriteCatalog[skin],ratio=(data.renderScale??1)/data.body;
+         const size=boss?width*data.cell*ratio:width;
+         const stand=svg('image',{class:'native-sprite-image',href:poster.src,
+           x:boss?-width*data.anchor[0]*ratio:-width/2,
+           y:boss?-width*(.03+data.anchor[1]*ratio):-width,
+           width:size,height:size,'pointer-events':'none','aria-hidden':'true'});
+         stand.addEventListener('error',()=>stand.setAttribute('href',art[skin]||poster.src),{once:true});
+         foreign.style.visibility='hidden';
+         body.insertBefore(stand,foreign);
+       }
        const actor={characterId:skin,sprite:host,card,pose:'idle',hp:u.hp,idleAnimationSeed:(s.units.indexOf(u)+1)*733};
        players.set(u.id,actor);motion.attach(actor);
        const bg=svg('rect',{x:-23,y:7,width:46,height:5,rx:2,fill:'#101921'});
