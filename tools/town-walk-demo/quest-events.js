@@ -1,6 +1,8 @@
 (function(g){'use strict';
 // Presentation only. Quest progress and rewards remain owned by WalkQuestEngine.
-const root='/Soulbeast/',frames={shop:0,guild:1,hall:2,camp:3,hospital:4,tower:5,forge:6,library:1};
+const legacyRoot='/Soulbeast/';
+const root=g.document?.currentScript?new URL('../../',g.document.currentScript.src).pathname:legacyRoot;
+const frames={shop:0,guild:1,hall:2,camp:3,hospital:4,tower:5,forge:6,library:1};
 const countries={blue:'เหมันตคีรี',green:'พนาสมุทร',red:'อัคนีบรรพต'},forests={7:'ป่าฝึกหัด',1:'ป่าแสงจันทร์',2:'หุบเขาหมอกเซียน',3:'ทะเลทรายสุสานทอง',4:'ยอดเขามังกรหลับ',5:'แดนสวรรค์ล่มสลาย',6:'ปราสาทจอมมาร',8:'ป่าทมิฬพันธนาการ'};
 const art={coin:root+'assets/ui/unit-frames/coin.svg',chest:root+'assets/country-walk/temperate-chest.png.webp',hero:root+'assets/ui/handbook.webp',map:root+'assets/ui/country-war-map-v1.png.webp',rescue:root+'assets/world-quests/rescue-v1.png.webp',gem:root+'assets/world-quests/gem-v1.png.webp'};
 let pending=[];
@@ -42,7 +44,17 @@ function model(p,q,phase,extra={}){
 }
 function changes(p,quests,before,event){const s=engine().state(p);return quests.flatMap(q=>{const b=before[q.id],a=s.accepted[q.id];if(!b||!a||a.step===b.step&&a.count===b.count)return [];return [model(p,q,a.step>b.step?'step':'progress',{objectiveStep:b.step,event})]})}
 function node(tag,text,cls){const n=g.document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n}
-function image(src,alt,cls){const im=node('img',null,cls);im.src=src;im.alt=alt||'';im.decoding='async';im.loading='lazy';im.addEventListener('error',()=>{if(im.src.endsWith('/country-war-map-v1.png.webp'))return;im.src=art.map;im.classList.add('quest-event-fallback')},{once:true});return im}
+function image(src,alt,cls){
+ const im=node('img',null,cls);
+ im.alt=alt||'';im.decoding='async';im.loading='lazy';
+ im.addEventListener('error',()=>{
+  if(im.getAttribute('src')===art.map)return;
+  im.src=art.map;im.classList.add('quest-event-fallback');
+ },{once:true});
+ // Models may carry legacy paths from visual catalogs or another game frame.
+ im.src=src?.startsWith(legacyRoot)?root+src.slice(legacyRoot.length):src||art.map;
+ return im;
+}
 function render(m){
  const card=node('article',null,'quest-event');card.dataset.questEvent=m.phase;card.setAttribute('aria-label',m.heading+' · '+m.title);
  card.append(node('small',m.choice?m.title+' · '+m.choice:m.title,'quest-event-kicker'),node('h3',m.heading));
