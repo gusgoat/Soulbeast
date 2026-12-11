@@ -2170,7 +2170,20 @@ autoStats=function(uid){if(statsLocked())return toast('อัปสถานะ�
 const EvolutionNotice={queue:[],playing:false};
 const balanceGainExp=gainExp;
 gainExp=function(o,amount,hero){const old=o.form||0,lines=balanceGainExp(o,amount,hero);if(!hero&&(o.form||0)>old){for(let f=old+1;f<=o.form;f++)EvolutionNotice.queue.push({sp:o.sp,from:f-1,to:f});setTimeout(showEvolutionNotice,0);}return lines;};
-function showEvolutionNotice(){if(EvolutionNotice.playing||!EvolutionNotice.queue.length)return;EvolutionNotice.playing=true;const e=EvolutionNotice.queue.shift(),overlay=document.createElement('div');overlay.className='evolution-notice';overlay.setAttribute('role','status');overlay.innerHTML='<div class="evolution-panel"><div class="evolution-rays"></div><h2>อสูรพัฒนาร่าง!</h2><div class="evolution-portraits">'+portrait(e.sp,100,{form:e.from})+'<span>✦</span>'+portrait(e.sp,150,{form:e.to})+'</div><h3>'+esc(formName(e.sp,e.to))+'</h3><p>'+esc(formName(e.sp,e.from))+' พัฒนาร่างแล้ว</p></div>';document.body.appendChild(overlay);ExtraAudio.play('evolution');setTimeout(()=>{overlay.remove();EvolutionNotice.playing=false;showEvolutionNotice();},3000);}
+function showEvolutionNotice(){
+ if(EvolutionNotice.playing||!EvolutionNotice.queue.length)return;
+ const e=EvolutionNotice.queue.shift();
+ EvolutionNotice.playing=true;
+ const close=()=>{EvolutionNotice.playing=false;showEvolutionNotice();};
+ try{
+  const before=formName(e.sp,e.from),after=formName(e.sp,e.to);
+  window.SoulbeastEvolution.open({
+   before,after,beforeArt:portrait(e.sp,96,{form:e.from}),afterArt:portrait(e.sp,96,{form:e.to}),
+   text:(th,en,zh)=>typeof ct==='function'?ct(th,en,zh):th,onClose:close
+  });
+ }catch(error){close();console.warn('Evolution notice unavailable',error);return;}
+ try{ExtraAudio.play('evolution');}catch(error){console.warn('Evolution sound unavailable',error);}
+}
 
 const balanceBossAI=aiAct;aiAct=function(){const b=B(),u=b&&uById(b.cur);if(u?.side==='enemy'&&u.sp==='demonlord'&&u.boss&&!u.immortalWorld&&u.hp>0&&bossSummonDue(u)){act(u,'boss_legend_call',u,u);endUnitTurn(u);render();battleLater(advance,600);return;}return balanceBossAI();};
 const balanceSealable=sealable;

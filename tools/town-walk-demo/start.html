@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="th" data-skip-web-intro>
-<head><link rel="stylesheet" href="/Soulbeast/client/game-cinematics.css?v=1"><script src="/Soulbeast/client/game-cinematics.js?v=3"></script><script src="/Soulbeast/content/beast-names.js?v=1"></script><script src="/Soulbeast/client/game-locale-extra.js?v=three-languages-1"></script><script src="/Soulbeast/client/game-locale.js?v=map-locales-20261121"></script><link rel="preload" as="image" href="/Soulbeast/assets/ui/online-hourglass.webp"><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/loading-screen.css?v=loading-art-20261103"><script src="/Soulbeast/tools/town-walk-demo/loading-screen.js?v=loading-art-20261103"></script><script src="/Soulbeast/tools/town-walk-demo/music-channel.js?v=single-music-20261103"></script><base href="/Soulbeast/"><script src="tools/colosseum/battle-motion-fx.js?v=3"></script><script src="assets/vfx/signature-portraits-v9/available.js?v=1"></script><script src="tools/colosseum/signature-motion.js?v=10"></script><script>window.CW_PREVIEW_MODE=true;</script>
+<head><link rel="stylesheet" href="/Soulbeast/client/evolution-result.css?v=pet-evolution-1"><script src="/Soulbeast/client/evolution-result.js?v=pet-evolution-1"></script><link rel="stylesheet" href="/Soulbeast/client/game-cinematics.css?v=1"><script src="/Soulbeast/client/game-cinematics.js?v=3"></script><script src="/Soulbeast/content/beast-names.js?v=1"></script><script src="/Soulbeast/client/game-locale-extra.js?v=three-languages-1"></script><script src="/Soulbeast/client/game-locale.js?v=map-locales-20261121"></script><link rel="preload" as="image" href="/Soulbeast/assets/ui/online-hourglass.webp"><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/loading-screen.css?v=loading-art-20261103"><script src="/Soulbeast/tools/town-walk-demo/loading-screen.js?v=loading-art-20261103"></script><script src="/Soulbeast/tools/town-walk-demo/music-channel.js?v=single-music-20261103"></script><base href="/Soulbeast/"><script src="tools/colosseum/battle-motion-fx.js?v=3"></script><script src="assets/vfx/signature-portraits-v9/available.js?v=1"></script><script src="tools/colosseum/signature-motion.js?v=10"></script><script>window.CW_PREVIEW_MODE=true;</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10121b">
@@ -4695,7 +4695,20 @@ autoStats=function(uid){if(statsLocked())return toast('อัปสถานะ�
 const EvolutionNotice={queue:[],playing:false};
 const balanceGainExp=gainExp;
 gainExp=function(o,amount,hero){const old=o.form||0,lines=balanceGainExp(o,amount,hero);if(!hero&&(o.form||0)>old){for(let f=old+1;f<=o.form;f++)EvolutionNotice.queue.push({sp:o.sp,from:f-1,to:f});setTimeout(showEvolutionNotice,0);}return lines;};
-function showEvolutionNotice(){if(EvolutionNotice.playing||!EvolutionNotice.queue.length)return;EvolutionNotice.playing=true;const e=EvolutionNotice.queue.shift(),overlay=document.createElement('div');overlay.className='evolution-notice';overlay.setAttribute('role','status');overlay.innerHTML='<div class="evolution-panel"><div class="evolution-rays"></div><h2>อสูรพัฒนาร่าง!</h2><div class="evolution-portraits">'+portrait(e.sp,100,{form:e.from})+'<span>✦</span>'+portrait(e.sp,150,{form:e.to})+'</div><h3>'+esc(formName(e.sp,e.to))+'</h3><p>'+esc(formName(e.sp,e.from))+' พัฒนาร่างแล้ว</p></div>';document.body.appendChild(overlay);ExtraAudio.play('evolution');setTimeout(()=>{overlay.remove();EvolutionNotice.playing=false;showEvolutionNotice();},3000);}
+function showEvolutionNotice(){
+ if(EvolutionNotice.playing||!EvolutionNotice.queue.length)return;
+ const e=EvolutionNotice.queue.shift();
+ EvolutionNotice.playing=true;
+ const close=()=>{EvolutionNotice.playing=false;showEvolutionNotice();};
+ try{
+  const before=formName(e.sp,e.from),after=formName(e.sp,e.to);
+  window.SoulbeastEvolution.open({
+   before,after,beforeArt:portrait(e.sp,96,{form:e.from}),afterArt:portrait(e.sp,96,{form:e.to}),
+   text:(th,en,zh)=>typeof ct==='function'?ct(th,en,zh):th,onClose:close
+  });
+ }catch(error){close();console.warn('Evolution notice unavailable',error);return;}
+ try{ExtraAudio.play('evolution');}catch(error){console.warn('Evolution sound unavailable',error);}
+}
 
 const balanceBossAI=aiAct;aiAct=function(){const b=B(),u=b&&uById(b.cur);if(u?.side==='enemy'&&u.sp==='demonlord'&&u.boss&&!u.immortalWorld&&u.hp>0&&bossSummonDue(u)){act(u,'boss_legend_call',u,u);endUnitTurn(u);render();battleLater(advance,600);return;}return balanceBossAI();};
 const balanceSealable=sealable;
