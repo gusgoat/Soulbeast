@@ -23,7 +23,7 @@ function create(config){
   const a=track.audio;
   if(!track.ready){
    const bridge=scope.SoulbeastAudioBridge;
-   if(config.iosAudio&&bridge?.enabled&&bridge.owns(ctx)){
+   if(config.iosAudio&&ctx&&bridge?.enabled&&bridge.owns(ctx)){
     const gain=ctx.createGain();gain.connect(ctx.destination);
     if(bridge.attach(a,ctx,gain)){
      gain.gain.value=a.volume;
@@ -52,7 +52,8 @@ function create(config){
  function unlock(){unlocked=true;prefs=settings();if(prefs.enabled&&!document.hidden){enableWater();if(ctx?.state==='suspended')ctx.resume().catch(()=>{});if((config.kind==='dungeon'||config.trapSounds)&&prefs.effectsVolume>0)for(const kind of ['blast','other'])void loadTrap(kind);const t=music.get(current);if(t&&!blocked)play(t);}status();}
  if(button)button.onclick=()=>{const p=settings();p.enabled=!p.enabled;try{localStorage.setItem(PREF,JSON.stringify(p))}catch{}prefs=p;if(!prefs.enabled)stopAll();else unlock();status();};
  const gesture=e=>{if(e.type==='keydown'&&(e.ctrlKey||e.metaKey||e.altKey))return;unlock();};
- document.addEventListener('pointerdown',gesture,{capture:true,passive:true});document.addEventListener('keydown',gesture,true);
+ const audioGestures=config.iosAudio?['pointerdown','touchend','click','keydown']:['pointerdown','keydown'];
+ for(const event of audioGestures)document.addEventListener(event,gesture,{capture:true,passive:true});
  function reload(){prefs=settings();for(const node of trapVoices.values())node.gain.gain.value=clamp(prefs.volume*prefs.effectsVolume*node.level);if(!prefs.enabled)stopAll();status();}
  const storage=e=>{if(e.key===PREF)reload();};scope.addEventListener('storage',storage);
  const visibility=()=>{if(document.hidden){stopAll();if(ctx?.state==='running')ctx.suspend().catch(()=>{});}else if(unlocked&&prefs.enabled&&ctx?.state==='suspended')ctx.resume().catch(()=>{});};document.addEventListener('visibilitychange',visibility);
@@ -85,7 +86,7 @@ function create(config){
  if(beastAudio)beastAudio.tick(dt,{position:state.position,actors:config.beastSources(),enabled:allowed&&!state.beastsBlocked&&(!scope.SoulbeastAudioBridge?.enabled||ctx?.state==='running'),volume:prefs.volume*prefs.effectsVolume});
  const dom=document.documentElement.dataset;dom.walkAudioMusic=current;dom.walkAudioSteps=walking?step:'idle';dom.walkAudioWater=waterLevel.toFixed(2);dom.walkAudioWaterSrc=config.waterSrc||'procedural';dom.walkAudioBlocked=String(blocked);dom.walkAudioContext=ctx?.state||'locked';
  }
- function dispose(){if(disposed)return;disposed=true;if(currentEffectsOutput===battleEffects)currentEffectsOutput=null;battleGain?.disconnect();stopAll();beastAudio?.dispose();for(const t of [...music.values(),...steps.values(),waterTrack].filter(Boolean)){t.gain?.disconnect();t.audio.remove();}if(water){try{water.source.stop();water.source.disconnect();water.filter.disconnect();water.gain.disconnect()}catch{}water=null}if(ctx&&!scope.SoulbeastAudioBridge?.owns(ctx))ctx.close().catch(()=>{});scope.removeEventListener('storage',storage);document.removeEventListener('pointerdown',gesture,true);document.removeEventListener('keydown',gesture,true);document.removeEventListener('visibilitychange',visibility);button?.remove();}
+ function dispose(){if(disposed)return;disposed=true;if(currentEffectsOutput===battleEffects)currentEffectsOutput=null;battleGain?.disconnect();stopAll();beastAudio?.dispose();for(const t of [...music.values(),...steps.values(),waterTrack].filter(Boolean)){t.gain?.disconnect();t.audio.remove();}if(water){try{water.source.stop();water.source.disconnect();water.filter.disconnect();water.gain.disconnect()}catch{}water=null}if(ctx&&!scope.SoulbeastAudioBridge?.owns(ctx))ctx.close().catch(()=>{});scope.removeEventListener('storage',storage);for(const event of audioGestures)document.removeEventListener(event,gesture,true);document.removeEventListener('visibilitychange',visibility);button?.remove();}
  scope.addEventListener('pagehide',e=>{if(e.persisted){stopAll();if(ctx)ctx.suspend().catch(()=>{});}else dispose();});scope.addEventListener('pageshow',e=>{if(e.persisted)visibility();});status();return {tick,boss,trap,dispose,beastStats:()=>beastAudio?.stats()};
 }
 const api={create,distance,settings,effectsBus:()=>currentEffectsOutput?.()};scope.WalkAudio=api;if(typeof module!=='undefined')module.exports=api;

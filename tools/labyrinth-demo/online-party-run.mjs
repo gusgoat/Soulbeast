@@ -1,6 +1,6 @@
 import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
 import {personalParty} from './online-party-personal.mjs?v=party-hex-1';
-import {partyAudio} from './online-party-audio.mjs?v=dungeon-walk-audio-1';
+import {partyAudio} from './online-party-audio.mjs?v=dungeon-walk-audio-2';
 import {partyMenu} from './online-party-menu.mjs?v=expedition-1';
 import {expeditionTravel} from './expedition-travel.mjs';
 import {partyArt} from './online-party-art.mjs?v=expedition-1';
