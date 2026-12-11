@@ -3,7 +3,7 @@ import {regionalPartyCommand} from '../../../client/regional-dungeon-party.mjs';
 import {roomBackExit} from '../../../client/room-back-exit.mjs?v=1';
 
 import {appendPose,readPose,sharedPatrolMotion} from './party-walk-sync.mjs';
-import {regionalFight} from './regional-fight.mjs?v=dungeon-fallen-1';
+import {regionalFight} from './regional-fight.mjs?v=party-first-turn-1';
 export async function enterRegionalParty({id,dungeon,hud,onState,onLeave,onError,onTrap,eligible,onOpen,onReturn}){
  const connection=connectDungeonParty(),call=regionalPartyCommand(connection,dungeon);
  const request=(action,data)=>call(action,{...data,room:id});

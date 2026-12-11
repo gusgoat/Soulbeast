@@ -12,8 +12,9 @@ export function attachDungeonField(ui){
   clearTimeout(timer);
   if(!latest)return;
   const seconds=Math.max(0,Math.ceil((latest.endsAt-Date.now())/1000));
-  ui.clock(seconds,!!latest.canChoose);
-  if(seconds&&latest.canChoose)timer=setTimeout(clock,250);
+  const showClock=latest.partyClock??!!latest.canChoose;
+  ui.clock(seconds,showClock,latest.partyWait||'');
+  if(seconds&&showClock)timer=setTimeout(clock,250);
  }
  const send=(command,extra={})=>{
   if(!latest||pending||playing||command==='hex'&&!latest.canChoose)return false;

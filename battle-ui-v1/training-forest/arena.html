@@ -8334,7 +8334,7 @@ const SealVFX=(()=>{
  else if(new URLSearchParams(location.search).get('teams')==='8')$('mode').value='custom';
  $('reset').onclick=reset;$('mode').onchange=reset;$('fastTrial').onchange=reset;$('side').onchange=()=>{if(planning&&custom())reset()};if(liveRaid){attachLiveRaid();}else if(liveDungeon){
   if(campReplay||lab.id==='kingdomBoss')document.body.classList.add('camp-replay');
-  (campReplay?import('../camp-playback.mjs?v=kingdom-field-1').then(m=>m.attachCampReplay):import('../dungeon-field.mjs?v=camp-field-1').then(m=>m.attachDungeonField)).then(attach=>{
+  (campReplay?import('../camp-playback.mjs?v=kingdom-field-1').then(m=>m.attachCampReplay):import('../dungeon-field.mjs?v=party-first-turn-1').then(m=>m.attachDungeonField)).then(attach=>{
    dungeonClient=attach({
     open(floor){
      epoch++;resetSprites();planning=false;busy=false;mode='walk';panelPage='home';command=null;aim=null;
@@ -8349,7 +8349,11 @@ const SealVFX=(()=>{
     },
     state(next){s=next;panelPage='home';command=null;aim=null;mode='walk';},
     refresh(){if(s){auto=dungeonClient.auto();if(liveParty)petAuto=dungeonClient.petAuto();render();}},
-    clock(left,show){$('commandSeconds').hidden=!show;$('commandSeconds').textContent=left+' วิ';},
+    clock(left,show,status){
+     const badge=$('commandSeconds'),label=liveParty?status:'';
+     badge.hidden=!show&&!label;
+     badge.textContent=label+(show?(label?' · ':'')+left+' วิ':'');
+    },
     notice(text){$('hint').textContent=text;},
     async play(event){
      const u=s.units.find(v=>v.id===event.actor);if(!u)return;

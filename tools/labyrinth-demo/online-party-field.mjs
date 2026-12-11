@@ -4,7 +4,7 @@ import '../../battle-ui-v1/map-battle-audio.mjs';
 import {partySkills} from './party-skill-display.mjs';
 const support=skill=>['heal','buff','rest'].includes(skill?.t);
 
-export function dungeonView(packet,floor,speed,locked){
+export function dungeonView(packet,floor,speed,locked,partyRenderer=false){
  const {run,code,auto,clockOffset}=packet,b=run.battle,w=run.waiting;
  const units=[...b.allies.map(u=>({...u,side:'ally'})),...b.enemies.map(u=>({...u,side:'enemy'}))]
   .map(u=>({...u,name:globalThis.SoulbeastBeastNames?.display(u.sp,u.name,u.evo||0)??u.name,maxHp:u.st.hp,maxMp:u.st.mp}));
@@ -13,6 +13,11 @@ export function dungeonView(packet,floor,speed,locked){
   return {...s,id:c.id,n:c.name,t:c.type||s.t,rev:c.revive||s.rev,element:s.el,cost:c.mp,cooldown:c.cooldown,available:!c.disabled};
  });
  const ended=run.status!=='active'&&!run.presentation,r=run.rewards?.[code],lines=[];
+ const turnOwner=b.allies.find(unit=>unit.kind==='player'&&unit.ownerCode===w?.ownerCode)?.name;
+ const partyWait=ended?'':run.loading?'กำลังรอผู้เล่นโหลดสนาม':run.presentation?'กำลังแสดงผลการต่อสู้':
+  locked?'กำลังส่งคำสั่ง':w?.ownerCode&&w.ownerCode!==code?'ตาของ '+(turnOwner||'เพื่อนในปาร์ตี้'):
+  auto?'ทีมกำลังเล่นอัตโนมัติ':w?'':'กำลังเปิดเทิร์น';
+ const partyClock=!!(w&&!ended&&!run.loading&&!run.presentation&&!locked);
  if(r&&packet.regional){
   lines.push('ได้ EXP '+r.xp+' · '+r.gold+' เหรียญ','คะแนนสะสม +'+(r.score||0));
   for(const [key,count] of Object.entries(r.parts||{}))lines.push('ได้ '+(packet.partNames?.[key]||key)+(count>1?' ×'+count:''));
@@ -26,7 +31,7 @@ export function dungeonView(packet,floor,speed,locked){
   clockKey:[run.id,w?.turn,w?.actor,w?.deadline].join('/'),
   seconds:Math.max(0,Math.ceil(((w?.deadline||0)-Date.now()-(clockOffset||0))/1000)),
   context:{mode:'dungeon-party',online:true,stage:'dungeon-'+floor,autoHospital:false,returnLabel:'กลับดันเจี้ยน'},
-  auto:!!auto,autoAllowed:!ended,autoPet:!!packet.autoPet,petAutoAllowed:!!packet.regional,speed,
+  ...(partyRenderer?{partyWait,partyClock}:{}),auto:!!auto,autoAllowed:!ended,autoPet:!!packet.autoPet,petAutoAllowed:!!packet.regional,speed,
   waiting:locked||run.status!=='active'||!!run.loading||!!run.presentation||!w||w.ownerCode!==code,
   units,skills,queue:b.queue||[],items:w?.items||[],seals:w?.seals||[],captureTargets:w?.captureTargets||[],
   summons:w?.summons||[],canEscape:!!w?.canEscape,log:b.log||[],
@@ -35,7 +40,7 @@ export function dungeonView(packet,floor,speed,locked){
 
 export function partyField({frame,floor,receive,fallback,regional=false}){
  const channel=crypto.randomUUID(),post=(type,data)=>frame.contentWindow.postMessage({type,channel,...data},location.origin);
- let format,packet,view,visible=false,speed=1,lastSequence=null,animating=null,acked=null,locked=null,lastRequest=0,timer,ackTimer,stamp;
+ let format,packet,view,visible=false,speed=1,lastSequence=null,animating=null,acked=null,locked=null,lastRequest=0,timer,ackTimer,stamp,nextVisibilityAck=0;
  const emit=(type,extra)=>receive({type:'party-battle-'+type,battle:packet?.run.id,...extra});
  function watch(ms){clearTimeout(timer);timer=setTimeout(()=>fallback(visible?'action timed out':'field timed out'),ms);}
  function acknowledge(){
@@ -47,24 +52,31 @@ export function partyField({frame,floor,receive,fallback,regional=false}){
   clearTimeout(ackTimer);ackTimer=setTimeout(()=>{if(packet?.run.presentation?.turn===p.turn){acked=null;acknowledge();}},2200);
  }
  function publish(){if(view)post('ordinary-state',{view});}
+ function announceVisibility(force=false){
+  if(!visible||!packet||(!force&&!packet.run.loading?.pending?.includes(packet.code))||Date.now()<nextVisibilityAck)return;
+  nextVisibilityAck=Date.now()+2200;
+  emit('visible');
+ }
  function show(next){
   const run=next.run,b=run.battle;if(!b)return;
   if(packet?.run.id!==run.id){
-   clearTimeout(ackTimer);visible=false;locked=null;stamp=null;view=null;animating=null;lastSequence=null;acked=null;watch(30000);
+   clearTimeout(ackTimer);visible=false;locked=null;stamp=null;view=null;animating=null;lastSequence=null;acked=null;nextVisibilityAck=0;watch(30000);
   }
   const desired=run.hex?.rules==='party-lab-v1'?'party-lab':run.hex?'hex':'legacy';
   if(format!==desired){
    format=desired;packet=next;view=null;stamp=null;visible=false;animating=null;acked=null;
-   frame.src=new URL(desired==='party-lab'?'../../battle-ui-v1/training-forest/arena.html?mode=dungeonParty&duel=1&floor='+encodeURIComponent(floor)+'&v=party-lab-2':desired==='hex'?hexUrl:legacyUrl,import.meta.url).href;watch(30000);return;
+   frame.src=new URL(desired==='party-lab'?'../../battle-ui-v1/training-forest/arena.html?mode=dungeonParty&duel=1&floor='+encodeURIComponent(floor)+'&v=party-first-turn-1':desired==='hex'?hexUrl:legacyUrl,import.meta.url).href;watch(30000);return;
   }
   const before=view;
   if(locked&&(locked.turn!==run.waiting?.turn||locked.actor!==run.waiting?.actor))locked=null;
-  packet=next;view=dungeonView(next,floor,speed,!!locked);
+  packet=next;view=dungeonView(next,floor,speed,!!locked,true);announceVisibility();
   if(run.hex){
    const seq=run.presentation?.sequence,active=Number.isSafeInteger(seq)&&run.presentation.pending?.includes(next.code);
-   const key=[run.id,run.hex.revision,run.status,run.loading?.pending?.includes(next.code),seq,!!active,run.waiting?.ownerCode,next.auto,next.autoPet,speed,!!locked,view.over?.lines.join('/')].join('|');
+   if(animating!==null&&animating!==seq)animating=null;
+   const key=JSON.stringify([run.id,run.hex.revision,run.status,!!run.loading,seq,!!active,run.waiting,
+    next.auto,next.autoPet,speed,!!locked,view.partyWait,view.over?.lines]);
    Object.assign(view,{hex:run.hex,floor,canChoose:!view.waiting&&!next.auto,locked:!!locked,endsAt:(run.waiting?.deadline||0)-(next.clockOffset||0),presenting:!!active,sequence:seq});
-   if(key!==stamp){stamp=key;if(active&&seq!==lastSequence){lastSequence=seq;animating=seq;}publish();}
+   if(key!==stamp||!visible){stamp=key;if(active&&seq!==lastSequence){lastSequence=seq;animating=seq;}publish();}
    acknowledge();return;
   }
   const seq=run.effectSequence??run.presentation?.sequence;
@@ -85,10 +97,14 @@ export function partyField({frame,floor,receive,fallback,regional=false}){
   }
  }
  function message(m){
-  if(m?.type==='ordinary-ready'){clearTimeout(timer);emit('ready');return;}
+  if(m?.type==='ordinary-ready'){
+   clearTimeout(timer);clearTimeout(ackTimer);
+   visible=false;lastRequest=0;nextVisibilityAck=0;stamp=null;animating=null;lastSequence=null;acked=null;
+   emit('ready');return;
+  }
   if(m?.type==='ordinary-render-error'&&(!m.channel||m.channel===channel)){fallback('renderer error');return;}
   if(!packet||!view||m?.channel!==channel||m.battle!==view.battle)return;
-  if(m.type==='ordinary-field-ready'){clearTimeout(timer);visible=true;emit('visible');acknowledge();return;}
+  if(m.type==='ordinary-field-ready'){clearTimeout(timer);visible=true;announceVisibility(true);acknowledge();return;}
   if(m.type==='ordinary-presented'&&m.sequence===animating){clearTimeout(timer);animating=null;acknowledge();return;}
   if(m.type!=='ordinary-command'||!Number.isSafeInteger(m.request)||m.request<=lastRequest||m.revision!==view.revision)return;
   lastRequest=m.request;
