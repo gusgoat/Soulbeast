@@ -5,7 +5,7 @@
  const equal=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
  const clean=p=>Object.fromEntries(Object.entries(p||{}).filter(([k])=>!transient.has(k)));
  const copy=v=>v===undefined?undefined:structuredClone(v);
- function mergeWalkPlayer(base,local,remote){
+ function mergeWalkPlayer(base,local,remote,{preferRemote=false}={}){
   const conflicts=[];
   function merge(a,b,c,path){
    if(path==='walkTutorialSeen')return Object.fromEntries([a,b,c].flatMap(v=>Object.entries(v||{})).filter(([,seen])=>seen===true));
@@ -22,12 +22,12 @@
      const value=merge(a[k],b[k],c[k],path?path+'.'+k:k);if(value!==undefined)out[k]=value;
     }return out;
    }
-   conflicts.push(path);return undefined;
+   conflicts.push(path);return preferRemote?copy(c):undefined;
   }
   const player=merge(clean(base),clean(local),clean(remote),'');
   const tutorial=[base?.walkTutorialSeen,local?.walkTutorialSeen,remote?.walkTutorialSeen];
   if(player&&tutorial.some(Boolean))player.walkTutorialSeen=merge(...tutorial,'walkTutorialSeen');
-  return conflicts.length?{ok:false,conflicts}:{ok:true,player};
+  return conflicts.length&&!preferRemote?{ok:false,conflicts}:{ok:true,player};
  }
  const backupKey=c=>'soulbeast_unsaved_walk_v2:'+c.environment+':'+c.owner+':'+c.code;
  function backups(storage,context){try{return JSON.parse(storage.getItem(backupKey(context))||'[]');}catch{return [];}}

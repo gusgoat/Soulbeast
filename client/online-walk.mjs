@@ -1,5 +1,5 @@
 export {mountSaveNotice} from './walk-save-notice.mjs?v=save-retry-20261125';
-import {mergeWalkPlayer,backupWalkDraft,backupActiveWalk} from './walk-save-merge.mjs?v=lesson-progress-1';
+import {mergeWalkPlayer,backupWalkDraft,backupActiveWalk} from './walk-save-merge.mjs?v=party-auto-return-1';
 import {connectAccounts,accountRealtimeConfig,gameSessionId} from './account-client.mjs?v=guild-war-test-20261124';
 
 const contextKey = 'soulbeast-online-walk-v1';
@@ -146,18 +146,26 @@ export function connectOnlineWalk(accountStorage,{client:providedClient}={}) {
   }));
  }
 
- async function reloadWalk() {
+ async function reloadWalk({settledBattle=false}={}) {
   return lock(async () => {
    syncRevision();
    backup(JSON.parse(sessionStorage.getItem(playerKey)||'null'),'before-server-reload');
    const current=JSON.parse(sessionStorage.getItem(playerKey)||'null');
-   if(context.request||saveComparable(current)!==saveComparable(context.snapshot.P))await saveWalk();
+   if(!settledBattle&&(context.request||saveComparable(current)!==saveComparable(context.snapshot.P)))await saveWalk();
    const latest = await client.game('load', {code:context.code}, context.environment);
    const snapshot = JSON.parse(latest.data);
    const revision = Number(latest.accountSaveAt || latest.at);
    if (snapshot.P?.code !== context.code || !Number.isFinite(revision) || revision <= 0) throw Error('bad data');
    syncRevision();
-   if(saveComparable(JSON.parse(sessionStorage.getItem(playerKey)||'null'))!==saveComparable(context.snapshot.P))throw Error('unsaved_progress');
+   const local=JSON.parse(sessionStorage.getItem(playerKey)||'null');
+   if(local?.code!==context.code)throw Error('character_not_owned');
+   const changed=saveComparable(local)!==saveComparable(context.snapshot.P);
+   if(changed&&!settledBattle)throw Error('unsaved_progress');
+   if(settledBattle&&revision<context.revision)throw Error('stale_battle_save');
+   // Regional battle rewards are already committed. Rebase independent local
+   // changes onto that save without retrying a pre-battle write.
+   if(changed)backup(local,'before-battle-result-rebase');
+   const rebased=changed?mergeWalkPlayer(context.snapshot.P,local,snapshot.P,{preferRemote:true}).player:null;
    snapshot.P.gsAt = revision;
    delete snapshot.P.cpin;
    delete snapshot.P.walkId;
@@ -165,10 +173,11 @@ export function connectOnlineWalk(accountStorage,{client:providedClient}={}) {
    context.snapshot = snapshot;
    context.reloadId = crypto.randomUUID();
    delete context.request;
-   sessionStorage.setItem(playerKey, JSON.stringify(snapshot.P));
+   const player=rebased?{...rebased,gsAt:revision}:snapshot.P;
+   sessionStorage.setItem(playerKey, JSON.stringify(player));
    sessionStorage.setItem(contextKey, JSON.stringify(context));
    stoppedAt = null;
-   return snapshot.P;
+   return player;
   });
  }
 

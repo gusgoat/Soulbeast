@@ -35,7 +35,7 @@ export function dungeonView(packet,floor,speed,locked,partyRenderer=false){
   waiting:locked||run.status!=='active'||!!run.loading||!!run.presentation||!w||w.ownerCode!==code,
   units,skills,queue:b.queue||[],items:w?.items||[],seals:w?.seals||[],captureTargets:w?.captureTargets||[],
   summons:w?.summons||[],canEscape:!!w?.canEscape,log:b.log||[],
-  over:ended?{res:run.result,title:run.result==='win'?(packet.regional?'ชัยชนะ':'ชนะการต่อสู้'):run.result==='lose'?'พ่ายแพ้':'สิ้นสุดการต่อสู้',lines}:null};
+  over:ended?{res:run.result,autoReturn:partyRenderer,returnStatus:packet.returnStatus,title:run.result==='win'?(packet.regional?'ชัยชนะ':'ชนะการต่อสู้'):run.result==='lose'?'พ่ายแพ้':'สิ้นสุดการต่อสู้',lines}:null};
 }
 
 export function partyField({frame,floor,receive,fallback,regional=false}){
@@ -65,7 +65,7 @@ export function partyField({frame,floor,receive,fallback,regional=false}){
   const desired=run.hex?.rules==='party-lab-v1'?'party-lab':run.hex?'hex':'legacy';
   if(format!==desired){
    format=desired;packet=next;view=null;stamp=null;visible=false;animating=null;acked=null;
-   frame.src=new URL(desired==='party-lab'?'../../battle-ui-v1/training-forest/arena.html?mode=dungeonParty&duel=1&floor='+encodeURIComponent(floor)+'&v=party-first-turn-1':desired==='hex'?hexUrl:legacyUrl,import.meta.url).href;watch(30000);return;
+   frame.src=new URL(desired==='party-lab'?'../../battle-ui-v1/training-forest/arena.html?mode=dungeonParty&duel=1&floor='+encodeURIComponent(floor)+'&v=party-auto-return-1':desired==='hex'?hexUrl:legacyUrl,import.meta.url).href;watch(30000);return;
   }
   const before=view;
   if(locked&&(locked.turn!==run.waiting?.turn||locked.actor!==run.waiting?.actor))locked=null;
@@ -74,7 +74,7 @@ export function partyField({frame,floor,receive,fallback,regional=false}){
    const seq=run.presentation?.sequence,active=Number.isSafeInteger(seq)&&run.presentation.pending?.includes(next.code);
    if(animating!==null&&animating!==seq)animating=null;
    const key=JSON.stringify([run.id,run.hex.revision,run.status,!!run.loading,seq,!!active,run.waiting,
-    next.auto,next.autoPet,speed,!!locked,view.partyWait,view.over?.lines]);
+    next.auto,next.autoPet,speed,!!locked,view.partyWait,view.over?.returnStatus,view.over?.lines]);
    Object.assign(view,{hex:run.hex,floor,canChoose:!view.waiting&&!next.auto,locked:!!locked,endsAt:(run.waiting?.deadline||0)-(next.clockOffset||0),presenting:!!active,sequence:seq});
    if(key!==stamp||!visible){stamp=key;if(active&&seq!==lastSequence){lastSequence=seq;animating=seq;}publish();}
    acknowledge();return;

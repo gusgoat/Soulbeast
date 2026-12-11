@@ -1138,7 +1138,7 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
  if(regionalPlan){
   const id=previewOptions.get('room');
   if(id){
-   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=party-first-turn-1');
+   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=party-auto-return-1');
    regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),hud:dungeonHud,onLeave:()=>{if(!regionalDefeated)returnToCountry()},
     eligible:nearRegionalFight,
     onTrap:(floor,id,remaining)=>regionalFloors[floor-1]?.blasts.schedule(id,remaining),
@@ -1161,8 +1161,8 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
       if(field)field.patrols=field.patrols.filter(p=>Number.isInteger(session.contact.patrol)?p.slot!==session.contact.patrol:p!==session.local?.enemy);
      }
      if(defeated||result==='lose'||result==='win'&&hero.hp===0){defeatRegionalDungeon();return;}
-     await regionalParty.refresh();
      safeUntil=performance.now()+3000;target=null;update(0);
+     await regionalParty.refresh();
     },
     onState:state=>regionalFloors.forEach(map=>applyPartyWins(map,state)),
     onError:text=>hint(typeof text==='string'?text:'ยังซิงก์ห้องไม่ได้ · เกมจะลองส่งผลอีกครั้ง',5)});

@@ -1,5 +1,5 @@
-import {partyField} from '../../../tools/labyrinth-demo/online-party-field.mjs?v=party-first-turn-1';
-import {connectOnlineWalk} from '../../../client/online-walk.mjs?v=revision-retry-1';
+import {partyField} from '../../../tools/labyrinth-demo/online-party-field.mjs?v=party-auto-return-1';
+import {connectOnlineWalk} from '../../../client/online-walk.mjs?v=party-auto-return-1';
 
 export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,onError,encounterLabel,onUnavailable}){
  const walk=connectOnlineWalk(),dialog=document.getElementById('regionalBattle');
@@ -22,22 +22,30 @@ export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,o
   if(current!==s||s.returning||performance.now()<(s.retryReturnAt||0))return;
   s.returning=true;
   void (async()=>{
-   await walk.reloadWalk();await send('return',{id:s.id});
-   close(s);notify('settled');await onReturn(s,s.next.run.result,mustEvacuate(s.next));
-  })().catch(()=>{
+   if(!s.reloaded){
+    await walk.reloadWalk({settledBattle:true});
+    s.reloaded=true;
+   }
+   await send('return',{id:s.id});
+   if(current!==s)return;
+   close(s);notify('settled');window.focus();
+   await onReturn(s,s.next.run.result,mustEvacuate(s.next));
+  })().catch(error=>{
+   if(current!==s){console.warn('Dungeon return',error);return;}
    s.returning=false;s.retryReturnAt=performance.now()+2500;
-   onError('ยังโหลดผลต่อสู้ไม่ได้ · ลองอีกครั้ง');
+   s.returnStatus='การเชื่อมต่อสะดุด · กำลังลองกลับไปเดินอีกครั้ง';
+   render(s,s.next);
   });
  }
  function render(s,next){
   if(current!==s||!next.run)return;
-  s.next=next;
+  s.next=next;if(next.finished)s.finishedAt??=performance.now();
   if(!s.field){
    s.frame=document.createElement('iframe');s.frame.title='สนามหกเหลี่ยมปาร์ตี้';s.frame.allow='autoplay';dialog.replaceChildren(s.frame);
    s.field=partyField({frame:s.frame,floor:s.source,regional:true,receive:m=>receive(s,m),fallback:()=>onError('กำลังเชื่อมสนามต่อสู้อีกครั้ง')});
    s.field.start();
   }
-  if(s.rendererReady)s.field.show({run:next.run,code:connection.code,auto:next.auto,autoPet:next.autoPet,regional:true,partNames:next.partNames,clockOffset:next.serverTime-Date.now()});
+  if(s.rendererReady)s.field.show({run:next.run,code:connection.code,auto:next.auto,autoPet:next.autoPet,regional:true,partNames:next.partNames,returnStatus:s.returnStatus,clockOffset:next.serverTime-Date.now()});
  }
  function task(s,action,data={}){
   const job=queue.then(async()=>{
@@ -73,7 +81,10 @@ export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,o
   const label=document.createElement('p');label.textContent=title+' · กำลังรวมทีมเข้าสนามหกเหลี่ยม…';dialog.replaceChildren(label);if(!dialog.open)dialog.showModal();
   async function tick(){
    if(current!==s||s.busy||s.returning)return;
-   if(s.next?.finished){if(mustEvacuate(s.next))returnFromFight(s);return;}
+   if(s.next?.finished){
+    if(mustEvacuate(s.next)||performance.now()-s.finishedAt>=1200)returnFromFight(s);
+    return;
+   }
    s.busy=true;try{await task(s,s.next?.run?'poll':'join')}
    catch(e){onError('ยังเชื่อมสนามปาร์ตี้ไม่ได้ · กำลังลองอีกครั้ง')}
    finally{s.busy=false}

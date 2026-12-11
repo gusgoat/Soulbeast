@@ -8376,7 +8376,13 @@ const SealVFX=(()=>{
      const result=$('raidResult');result.hidden=false;result.replaceChildren();
      const title=document.createElement('strong');title.textContent=over.title;result.append(title);
      for(const line of over.lines){const text=document.createElement('p');text.textContent=line;result.append(text);}
-     $('reset').hidden=true;result.append(menuButton(liveParty?'กลับไปเดินต่อ':lab.id==='kingdomBoss'?'กลับแผนที่':lab.id==='kingdom'?'กลับหน้าสงครามอาณาจักร':lab.id==='guild'?'กลับหน้าสงครามกิล':campReplay?'กลับหน้าค่าย':'กลับห้องประลอง',done));
+     $('reset').hidden=true;
+     if(liveParty&&over.autoReturn){
+      const status=document.createElement('p');status.setAttribute('role','status');
+      status.textContent=over.returnStatus||(over.res==='lose'?'กำลังออกจากดันเจี้ยน…':'กำลังรับผลและกลับไปเดิน…');
+      result.append(status);return;
+     }
+     result.append(menuButton(liveParty?'กลับไปเดินต่อ':lab.id==='kingdomBoss'?'กลับแผนที่':lab.id==='kingdom'?'กลับหน้าสงครามอาณาจักร':lab.id==='guild'?'กลับหน้าสงครามกิล':campReplay?'กลับหน้าค่าย':'กลับห้องประลอง',done));
     }
    });
   }).catch(error=>{console.error(error);parent.postMessage({type:'ordinary-render-error'},location.origin);});

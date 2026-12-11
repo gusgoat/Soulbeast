@@ -163,7 +163,7 @@ function warmBattleFrame(force=false){
  if(connection?.environment==='live'||(connection?.environment==='test'&&(new URLSearchParams(location.search).get('battleUi')==='new'||sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))){
   $('retryPartyField').onclick=()=>warmBattleFrame(true);
   $('oldPartyField').onclick=legacy;
-  import('./online-party-field.mjs?v=party-first-turn-1').then(({partyField})=>{
+  import('./online-party-field.mjs?v=party-auto-return-1').then(({partyField})=>{
    if(warmFloor!==floor)return;
    field=partyField({frame:battleFrame,floor:config.floor,regional:true,receive:receiveBattle,fallback:failed});
    field.start();if(shownBattle)field.waitForRenderer();
@@ -181,7 +181,25 @@ addEventListener('message',event=>{
  if(field){field.message(event.data);return;}
  receiveBattle(event.data);
 });
-let returning=false;
+let returning=false,returnTimer;
+function returnAfterBattle(id){
+ if(returning||shownBattle?.id!==id||shownBattle.status==='active'||shownBattle.presentation)return;
+ clearTimeout(returnTimer);
+ if(controller.state.proximityHex&&shownBattle.status==='finished'&&shownBattle.localCombatVersion!==2){
+  if(!shownBattle.settled)return;
+  returning=true;
+  void controller.command('battleReturn',{battle:id}).then(ok=>{
+   if(!ok||shownBattle?.id!==id)return;
+   seenBattle=id;victory=null;queuedBattle=null;clearMovement();drawBattle(controller.state.battle);window.focus();
+  }).finally(()=>{
+   returning=false;
+   if(shownBattle?.id===id&&seenBattle!==id)returnTimer=setTimeout(()=>returnAfterBattle(id),2500);
+  });
+  return;
+ }
+ const next=queuedBattle;queuedBattle=null;victory=null;
+ seenBattle=id;clearMovement();drawBattle(next);if(!next)window.focus();
+}
 function receiveBattle(message){
  if(message?.type==='party-battle-ready'){battleFrameReady=true;$('partyFieldRecovery').hidden=true;sendBattle();return;}
  if(!shownBattle||$('battle').hidden||message?.battle!==shownBattle.id)return;
@@ -193,16 +211,7 @@ function receiveBattle(message){
   }
   tryOpeningAttack();return;}
  if(message.type==='party-battle-done'&&shownBattle.status!=='active'&&!shownBattle.presentation){
-  if(controller.state.proximityHex){
-   if(returning)return;
-   returning=true;
-   const id=shownBattle.id;
-   void controller.command('battleReturn',{battle:id}).then(ok=>{
-    if(ok){seenBattle=id;victory=null;queuedBattle=null;clearMovement();drawBattle(controller.state.battle);window.focus();}
-   }).finally(()=>{returning=false;});return;
-  }
-  const next=queuedBattle;queuedBattle=null;victory=null;
-  seenBattle=shownBattle.id;clearMovement();drawBattle(next);if(!next)window.focus();return;
+  returnAfterBattle(shownBattle.id);return;
  }
  if(message.type==='party-battle-presented'){
   $('partyFieldRecovery').hidden=true;
@@ -249,8 +258,13 @@ function drawBattle(run,local=false){
   clearMovement();visibleBattleId=null;warmBattleFrame();if(field&&!battleFrameReady)field.waitForRenderer();
  }
  if(run.status==='finished'&&run.result==='win'&&!run.presentation)victory=run;
+ const previous=shownBattle;
  shownBattle=run;$('battle').hidden=false;sendBattle();tryOpeningAttack();
-
+ if(run.status!=='active'&&!run.presentation&&
+    (run.status!=='finished'||!controller.state.proximityHex||run.localCombatVersion===2||run.settled)&&
+    (previous?.id!==run.id||previous.status!==run.status||previous.presentation||!previous.settled&&run.settled)){
+  clearTimeout(returnTimer);returnTimer=setTimeout(()=>returnAfterBattle(run.id),1200);
+ }
 }
 const view={
  loadFloor(floor){config=MineFloors.get(floor);warmBattleFrame();window.prewarmDungeonBoss?.(floor,connection?.environment);maze=MineLabyrinth.create(config.seed,{floor});visuals.setFloor(maze,config);sceneAudio.setFloor(config,maze);peers.clear();localWorld.reset();trapPlacements=[];travel=null;position=null;camera=null;document.documentElement.dataset.floor=floor;document.querySelector('header small').textContent=`มหาเขาวงกต · ชั้น ${floor} / 7`;document.querySelector('header h1').textContent=config.name;document.querySelector('#mapPanel small').textContent=`ชั้น ${floor} · ${config.name}`;document.title=`มหาเขาวงกต · ${config.name}`;},
