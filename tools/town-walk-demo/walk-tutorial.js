@@ -712,11 +712,11 @@
    en:'Tap a highlighted beast on the field to use the seal. Lower HP improves your chance of success.',
    zh:'点场上发光的异兽使用封印道具。目标剩余生命值越低，成功率越高。'},
  ]};
- const fieldAuto={id:'fieldAuto',title:autoBattle.title,level:autoBattle.level,pages:[
+ const fieldAuto={id:'fieldAuto',title:autoBattle.title,level:5,pages:[
   {art:'ui/walk-tutorial/field-auto.webp',
-   body:'กด “ออโต้ทีม” ให้ทั้งทีมเลือกคำสั่งเอง หรือเปิดเฉพาะ “ออโต้สูร” เพื่อสั่งผู้ผนึกเอง ปุ่ม ×1 / ×2 ปรับความเร็วของการต่อสู้',
-   en:'Tap Team Auto to automate the whole team, or turn on only Beast Auto to keep controlling the Sealer. Tap the same button again to turn it off.',
-   zh:'点「全队自动」让整队自动行动，或仅开「异兽自动」来手动控制封印师。再次点击同一按钮即可关闭。'},
+   body:'ออโต้สูรปลดล็อกที่ Lv 5 ให้เฉพาะอสูรสู้เอง ออโต้ทีมปลดล็อกที่ Lv 10 ในฉากออฟไลน์ตั้งแต่ Lv 10 มีเวลา 60 วินาทีต่อตา เมื่อหมดเวลาจะเปิดออโต้ทีม',
+   en:'Beast Auto unlocks at Lv 5 and controls only beasts. Team Auto unlocks at Lv 10. In offline battles from Lv 10, you have 60 seconds per turn. When time runs out, Team Auto turns on.',
+   zh:'异兽自动在 5 级解锁，只控制异兽。全队自动在 10 级解锁。离线战斗从 10 级开始每回合限时 60 秒，超时开启全队自动。'},
  ]};
  lessons[lessons.indexOf(capture)]=fieldCapture;
  lessons[lessons.indexOf(autoBattle)]=fieldAuto;
@@ -967,7 +967,7 @@
   onTrainingForestEnter:(player,zoneId)=>zoneId===7?showOnce(player,forestWalk):undefined,
   onFieldTurn:(player,{captureAvailable,autoAvailable})=>{
    return showOnce(player,fieldBattle)||(captureAvailable&&showOnce(player,fieldCapture))||
-    (autoAvailable&&Number(player?.lv)>=fieldAuto.level&&showOnce(player,fieldAuto));
+    (Number(player?.lv)>=fieldAuto.level&&(autoAvailable||Number(player?.lv)<10)&&showOnce(player,fieldAuto));
   },
   onHospitalArrival:player=>showOnce(player,hospital),
   onEquipmentAvailable,

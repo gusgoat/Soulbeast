@@ -5722,6 +5722,9 @@ async function flightContact(ms,approach){
  const same=(a,b)=>H.key(a)===H.key(b);
  const where=p=>String.fromCharCode(65+(H.edgeColumn(H.column(p),p.r,rightView())))+(p.r-H.firstRow+1);
  const tiles=new Map(),sprites=new Map();
+ const autoUnlockLevels={auto:10,petAuto:5};
+ let offlinePlayerLevel=null;
+ const autoUnlocked=id=>offlinePlayerLevel===null||offlinePlayerLevel>=autoUnlockLevels[id];
  let trainingResult=null,towerPaused=false;let s,mode='walk',auto=false,petAuto=false,busy=false,epoch=0,timer,paths=new Map(),valid=[],positions,range;
  const campReplay=['camp','guild','kingdom'].includes(lab.id)&&parent!==window&&new URLSearchParams(location.search).get('replay')==='1';
  const liveParty=lab.id==='dungeonParty'&&parent!==window&&new URLSearchParams(location.search).get('duel')==='1';
@@ -7387,14 +7390,14 @@ const SealVFX=(()=>{
    if(aiming&&aim)$('hint').textContent=sk.name+(impact?' · แตะช่องเดิมอีกครั้งเพื่อใช้สกิล':' · หมุนพื้นที่หรือเลือกช่องใหม่');
    drawCards();drawCommands(manual);
    for(const [id,label,on] of [['auto','ออโต้ทีม',auto],['petAuto','ออโต้อสูร',petAuto]]){
-     const b=$(id);b.setAttribute('aria-pressed',String(on));b.textContent=label+(on?' เปิด':' ปิด');b.disabled=ended;
+     const b=$(id);b.setAttribute('aria-pressed',String(on));b.textContent=label+(autoUnlocked(id)?(on?' เปิด':' ปิด'):' Lv '+autoUnlockLevels[id]);
    }
    const purse=H.wallet(s,!ended&&u.team===0?u:(s.units.find(v=>v.team===0&&H.human(v))||s.units[0]));
    $('labWallet').hidden=planning;
    $('labWallet').textContent='เหรียญจำลอง · '+purse.name+' '+purse.coins.toLocaleString('th-TH')+' เหรียญ';
    const notes=s.statusNotices||[];$('labStatusLog').hidden=!notes.length;$('labStatusLog').textContent=notes.slice(-2).join(' · ');
    $('labRepeat').disabled=busy;$('labNext').hidden=!lab.practice||planning||ended||!automatic();$('labNext').disabled=busy;
-   for(const name of ['auto','petAuto'])$(name).disabled=ended||lab.practice||!!lab.profile.auto;
+   for(const name of ['auto','petAuto'])$(name).disabled=ended||lab.practice||!!lab.profile.auto||!autoUnlocked(name);
    renderRaid();
    $('queue').replaceChildren();if(!ended)for(let i=0;i<s.order.length;i++){
      const v=s.units.find(v=>v.id===s.order[(s.cursor+i)%s.order.length]);if(!v.hp||(v.team&&v.hiddenTurns))continue;
@@ -7407,11 +7410,11 @@ const SealVFX=(()=>{
    const badge=$('commandSeconds');
    clearTimeout(tickId);tickId=0;
    if(liveDungeon){dungeonClient?.clock();return;}
-   if(lab.practice||liveRaid||planning||!s||s.winner!==null){badge.hidden=true;expiresAt=0;timedState=null;return;}
+   if(lab.practice||liveRaid||planning||!s||s.winner!==null||!autoUnlocked('auto')){badge.hidden=true;expiresAt=0;timedState=null;return;}
    const now=performance.now(),actor=H.current(s);
    if(timedState!==s||timedActor!==actor||timedRound!==s.round){
      timedState=s;timedActor=actor;timedRound=s.round;expiresAt=0;
-     remainingMs=lab.profile.versus||lab.id==='dungeonParty'||lab.id==='worldBoss'?15000:30000;
+     remainingMs=lab.profile.versus||lab.id==='dungeonParty'||lab.id==='worldBoss'?15000:60000;
    }
    if(!manual){
      if(expiresAt)remainingMs=Math.max(0,expiresAt-now);
@@ -7991,6 +7994,7 @@ const SealVFX=(()=>{
  $('pass').onclick=()=>{if(liveDungeon)return dungeonClient.act('pass');if(!busy&&!automatic()&&s.winner===null){$('log').textContent=H.current(s).name+' จบตา';H.next(s);ready()}};
  for(const id of ['auto','petAuto'])$(id).onclick=()=>{
    if(liveDungeon)return dungeonClient.toggle(id);
+   if(!autoUnlocked(id))return;
    if(id==='auto')auto=!auto;else petAuto=!petAuto;
    if(!busy){panelPage='home';command=null;mode='walk';aim=null;}
    render();schedule();
@@ -8468,7 +8472,8 @@ const SealVFX=(()=>{
    const participants=new Set(s.units.filter(u=>u.sourceId!=null));
    for(const u of s.units)for(const r of u.reserve||[])participants.add(r);
    requestedSpeed=input.speed===2?2:1;
-   selected=hero;auto=!!input.auto;petAuto=!!input.petAuto;
+   offlinePlayerLevel=Number(input.playerLevel??hero.level)||1;
+   selected=hero;auto=autoUnlocked('auto')&&!!input.auto;petAuto=autoUnlocked('petAuto')&&!!input.petAuto;
    soundEnabled=!!input.sound;updateSoundButton();wakeSound();
    const lord=s.units.find(u=>u.team===1&&u.forestBoss&&u.characterId==='demonlord');
    if(lord&&input.bossVoice){
@@ -8489,7 +8494,7 @@ const SealVFX=(()=>{
        'ดูรูปตัวละครเหนือปุ่มคำสั่งเพื่อเช็กลำดับตา เมื่อถึงตาฝ่ายคุณ แตะช่องที่ไฮไลต์เพื่อเดินเข้าไปในระยะ',
        'เลือกโจมตีปกติหรือสกิล แล้วแตะศัตรูหรือช่องที่เกมไฮไลต์ ท่าหมู่แสดงพื้นที่ที่จะโดน และบางท่าหมุนทิศได้',
        'ผนึกได้ในตาของผู้ผนึก เลือกผนึกแล้วแตะอสูรที่ยังมีชีวิตและผนึกได้ ถ้า HP เหลือน้อยจะมีโอกาสสำเร็จสูงขึ้น',
-       'กดผ่านตาเมื่อพร้อม ปุ่มออโต้ทีมสั่งทั้งทีม ส่วนออโต้สูรสั่งเฉพาะอสูร และปุ่ม ×1 / ×2 ปรับความเร็ว',
+       'กดผ่านตาเมื่อพร้อม ออโต้สูรปลดที่ Lv 5 ออโต้ทีมปลดที่ Lv 10 ตั้งแต่ Lv 10 มีเวลา 60 วินาทีต่อตา ถ้าหมดเวลาเกมจะเปิดออโต้ทีม',
      ]){
        const step=document.createElement('li');step.textContent=text;steps.append(step);
      }

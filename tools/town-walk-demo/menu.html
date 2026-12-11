@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%89%3C/text%3E%3C/svg%3E">
 <!-- ===== ตั้งค่ากระดานคะแนน: วาง Web app URL ของ Google ระบบออนไลน์ ระหว่างเครื่องหมายคำพูด ===== -->
 <script>if(location.hostname==='gusgoat.github.io'&&/^\/Soulbeast\/(?:index\.html)?$/.test(location.pathname))location.replace('./accounts.html'+location.search+location.hash);window.WALK_LEADER_URL="https://zycmmtvubzyxduxqpuzl.supabase.co/functions/v1/soulbeast-api";window.SHEET_URL="";</script>
-<link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/quest-events.css?v=quest-touch-1"><script src="/Soulbeast/tools/town-walk-demo/walk-tutorial.js?v=hex-guide-1"></script><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/forest-walk.css?v=surrender-20261125"><script src="/Soulbeast/tools/town-walk-demo/sealer-sprite-catalog.js"></script><script src="/Soulbeast/tools/town-walk-demo/sealer-sprites.js?v=beasts-3d-six-20261121"></script><script src="/Soulbeast/tools/town-walk-demo/training-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/moonlight-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/desert-forest-scenes.js?v=desert-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/dragon-forest-scenes.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-quest-sites.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/heaven-forest-scenes.js?v=heaven-waterfall-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-room-plan.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-forest-scenes.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/binding-forest-scenes.js?v=binding-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-walk.js?v=forest-pack-5"></script><link rel="stylesheet" href="client/game-menu-art.css?v=5"><style>.hex-editor .hex-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px }
+<link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/quest-events.css?v=quest-touch-1"><script src="/Soulbeast/tools/town-walk-demo/walk-tutorial.js?v=offline-auto-guide-1"></script><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/forest-walk.css?v=surrender-20261125"><script src="/Soulbeast/tools/town-walk-demo/sealer-sprite-catalog.js"></script><script src="/Soulbeast/tools/town-walk-demo/sealer-sprites.js?v=beasts-3d-six-20261121"></script><script src="/Soulbeast/tools/town-walk-demo/training-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/moonlight-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/desert-forest-scenes.js?v=desert-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/dragon-forest-scenes.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-quest-sites.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/heaven-forest-scenes.js?v=heaven-waterfall-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-room-plan.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-forest-scenes.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/binding-forest-scenes.js?v=binding-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-walk.js?v=forest-pack-5"></script><link rel="stylesheet" href="client/game-menu-art.css?v=5"><style>.hex-editor .hex-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px }
 .hex-editor button[aria-pressed=true] { outline:2px solid #ffd587; outline-offset:-2px }
 .hex-roster { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
 .hex-pick { display:flex; align-items:center; justify-content:flex-start; gap:3px; min-width:0; padding:5px; background:#172d39; border:1px solid #53626a; border-radius:8px; color:#ffe8ba; font:inherit; cursor:pointer }
@@ -5910,17 +5910,16 @@ const forestPetUnit=petUnit;petUnit=function(p){const u=forestPetUnit(p);u.statu
 const forestSyncBack=syncBack;
 syncBack=function(){const b=S.battle;forestSyncBack();if(!b)return;for(const u of b.allies){const o=u.kind==='player'?S.P:u.kind==='pet'?petBy(u.uid):null;if(o)o.ailments=Object.fromEntries(PERSISTENT_AILMENTS.filter(k=>u.status[k]).map(k=>[k,Math.max(k==='freeze'?1:2,u.status[k]) ]));}};
 // Swapped-out pets also keep their ailments when their battle unit leaves the field.
-const forestBattleAction=battleAction;battleAction=function(v){if(forestAutoLocked()&&String(v).startsWith('auto:'))return toast('ต่อสู้อัตโนมัติปลดล็อกเลเวล 10');if(String(v).startsWith('swap:'))syncBack();return forestBattleAction(v);};
+const forestBattleAction=battleAction;battleAction=function(v){if(S.P.lv<5&&String(v).startsWith('auto:'))return toast('ออโต้สูรปลดล็อกเลเวล 5');if(String(v).startsWith('swap:'))syncBack();return forestBattleAction(v);};
 const forestFullHeal=fullHeal;fullHeal=function(){forestFullHeal();S.P.ailments={};(S.zone?carriedPets():S.P.pets).forEach(p=>p.ailments={});};
 const forestAllFull=allFull;allFull=function(){return forestAllFull()&&![S.P,...(S.zone?carriedPets():S.P.pets)].some(o=>Object.keys(storedAilments(o)).length);};
 const forestUse=handlers.use;handlers.use=function(v){const [id,who]=v.split(':'),it=CON[id];if(!it?.cure)return forestUse(v);if(statsLocked()||towerActive())return toast('ใช้ยาแก้สถานะได้หลังจบการต่อสู้');const o=who==='P'?S.P:carriedPets().find(p=>p.uid===+who);if(!o||!(S.P.items[id]>0))return;const cured=it.cure.filter(k=>o.ailments?.[k]);if(!cured.length)return toast('ไม่มีสถานะที่ยานี้รักษาได้');cured.forEach(k=>delete o.ailments[k]);S.P.items[id]--;ExtraAudio.play('heal');save();render();toast('รักษา '+cured.map(k=>STS[k].n).join(' · '));};
 const forestSteal=steal;steal=function(u,t){if(S.battle?.towerRun){blog('หอคอยไม่อนุญาตให้ขโมยเงินหรือไอเท็มจากคู่ต่อสู้');return;}return forestSteal(u,t);};
-// Both player and pet autoplay unlock at level 10 in forest battles.
+// Team and beast autoplay unlock separately.
 function forestAutoLocked(){return !!S.zone&&S.P.lv<10;}
 const forestAutoAllowed=teamAutoAllowed;teamAutoAllowed=function(){return !forestAutoLocked()&&forestAutoAllowed();};
-const forestAutoUnit=teamAutoUnit;teamAutoUnit=function(u){return forestAutoLocked()&&u?.side==='ally'?false:forestAutoUnit(u);};
-const forestStartBattle=startBattle;startBattle=function(...args){if(S.zone&&S.P.lv<10){S.ui.autoTeam=false;S.ui.autoPet=false;}return forestStartBattle(...args);};
-const forestBattleView=vBattle;vBattle=function(){let html=forestBattleView();if(forestAutoLocked())html=html.replace(/<button\b[^>]*data-a="bt"[^>]*data-v="auto:1"[^>]*>[\s\S]*?<\/button>/g,'');return html;};
+const forestStartBattle=startBattle;startBattle=function(...args){if(S.P.lv<10)S.ui.autoTeam=false;if(S.P.lv<5)S.ui.autoPet=false;return forestStartBattle(...args);};
+const forestBattleView=vBattle;vBattle=function(){let html=forestBattleView();if(S.P.lv<5)html=html.replace(/<button\b[^>]*data-a="bt"[^>]*data-v="auto:1"[^>]*>[\s\S]*?<\/button>/g,'');return html;};
 function villageGearEligible(id){const it=EQ[id];return !!it&&it.slot==='weapon'&&!!it.craft&&!it.legend&&!it.worldLegend;}
 function villageGearStock(ev){if(!Array.isArray(ev.gearStock)||ev.gearStock.some(v=>!villageGearEligible(v.id))){const pool=Object.keys(EQ).filter(k=>villageGearEligible(k)&&EQ[k].lv<=Math.max(10,S.P.lv+8));ev.gearStock=[];while(pool.length&&ev.gearStock.length<2){const i=R(0,pool.length-1);ev.gearStock.push({id:pool.splice(i,1)[0],sold:false});}save();}return ev.gearStock;}
 function villageGearPrice(id){return Math.max(500,Math.round(priceOf(EQ[id])*1.75));}
@@ -8596,8 +8595,8 @@ save=()=>{
 };
 /* Runs in the original battle scope, after loading the walking character. */
 forestAutoLocked=()=>S.P.lv<10;
-function walkLoadBattlePrefs(){const q=S.P.walkBattlePrefs||{};S.ui.autoTeam=S.P.lv>=10&&!!q.autoTeam;S.ui.autoPet=S.P.lv>=10&&!!q.autoPet;BattleSpeed.value=q.speed===2?2:1;BattleSpeed.pending=null}
-function walkStoreBattlePrefs(){S.P.walkBattlePrefs={autoTeam:S.P.lv>=10&&!!S.ui.autoTeam,autoPet:S.P.lv>=10&&!!S.ui.autoPet,speed:(BattleSpeed.pending||BattleSpeed.value)===2?2:1};save()}
+function walkLoadBattlePrefs(){const q=S.P.walkBattlePrefs||{};S.ui.autoTeam=S.P.lv>=10&&!!q.autoTeam;S.ui.autoPet=S.P.lv>=5&&!!q.autoPet;BattleSpeed.value=q.speed===2?2:1;BattleSpeed.pending=null}
+function walkStoreBattlePrefs(){S.P.walkBattlePrefs={autoTeam:S.P.lv>=10&&!!S.ui.autoTeam,autoPet:S.P.lv>=5&&!!S.ui.autoPet,speed:(BattleSpeed.pending||BattleSpeed.value)===2?2:1};save()}
 walkLoadBattlePrefs();
 const walkStartBattle=startBattle;startBattle=function(...args){walkLoadBattlePrefs();return walkStartBattle(...args)};
 const walkTeamAuto=handlers.teamAuto;handlers.teamAuto=function(...args){if(S.P.lv<10)return toast('ต่อสู้อัตโนมัติปลดล็อกเลเวล 10');const r=walkTeamAuto(...args);walkStoreBattlePrefs();return r};
@@ -9648,7 +9647,7 @@ function ordinaryBattleContext(battle,floor){
    }
    const input={allies:b.allies.map(describe),enemies:b.enemies.map(describe),reserve:reserves.map(describe),
      items:{...S.P.items},gold:S.P.gold,captureLimit:MAXPETS,captureCount:S.P.pets.length,captureSlots:Math.max(0,MAXPETS-S.P.pets.length),
-     speed:BattleSpeed.value,auto:S.ui.autoTeam,petAuto:S.ui.autoPet,sound:Sound.enabled};
+     playerLevel:S.P.lv,speed:BattleSpeed.value,auto:S.ui.autoTeam,petAuto:S.ui.autoPet,sound:Sound.enabled};
    input.skipOpening=!!b.hexOpeningPlayed;
    input.playOpening=enabled=>{
      if(forestHexSession!==session||B()!==b||b.hexOpeningPlayed)return;
@@ -9719,7 +9718,7 @@ function ordinaryBattleContext(battle,floor){
        if(CON[id])S.P.items[id]=Math.max(0,(S.P.items[id]||0)+count-(input.items[id]||0));
      }
      S.P.gold=Math.max(0,S.P.gold+result.gold-input.gold);b.round=result.round;
-     S.ui.autoTeam=S.P.lv>=10&&result.prefs.auto;S.ui.autoPet=S.P.lv>=10&&result.prefs.petAuto;
+     S.ui.autoTeam=S.P.lv>=10&&result.prefs.auto;S.ui.autoPet=S.P.lv>=5&&result.prefs.petAuto;
      BattleSpeed.value=result.prefs.speed;S.P.walkBattlePrefs={autoTeam:S.ui.autoTeam,autoPet:S.ui.autoPet,speed:BattleSpeed.value};
      Sound.enabled=result.prefs.sound;Sound.save();
      pendingForestOpening=null;b.trainingForestHex=true;
@@ -9759,7 +9758,7 @@ function ordinaryBattleContext(battle,floor){
    };
    const encounter=b.enemies.some(u=>u.boss)?'boss':'normal';
    const dungeonQuery=b.dungeonMapHex?'&floor='+dungeonFloor.floor+'&encounter='+encounter:'';
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=hex-opening-guide-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=offline-turn-60-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
