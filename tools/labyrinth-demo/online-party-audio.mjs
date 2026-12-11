@@ -1,7 +1,7 @@
 // Presentation only: reuse the solo dungeon mixer without network requests.
 export function partyAudio(create=options=>window.WalkAudio.create(options)){
  let floor=null,map=null,previousDoor,wasChasing=false;const soundedTraps=new Set();
- const water=window.walkAudioCatalog?.countryWater;
+ const water=globalThis.walkAudioCatalog?.countryWater;
  const options={kind:'dungeon',iosAudio:true,music:'mine',surface:'stone',
   waterSrc:water?.ambience,steps:water&&{water:water.steps},waterSources:()=>{
   if(!floor||!map)return [];

@@ -44,7 +44,7 @@ if(room){
  const style=document.createElement('link');style.rel='stylesheet';style.href='online-party-run.css?v=encounter-opening-1';document.head.append(style);
  document.body.append(document.getElementById('partyControls').content.cloneNode(true));
  document.querySelector('header').append(document.getElementById('leaveParty'));
- await import('./online-party-run.mjs?v=dungeon-walk-audio-2');
+ await import('./online-party-run.mjs?v=dungeon-walk-audio-3');
 }else{
  for(const src of ['/Soulbeast/tools/labyrinth-demo/party-presence.js', '../town-walk-demo/walk-presence.js?v=walk-db-load-1', '/Soulbeast/tools/town-walk-demo/social-scene.js?v=walk-db-load-1', 'world.js?v=dungeon-walk-audio-2'])await new Promise((resolve,reject)=>{
   const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=reject;document.body.append(script);
