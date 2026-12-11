@@ -299,7 +299,8 @@ function makeGround(images, props, paths, openAreas, footprints, moonlight = fal
 }
 
 export async function openForest(canvas, progress, report, {minimap, entrance = false, landmark, onLandmark, playerAvatar, encounterAvatar, footprintPack, beastRenderer, resume = {}, onContact, onBanditLoot, traveler, onMeetTraveler, onExit, onTownExit, onPray, onSearch, onVisitVillage, onVisitHealer, onStep, mist = false, ruins = false, training = true, well, onUseWell, wellEffects, wellAudio, soundMix, trainingScene, storyActorURL, trapIndex = -1, onTrap, onQuest, questSites = [], zoneTheme, moonlightScene, placeMap, castleStep=1,castleRoom,bindingDepth=0} = {}) {
-  const moonlight = zoneTheme === 'moonlight';
+  const mistValley = zoneTheme === 'mist';
+  const moonlight = zoneTheme === 'moonlight' || mistValley;
   const heaven = zoneTheme === 'heaven', demon=zoneTheme==='demon',binding=zoneTheme==='binding';
   const desert = zoneTheme === 'desert',dragon=zoneTheme==='dragon',layeredBiome=moonlight||desert||dragon||heaven||demon||binding;
   const bossRoom = placeMap === 'boss';
@@ -368,14 +369,14 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
     canvas.dataset.treeRenderer=castleInterior?'castle-interior-png':binding?'ironwood-png':demon?'deadwood-png':heaven?'celestial-png':dragon?'mountain-pine-png':desert?'sparse-cactus-png':'blender-png';
   }
   if(bossRoom){
-    const room=await bossRoomScenery(binding?'binding':demon?'demon':heaven?'heaven':dragon?'dragon':desert?'desert':moonlight?'moonlight':'training');
+    const room=await bossRoomScenery(binding?'binding':demon?'demon':heaven?'heaven':dragon?'dragon':desert?'desert':mistValley?'mist':moonlight?'moonlight':'training');
     // Keep foreground canopies out of the door and guardian sightline.
     props=props.filter(p=>!['tree','shrub','thicket'].includes(p.kind)||p.z>GLADE_CENTER[1]+3||p.z<GLADE_CENTER[1]-30||Math.abs(p.x-GLADE_CENTER[0])-p.width/2>14);
     // Indoors retain the original closed door, guardians and contact/collision geometry.
     // The outdoor root-covered facade is replaced by the new dressed-stone throne room.
     if(castleInterior)room.props=room.props.map(p=>p.closedDoor||p.bossStatue||p.renderHidden?p:{...p,renderHidden:true});
     Object.assign(images,room.tiles);props.push(...room.props);
-    canvas.dataset.bossRoom=binding?'binding':demon?'demon':heaven?'heaven':dragon?'dragon':desert?'desert':moonlight?'moonlight':'training';
+    canvas.dataset.bossRoom=binding?'binding':demon?'demon':heaven?'heaven':dragon?'dragon':desert?'desert':mistValley?'mist':moonlight?'moonlight':'training';
     canvas.dataset.bossDoor='closed';
     canvas.dataset.bossStatues=String(room.props.filter(p=>p.bossStatue).length);
   }
@@ -490,8 +491,8 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
   const start = resume.retreat ? FORK
     : Array.isArray(resume.position) && resume.position.length === 2 && resume.position.every(Number.isFinite) ? resume.position : SPAWN;
   const player = { x: start[0], z: start[1], direction: 4, phase: 0, moving: false, running: false, depth: 0, rim: 0 };
-  const mistPuff = mist ? makeMistPuff() : null;
-  let mistStrength = 1;
+  const mistPuff = mist || mistValley ? makeMistPuff() : null;
+  let mistStrength = mistValley && !mist ? .4 : 1;
   const camera = { x: player.x, z: player.z };
   let pursuers = resume.completed ? [] : banditCamp ? [{x: BANDIT_CAMP.x, z: BANDIT_CAMP.z - 1.5, flank: 0, wait: 0, phase: 0, facing: 1}]
     : onContact ? (travelerActor ? [travelerActor] : firstPack) : [];
@@ -888,7 +889,7 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
     ctx = surface;groundShadows.finish(surface);
     canvas.dataset.shadowCasters = String(shadowCasts);
     canvas.dataset.fadedLayers = String(props.filter(p => p.layered && p.opacity < .9).length);
-    if (mist) paintMist();
+    if (mist || mistValley && !bossRoom) paintMist();
   }
 
   function paintMap() {
