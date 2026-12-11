@@ -3328,7 +3328,7 @@ return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHov
 const opponent=u=>u.team!==0,playbackSpeed=1;
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='skill-fx/stage.html';
+skillStage.src='skill-fx/stage.html?v=flame-meteor-1';
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;
 const nativeLayers=new Set();

@@ -9716,7 +9716,10 @@ function paintProjectileFlight(art,age,flight,start,end,w,v,enhanced,rainShots,c
   const divine=v.id==='ms_summoner60'&&enhanced;
   const baseScale=dragon?2.08:divine?1.89:art.kind==='vortex'?1.24:piercing?1.05:.85;
   const body=images[art.image],size=w*(baseScale+(chargedStyle?.trail?v.tier*.052:0));
-  const height=size*body.height/body.width,[ax,ay]=art.anchor||[.5,.5];
+  // This diagonal meteor already has a head and tail. Rotate it as one piece.
+  const flameMeteor=v.id==='ms_mage40'&&art.image==='classic-meteor';
+  const spriteWidth=size*(flameMeteor?2:1),height=spriteWidth*body.height/body.width;
+  const [ax,ay]=art.anchor||[.5,.5];
   const origin=launch||{x:start.x,y:start.y-38};
   for(const {point,delay} of rainShots||[{point:end,delay:0}]){
     const f=(age-delay)/flight;
@@ -9729,7 +9732,7 @@ function paintProjectileFlight(art,age,flight,start,end,w,v,enhanced,rainShots,c
     if(chargedStyle?.trail)paintChargedProjectileTrail(chargedStyle,f,angle,w);
     if(art.mode!=='upright'){
       ctx.rotate(angle-(art.nativeAngle||0)*Math.PI/180);
-      if(dx<0)ctx.scale(1,-1);
+      if(dx<0&&!flameMeteor)ctx.scale(1,-1);
     }
     ctx.globalAlpha=Math.min(1,f*10);
     if(flaming){
@@ -9749,7 +9752,7 @@ function paintProjectileFlight(art,age,flight,start,end,w,v,enhanced,rainShots,c
       ctx.closePath();ctx.fill();
     }
     if(art.tint)ctx.filter=art.tint;
-    ctx.drawImage(body,-size*ax,-height*ay,size,height);ctx.restore();
+    ctx.drawImage(body,-spriteWidth*ax,-height*ay,spriteWidth,height);ctx.restore();
   }
 }
 function paintRainImpact(age,shots,w,v,reduced){
