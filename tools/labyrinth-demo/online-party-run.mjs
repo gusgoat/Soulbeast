@@ -1,6 +1,6 @@
 import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
 import {personalParty} from './online-party-personal.mjs?v=party-hex-1';
-import {partyAudio} from './online-party-audio.mjs?v=trap-sfx-20261121';
+import {partyAudio} from './online-party-audio.mjs?v=dungeon-walk-audio-1';
 import {partyMenu} from './online-party-menu.mjs?v=expedition-1';
 import {expeditionTravel} from './expedition-travel.mjs';
 import {partyArt} from './online-party-art.mjs?v=expedition-1';
@@ -398,11 +398,11 @@ try{
  },100);
  function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;selfMoving=selfRunning=false;
+  const wet=!!(position&&maze&&config&&WaterInteraction.speedFactor(LiquidEffects.wellWater(position,maze.mini,config.wellSize||330,maze.flatten))<1);
   if(!expeditionHud.paused&&!WalkTutorial.active()&&!DungeonFeedback.isOpen&&$('battle').hidden&&!menus.open&&$('mapPanel').hidden&&!window.WalkControls?.editing&&ready&&position&&nav&&controller.state?.battle?.status!=='active'&&(contactPending||!showShadowLesson())){
    const dx=joystick.x+Number(keys.has('ArrowRight')||keys.has('d'))-Number(keys.has('ArrowLeft')||keys.has('a'));
    const dy=joystick.y+Number(keys.has('ArrowDown')||keys.has('s'))-Number(keys.has('ArrowUp')||keys.has('w'));
    const length=Math.hypot(dx,dy),tilt=Math.hypot(joystick.x,joystick.y);
-   const wet=position&&WaterInteraction.speedFactor(LiquidEffects.wellWater(position,maze.mini,config.wellSize||330,maze.flatten))<1;
    const motion=dungeonWalkMotion(dx,dy,tilt>.78||keys.has('Shift'),wet);
    selfMoving=motion.moving&&!contactPending;
    selfRunning=selfMoving&&motion.running;
@@ -444,7 +444,7 @@ try{
   }
   const showMap=$('battle').hidden;
   if(showMap)scene.frame();
-  sceneAudio.tick(dt,{position,moving:selfMoving,running:selfRunning,ready,world,nav,traps,blocked:menus.open||!$('mapPanel').hidden||!$('battle').hidden||!!window.WalkControls?.editing});
+  sceneAudio.tick(dt,{position,moving:selfMoving,running:selfRunning,wet,ready,world,nav,traps,blocked:expeditionHud.paused||menus.open||!$('mapPanel').hidden||!$('battle').hidden||!!window.WalkControls?.editing});
   if(showMap){render();renderMinimap();}
   frameId=requestAnimationFrame(frame);
  }

@@ -1036,7 +1036,46 @@ function drawActor(time,onlyShadow=false){
  ctx.restore();
 }
 let terrainEditor=null;
-function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open&&!questJournal.open&&!activeFight&&!regionalParty?.fighting&&!dungeonHud?.paused){update(dt);draw(t)}else if(!activeFight&&!regionalParty?.fighting)stepFieldTraps(false);if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
+const dungeonAudioThemes=['','mine','desert','jungle','snow','castle','deepMine','lava'];
+const dungeonAudioSurfaces={desert:'forest',jungle:'leaves',snow:'forest',castle:'hall'};
+const dungeonAudioSurfaceY=.64;
+const dungeonWaterAudio=walkAudioCatalog.countryWater;
+const dungeonAudio=WalkAudio.create({kind:'dungeon',iosAudio:true,
+ toggleHost:regionalPlan?document.querySelector('#dungeonSoundSettings'):null,
+ waterSrc:dungeonWaterAudio.ambience,steps:{water:dungeonWaterAudio.steps}});
+const audioWaterDirections=Array.from({length:12},(_,i)=>{
+ const angle=i*Math.PI/6;
+ return [Math.cos(angle),Math.sin(angle)/dungeonAudioSurfaceY];
+});
+let audioRoom,nextWaterProbe=0,audioWaterDistance=Infinity;
+function probeWaterDistance(scale){
+ if(room?.regionalInterior)return Infinity;
+ const spring=room?.well||(!room?well:null);
+ let near=spring?WalkAudio.distance(hero,[{...spring,radius:spring.rx||12}])*scale:Infinity;
+ for(const fall of (room&&!room.mineField?room.falls:falls)||[]){
+  near=Math.min(near,WalkAudio.distance(hero,[{...fall,radius:fall.w*.35}])*scale);
+ }
+ // Reuse the movement water geometry, including the level of bridges and landings.
+ for(let dist=64;dist<440&&dist<near;dist+=64){
+  if(audioWaterDirections.some(([x,y])=>depthAt(hero.x+x*dist/scale,hero.y+y*dist/scale,hero.under)>0))return dist;
+ }
+ return near;
+}
+function tickDungeonAudio(dt,t,blocked){
+ const scale=unitsPerPixel*(room?.scale||1);
+ const source=room?.plan?.source??(room?.regionalInterior?atlasDoor?.room?.plan?.source:null)??1;
+ const music=dungeonAudioThemes[source]||'mine';
+ const wet=!blocked&&heroIsWet();
+ if(!blocked&&(audioRoom!==room||t>=nextWaterProbe)){
+  audioRoom=room;nextWaterProbe=t+150;audioWaterDistance=probeWaterDistance(scale);
+ }
+ dungeonAudio.tick(dt,{music,position:{x:hero.x*scale,y:hero.y*scale},
+  moving:hero.moving,running:hero.running,blocked,
+  surface:wet?'water':room?.regionalInterior?'stone':dungeonAudioSurfaces[music]||'stone',
+  waterDistance:wet?0:audioWaterDistance});
+}
+function dungeonAudioBlocked(){return panel.open||questJournal.open||!!activeFight||!!regionalParty?.fighting||!!dungeonHud?.paused||!!terrainEditor?.active;}
+function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!panel.open&&!questJournal.open&&!activeFight&&!regionalParty?.fighting&&!dungeonHud?.paused){update(dt);draw(t)}else if(!activeFight&&!regionalParty?.fighting)stepFieldTraps(false);tickDungeonAudio(dt,t,dungeonAudioBlocked());if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}
 function aim(e){const r=pad.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.40),y=(e.clientY-r.top-r.height/2)/(r.height*.40),len=Math.max(1,Math.hypot(x,y)),travel=regionalPlan?r.width*.28:27;dx=x/len;dy=y/len;pad.firstElementChild.style.transform='translate('+dx*travel+'px,'+dy*travel+'px)'}
 pad.onpointerdown=e=>{if(stick!==null)return;stick=e.pointerId;pad.setPointerCapture(stick);aim(e)};
 pad.onpointermove=e=>{if(stick===e.pointerId)aim(e)};
