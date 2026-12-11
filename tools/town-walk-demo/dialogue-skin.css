@@ -77,25 +77,25 @@ body.dialogue-lobby main>header,body.dialogue-menu main>header{border:10px solid
  #app.landscape-menu main .npc-service-banner>.npc-existing-bust{height:clamp(46px,15dvh,88px)}
 }
 
-/* On narrow portrait screens, let the quest list extend behind the speaker. */
+/* On narrow portrait screens, let quest lists and these services extend behind the speaker. */
 @media (orientation:portrait){
- #townDialog.has-npc-speaker:has(> #dialogChoices .quest-entry){
+ #townDialog.has-npc-speaker:has(> #dialogChoices :is(.quest-entry,[data-service-art="countrywar"],[data-service-art="guide"])){
   --quest-speaker-height:clamp(84px,17dvh,150px);
   --quest-speaker-clearance:calc(var(--quest-speaker-height) + 12px);
  }
- #townDialog.has-npc-speaker:has(> #dialogChoices .quest-entry) #dialogChoices{
+ #townDialog.has-npc-speaker:has(> #dialogChoices :is(.quest-entry,[data-service-art="countrywar"],[data-service-art="guide"])) #dialogChoices{
   padding-bottom:var(--quest-speaker-clearance);
   scroll-padding-bottom:var(--quest-speaker-clearance);
  }
- #townDialog.has-npc-speaker:has(> #dialogChoices .quest-entry) .npc-dialog-footer{
+ #townDialog.has-npc-speaker:has(> #dialogChoices :is(.quest-entry,[data-service-art="countrywar"],[data-service-art="guide"])) .npc-dialog-footer{
   position:relative;
  }
- #townDialog.has-npc-speaker:has(> #dialogChoices .quest-entry) .npc-dialog-speaker{
+ #townDialog.has-npc-speaker:has(> #dialogChoices :is(.quest-entry,[data-service-art="countrywar"],[data-service-art="guide"])) .npc-dialog-speaker{
   position:absolute;right:0;bottom:0;
   width:clamp(104px,32vw,150px);
   pointer-events:none;
  }
- #townDialog.has-npc-speaker:has(> #dialogChoices .quest-entry) .npc-speaker-art{
+ #townDialog.has-npc-speaker:has(> #dialogChoices :is(.quest-entry,[data-service-art="countrywar"],[data-service-art="guide"])) .npc-speaker-art{
   height:var(--quest-speaker-height);
  }
 }
