@@ -12,6 +12,23 @@ export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,o
   const result=await response.json();if(!response.ok)throw Error(result.error||'party_request_failed');return result;
  }
  function close(s){s.field?.stop();clearInterval(s.timer);dialog.close();dialog.replaceChildren();current=null;}
+ function mustEvacuate(next){
+  if(!next?.finished)return false;
+  const {run}=next;
+  return run.result==='lose'||run.result==='win'&&run.battle.allies.some(unit=>
+   unit.kind==='player'&&unit.ownerCode===connection.code&&unit.hp<=0);
+ }
+ function returnFromFight(s){
+  if(current!==s||s.returning||performance.now()<(s.retryReturnAt||0))return;
+  s.returning=true;
+  void (async()=>{
+   await walk.reloadWalk();await send('return',{id:s.id});
+   close(s);notify('settled');await onReturn(s,s.next.run.result,mustEvacuate(s.next));
+  })().catch(()=>{
+   s.returning=false;s.retryReturnAt=performance.now()+2500;
+   onError('ยังโหลดผลต่อสู้ไม่ได้ · ลองอีกครั้ง');
+  });
+ }
  function render(s,next){
   if(current!==s||!next.run)return;
   s.next=next;
@@ -34,11 +51,7 @@ export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,o
  }
  function receive(s,m){
   if(m.type==='party-battle-ready'){s.rendererReady=true;if(s.next)render(s,s.next);return}
-  if(m.type==='party-battle-done'&&s.next?.finished){
-   if(s.returning)return;s.returning=true;
-   void (async()=>{await walk.reloadWalk();await send('return',{id:s.id});close(s);notify('settled');await onReturn(s,s.next.run.result)})()
-    .catch(()=>{s.returning=false;onError('ยังโหลดผลต่อสู้ไม่ได้ · กดกลับอีกครั้ง')});return;
-  }
+  if(m.type==='party-battle-done'&&s.next?.finished){returnFromFight(s);return;}
   const action={'party-battle-visible':'visible','party-battle-presented':'presented','party-battle-auto':'auto','party-battle-command':'command'}[m.type];
   if(!action)return;
   const data=action==='command'?{command:m}:m;
@@ -59,7 +72,8 @@ export function regionalFight({connection,room,notify,eligible,onOpen,onReturn,o
   }
   const label=document.createElement('p');label.textContent=title+' · กำลังรวมทีมเข้าสนามหกเหลี่ยม…';dialog.replaceChildren(label);if(!dialog.open)dialog.showModal();
   async function tick(){
-   if(current!==s||s.busy||s.returning||s.next?.finished)return;
+   if(current!==s||s.busy||s.returning)return;
+   if(s.next?.finished){if(mustEvacuate(s.next))returnFromFight(s);return;}
    s.busy=true;try{await task(s,s.next?.run?'poll':'join')}
    catch(e){onError('ยังเชื่อมสนามปาร์ตี้ไม่ได้ · กำลังลองอีกครั้ง')}
    finally{s.busy=false}

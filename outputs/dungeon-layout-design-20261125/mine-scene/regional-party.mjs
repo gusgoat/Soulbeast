@@ -3,7 +3,7 @@ import {regionalPartyCommand} from '../../../client/regional-dungeon-party.mjs';
 import {roomBackExit} from '../../../client/room-back-exit.mjs?v=1';
 
 import {appendPose,readPose,sharedPatrolMotion} from './party-walk-sync.mjs';
-import {regionalFight} from './regional-fight.mjs?v=regional-blast-1';
+import {regionalFight} from './regional-fight.mjs?v=dungeon-fallen-1';
 export async function enterRegionalParty({id,dungeon,hud,onState,onLeave,onError,onTrap,eligible,onOpen,onReturn}){
  const connection=connectDungeonParty(),call=regionalPartyCommand(connection,dungeon);
  const request=(action,data)=>call(action,{...data,room:id});
@@ -72,11 +72,12 @@ export async function enterRegionalParty({id,dungeon,hud,onState,onLeave,onError
   catch(error){if(['party_not_member','party_unavailable'].includes(error.message)){left()}else onError()}
   finally{busy=false}
  }
- function left(){close();sessionStorage.removeItem('soulbeast-online-party-room-v1');onLeave()}
+ function left(){if(closed)return;close();sessionStorage.removeItem('soulbeast-online-party-room-v1');onLeave()}
  function close(){closed=true;hud?.setPartyMembers?.([],connection.code);fight.stop();for(const s of avatars.values())s.actor?.dispose();avatars.clear();clearInterval(timer);guard.close();void motion?.close();removeEventListener('online',refresh)}
  async function leave(){
-  try{await flush();await request('leave');left()}
-  catch(error){if(['party_not_member','party_unavailable'].includes(error.message)){left()}else onError()}
+  if(closed)return true;
+  try{await flush();await request('leave');left();return true}
+  catch(error){if(['party_not_member','party_unavailable'].includes(error.message)){left();return true}onError();return false}
  }
  const guard=roomBackExit({room:'regional:'+id,leave,prompt:()=>'ออกจากปาร์ตี้ดันเจี้ยนหรือไม่?'});
  const timer=setInterval(refresh,12000);

@@ -66,17 +66,21 @@ const showShadowLesson=WalkTutorial.watchShadowSight({
 });
 function freeze(){ready=false;clearMovement();$('action').disabled=true;}
 let exitGuard;
-function offerReturn(city,automatic=false){
+function offerReturn(city,automatic=false,defeated=false){
+ const recovery=defeated?import('../../client/dungeon-defeat.mjs?v=dungeon-fallen-1'):null;
+ const fallen=recovery?.then(({playDungeonDefeat})=>playDungeonDefeat()).catch(error=>console.warn('Defeat scene',error));
  exitGuard?.close();
  $('leaveParty').hidden=true;$('retry').hidden=true;
- const button=$('returnHome');button.hidden=false;button.textContent=city?'ไปโรงพยาบาลเมืองหลวง':'กลับหน้าดันเจี้ยน';
+ const button=$('returnHome');button.hidden=false;button.textContent=defeated?'ไปโรงพยาบาลเมืองหลวง':'กลับหน้าดันเจี้ยน';
  button.onclick=async()=>{
   if(button.disabled)return;button.disabled=true;
   try{
    const player=await connection.restoreWalk();
-   const destination=/^(blue|green|red)-capital$/.test(city||'')?city:
-    (['blue','green','red'].includes(player.country)?player.country:'blue')+'-capital';
-   location.replace(new URL(city?'../town-walk-demo/index.html?city='+destination+'&screen=hospital':'../hemant-walk-demo/index.html?country=red&arrival=dungeon',import.meta.url));
+   if(defeated){
+    await fallen;
+    const {hospitalURL}=await recovery;
+    location.replace(hospitalURL(player.country,city).href);
+   }else location.replace(new URL('../hemant-walk-demo/index.html?country=red&arrival=dungeon',import.meta.url));
   }catch{notice('โหลดเซฟล่าสุดไม่สำเร็จ · กดกลับไปฉากเดินอีกครั้ง');button.disabled=false;}
  };
  if(automatic)void button.onclick();
@@ -269,7 +273,7 @@ const view={
  respawn(destination,reason){personal?.forget();clearEncounter();victory=null;queuedBattle=null;drawBattle(null);freeze();notice(reason==='left'?'ออกจากดันเจี้ยนและปาร์ตี้แล้ว':'พ่ายแพ้ · ออกจากปาร์ตี้แล้ว');
   // Navigation is restricted to our own town page; never use a server-supplied URL.
   const city=typeof destination==='string'?destination:destination?.city;
-  offerReturn(reason==='left'?null:city,true);},
+  offerReturn(city,true,reason!=='left');},
  complete(){personal?.forget();clearEncounter();freeze();$('battle').hidden=true;notice('พิชิตดันเจี้ยนสำเร็จแล้ว');
   offerReturn();
  }
