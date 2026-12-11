@@ -5277,7 +5277,7 @@ function installBattleSprites(getSpeed,repaintFlightShadows){
 
 
 const cardHoverIds=new Set([...idleHoverIds,"hawk","moon","scarab","obsidian-scarab","sphinx","wisp"]);
-return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHoverIds.has(id)||!!spriteCatalog[id]?.idleProcedural?.hoverAmplitude};})();</script><script>function createSignatureCutscenes(board,catalog,soundOn){
+return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHoverIds.has(id)||!!spriteCatalog[id]?.idleProcedural?.hoverAmplitude};})();</script><script src="../signature-video.js?v=android-signature-1"></script><script>function createSignatureCutscenes(board,catalog,soundOn){
   let stop;
   const jobSignatures=new Set(Object.entries(catalog)
     .filter(([actorId])=>HexBattle.legacy.actors[actorId]?.base)
@@ -5312,34 +5312,21 @@ return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHov
     host.className='hex-cutscene mage-cutscene';host.dataset.signatureSkill=id;
     host.setAttribute('aria-hidden','true');
     text.textContent=name;title.append(text);frame.append(video,title);host.append(frame);
-    video.playsInline=true;
-    const syncSound=()=>{video.muted=!soundOn()||document.hidden;};
-    syncSound();
-    document.addEventListener('lab-sound-change',syncSound);
-    document.addEventListener('visibilitychange',syncSound);
     if(clip.facing!==facing)video.style.transform='scaleX(-1)';
     const fit=()=>{host.style.height=board.clientHeight+'px';};
     const resize=new ResizeObserver(fit);fit();resize.observe(board);
     board.after(host);
     return new Promise(resolve=>{
-      let timer;
+      let cancel;
       function finish(){
         if(stop!==finish)return;
-        stop=null;clearTimeout(timer);resize.disconnect();
-        document.removeEventListener('lab-sound-change',syncSound);
-        document.removeEventListener('visibilitychange',syncSound);
-        video.onended=video.onerror=video.onplaying=video.ontimeupdate=null;
+        stop=null;cancel?.();resize.disconnect();
         video.pause();host.remove();video.removeAttribute('src');video.load();resolve();
       }
-      function guard(){clearTimeout(timer);timer=setTimeout(finish,8000);}
-      stop=finish;guard();
-      video.onplaying=()=>{host.dataset.playing='true';guard();};
-      video.ontimeupdate=guard;video.onended=video.onerror=finish;
-      video.src=clip.src;
-      video.play().catch(error=>{
-        if(stop!==finish)return;
-        if(error.name!=='NotAllowedError'||video.muted){finish();return;}
-        video.muted=true;video.play().catch(finish);
+      stop=finish;
+      cancel=window.playSignatureVideo(video,clip.src,{
+        soundOn,onProgress:()=>{host.dataset.playing='true';},
+        onFinish:finish
       });
     });
   }
