@@ -163,7 +163,7 @@ function warmBattleFrame(force=false){
  if(connection?.environment==='live'||(connection?.environment==='test'&&(new URLSearchParams(location.search).get('battleUi')==='new'||sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))){
   $('retryPartyField').onclick=()=>warmBattleFrame(true);
   $('oldPartyField').onclick=legacy;
-  import('./online-party-field.mjs?v=party-auto-return-1').then(({partyField})=>{
+  import('./online-party-field.mjs?v=party-auto-toggle-1').then(({partyField})=>{
    if(warmFloor!==floor)return;
    field=partyField({frame:battleFrame,floor:config.floor,regional:true,receive:receiveBattle,fallback:failed});
    field.start();if(shownBattle)field.waitForRenderer();

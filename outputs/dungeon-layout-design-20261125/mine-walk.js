@@ -1138,7 +1138,7 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
  if(regionalPlan){
   const id=previewOptions.get('room');
   if(id){
-   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=party-auto-return-1');
+   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=party-auto-toggle-1');
    regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),hud:dungeonHud,onLeave:()=>{if(!regionalDefeated)returnToCountry()},
     eligible:nearRegionalFight,
     onTrap:(floor,id,remaining)=>regionalFloors[floor-1]?.blasts.schedule(id,remaining),
