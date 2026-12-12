@@ -718,18 +718,42 @@
    en:'Beast Auto unlocks at Lv 5 and controls only beasts. Team Auto unlocks at Lv 10. In offline battles from Lv 10, you have 60 seconds per turn. When time runs out, Team Auto turns on.',
    zh:'异兽自动在 5 级解锁，只控制异兽。全队自动在 10 级解锁。离线战斗从 10 级开始每回合限时 60 秒，超时开启全队自动。'},
  ]};
- lessons[lessons.indexOf(capture)]=fieldCapture;
- lessons[lessons.indexOf(autoBattle)]=fieldAuto;
- lessons.splice(lessons.indexOf(forestWalk)+1,0,fieldBattle);
+ const page=(image,body,en,zh)=>({art:'ui/walk-tutorial/'+image+'.webp',body,en,zh});
+ const hexBattle={id:'hexBattle',title:'การต่อสู้บนกระดานหกเหลี่ยม',pages:[
+  page('hex-walk','ดูช่องหกเหลี่ยมสีฟ้าที่เดินถึง แล้วแตะช่องเพื่อเดินเข้าระยะ เมื่อหมดก้าวยังเลือกสกิลหรือจบตาได้','Tap a highlighted hex to move into range. You can still use a skill or end your turn after moving.','点击高亮六角格移动到有效距离。用完步数后仍可使用技能或结束回合。'),
+  page('hex-commands','ดูรูปตัวละครเหนือตัวเลือกเพื่อเช็กลำดับตา เมื่อถึงตาฝ่ายเรา เลือกโจมตีปกติ สกิล หรือกดจบตาที่ปุ่มรูปนาฬิกาทราย','Check the portraits for turn order. On your turn, choose Normal Attack, Skills, or the hourglass to end it.','查看头像确认行动顺序。轮到己方时，选择普通攻击、技能，或点击沙漏结束回合。'),
+  page('hex-skill','เปิดเมนูสกิลแล้วเลือกท่าที่มี MP พอ อ่านระยะและพื้นที่ของท่าจากข้อมูลใต้ชื่อสกิล','Open Skills and choose a move you have enough MP to use. Check its range and area under the name.','打开技能菜单，选择魔力足够的招式，并查看名称下方的距离和范围。'),
+  page('hex-targeting','ท่าเดี่ยวให้แตะเป้าที่ไฮไลต์ ท่าหมู่ให้เลือกช่องและดูพื้นที่ที่จะโดน หมุนทิศได้ถ้ามีปุ่มหมุน แล้วแตะช่องเดิมเพื่อยืนยัน','Tap a highlighted target for a single-target move. For area skills, preview the cells, rotate if available, and tap the same hex to confirm.','单体招式点击高亮目标。范围招式先预览格子，可旋转时调整方向，再点击同一格确认。'),
+ ]};
+ const hexCapture={id:'hexCapture',title:capture.title,pages:[
+  page('hex-seal-bag','ลด HP อสูรที่ผนึกได้ให้ต่ำกว่า 40% โดยให้ยังมีชีวิต เมื่อถึงตาผู้ผนึก แตะเมนูผนึกแล้วเลือกไอเทมผนึกที่พกมา','Lower a sealable beast below 40% HP and keep it alive. On the Sealer’s turn, open Seal and choose an item.','将可封印异兽的生命值降至 40% 以下并保持存活。轮到封印师时打开封印菜单并选择道具。'),
+  page('hex-seal-target','แตะอสูรเป้าหมายที่ไฮไลต์ในระยะผนึก หากยังไกลเกินไปให้เดินเข้าใกล้ก่อน ยิ่ง HP เป้าหมายเหลือน้อย โอกาสผนึกยิ่งสูง','Tap a highlighted beast within sealing range. Move closer if needed. Lower target HP improves your chance.','点击封印距离内高亮的异兽。距离过远时先靠近，目标生命值越低，成功率越高。'),
+ ]};
+ const beastAutoPage=page('hex-beast-auto','ตั้งแต่ Lv. 5 กด “ออโต้สูร” มุมขวาล่างให้อสูรเลือกคำสั่งเอง คุณยังสั่งผู้ผนึกได้ กดปุ่มเดิมอีกครั้งเพื่อปิด','From Lv. 5, tap Beast Auto to automate beasts while you control the Sealer. Tap again to turn it off.','从 5 级起点击「异兽自动」，异兽会自行行动，你仍可控制封印师。再次点击可关闭。');
+ const teamAutoPages=[
+  page('hex-team-auto','ตั้งแต่ Lv. 10 กด “ออโต้ทีม” มุมซ้ายล่าง ให้ทั้งผู้ผนึกและอสูรเลือกคำสั่งเอง กดปุ่มเดิมอีกครั้งเพื่อกลับมาสั่งเอง','From Lv. 10, tap Team Auto to automate your Sealer and beasts. Tap it again to control them yourself.','从 10 级起点击「全队自动」，封印师和异兽都会自行行动。再次点击可恢复手动。'),
+  page('hex-team-auto','ตั้งแต่ Lv. 10 การต่อสู้ออฟไลน์มีเวลา 60 วินาทีต่อเทิร์น ดูตัวเลขข้างชื่อผู้ที่กำลังออกคำสั่ง เมื่อหมดเวลาเกมจะเปิดออโต้ทีมให้','From Lv. 10, offline turns last 60 seconds. Check the timer beside the acting unit. Timeouts enable Team Auto.','从 10 级起离线战斗每回合限时 60 秒。计时显示在行动角色名字旁，超时会开启全队自动。'),
+ ];
+ const hexAuto={id:'hexAuto',title:autoBattle.title,level:5,pages:[beastAutoPage,...teamAutoPages]};
+ const hexTeamAuto={id:'hexTeamAuto',title:'ออโต้ทีมและเวลาต่อเทิร์น',level:10,pages:teamAutoPages};
+ lessons[lessons.indexOf(capture)]=hexCapture;
+ lessons[lessons.indexOf(autoBattle)]=hexAuto;
+ lessons.splice(lessons.indexOf(forestWalk)+1,0,hexBattle);
  lessons.forEach((l,i)=>{l.number=i+1});
- capture.number=fieldCapture.number;autoBattle.number=fieldAuto.number;
- const progressLessons=[...lessons,capture,autoBattle];
+ capture.number=fieldCapture.number=hexCapture.number;
+ autoBattle.number=fieldAuto.number=hexTeamAuto.number=hexAuto.number;
+ fieldBattle.number=hexBattle.number;
+ const progressLessons=[...lessons,capture,autoBattle,fieldBattle,fieldCapture,fieldAuto,hexTeamAuto];
  const translations={
   board:['Accepting quests','Go to the quest board in the capital and tap Inspect to see available quests.','领取任务','走到首都的任务公告板前，点击「调查」查看可领取的任务。'],
   trackMenu:['Quest menu and tracking','Tap the Quests icon in the bottom bar.','任务菜单与追踪','点击底栏中的「任务」图标。'],
   stats:['Leveling up and allocating character and beast points','Open Character and select Stats to allocate points.','角色和异兽升级与加点','打开「角色」，选择「属性」来分配点数。'],
   shop:['Buying equipment, potions, seals, and teleport scrolls','Talk to the merchant in town to browse their goods.','购买装备、药剂、封印道具和传送卷轴','与城镇商人交谈以查看商品。'],
   enterForest:['Entering a forest','Inspect the entrance to see what is inside.','进入森林','调查入口可查看森林详情。'],
+  hexBattle:['Hex battle','','六角格战斗',''],
+  hexCapture:['Seal a beast','','封印异兽',''],
+  hexAuto:['Auto Battle','','自动战斗',''],
+  hexTeamAuto:['Team Auto and the turn timer','','全队自动与回合计时',''],
   fieldBattle:['Fighting on the hex board','','六角战棋战斗',''],
   fieldCapture:['Seal a beast','','封印异兽',''],
   fieldAuto:['Auto Battle','','自动战斗',''],
@@ -807,7 +831,7 @@
    stats:(starter&&hasQuest)||(!starter&&(p.free>0||p.pets?.some(beast=>beast.free>0))),
    shop:seen.stats&&(starter||p.lv<=8),
   };
-  return lessons.find(l=>l!==fieldAuto&&!seen[l.id]&&(l.level?p.lv>=l.level:allow[l.id]))||null;
+  return lessons.find(l=>l!==hexAuto&&!seen[l.id]&&(l.level?p.lv>=l.level:allow[l.id]))||null;
  }
  function node(tag,cls,content){
   const el=g.document.createElement(tag);if(cls)el.className=cls;if(content)el.textContent=content;return el;
@@ -916,7 +940,7 @@
    if(seen.startLevel==null){
     seen={...seen,startLevel:Number(p.lv)||1};
     // Lessons below the current level stay in the guide for existing characters.
-    for(const l of lessons)if(l!==fieldAuto&&l.level&&l.level<seen.startLevel)seen[l.id]=true;
+    for(const l of lessons)if(l!==hexAuto&&l.level&&l.level<seen.startLevel)seen[l.id]=true;
     store(p,seen);
    }
    if(observesNight&&!seen.nightPending&&!seen.night&&g.SoulBeastClock?.at(now).phase==='night'){
@@ -969,6 +993,16 @@
    return showOnce(player,fieldBattle)||(captureAvailable&&showOnce(player,fieldCapture))||
     (Number(player?.lv)>=fieldAuto.level&&(autoAvailable||Number(player?.lv)<10)&&showOnce(player,fieldAuto));
   },
+  onHexTurn:(player,{captureAvailable},resume)=>{
+   if(!characterKey(player)||player.tutorial?.enabled===false)return;
+   const seen=seenFor(player),level=Number(player.lv);
+   const lesson=!seen.hexBattle?hexBattle:
+    captureAvailable&&!seen.hexCapture?hexCapture:
+    level>=5&&!seen.hexAuto?{...hexAuto,pages:[beastAutoPage]}:
+    level>=10&&!seen.hexTeamAuto?hexTeamAuto:null;
+   if(!lesson)return;
+   return show(lesson,{presented:()=>store(player,{...seenFor(player),[lesson.id]:true}),done:resume,dismiss:resume});
+  },
   onHospitalArrival:player=>showOnce(player,hospital),
   onEquipmentAvailable,
   onBanditSight:player=>showOnce(player,bandit),
@@ -979,7 +1013,7 @@
   },
   onTowerDefeat:player=>towerDefeated(player)?showOnce(player,gacha):undefined,
   onAutoBattleEnter:player=>Number(player?.lv)>=autoBattle.level?showOnce(player,autoBattle):undefined,
-  battleLessonActive:()=>['capture','auto','fieldBattle','fieldCapture','fieldAuto'].includes(g.document.querySelector('.walk-lesson[open]')?.dataset.lesson),
+  battleLessonActive:()=>['capture','auto','fieldBattle','fieldCapture','fieldAuto','hexBattle','hexCapture','hexAuto','hexTeamAuto'].includes(g.document.querySelector('.walk-lesson[open]')?.dataset.lesson),
   active:()=>!!g.document.querySelector('.walk-lesson[open]'),
   review:()=>show(lessons[0],{review:true}),
  };

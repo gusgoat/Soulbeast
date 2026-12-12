@@ -7226,7 +7226,7 @@ const SealVFX=(()=>{
 
  function render(){
    trainingResult?.();
-   const u=H.current(s),ended=s.winner!==null,manual=!ended&&!busy&&!automatic(u);
+   const u=H.current(s),ended=s.winner!==null,manual=!ended&&!busy&&!lessonPaused&&!automatic(u);
    const chestLayer=$('merchant-chests')||svg('g',{id:'merchant-chests','pointer-events':'none','aria-hidden':'true'});
    if(!chestLayer.parentNode)$('tiles').after(chestLayer);
    chestLayer.replaceChildren(...(s.chests||[]).filter(ch=>ch.team===fieldViewerTeam).map(ch=>{
@@ -7422,7 +7422,14 @@ const SealVFX=(()=>{
    tick();
  }
 
- function ready(){panelPage='home';command=null;busy=false;aim=null;mode='walk';render();schedule()}
+ function ready(){
+   panelPage='home';command=null;busy=false;aim=null;mode='walk';
+   if(hostedLesson&&!lessonPaused&&s.winner===null){
+     const captureAvailable=!towerPaused&&s.units.some(u=>u.team===1&&u.liveSealable&&u.hp>0&&u.hp<u.max*.4);
+     lessonPaused=!!hostedLesson({captureAvailable},()=>{lessonPaused=false;ready();});
+   }
+   render();schedule();
+ }
  async function walk(at,version){
    if(liveDungeon){dungeonClient.act('move',H.key(at));return;}
    const actor=H.current(s),origin=actor.pos,path=H.move(s,at);
@@ -7718,7 +7725,7 @@ const SealVFX=(()=>{
  }
  function schedule(singleStep=false){
    if(liveRaid||liveDungeon||lab.practice&&!singleStep&&!H.current(s).pendingCast)return;
-   clearTimeout(timer);if(towerPaused||s.winner!==null||busy||!automatic())return;
+   clearTimeout(timer);if(towerPaused||lessonPaused||s.winner!==null||busy||!automatic())return;
    const version=epoch;
    timer=setTimeout(async()=>{
      const actor=H.current(s);let choice=H.plan(s);busy=true;render();
@@ -7863,7 +7870,7 @@ const SealVFX=(()=>{
    await Promise.race([Promise.allSettled(units.map(u=>animateUnit(u,'buff',version))),waitReal(2100)]);
    if(version===epoch)ready();
  }
- let hostedOpening=null,skipHostedOpening=false;
+ let hostedOpening=null,skipHostedOpening=false,hostedLesson=null,lessonPaused=false;
  $('start').onclick=()=>{
    $('partySetup').hidden=true;
    $('teamSetup').hidden=true;
@@ -7878,7 +7885,7 @@ const SealVFX=(()=>{
    const opening=!lab.practice&&!skipHostedOpening;
    if(opening)busy=true;
    render();
-   if(opening)void presentBattleOpening();else schedule();
+   if(opening)void presentBattleOpening();else if(hostedLesson)ready();else schedule();
  };
  const cellAt=el=>el?.dataset?.cell?H.cells.find(p=>H.key(p)===el.dataset.cell):null;
  document.addEventListener('pointerdown',e=>{
@@ -8482,23 +8489,7 @@ const SealVFX=(()=>{
    window.trainingForestStarted=true;
    hostedOpening=input.playOpening;
    skipHostedOpening=!!(input.tower?.checkpoint||input.skipOpening);
-   if(input.hexGuide){
-     const guide=document.createElement('details'),title=document.createElement('summary'),steps=document.createElement('ol');
-     guide.id='hex-battle-guide';
-     guide.style.cssText='margin:6px;padding:8px 12px;border:1px solid #8b7655;border-radius:8px;background:#142630;color:#f9efdc;text-align:left';
-     title.textContent='วิธีเล่นบนกระดานหกเหลี่ยม';
-     for(const text of [
-       'ดูรูปตัวละครเหนือปุ่มคำสั่งเพื่อเช็กลำดับตา เมื่อถึงตาฝ่ายคุณ แตะช่องที่ไฮไลต์เพื่อเดินเข้าไปในระยะ',
-       'เลือกโจมตีปกติหรือสกิล แล้วแตะศัตรูหรือช่องที่เกมไฮไลต์ ท่าหมู่แสดงพื้นที่ที่จะโดน และบางท่าหมุนทิศได้',
-       'ผนึกได้ในตาของผู้ผนึก เลือกผนึกแล้วแตะอสูรที่ยังมีชีวิตและผนึกได้ ถ้า HP เหลือน้อยจะมีโอกาสสำเร็จสูงขึ้น',
-       'กดผ่านตาเมื่อพร้อม ออโต้สูรปลดที่ Lv 5 ออโต้ทีมปลดที่ Lv 10 ตั้งแต่ Lv 10 มีเวลา 60 วินาทีต่อตา ถ้าหมดเวลาเกมจะเปิดออโต้ทีม',
-     ]){
-       const step=document.createElement('li');step.textContent=text;steps.append(step);
-     }
-     guide.append(title,steps);
-     $('controlsScroll').prepend(guide);
-     guide.addEventListener('toggle',()=>{if(guide.open)input.hexGuideSeen?.();});
-   }
+   hostedLesson=input.battleLesson;
    if(input.tower){
      window.pauseTowerField=paused=>{if(towerPaused===paused)return;towerPaused=paused;render();schedule();};
      const leave=$('reset');leave.style.setProperty('display','inline-block','important');leave.onclick=input.tower.surrender;
