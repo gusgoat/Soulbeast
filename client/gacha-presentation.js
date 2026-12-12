@@ -30,7 +30,10 @@ gachaCall = async function(draw = 0) {
  const controller = new AbortController();
  let finishMovie;
  const movie = new Promise(resolve => { finishMovie = resolve; });
- const timeout = setTimeout(() => controller.abort(), 15000);
+ const timeout = setTimeout(() => {
+  finishMovie();
+  controller.abort();
+ }, 12000);
  try {
   try {
    const playing = scope.SoulbeastCinematics?.summon(count, {
@@ -40,15 +43,12 @@ gachaCall = async function(draw = 0) {
    if (!playing) finishMovie();
   } catch { finishMovie(); }
   await transaction;
-  if (GACHA.error || !GACHA.rewards.length || S.screen !== 'gacha') return;
-  await movie;
-  if (S.screen !== 'gacha') return;
-  presentingDraw = false;
-  render();
+  if (GACHA.rewards.length && S.screen === 'gacha') await movie;
  } finally {
   clearTimeout(timeout);
   controller.abort();
   presentingDraw = false;
+  if (GACHA.rewards.length && S.screen === 'gacha') render();
  }
 };
 const originalSync=gachaRevealSync;

@@ -63,13 +63,6 @@
     let video;
     let timer;
     let finished = false;
-    let ownsFullscreen = false;
-    function restoreViewport() {
-      if (ownsFullscreen && document.fullscreenElement === document.documentElement) {
-        ownsFullscreen = false;
-        document.exitFullscreen().catch(() => {});
-      }
-    }
     function unload() {
       clearTimeout(timer);
       const previous = video;
@@ -87,15 +80,15 @@
       signal?.removeEventListener('abort', finish);
       unload();
       dialog.remove();
-      restoreViewport();
       const wasActive = active;
       active = false;
-      if (wasActive) syncMusic?.();
+      if (wasActive) {
+        try { syncMusic?.(); } finally { onFinish?.(); }
+      }
       if (document.activeElement === document.body) {
         const next = document.querySelector('[data-a="gachaRevealOne"][aria-pressed="false"], [data-a="gachaRevealAll"]:enabled, .gacha-draw-again:enabled');
         next?.focus({preventScroll: true});
       }
-      if (wasActive) onFinish?.();
     }
     function advance() {
       if (finished) return;
@@ -126,6 +119,7 @@
       const current = document.createElement('video');
       video = current;
       current.playsInline = true;
+      current.setAttribute('webkit-playsinline', '');
       current.controls = !portrait;
       current.preload = 'auto';
       current.muted = muted;
@@ -163,14 +157,6 @@
     signal?.addEventListener('abort', finish, {once: true});
     syncMusic?.();
     loadClip();
-    const root = document.documentElement;
-    if (portrait && document.fullscreenEnabled && !document.fullscreenElement &&
-        navigator.userActivation?.isActive && matchMedia('(orientation: portrait)').matches) {
-      root.requestFullscreen({navigationUI: 'hide'}).then(() => {
-        ownsFullscreen = true;
-        if (finished) restoreViewport();
-      }).catch(() => {}); // Inline playback already fills the game viewport.
-    }
     return true;
   }
 
