@@ -909,8 +909,21 @@ const HexBattle = (() => {
     const [q,r]=dirs[blocker.direction],dq=end.q-start.q,dr=end.r-start.r;
     return dq*(2*q+r)+dr*(q+2*r)>0;
   }
+  const maximumAttackReach=5;
+  function hasLimitedAttackReach(sk){
+    return sk.shape!=='field'&&!sk.terrain&&!sk.helpful&&!sk.heal&&!sk.command&&(!!sk.power||!!sk.debuff);
+  }
   function skillReach(u,sk){
-    return sk.maxRange??(ranges[sk.range]+(sk.range!=='self'&&jobOf(u)==='gunner'?2:0));
+    const reach=sk.maxRange??(ranges[sk.range]+(sk.range!=='self'&&jobOf(u)==='gunner'?2:0));
+    if(!hasLimitedAttackReach(sk))return reach;
+    return reach===5?4:Math.min(reach,maximumAttackReach);
+  }
+  function attackImpactReach(u,sk){
+    if(sk.shape==='field')return Infinity;
+    if(sk.shape==='ring')return 1;
+    if(sk.leapReach)return Math.min(sk.leapReach,maximumAttackReach);
+    const reach=skillReach(u,sk)+(sk.shape==='triangle'||sk.shape==='burst'?1:0);
+    return Math.min(reach,maximumAttackReach);
   }
   function canReachCell(sk,origin,p,blockers,u){
     const destination=blockers?.get(key(p));
@@ -1295,7 +1308,8 @@ const classicStatus={
       pattern=[-1,0,1].map(offset=>ring[(i+offset+ring.length)%ring.length]);
     }else if(sk.shape==='triangle')pattern=[p,neighbor(p,rotation),neighbor(p,rotation+1)];
     else pattern=[p,...dirs.map((_,j)=>neighbor(p,j))];
-    const area=new Set(pattern.filter(inside).map(key));
+    const area=new Set(pattern.filter(c=>inside(c)&&
+      (!hasLimitedAttackReach(sk)||distanceToCell(origin,c)<=maximumAttackReach)).map(key));
     if(sk.tactic==='scatter'&&area.size<3)return null;
     const discovers=sk.power&&['arc','triangle','ring','burst'].includes(sk.shape);
     const targets=s.units.filter(v=>(v.hp>0||sk.raw?.revAll&&!v.sealed&&reviveCell(s,v))&&(!v.hiddenTurns||v.team===actor.team||discovers)&&reachesState(v,sk)&&((friendlyFire||sk.command||sk.helpful||sk.heal)?v.team===actor.team:v.team!==actor.team)&&
@@ -1350,7 +1364,7 @@ const classicStatus={
     return result;
   }
   function leapLanding(s,u,sk,v,at=u.pos,origins){
-    if(!sk?.leapReach||!v?.pos||u===v||u.strike||separation(u,v,at)>sk.leapReach)return null;
+    if(!sk?.leapReach||!v?.pos||u===v||u.strike||separation(u,v,at)>Math.min(sk.leapReach,maximumAttackReach))return null;
     return (origins||leapOrigins(s,u,sk,at)).find(p=>separation(u,v,p)===1)||null;
   }
 
@@ -2647,10 +2661,7 @@ const classicStatus={
         if(!sk.power||sk.helpful||sk.heal||sk.terrain||!available(s,enemy,id))continue;
         if(sk.raw?.ct&&enemy.pendingCast?.id!==id)continue;
         if(enemy.pendingCast?.targetId&&enemy.pendingCast.targetId!==actor.id)continue;
-        let reach=skillReach(enemy,sk);
-        if(sk.shape==='field')reach=Infinity;
-        else if(sk.shape==='ring')reach=1;
-        else if(sk.shape==='triangle'||sk.shape==='burst')reach++;
+        const reach=attackImpactReach(enemy,sk);
         const projectile=sk.delivery==='projectile'&&!sk.shape;
         const jump=sk.jumpSteps||0;
         const amount=expectedHit(sk,enemy,actor);
@@ -2784,7 +2795,7 @@ const classicStatus={
       const sk=skills[id];
       if(!sk.power||sk.helpful||sk.heal||cooldownLeft(s,attacker,id)||attacker.usedOnce.has(id)||
         skillCost(attacker,id)>attacker.mp||!canPayCoins(s,attacker,id))continue;
-      const reach=skillReach(attacker,sk)+(sk.jumpSteps||0)+(sk.shape==='ring'||sk.shape==='arc'?1:0);
+      const reach=attackImpactReach(attacker,sk);
       for(const t of targets){
         const gap=separation(attacker,t);
         if(gap>Math.max(steps,boostedSteps)+reach)continue;
