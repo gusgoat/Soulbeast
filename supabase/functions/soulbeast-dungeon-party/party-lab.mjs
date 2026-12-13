@@ -909,14 +909,18 @@ const HexBattle = (() => {
     const [q,r]=dirs[blocker.direction],dq=end.q-start.q,dr=end.r-start.r;
     return dq*(2*q+r)+dr*(q+2*r)>0;
   }
-  const maximumAttackReach=5;
+  const maximumAttackReach=4;
+  const attackReachByOriginalDistance={2:1,3:2,5:3};
+  function shortenAttackReach(reach){
+    return attackReachByOriginalDistance[reach]??Math.min(reach,maximumAttackReach);
+  }
   function hasLimitedAttackReach(sk){
     return sk.shape!=='field'&&!sk.terrain&&!sk.helpful&&!sk.heal&&!sk.command&&(!!sk.power||!!sk.debuff);
   }
   function skillReach(u,sk){
     const reach=sk.maxRange??(ranges[sk.range]+(sk.range!=='self'&&jobOf(u)==='gunner'?2:0));
     if(!hasLimitedAttackReach(sk))return reach;
-    return reach===5?4:Math.min(reach,maximumAttackReach);
+    return shortenAttackReach(reach);
   }
   function attackImpactReach(u,sk){
     if(sk.shape==='field')return Infinity;
@@ -1337,7 +1341,10 @@ const classicStatus={
     const contact=skill.range==='near'&&!skill.shape&&!skill.area&&skill.delivery==='direct'&&!raw.rt&&(contactArts.has(raw.arch)||contactIds.has(id));
     if(!contact&&!otherContact.has(id)&&!closeAreas.has(id))continue;
     skill.jumpSteps=longLeaps.has(id)?2:shortLeaps.has(id)?1:0;
-    if(skill.jumpSteps)skill.leapReach=1+skill.jumpSteps;
+    if(skill.jumpSteps){
+      skill.leapReach=shortenAttackReach(1+skill.jumpSteps);
+      skill.jumpSteps=skill.leapReach-1;
+    }
   }
   function primarilyMelee(kit){
     const attacks=[...new Set(kit)].filter(id=>id!=='slash'&&skills[id]?.power&&!skills[id].heal);
