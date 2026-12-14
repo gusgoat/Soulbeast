@@ -6334,6 +6334,9 @@ const areaEffects = (() => {
        const viewDirection=rightView()?(9-prop.direction)%6:prop.direction;
        node=svg('g',{class:'terrain-prop',transform:'translate('+center.x+' '+center.y+')','pointer-events':'none'});
        node.append(svg('image',{href:'merchant-wall/upright-'+viewDirection+'.webp',x:-span/2,y:-span/2,width:span,height:span}));
+     }else if(prop.art==='siege-obstacle'){
+       node=svg('image',{href:'/Soulbeast/outputs/guild-war-castles/obstacle-four-hexes.png',
+         x:x-90,y:y-69,width:180,height:120,'pointer-events':'none'});
      }else{
      const [asset,cx,cy,w,h,aw,ah,pivotX,pivotY]=propFrames[prop.art];
      const width=prop.width,height=width*h/w;
@@ -6733,6 +6736,23 @@ const fieldFlameSource='data:image/webp;base64,UklGRsYABABXRUJQVlA4TLkABAAv/8J/E
    const units=planning?visibleUnits():s.units;
    const layers=[...propNodes];
    for(const u of units){
+     if(u.siegeCastle){
+       const {x,y}=mid(u.pos),width={small:83,medium:102,large:120}[u.siegeCastle];
+       let castle=sprites.get(u.id);
+       if(!castle){
+         castle=svg('g',{class:'siege-castle','pointer-events':'none'});
+         castle.append(svg('image',{href:'/Soulbeast/outputs/guild-war-castles/castle-'+u.siegeCastle+'.png',x:-width/2,y:-width*.72,width,height:width*.72}));
+         const flag=art[u.siegeFlag]||art.fenrir;
+         if(flag)castle.append(svg('image',{href:flag,x:-8,y:-width*.40,width:16,height:19}));
+         castle.append(svg('rect',{x:-24,y:2,width:48,height:6,rx:2,fill:'#131b25'}));
+         castle.append(svg('rect',{x:-23,y:3,width:46,height:4,rx:1,fill:opponent(u)?'#df6958':'#58c4ab'}));
+         const title=svg('title',{});castle.append(title);sprites.set(u.id,castle);
+       }
+       castle.setAttribute('transform','translate('+x+' '+y+')');
+       castle.querySelector('rect:nth-last-child(2)').setAttribute('width',46*u.hp/u.max);
+       castle.querySelector('title').textContent=u.name+' · HP '+u.hp+'/'+u.max;
+       castle.style.opacity=u.hp?'1':'.32';layers.push({node:castle,y});continue;
+     }
      const skin=appearanceId(u);
      let g=sprites.get(u.id);
      if(u.sealed){if(g){removeFieldSurface(g);g.style.display='none';}continue;}
@@ -8348,7 +8368,9 @@ const SealVFX=(()=>{
      for(const name of ['formation','teamSetup','partySetup','reset','throneGround','raidScore','raidResult','petAuto'])$(name).hidden=true;
      $('board').classList.remove('planning');$('combat').hidden=false;$('battleCards').hidden=false;
      const leave=$('reset');leave.hidden=liveParty||lab.id==='kingdomBoss';if(liveParty)$('petAuto').hidden=false;leave.textContent=campReplay?'ข้ามรีเพลย์':'ยอมแพ้';
-     leave.onclick=()=>{if(campReplay||confirm('ยอมแพ้และจบการประลอง?'))dungeonClient.toggle('leave');};
+     const siege=new URLSearchParams(location.search).has('guildSiege');
+     if(siege)leave.textContent='กลับแผนที่สงคราม';
+     leave.onclick=()=>{if(siege||campReplay||confirm('ยอมแพ้และจบการประลอง?'))dungeonClient.toggle('leave');};
      document.body.style.setProperty('--cmd-frame','url('+art.commandFrame+')');
      for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
      raidAudio=sounds;dodgeMotion=dodgeAt;
