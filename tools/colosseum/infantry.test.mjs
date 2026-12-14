@@ -546,3 +546,39 @@ Deno.test('opposing troops entering range together start attacking on the same t
   assert.equal(a.hp,b.hp);assert.ok(a.hp<a.maxHp);
  }
 });
+
+Deno.test('each projectile starts at its drawn weapon tip regardless of target distance and tracks to impact',async()=>{
+ const {drawInfantry}=await import('./infantry-art.mjs?projectile-test');
+ const saved=globalThis.Image;
+ globalThis.Image=class {complete=true;naturalWidth=1536;};
+ try{
+  let origin,tail,rect;
+  const c=new Proxy({
+   translate:(x,y)=>{if(x!==0||y!==-15)origin=[x,y];},
+   createLinearGradient:x=>{tail=-x;return {addColorStop(){}};},
+   drawImage:(_,sx,sy,w,h,x,y,sw,sh)=>{rect={sx,sy,w,h,x,y,sw,sh};}
+  },{get:(o,k)=>o[k]??(()=>{})});
+  for(const role of ['cannon','mage'])for(const side of [0,1])for(let dir=0;dir<8;dir++){
+   const frame=role==='mage'?(dir===4?5:4):(dir===4?4:3);
+   const tips=role==='mage'?[[95,95],[46,86],[36,68],[55,56],[109,44],[150,57],[162,67],[146,87]]:
+    [[106,137],[51,117],[43,90],[38,60],[95,21],[146,56],[157,82],[155,99]];
+   for(const distance of [54,180]){
+    const unit={side,role,dir,x:230,y:420,pose:'slash',nextHitAt:1000,hp:20,maxHp:20};
+    const target={id:'enemy',x:unit.x-Math.sin(dir*Math.PI/4)*distance,y:unit.y+Math.cos(dir*Math.PI/4)*distance/FLAT};
+    const draw=at=>{origin=tail=null;drawInfantry(c,unit,'#fff',at,target);};
+    draw(frame*125-1);assert.equal(origin,null);
+    draw(frame*125);
+    assert.equal(rect.sx,frame*192);assert.equal(rect.sy,dir*192);
+    const [x,y]=tips[dir];
+    assert.deepEqual(origin,[rect.x+x*rect.sw/rect.w,rect.y+y*rect.sh/rect.h]);
+    assert.equal(tail,null);
+    const start=origin;
+    draw(frame*125+42);
+    assert.ok(tail>0&&tail<=Math.hypot(origin[0]-start[0],origin[1]-start[1])+1e-6);
+    unit.dir=(dir+1)%8;
+    draw(999);
+    assert.ok(Math.hypot(origin[0]-target.x,origin[1]-target.y*FLAT+39)<1);
+   }
+  }
+ }finally{if(saved)globalThis.Image=saved;else delete globalThis.Image;}
+});
