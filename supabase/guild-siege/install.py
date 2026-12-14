@@ -19,6 +19,9 @@ base=base[:position]+job+'\n'+base[position:]
 dispatch="    if(String(d.action||'').startsWith('guild_'))return json_(guildDispatch_(d));"
 assert base.count(dispatch)==1
 base=base.replace(dispatch,"    if(d.action==='guild_siege_job'&&d._internalGuildSiegeJob===true)return json_(guildSiegeService_.tick());\n"+dispatch)
+auth="function guildDispatch_(d){const auth=pvpSaveAuth_(d),code=auth.code;communityAllowed_(code);guildTick_();guildPulse_(code);"
+assert base.count(auth)==1
+base=base.replace(auth,auth.replace("guildTick_();","if(d.action==='guild_siege_notice')return guildSiegeService_(code,d);guildTick_();"))
 # Account requests cannot set the server's internal flag by passing a social operation.
 execute=" const execute=packet=>engine(kbConfig?{...packet,_kbTesting:kbConfig.testing===true}:packet);"
 assert base.count(execute)==1

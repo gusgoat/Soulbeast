@@ -71,11 +71,17 @@ for(let i=0;i<2;i++){
  const result=call(i,'guild_siege_register',{castle:status.side+'-small0'});
  assert(result.ok,JSON.stringify(result));
 }
+now=week.opens[0]-1000;
+for(let i=0;i<2;i++)assert.equal(call(i,'guild_siege_notice').invite,null);
 now=week.opens[0];
 const status=call(0,'guild_siege_status');
 assert(status.ok,JSON.stringify(status));
 assert.equal(status.match.round,1);
 const front=status.match.fronts[0].id;
+const invite=call(0,'guild_siege_notice').invite;
+assert.equal(invite.front,front);
+assert.equal(invite.round,1);
+assert.equal(invite.key,week.week+':'+front);
 const activeReassign=call(0,'guild_siege_relocate',{castle:status.side+'-small1'});
 assert.equal(activeReassign.error,'siege_relocation_closed');
 const view=call(0,'guild_siege_poll',{front});
@@ -96,6 +102,27 @@ const automatic=call(0,'guild_siege_poll',{front});
 assert(automatic.ok,JSON.stringify(automatic));
 assert(automatic.battle.revision>pass.battle.revision);
 const row=book.tables.GuildState.find(r=>String(r[0]).endsWith(':'+front));
+const originalRoom=row[1];
+const probe=JSON.parse(originalRoom);
+const active=H.current(probe.hex.state);
+const offlineIndex=codes.indexOf(probe.players[active.duelSeat].code);
+const otherIndex=1-offlineIndex;
+const presence=book.tables.GuildState.find(r=>String(r[0]).endsWith(':online:'+codes[offlineIndex]));
+presence[1]=JSON.stringify({at:now-36000});
+probe.nextAt=now;
+probe.deadline=now+15000;
+row[1]=JSON.stringify(probe);
+assert(engine.dispatch({action:'guild_siege_job',_internalGuildSiegeJob:true}).ok);
+assert(JSON.parse(row[1]).rev>probe.rev,'The scheduled job plays the offline turn before the manual deadline');
+row[1]=JSON.stringify(probe);
+assert.equal(call(offlineIndex,'guild_siege_notice').invite.front,front);
+const rejoined=call(offlineIndex,'guild_siege_poll',{front}).battle;
+assert.equal(rejoined.revision,probe.rev);
+assert(rejoined.canChoose,'An online player can take control of the current turn');
+assert(!call(otherIndex,'guild_siege_poll',{front}).battle.canChoose);
+row[1]=originalRoom;
+console.log('PASS: round invite eligibility, scheduled offline action and control on reconnect.');
+
 const room=JSON.parse(row[1]),state=room.hex.state;
 const attacker=state.units.find(u=>u.siegeHero&&u.team===0);
 const keep=state.units.find(u=>u.siegeCastle&&u.team===1);
@@ -118,6 +145,7 @@ for(let i=0;i<30;i++){
 }
 assert(captured?.battle.over,'A legal hex attack can destroy and capture the castle');
 assert.equal(call(0,'guild_siege_status').match.fronts[0].winner,0);
+assert.equal(call(0,'guild_siege_notice').invite,null);
 const matchRow=book.tables.GuildState.find(r=>r[0]==='siege:'+week.week+':0');
 const savedAfterCapture=JSON.parse(matchRow[1]);
 const guard=savedAfterCapture.registrations[codes[attackSide]];

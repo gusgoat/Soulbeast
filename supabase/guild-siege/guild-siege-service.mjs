@@ -2,6 +2,7 @@ import {castleTypes, finishSiegeFront, makeSiege, pairGuilds, registerSiege, can
 
 const second=1000;
 const turnTime=15*second;
+const presenceWindow=35*second;
 
 export function makeGuildSiegeService(deps) {
  const {read,write,rank,member,savePlayer,publicId,buildBattle,stepBattle,viewBattle,adjustGuildScore}=deps;
@@ -17,10 +18,15 @@ export function makeGuildSiegeService(deps) {
   if(pair<0)return {bulletin,side:null};
   const matchKey='siege:'+schedule.week+':'+pair;
   const match=read(matchKey)||(initialize?makeSiege(bulletin.pairs[pair]):null);
-  return {bulletin,match,matchKey,side:match.teams.findIndex(g=>g.id===sideGuild)};
+  return {bulletin,match,matchKey,side:match?.teams.findIndex(g=>g.id===sideGuild)};
  }
 
  function battleKey(key,front){return key+':'+front.id;}
+ function presenceKey(key,code){return key+':online:'+code;}
+ function markOnline(key,code,now){
+  const id=presenceKey(key,code);
+  if(now-(read(id)?.at??-Infinity)>=8*second)write(id,{at:now});
+ }
 
  function vitals(room) {
   const values={};
@@ -104,8 +110,11 @@ export function makeGuildSiegeService(deps) {
     const oldRevision=room.hex.revision;
     for(let tick=0;tick<120&&room.status==='active';tick++){
      const active=room.hex.state.units.find(u=>u.id===room.hex.state.order[room.hex.state.cursor]);
-     const auto=room.players[active?.duelSeat]?.auto||active?.pendingCast;
-     const next=Math.min(room.deadline,auto?room.nextAt:Infinity);
+     const player=room.players[active?.duelSeat];
+     const lastSeen=player?read(presenceKey(matchKey,player.code))?.at:null;
+     const onlineUntil=lastSeen==null?room.nextAt:lastSeen+presenceWindow;
+     const autoAt=player?.auto||active?.pendingCast?room.nextAt:Math.max(room.nextAt,onlineUntil);
+     const next=Math.min(room.deadline,autoAt);
      if(next>now||next>=room.expires)break;
      step(match,front,room,null,next);
     }
@@ -136,14 +145,37 @@ export function makeGuildSiegeService(deps) {
   }:null};
  }
 
+ function notice(match,code,schedule,now){
+  const guard=match?.registrations[code];
+  if(!guard||guard.eliminated||match.result)return {ok:true,invite:null,retryAfter:60000};
+  const front=match.fronts.find(f=>f.winner===null&&f.players[guard.side].includes(code));
+  const next=schedule.opens[match.round];
+  const retryAfter=front?10000:next?Math.max(1000,Math.min(10000,next-now)):10000;
+  return {ok:true,retryAfter,invite:front?{
+   key:schedule.week+':'+front.id,front:front.id,round:match.round,
+   opponent:match.teams[1-guard.side].name,
+   castle:match.castles[front.castles[guard.side]].type,
+  }:null};
+ }
+
  function dispatch(code, packet) {
-  if(!['guild_siege_status','guild_siege_register','guild_siege_relocate','guild_siege_poll','guild_siege_auto','guild_siege_move'].includes(packet.action))throw Error('bad action');
+  if(!['guild_siege_notice','guild_siege_status','guild_siege_register','guild_siege_relocate','guild_siege_poll','guild_siege_auto','guild_siege_move'].includes(packet.action))throw Error('bad action');
   const now=clock(),schedule=siegeSchedule(now);
+  if(packet.action==='guild_siege_notice'){
+   const {match,matchKey}=state(code,schedule,false);
+   if(match?.registrations[code]&&!match.registrations[code].eliminated&&!match.result){
+    markOnline(matchKey,code,now);
+    catchUp(match,matchKey,schedule,now);
+   }
+   return notice(match,code,schedule,now);
+  }
   // The previous week's final round must settle on Monday even if the last client disconnected.
   const previous=siegeSchedule(schedule.start-1),previousState=state(code,previous,false);
   if(previousState.match)
    catchUp(previousState.match,previousState.matchKey,previous,now);
   const {bulletin,match,matchKey,side}=state(code,schedule);
+  if(match?.registrations[code]&&!match.registrations[code].eliminated&&!match.result)
+   markOnline(matchKey,code,now);
   if(packet.action==='guild_siege_status'){
    if(match)catchUp(match,matchKey,schedule,now);
    return publicState(match,side,code,schedule,bulletin,now);
