@@ -4,7 +4,7 @@ const second=1000;
 const turnTime=15*second;
 
 export function makeGuildSiegeService(deps) {
- const {read,write,rank,member,savePlayer,publicId,buildBattle,stepBattle,viewBattle}=deps;
+ const {read,write,rank,member,savePlayer,publicId,buildBattle,stepBattle,viewBattle,adjustGuildScore}=deps;
  const clock=deps.clock||Date.now;
 
  function state(code,schedule,initialize=true){
@@ -81,6 +81,19 @@ export function makeGuildSiegeService(deps) {
   room.nextAt=at+450;
  }
 
+ function settleScores(match){
+  const result=match.result;
+  if(!result||result.scoreChanges)return false;
+  const [a,b]=result.points;
+  const difference=Math.abs(a-b);
+  // The score changes and the marker are written in the same account transaction.
+  result.scoreChanges=match.teams.map((guild,side)=>{
+   const delta=result.winner<0?0:side===result.winner?difference*10:-difference*5;
+   return delta?adjustGuildScore(guild.id,delta):0;
+  });
+  return true;
+ }
+
  function catchUp(match,matchKey,schedule,now){
   let changed=false;
   while(!match.result){
@@ -105,6 +118,7 @@ export function makeGuildSiegeService(deps) {
    activate(match,matchKey,schedule,match.round+1);
    changed=true;
   }
+  if(settleScores(match))changed=true;
   if(changed)write(matchKey,match);
  }
 
@@ -155,7 +169,10 @@ export function makeGuildSiegeService(deps) {
     const {skill,target,friend}=packet;
     if(typeof skill!=='string'||!/^hex:[A-Za-z0-9_]{1,70}$/.test(skill)||typeof target!=='string'||target.length>50)throw Error('siege_bad_move');
     step(match,front,room,{skill,target,friend},now);
-    if(room.status==='finished')settleSiegeRound(match);
+    if(room.status==='finished'){
+     settleSiegeRound(match);
+     settleScores(match);
+    }
     write(id,room);
     write(matchKey,match);
    }
@@ -176,7 +193,7 @@ export function makeGuildSiegeService(deps) {
    bulletin.pairs.forEach((teams,index)=>{
     const id='siege:'+calendar.week+':'+index;
     const match=read(id);
-    if(match&&!match.result)catchUp(match,id,calendar,now);
+    if(match&&!match.result?.scoreChanges)catchUp(match,id,calendar,now);
    });
   }
   return {ok:true};

@@ -51,6 +51,15 @@ function guildSiegeBattle_(match,front,opens,closes,registeredProfiles){
 }
 const guildSiegeService_=makeGuildSiegeService({
  clock:()=>Date.now(),read:guildRead_,write:guildWrite_,rank:guildRank_,member:guildMember_,publicId:guildPublicId_,
+ adjustGuildScore:(id,delta)=>{
+  const guild=guildRead_('g:'+id);
+  if(!guild||guild.deleted)return 0;
+  const before=guild.score;
+  guild.totalPoints??=before;
+  guild.score=Math.max(0,before+delta);
+  guildWrite_('g:'+id,guild);
+  return guild.score-before;
+ },
  savePlayer:code=>campRaw_(code).P,buildBattle:guildSiegeBattle_,
  stepBattle:(room,command)=>duelStep(room,command,duelLab),
  viewBattle:(room,seat)=>{

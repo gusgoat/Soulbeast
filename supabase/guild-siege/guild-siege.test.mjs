@@ -115,4 +115,38 @@ for(let i=0;i<30;i++){
 }
 assert(captured?.battle.over,'A legal hex attack can destroy and capture the castle');
 assert.equal(call(0,'guild_siege_status').match.fronts[0].winner,0);
+const matchRow=book.tables.GuildState.find(r=>r[0]==='siege:'+week.week+':0');
+const scoringMatch=JSON.parse(matchRow[1]);
+const guildRows=scoringMatch.teams.map(g=>book.tables.GuildState.find(r=>r[0]==='g:'+g.id));
+function setScore(side,score){
+ const guild=JSON.parse(guildRows[side][1]);guild.score=score;guildRows[side][1]=JSON.stringify(guild);
+}
+const scores=()=>guildRows.map(row=>JSON.parse(row[1]).score);
+for(const castle of Object.values(scoringMatch.castles))castle.owner=castle.side;
+scoringMatch.castles['1-small0'].owner=0;
+scoringMatch.castles['1-small1'].owner=0;
+scoringMatch.castles['1-medium0'].owner=0;
+scoringMatch.castles['0-small0'].owner=1;
+scoringMatch.round=8;
+scoringMatch.fronts=[];
+setScore(0,200);setScore(1,200);
+matchRow[1]=JSON.stringify(scoringMatch);
+const scored=call(0,'guild_siege_status');
+assert.deepEqual(Array.from(scored.match.result.points),[4,1]);
+assert.deepEqual(Array.from(scored.match.result.scoreChanges),[30,-15]);
+assert.deepEqual(scores(),[230,185]);
+assert(call(1,'guild_siege_status').ok);
+assert(engine.dispatch({action:'guild_siege_job',_internalGuildSiegeJob:true}).ok);
+assert.deepEqual(scores(),[230,185]);
+setScore(0,200);setScore(1,7);
+matchRow[1]=JSON.stringify(scoringMatch);
+assert.deepEqual(Array.from(call(0,'guild_siege_status').match.result.scoreChanges),[30,-7]);
+assert.deepEqual(scores(),[230,0]);
+for(const castle of Object.values(scoringMatch.castles))castle.owner=castle.side;
+scoringMatch.castles['1-small0'].owner=0;
+scoringMatch.castles['0-small0'].owner=1;
+matchRow[1]=JSON.stringify(scoringMatch);
+assert.deepEqual(Array.from(call(0,'guild_siege_status').match.result.scoreChanges),[0,0]);
+assert.deepEqual(scores(),[230,0]);
+console.log('PASS: 4–1 awards +30/−15 once, floors the loss at zero, and leaves drawn scores unchanged.');
 console.log('PASS: 8 Bangkok slots, matched guilds, 4 concurrent fronts, reduced rosters, capture, retreat, health carry, scoring and real hex commands/timeout.');

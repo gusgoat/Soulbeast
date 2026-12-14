@@ -96,7 +96,8 @@
   return '<div class="stack">'+heading+notice+'<h3>'+m.teams.map(g=>escapeValue(g.name)).join(' · พบ · ')+'</h3>'+
    (canEnroll?'<p>เลือกปราสาทฝั่งตัวเองเพื่อลงทะเบียน · สูงสุด 3 คนต่อปราสาท</p>':'<p>ปิดลงทะเบียนแล้ว · รอบ '+m.round+'/8</p>')+
    map(m,d.side,canEnroll)+(m.eliminated?'<p class="warn">คุณออกจากสงครามกิลในสัปดาห์นี้แล้ว</p>':'')+
-   (m.result?'<p>ผลการแข่งขัน · '+(m.result.winner===-1?'เสมอ':escapeValue(m.teams[m.result.winner].name)+' ชนะ')+' · '+m.result.points.join(' : ')+'</p>':'')+
+   (m.result?'<p>ผลการแข่งขัน · '+(m.result.winner===-1?'เสมอ':escapeValue(m.teams[m.result.winner].name)+' ชนะ')+' · '+m.result.points.join(' : ')+'</p>'+
+    (m.result.scoreChanges?'<p>คะแนนสะสมกิล · '+m.result.scoreChanges.map((value,i)=>escapeValue(m.teams[i].name)+' '+(value>0?'+':'')+value).join(' · ')+'</p>':''):'')+
    m.fronts.map(f=>'<div class="card row"><span class="grow">ปราสาท'+types[m.castles[f.castles[0]].type]+' · ปราสาท'+types[m.castles[f.castles[1]].type]+' ('+f.counts.join(' vs ')+')</span>'+
     (f.winner!==null?'<small>'+(f.winner===-1?'เสมอ':escapeValue(m.teams[f.winner].name)+' ยึดได้')+'</small>':
     f.joined?button('siegeBattle','เข้าสนามรบ',f.id):'')+'</div>').join('')+ends+'</div>';
