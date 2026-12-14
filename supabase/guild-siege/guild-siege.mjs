@@ -56,6 +56,21 @@ export function registerSiege(match, code, side, castle, player) {
  match.registrations[code] = {side, castle, ...player};
 }
 
+export function canRelocateSiegeGuard(match, code, side) {
+ const guard=match.registrations[code];
+ return !!guard&&guard.side===side&&!guard.eliminated&&match.round>0&&match.round<8&&
+  !match.result&&match.fronts.every(front=>front.winner!==null);
+}
+
+export function relocateSiegeGuard(match,code,side,castle) {
+ if(!canRelocateSiegeGuard(match,code,side))throw Error('siege_relocation_closed');
+ if(match.castles[castle]?.owner!==side)throw Error('siege_bad_castle');
+ const guard=match.registrations[code];
+ if(guard.castle===castle)return;
+ if(Object.values(match.registrations).filter(p=>p.castle===castle&&!p.eliminated).length>=3)throw Error('siege_castle_full');
+ guard.castle=castle;
+}
+
 export function startSiegeRound(match, round) {
  if (match.result || round !== match.round + 1 || match.fronts.some(f => f.winner === null)) throw Error('siege_round_pending');
  match.round = round;

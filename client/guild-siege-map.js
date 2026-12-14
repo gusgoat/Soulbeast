@@ -7,7 +7,7 @@
   const [x,y]=c.type==='large'?left.large:left[c.type][Number(c.id.at(-1))];
   return [c.side?grid.width-x:x,y];
  }
- function render(match,{base,flags=['',''],side=null,canEnroll=false,preview=false}){
+ function render(match,{base,flags=['',''],side=null,assignment=null,preview=false}){
   const entries=Object.values(match.castles);
   const coordinates=Object.fromEntries(entries.map(c=>[c.id,position(c)]));
   const lines=match.edges.map(([a,b])=>{
@@ -16,7 +16,7 @@
   }).join('');
   const pins=entries.map(c=>{
    const [x,y]=coordinates[c.id],count=match.occupancy?.[c.id]||0,label='ปราสาท'+types[c.type];
-   const enabled=preview||canEnroll&&c.side===side;
+   const enabled=preview||(assignment==='register'&&c.side===side)||(assignment==='relocate'&&c.owner===side);
    return `<button type="button" class="siege-node side-${c.owner} ${c.type}" style="--x:${100*x/grid.width}%;--y:${100*y/grid.height}%" data-a="siegeRegister" data-v="${c.id}" title="${label} · ${points[c.type]} คะแนน" aria-label="${label} · ฝั่ง ${c.owner+1}" ${enabled?'':'disabled'}><span class="siege-node-image"><img src="${base}castle-${c.type}.png" alt=""><span class="siege-flag">${flags[c.owner]}</span></span><small>${match.registration===c.id?'✓ ':''}${preview?label:count+'/3'}</small></button>`;
   }).join('');
   return `<div class="siege-pan"><div class="siege-map" style="--siege-map:url('${base}siege-map-terrain.png')"><svg viewBox="0 0 ${grid.width} ${grid.height}" aria-hidden="true">${lines}</svg>${pins}</div></div>`;

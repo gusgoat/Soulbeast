@@ -4,7 +4,7 @@
  let data=null,busy=false,error='',frame=null,view=null,channel='',front='',ready=false,timer=0,offset=0,renderedCode='';
  const escapeValue=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const bangkok=new Intl.DateTimeFormat('th-TH',{weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Bangkok'});
- const message={siege_no_pair:'กิลนี้ไม่ได้จับคู่ในสัปดาห์นี้',siege_castle_full:'ปราสาทนี้มีผู้ลงทะเบียนครบ 3 คนแล้ว',siege_registration_closed:'หมดเวลาลงทะเบียนแล้ว',siege_front_unavailable:'สนามรบนี้สิ้นสุดแล้วหรือไม่อยู่ในรอบปัจจุบัน',siege_wait_turn:'รอถึงเทิร์นของคุณ',siege_bad_move:'คำสั่งนี้ใช้ไม่ได้'};
+ const message={siege_no_pair:'กิลนี้ไม่ได้จับคู่ในสัปดาห์นี้',siege_bad_castle:'เลือกได้เฉพาะปราสาทที่กิลมีสิทธิ์ป้องกัน',siege_relocation_closed:'ย้ายได้หลังทุกสนามในรอบนี้จบและก่อนรอบถัดไป ผู้ที่ออกจากการแข่งขันแล้วจะย้ายไม่ได้',siege_castle_full:'ปราสาทนี้มีผู้ลงทะเบียนครบ 3 คนแล้ว',siege_registration_closed:'หมดเวลาลงทะเบียนแล้ว',siege_front_unavailable:'สนามรบนี้สิ้นสุดแล้วหรือไม่อยู่ในรอบปัจจุบัน',siege_wait_turn:'รอถึงเทิร์นของคุณ',siege_bad_move:'คำสั่งนี้ใช้ไม่ได้'};
  async function call(action,extra={}){
   const result=await lbPost({action,...communityAuth(),...extra,_sbRequest:crypto.randomUUID()});
   if(!result.ok)throw Error(message[result.error]||'เชื่อมต่อสงครามกิลไม่สำเร็จ');
@@ -70,12 +70,12 @@
   if(m.command==='hex'&&view.canChoose&&m.revision===view.revision)void requestBattle('guild_siege_move',{skill:'hex:'+m.id,target:m.target||'',friend:m.friend});
  });
  handlers.siegeRefresh=()=>refresh();
- handlers.siegeRegister=castle=>refresh('guild_siege_register',{castle});
+ handlers.siegeRegister=castle=>refresh(data?.match?.assignment==='relocate'?'guild_siege_relocate':'guild_siege_register',{castle});
  handlers.siegeBattle=open;
  const originalGo=handlers.go;
  handlers.go=function(next){const result=originalGo(next);if(next==='guildwar')void refresh();return result;};
- function map(match,side,canEnroll){
-  return renderGuildSiegeMap(match,{base,side,canEnroll,flags:match.teams.map(team=>guildImage(team,24))});
+ function map(match,side,assignment){
+  return renderGuildSiegeMap(match,{base,side,assignment,flags:match.teams.map(team=>guildImage(team,24))});
  }
  vGuildWar=function(){
   if(renderedCode!==S.P?.code){
@@ -92,10 +92,12 @@
   if(!d)return heading+'<p>กำลังโหลดประกาศและสนามรบ…</p>'+ends;
   const notice='<details class="card"><summary>ประกาศคู่แข่งขันประจำสัปดาห์</summary>'+d.bulletin.pairs.map(pair=>'<p>'+pair.map(g=>escapeValue(g.name)).join(' · พบ · ')+'</p>').join('')+'</details>';
   if(!m)return heading+notice+'<p>กิลนี้ไม่มีคู่แข่งขันในสัปดาห์นี้</p>'+ends;
-  const canEnroll=now<schedule.closes&&!busy;
+  const assignment=busy?null:m.assignment;
   return '<div class="stack">'+heading+notice+'<h3>'+m.teams.map(g=>escapeValue(g.name)).join(' · พบ · ')+'</h3>'+
-   (canEnroll?'<p>เลือกปราสาทฝั่งตัวเองเพื่อลงทะเบียน · สูงสุด 3 คนต่อปราสาท</p>':'<p>ปิดลงทะเบียนแล้ว · รอบ '+m.round+'/8</p>')+
-   map(m,d.side,canEnroll)+(m.eliminated?'<p class="warn">คุณออกจากสงครามกิลในสัปดาห์นี้แล้ว</p>':'')+
+   (assignment==='register'?'<p>เลือกปราสาทฝั่งตัวเองเพื่อลงทะเบียน · สูงสุด 3 คนต่อปราสาท</p>':
+     assignment==='relocate'?'<p>จบรอบ '+m.round+'/8 · เลือกปราสาทที่กิลครองเพื่อย้ายผู้เฝ้าก่อนรอบถัดไป · สูงสุด 3 คน</p>':
+     m.result?'':'<p>ปิดลงทะเบียนแล้ว · รอบ '+m.round+'/8</p>')+
+   map(m,d.side,assignment)+(m.eliminated?'<p class="warn">คุณออกจากสงครามกิลในสัปดาห์นี้แล้ว</p>':'')+
    (m.result?'<p>ผลการแข่งขัน · '+(m.result.winner===-1?'เสมอ':escapeValue(m.teams[m.result.winner].name)+' ชนะ')+' · '+m.result.points.join(' : ')+'</p>'+
     (m.result.scoreChanges?'<p>คะแนนสะสมกิล · '+m.result.scoreChanges.map((value,i)=>escapeValue(m.teams[i].name)+' '+(value>0?'+':'')+value).join(' · ')+'</p>':''):'')+
    m.fronts.map(f=>'<div class="card row"><span class="grow">ปราสาท'+types[m.castles[f.castles[0]].type]+' · ปราสาท'+types[m.castles[f.castles[1]].type]+' ('+f.counts.join(' vs ')+')</span>'+

@@ -1,4 +1,4 @@
-import {castleTypes, finishSiegeFront, makeSiege, pairGuilds, registerSiege, settleSiegeRound, siegeSchedule, startSiegeRound} from './guild-siege.mjs';
+import {castleTypes, finishSiegeFront, makeSiege, pairGuilds, registerSiege, canRelocateSiegeGuard, relocateSiegeGuard, settleSiegeRound, siegeSchedule, startSiegeRound} from './guild-siege.mjs';
 
 const second=1000;
 const turnTime=15*second;
@@ -122,9 +122,14 @@ export function makeGuildSiegeService(deps) {
   if(changed)write(matchKey,match);
  }
 
+ function canRelocate(match,side,code,schedule,now){
+  return canRelocateSiegeGuard(match,code,side)&&now<schedule.opens[match.round];
+ }
+
  function publicState(match,side,code,schedule,bulletin,now){
   return {ok:true,serverTime:now,schedule,bulletin,side,match:match?{
    teams:match.teams,castles:match.castles,edges:match.edges,round:match.round,result:match.result,
+   assignment:now<schedule.closes?'register':canRelocate(match,side,code,schedule,now)?'relocate':null,
    registration:match.registrations[code]?.castle||null,eliminated:!!match.registrations[code]?.eliminated,
    occupancy:Object.fromEntries(Object.keys(match.castles).map(id=>[id,Object.values(match.registrations).filter(p=>p.castle===id&&!p.eliminated).length])),
    fronts:match.fronts.map(({id,castles,players,winner})=>({id,castles,winner,counts:players.map(team=>team.length),joined:players[side].includes(code)})),
@@ -132,7 +137,7 @@ export function makeGuildSiegeService(deps) {
  }
 
  function dispatch(code, packet) {
-  if(!['guild_siege_status','guild_siege_register','guild_siege_poll','guild_siege_auto','guild_siege_move'].includes(packet.action))throw Error('bad action');
+  if(!['guild_siege_status','guild_siege_register','guild_siege_relocate','guild_siege_poll','guild_siege_auto','guild_siege_move'].includes(packet.action))throw Error('bad action');
   const now=clock(),schedule=siegeSchedule(now);
   // The previous week's final round must settle on Monday even if the last client disconnected.
   const previous=siegeSchedule(schedule.start-1),previousState=state(code,previous,false);
@@ -153,6 +158,12 @@ export function makeGuildSiegeService(deps) {
    return publicState(match,side,code,schedule,bulletin,now);
   }
   catchUp(match,matchKey,schedule,now);
+  if(packet.action==='guild_siege_relocate'){
+   if(!canRelocate(match,side,code,schedule,now))throw Error('siege_relocation_closed');
+   relocateSiegeGuard(match,code,side,packet.castle);
+   write(matchKey,match);
+   return publicState(match,side,code,schedule,bulletin,now);
+  }
   const front=match.fronts.find(f=>f.id===packet.front);
   if(!front||!front.players[side].includes(code))throw Error('siege_front_unavailable');
   const id=battleKey(matchKey,front),room=read(id);
