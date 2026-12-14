@@ -9,7 +9,7 @@ import {dispatchTeamDefense, resetBotRoute, stepBot} from './practice.mjs?v=team
 import {applyTrap,createArenaTraps,trapTypes} from './arena-traps.mjs?v=blast-vfx-20261121';
 import {matchAnnouncer} from './match-announcer.mjs?v=team-warp-1';
 import {SURVIVAL_ARENA, SURVIVAL_CHEST_COUNT, SURVIVAL_SITES, SURVIVAL_SPAWNS, fogZone, insideFogSafe, walkInArena} from './survival-arena.mjs';
-import {INFANTRY_WAVE_MS, spawnInfantry, stepInfantry} from './infantry.mjs?v=team-bot-tactics-1';
+import {INFANTRY_WAVE_MS, spawnInfantry, stepInfantry} from './infantry.mjs?v=regiments-1';
 
 const fresh=(p,now)=>p.connected&&p.phase==='walk'&&now>=p.safeUntil;
 const PLAYER_DEATH_POINTS=30;
@@ -660,6 +660,7 @@ export class Match {
  baseEffect(kind,base,p,now,duration){
   const effect={id:++this.baseEffectSerial,kind,side:base.side,baseId:base.id,playerId:p.id,
    x:p.x,y:p.y,at:now,until:now+duration,
+   ...(p.infantry?{role:p.role}:{}),
    ...(base.infantry?{targetInfantry:{x:base.x,y:base.y}}:{})};
   this.baseEffects.push(effect);
  }
@@ -1054,8 +1055,9 @@ export class Match {
    respawnAt:p.respawnAt,finishedAt:this.finishedAt,ack:p.appliedSeq??-1,input:[p.dx,p.dy],battleId:p.phase==='battle'?p.battle:null,
    shadows:this.shadows.filter(b=>b.phase==='walk'&&inSight(viewer,b)).map(({id,x,y,sp,rare,lv,label})=>({id,x,y,sp,rare,lv,label})),
    infantry:this.infantry.filter(unit=>unit.hp>0&&inSight(viewer,unit)&&
-    (unit.side===p.side||canSeeOpponent(viewer,unit))).map(({id,x,y,side,hp,maxHp,dir,pose,frame,healUntil})=>
-    ({id,x,y,side,hp,maxHp,dir,pose,frame,infantry:true,...(healUntil>now?{healUntil}:{})})),
+    (unit.side===p.side||canSeeOpponent(viewer,unit))).map(({id,x,y,side,hp,maxHp,dir,pose,frame,role,stride,nextHitAt,target,healUntil})=>
+    ({id,x,y,side,hp,maxHp,dir,pose,frame,role,infantry:true,
+     ...(pose==='slash'?{nextHitAt,aimId:target?.id}:{stride:Math.round(stride)}),...(healUntil>now?{healUntil}:{})})),
    bosses:this.bosses.filter(b=>!b.claimed&&inSight(viewer,b)).map(({id,x,y,sp,boss,lv,label,hp,maxHp,phase})=>({id,x,y,sp,boss,lv,label,hp,maxHp,phase})),
    chests:this.chests.filter(c=>!c.opened&&inSight(viewer,c)).map(({id,x,y})=>({id,x,y})),
    chestsLeft:this.chests.filter(c=>!c.opened).length,chestsTotal:this.chests.length,

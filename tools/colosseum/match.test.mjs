@@ -1287,6 +1287,11 @@ Deno.test('two WebSocket sessions join, start, move and resume their own seat',a
    const castle=await fetch(`http://${host}/art/${theme}-castle-${size}-v1.webp`,{method:'HEAD'});
    eq(castle.status,200);eq(castle.headers.get('content-type'),'image/webp');
   }
+  for(const side of ['sapphire','ruby'])for(const role of ['sword','mage','cannon'])for(const move of ['walk','attack']){
+   const asset=await fetch(`http://${host}/art/infantry/${side}-${role}-${move}-v1.webp`);
+   eq(asset.status,200);eq(asset.headers.get('content-type'),'image/webp');
+   ok((await asset.arrayBuffer()).byteLength>1000);
+  }
   const hidden=await fetch('http://'+host+'/server.mjs');eq(hidden.status,404);await hidden.text();
   const a=await open();a.send({type:'create',name:'A'});
   const welcome=await wait(a,m=>m.type==='welcome'), first=await wait(a,m=>m.type==='state');

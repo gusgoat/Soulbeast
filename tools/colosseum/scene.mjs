@@ -13,7 +13,7 @@ import maleSiegeArt from './siege-male-catalog.mjs?v=1';
 import femaleSiegeArt from './siege-female-catalog.mjs?v=1';
 import pvpCardArt from './pvp-card-art.mjs?v=battle-parity-1';
 import {createArenaTraps,drawArenaTraps} from './arena-traps.mjs?v=blast-vfx-20261121';
-import {drawInfantry} from './infantry-art.mjs?v=team-bot-tactics-1';
+import {drawInfantry} from './infantry-art.mjs?v=regiments-1';
 const TILE=CELL*FLAT;
 const WALL_HEIGHT=54;
 const WALK_SECTOR=Math.PI/4;
@@ -484,7 +484,7 @@ export class Scene{
   const seen=entities.filter(p=>p.id===me.id||inSight(me,p));
   const attacks=new Map(baseEffects.filter(e=>weaponTips[e.kind]&&e.until>serverTime)
    .map(e=>[e.playerId,e]));
-  const baseById=new Map([...bases,...seen.filter(e=>e.infantry)].map(target=>[target.id,target]));
+  const baseById=new Map([...bases,...seen].map(target=>[target.id,target]));
   const alive=new Set(seen.map(p=>p.id));
   for(const [id,pose] of this.anim)if(!alive.has(id)){pose.model?.release();this.anim.delete(id);}
   const props=obstacles.filter(p=>inSight(me,p)&&p.x>=left-75&&p.x<=right+75&&p.y*FLAT>=top-80&&p.y*FLAT<=bottom+100);
@@ -500,7 +500,7 @@ export class Scene{
     continue;
    }
    if(e.x<left-160||e.x>right+160||e.y*FLAT<top-180||e.y*FLAT>bottom+100)continue;
-   if(e.infantry)drawInfantry(c,e,COLORS[e.side]);
+   if(e.infantry)drawInfantry(c,e,COLORS[e.side],serverTime,baseById.get(e.aimId));
    else if(e.radius)this.drawProp(e);
    else{
     if(e.recallEndsAt)this.recallCircle(e,serverTime);

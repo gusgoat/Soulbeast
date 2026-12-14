@@ -4,7 +4,7 @@ const impactClips={
 };
 const cannonClasses=new Set(['artillery','cannoneer','demolisher']);
 function infantryWeapon(effect,attacker){
- if(effect.kind==='infantry-slash')return 'melee';
+ if(effect.kind==='infantry-slash')return effect.role==='cannon'?'cannon':effect.role==='mage'?'spell':'melee';
  if(effect.kind==='gunner')return cannonClasses.has(attacker?.cls)?'cannon':'gun';
  if(effect.kind==='archer')return 'bow';
  if(effect.kind==='hammer')return 'mace';

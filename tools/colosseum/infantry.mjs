@@ -1,8 +1,12 @@
 import {BASES, FLAT, RADIUS, TEAM_ARENA, TEAM_SPEED, cellCenter, distance, walkSpeed, canRaidBase} from './arena.mjs?v=team-bot-tactics-1';
 
 export const INFANTRY_WAVE_MS=30_000;
-const AGGRO=300, LEASH=600, STRIKE_RANGE=75, STRIKE_MS=1000;
-const START_HP=40, HP_STEP=5, HP_INTERVAL_MS=120_000;
+const AGGRO=300, LEASH=600, STRIKE_MS=1000;
+const ROLES={
+ sword:{hp:40,hpInterval:120_000,attack:1,range:75,offset:0},
+ mage:{hp:20,hpInterval:240_000,attack:3,range:180,offset:90},
+ cannon:{hp:40,hpInterval:120_000,attack:2,range:240,offset:180}
+};
 const DAMAGE_INTERVAL_MS=240_000;
 const LANES=[[1,3],[1,4],[2,5],[2,6],[8,7]];
 const teams=[0,1];
@@ -47,17 +51,23 @@ const routes=[sapphireRoutes,sapphireRoutes.map(path=>path.map(({x,y,baseId})=>(
 })))];
 
 export function spawnInfantry(room,wave){
- const maxHp=START_HP+Math.floor(wave*INFANTRY_WAVE_MS/HP_INTERVAL_MS)*HP_STEP;
+ const elapsed=wave*INFANTRY_WAVE_MS;
  for(const side of teams){
   const base=room.bases.find(b=>b.main&&b.side===side);
   if(base.hp<=0)continue;
-  routes[side].forEach((path,lane)=>{
-   const offset=[-48,-24,0,36,62][lane]/FLAT;
-   const spawn={x:base.x,y:base.y+offset};
-   const join=offset?[{x:base.x,y:base.y},...path]:path;
-   room.infantry.push({id:`infantry-${wave}-${side}-${lane}`,infantry:true,side,lane,...spawn,
-    hp:maxHp,maxHp,path:join,waypoint:0,dir:side?2:6,pose:'walk',frame:0,stride:0});
-  });
+  for(const [role,stats] of Object.entries(ROLES)){
+   if(role==='cannon'&&elapsed%120_000!==0)continue;
+   const maxHp=stats.hp+5*Math.floor(elapsed/stats.hpInterval);
+   routes[side].forEach((path,lane)=>{
+    const offset=[-48,-24,0,36,62][lane]/FLAT;
+    const spawn={x:base.x+(side?1:-1)*stats.offset,y:base.y+offset};
+    const join=offset?[{x:base.x,y:base.y},...path]:path;
+    const id=`infantry-${wave}-${side}-${lane}`+(role==='sword'?'':'-'+role);
+    room.infantry.push({id,infantry:true,side,lane,role,...spawn,hp:maxHp,maxHp,
+     path:stats.offset?[{x:base.x,y:spawn.y},...join]:join,
+     waypoint:0,dir:side?2:6,pose:'walk',frame:0,stride:0});
+   });
+  }
  }
 }
 
@@ -86,9 +96,9 @@ function move(unit,dest,dt,arena){
   unit.dir=horizontal?(dx<0?2:6):(dy<0?4:0);
   unit.stride+=step;
   unit.frame=Math.floor(unit.stride/(TEAM_SPEED*.8*.68/4))%4;
-  unit.x=x;unit.y=y;
+  unit.stepTo={x,y};
  }
- return unit.x===dest.x&&unit.y===dest.y;
+ return x===dest.x&&y===dest.y;
 }
 
 function navigate(unit,goal,dt,arena,allowed){
@@ -96,7 +106,7 @@ function navigate(unit,goal,dt,arena,allowed){
  if(direct){
   delete unit.nav;
   const next=direct.find(p=>distance(unit,p)>0);
-  return !next||move(unit,next,dt,arena)&&distance(unit,goal)===0;
+  return !next||move(unit,next,dt,arena)&&distance(next,goal)===0;
  }
  if(distance(unit.nav?.goal??unit,goal)>45||!unit.nav){
   const cells=cellPath(arena,unit,goal,allowed);
@@ -160,7 +170,7 @@ export function stepInfantry(room,now,dt){
   }
   unit.anchor??=pointCopy(unit);
   if(unit.target!==target){unit.target=target;delete unit.nav;delete unit.nextHitAt;}
-  if(distance(unit,target)>STRIKE_RANGE||!arena.clearPath(unit,target)){
+  if(distance(unit,target)>ROLES[unit.role??'sword'].range||!arena.clearPath(unit,target)){
    delete unit.nextHitAt;
    const allowed=point=>distance(unit.anchor,point)<=LEASH;
    if(navigate(unit,target,dt,arena,allowed)===null){
@@ -178,12 +188,18 @@ export function stepInfantry(room,now,dt){
    strikes.push({unit,target});
   }
  }
- const damage=1+Math.floor(Math.max(0,now-room.started)/DAMAGE_INTERVAL_MS);
+ // Everyone aims against the same starting positions, independent of team iteration order.
+ for(const unit of room.infantry){
+  if(!unit.stepTo)continue;
+  unit.x=unit.stepTo.x;unit.y=unit.stepTo.y;unit.stepTo=null;
+ }
+ const multiplier=1+Math.floor(Math.max(0,now-room.started)/DAMAGE_INTERVAL_MS);
  for(const {unit,target} of strikes){
   if(room.phase!=='match')break;
   if(target.hp<=0)continue;
+  const damage=ROLES[unit.role??'sword'].attack*multiplier;
   if(target.tier){
-   if(canRaidBase(unit.side,target,room.bases))room.hitBase(target,unit,damage,now);
+   if(canRaidBase(unit.side,target,room.bases))room.hitBase(target,unit,unit.role==='cannon'?damage*2:damage,now);
   }else if(target.infantry){
    target.hp=Math.max(0,target.hp-damage);
    room.baseEffect('infantry-slash',target,unit,now,300);

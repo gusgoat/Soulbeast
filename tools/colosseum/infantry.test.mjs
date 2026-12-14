@@ -12,34 +12,42 @@ function match(){
  return {room,blue,red};
 }
 
-Deno.test('team waves spawn five soldiers per capital and new waves gain 5 HP every 2 minutes',()=>{
+Deno.test('each team gets five guards and mages every 30s plus five gunners every fourth wave',()=>{
  const {room,blue}=match();
  room.tick(29_999,0);
  assert.equal(room.infantry.length,0);
  room.tick(30_000,0);
- assert.deepEqual([0,1].map(side=>room.infantry.filter(unit=>unit.side===side).length),[5,5]);
- assert.equal(room.snapshot(blue,30_000).infantry.length,5);
- for(const unit of room.infantry)assert.equal(unit.hp,40);
- const assigned=room.infantry.filter(unit=>unit.side===0).map(unit=>unit.path.find(point=>point.baseId)?.baseId);
+ assert.deepEqual([0,1].map(side=>room.infantry.filter(unit=>unit.side===side).length),[10,10]);
+ assert.equal(room.snapshot(blue,30_000).infantry.length,10);
+ for(const unit of room.infantry)assert.equal(unit.hp,unit.role==='mage'?20:40);
+ const assigned=room.infantry.filter(unit=>unit.side===0&&unit.role==='sword').map(unit=>unit.path.find(point=>point.baseId)?.baseId);
  assert.deepEqual(assigned,['1-3','1-4','1-5','1-6','1-7']);
  const routeCells=new Set(room.infantry.flatMap(unit=>unit.path.map(room.arena.indexAt)));
  assert.ok(room.shadows.every(beast=>!routeCells.has(room.arena.indexAt(beast.home))));
- for(let i=0;i<5;i++){
-  const left=room.infantry[i],right=room.infantry[i+5];
+ for(let i=0;i<10;i++){
+  const left=room.infantry[i],right=room.infantry[i+10];
   assert.deepEqual(left.path.map(p=>[room.arena.width-p.x,p.y]),right.path.map(p=>[p.x,p.y]));
  }
  room.tick(59_999,0);
- assert.equal(room.infantry.length,10);
- room.tick(60_000,0);
  assert.equal(room.infantry.length,20);
+ room.tick(60_000,0);
+ assert.equal(room.infantry.length,40);
  const veteran=room.infantry[0];
  veteran.hp=11;
  room.tick(120_000,0);
+ assert.equal(room.infantry.length,90);
+ assert.equal(room.infantry.filter(u=>u.role==='cannon').length,10);
+ assert.equal(room.infantry.find(u=>u.role==='cannon').hp,45);
+ assert.equal(room.infantry.find(u=>u.id==='infantry-4-1-4-mage').hp,20);
  assert.equal(veteran.hp,11);
  assert.equal(veteran.maxHp,40);
  assert.equal(room.infantry.find(unit=>unit.id==='infantry-4-0-0').hp,45);
  room.tick(240_000,0);
  assert.equal(room.infantry.find(unit=>unit.id==='infantry-8-0-0').maxHp,50);
+ assert.equal(room.infantry.find(u=>u.id==='infantry-8-1-4-mage').hp,25);
+ assert.equal(room.infantry.find(u=>u.id==='infantry-8-0-1-cannon').hp,50);
+ assert.equal(room.infantry.filter(u=>u.role==='cannon').length,20);
+ assert.equal(new Set(room.infantry.map(u=>u.id)).size,room.infantry.length);
 });
 
 Deno.test('in an uncontested lane, infantry passes linked allied forts and the mirrored enemy forts',()=>{
@@ -437,4 +445,104 @@ Deno.test('infantry damages a sealer without a battle and cannot engage or be en
  stepInfantry(room,6100,0);
  assert.equal(red.hp,hp-1);
  assert.equal(room.battles.size,0);
+});
+
+Deno.test('both teams use the same lanes and transmit all three unit roles',()=>{
+ const {room,blue,red}=match();
+ spawnInfantry(room,4);
+ const roles=['sword','mage','cannon'];
+ for(const player of [blue,red]){
+  const home=room.bases.find(b=>b.main&&b.side===player.side);
+  Object.assign(player,{x:home.x,y:home.y});
+  const units=room.snapshot(player,120000).infantry;
+  assert.equal(units.length,15);
+  assert.equal(new Set(units.map(u=>u.x+','+u.y)).size,15);
+  for(const role of roles){
+   const group=room.infantry.filter(u=>u.side===player.side&&u.role===role);
+   assert.equal(units.filter(u=>u.role===role).length,5);
+   for(const u of group){
+    assert.ok(room.arena.fits(u.x,u.y));
+    assert.ok(room.arena.clearPath(u,u.path[0]));
+    assert.equal(u.path.find(p=>p.baseId)?.baseId,`${1-player.side}-${3+u.lane}`);
+   }
+  }
+ }
+});
+
+Deno.test('ranged soldiers hit soldiers and sealers once per second and only cannon doubles against forts',()=>{
+ for(const [role,attack] of [['mage',3],['cannon',2]]){
+  for(const at of [121000,240000,480000]){
+   for(const kind of ['infantry','fort','sealer']){
+    const {room,blue,red}=match();
+    spawnInfantry(room,4);
+    const unit=room.infantry.find(u=>u.side===0&&u.role===role&&u.lane===4);
+    const enemy=room.infantry.find(u=>u.side===1&&u.role==='sword');
+    const fort=room.bases.find(b=>b.id==='1-7');
+    Object.assign(unit,{x:fort.x-120,y:fort.y});
+    unit.waypoint=kind==='fort'?unit.path.findIndex(p=>p.baseId===fort.id):unit.path.length;
+    room.infantry=kind==='infantry'?[unit,enemy]:[unit];
+    blue.phase='battle';
+    const target=kind==='fort'?fort:kind==='infantry'?enemy:red;
+    if(kind!=='fort')Object.assign(target,{x:fort.x,y:fort.y,safeUntil:0});
+    const hp=target.hp;
+    stepInfantry(room,at-1000,0);
+    assert.equal(unit.target?.id,target.id);
+    assert.equal(unit.pose,'slash');
+    stepInfantry(room,at-1,0);
+    assert.equal(target.hp,hp);
+    stepInfantry(room,at,0);
+    const damage=attack*(1+Math.floor(at/240000))*(kind==='fort'&&role==='cannon'?2:1);
+    assert.equal(hp-target.hp,damage,role+' '+kind+' '+at);
+   }
+  }
+ }
+});
+
+Deno.test('regiment atlases have eight animation frames in all eight compass directions',async()=>{
+ const {drawInfantry}=await import('./infantry-art.mjs');
+ const saved=globalThis.Image,seen=new Set();
+ globalThis.Image=class {
+  set src(path){
+   const bytes=Deno.readFileSync(new URL(path));
+   assert.equal(new TextDecoder().decode(bytes.slice(12,16)),'VP8X');
+   const header=new DataView(bytes.buffer);
+   this.naturalWidth=1+header.getUint16(24,true);
+   assert.equal(this.naturalWidth,1536);
+   assert.equal(header.getUint16(27,true)+1,1536);
+   this.complete=true;
+   seen.add(path);
+  }
+ };
+ try{
+  let drawn;
+  const canvas=new Proxy({drawImage:(_image,...rect)=>drawn=rect},{get:(o,k)=>o[k]??(()=>{})});
+  for(const side of [0,1])for(const role of ['sword','mage','cannon'])for(const pose of ['walk','slash'])
+   for(let dir=0;dir<8;dir++)for(let frame=0;frame<8;frame++){
+    const unit={side,role,pose,dir,x:0,y:0,hp:5,maxHp:5,nextHitAt:1000,stride:(frame+.1)*108.8/8};
+    drawn=null;
+    drawInfantry(canvas,unit,'#fff',frame*125);
+    assert.deepEqual(drawn.slice(0,4),[frame*192,dir*192,192,192]);
+   }
+  assert.equal(seen.size,12);
+ }finally{if(saved)globalThis.Image=saved;else delete globalThis.Image;}
+});
+
+Deno.test('opposing troops entering range together start attacking on the same tick',()=>{
+ for(const [role,range] of [['sword',75],['mage',180],['cannon',240]]){
+  const {room}=match();
+  for(const p of room.players)p.phase='battle';
+  spawnInfantry(room,4);
+  const fort=room.bases.find(b=>b.main&&b.side===0);
+  const pair=[0,1].map(side=>room.infantry.find(u=>u.side===side&&u.role===role));
+  room.infantry=pair;
+  const [a,b]=pair;
+  for(const [i,u] of pair.entries())Object.assign(u,{x:fort.x+(i-.5)*(range+4),y:fort.y});
+  stepInfantry(room,121000,.05);
+  assert.deepEqual(pair.map(u=>u.pose),['walk','walk']);
+  stepInfantry(room,121050,.05);
+  assert.equal(a.target,b);assert.equal(b.target,a);
+  assert.deepEqual(pair.map(u=>u.nextHitAt),[122050,122050]);
+  stepInfantry(room,122050,.05);
+  assert.equal(a.hp,b.hp);assert.ok(a.hp<a.maxHp);
+ }
 });
