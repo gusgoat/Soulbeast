@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
+import {copyFileSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -153,5 +153,23 @@ if(process.argv.includes('--domain-root')){
   if(file.endsWith('.html'))published=published.replace(/(<base\s+href=["'])\/Soulbeast\/(["'])/gi,'$1/$2');
   if(published!==original)writeFileSync(target,published);
  }
+
+ // Give the boot assets fresh paths when Pages caches an empty gzip response.
+ const accountsPath=resolve(output,'accounts.html');
+ const accounts=readFileSync(accountsPath,'utf8');
+ const gameBundle=accounts.match(/src="\.\/(game-app\.[a-f0-9]+)\.js(?=[?"])/)?.[1];
+ if(gameBundle){
+  const publishedGame=gameBundle+'.boot-1.js';
+  const source=resolve(output,gameBundle+'.js');
+  writeFileSync(source,'// Soulbeast Pages boot bundle\n'+readFileSync(source,'utf8'));
+  renameSync(source,resolve(output,publishedGame));
+  writeFileSync(accountsPath,accounts.replace(gameBundle+'.js',publishedGame));
+ }
+
+ const menuPath=resolve(output,'tools/town-walk-demo/menu.html');
+ const menuFile='menu-play-1.html';
+ const menu=readFileSync(menuPath,'utf8');
+ writeFileSync(resolve(dirname(menuPath),menuFile),menu.replace('</head>','<!-- Soulbeast Pages menu --></head>'));
+ writeFileSync(menuPath,`<!doctype html><html lang="th"><meta charset="utf-8"><title>Soulbeast</title><script>location.replace(${JSON.stringify(menuFile)}+location.search+location.hash);</script><a href="${menuFile}">เปิดเมนูเกม</a></html>`);
 }
 console.log(`Pages site: ${bytes} bytes in ${count} files. Excluded ${omittedBytes} bytes of source art and ${streamedBytes} bytes of streamed video and ${movementBytes} bytes of retired movement sprites and ${musicBytes} bytes of streamed music. ${signatureBytes} bytes of portrait PNGs are served from Supabase Storage.`);
