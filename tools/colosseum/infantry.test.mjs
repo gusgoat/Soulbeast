@@ -616,3 +616,17 @@ Deno.test('troop hits use sealer max HP at impact and halve the full rate for ev
   }
  }
 });
+
+Deno.test('offset rival mages close across the vertical hedge instead of swapping X every tick',()=>{
+ for(const reverse of [false,true]){
+  const {room}=match();
+  spawnInfantry(room,8);
+  const [a,b]=room.infantry=room.infantry.filter(u=>u.lane===1&&u.role==='mage');
+  Object.assign(a,{x:3114,y:1890});
+  Object.assign(b,{x:3118,y:2280});
+  if(reverse)room.infantry.reverse();
+  for(let i=0;i<40;i++)stepInfantry(room,240000+i*50,.05);
+  assert.ok(distance(a,b)<=180);
+  assert.deepEqual([a.hp,b.hp],[19,19]);
+ }
+});

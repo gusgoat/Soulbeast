@@ -77,7 +77,11 @@ const heading=(a,b)=>(Math.round(Math.atan2(a.x-b.x,(b.y-a.y)*FLAT)/(Math.PI/4))
 const pointCopy=({x,y})=>({x,y});
 
 function axisPath(arena,from,to,allowed){
- for(const corner of [{x:to.x,y:from.y},{x:from.x,y:to.y}]){
+ const across={x:to.x,y:from.y},along={x:from.x,y:to.y};
+ // Simultaneous pursuers can swap a small X offset every tick without closing in.
+ // Prefer the longer axis in world units, retaining the other route around walls.
+ const verticalFirst=to.infantry&&Math.abs(to.y-from.y)*FLAT>Math.abs(to.x-from.x);
+ for(const corner of verticalFirst?[along,across]:[across,along]){
   if(allowed(corner)&&arena.clearPath(from,corner,RADIUS)&&arena.clearPath(corner,to,RADIUS))return [corner,to];
  }
  return null;
