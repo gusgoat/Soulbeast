@@ -4792,12 +4792,20 @@ const convertedAreaEffects={
   solar_heliotheon_s2:{color:'#ffeead',impact:'divine-wave',accent:'charge-star',divinePillar:true,circle:'circle-08',impactScale:.68}
 };
 
-function previewExplosionScale({v,sk},enhanced){
+const reducedSizePreviewBursts=new Set([
+  'solar_ferroth_s6','solar_heliotheon_s6','solar_mortivar_s6',
+  'solar_pentadrake_s6','solar_raijaku_s6','solar_thalassyr_s6',
+  'valsaroth_burning_decree'
+]);
+function previewBurstSizeAdjustment(id,enhanced){
+  return enhanced && reducedSizePreviewBursts.has(id) ? 0.375 : 1;
+}
+function previewExplosionScale({id,v,sk},enhanced){
   if(!enhanced||!sk.power||sk.heal||sk.helpful)return 1;
   const baseScale=v.tier===8?2:1;
   const rangedArea=(v.tier===7||v.tier===8)&&(sk.shape||sk.area)&&
     ['medium','far','extreme'].includes(sk.range);
-  return rangedArea?baseScale*2:baseScale;
+  return (rangedArea?baseScale*2:baseScale)*previewBurstSizeAdjustment(id,enhanced);
 }
 
 function paintScaledPreviewBurst(center,scale,draw){
@@ -5183,15 +5191,17 @@ function paintStyledSkill(t,enhanced,reduced,sample){
       const filter=healing==='pink'?(frost?'hue-rotate(100deg)':'hue-rotate(-125deg)'):
         enhanced?style.originalImpactFilter:null;
       if(filter){ctx.save();ctx.filter=filter}
-      classicImpact(original.contact,elapsed,contacts,contactFootprint?contactFootprint.reach*2.08:tileWidth*1.18*pointImpactScale,
-        (shadowBolt?.40:1)*originalImpactOpacity);
-      if(contactFootprint)originalParticles?.(elapsed,reduced,(enhanced?.72:1)*originalImpactOpacity,style.middle&&enhanced?center:null);
-      else if(!reduced&&!forestStorm){
-        const opacity=ctx.globalAlpha;
-        ctx.globalAlpha=opacity*(shadowBolt ? .40 : burst ? .70 : 1)*originalImpactOpacity;
-        for(const point of contacts)originalParticles?.(elapsed*1400/original.duration,{x:point.x,y:point.y-22},pointImpactScale);
-        ctx.globalAlpha=opacity;
-      }
+      paintScaledPreviewBurst(center,previewBurstSizeAdjustment(id,enhanced),()=>{
+        classicImpact(original.contact,elapsed,contacts,contactFootprint?contactFootprint.reach*2.08:tileWidth*1.18*pointImpactScale,
+          (shadowBolt?.40:1)*originalImpactOpacity);
+        if(contactFootprint)originalParticles?.(elapsed,reduced,(enhanced?.72:1)*originalImpactOpacity,style.middle&&enhanced?center:null);
+        else if(!reduced&&!forestStorm){
+          const opacity=ctx.globalAlpha;
+          ctx.globalAlpha=opacity*(shadowBolt ? .40 : burst ? .70 : 1)*originalImpactOpacity;
+          for(const point of contacts)originalParticles?.(elapsed*1400/original.duration,{x:point.x,y:point.y-22},pointImpactScale);
+          ctx.globalAlpha=opacity;
+        }
+      });
       if(filter)ctx.restore();
     }
     if(style.nativeContact&&elapsed<.40){
