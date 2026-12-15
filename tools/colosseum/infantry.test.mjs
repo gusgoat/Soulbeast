@@ -195,7 +195,7 @@ Deno.test('magic careers can attack from 180 units, including promoted careers',
  }
 });
 
-Deno.test('infantry damage gains one HP per second every four minutes against all target types',()=>{
+Deno.test('sword damage scales separately for troops, bases and sealers',()=>{
  const {room,red,blue}=match();
  spawnInfantry(room,1);
  const base=room.bases.find(b=>b.id==='1-7');
@@ -214,7 +214,8 @@ Deno.test('infantry damage gains one HP per second every four minutes against al
    stepInfantry(room,at-1000,0);
    const hp=target.hp;
    stepInfantry(room,at,0);
-   assert.equal(target.hp,hp-(target===enemy?damage-1:damage),target.id);
+   const loss=target===red?red.maxHp*(1+.25*(damage-1))/100:target===enemy?damage-1:damage;
+   assert.equal(target.hp,hp-loss,target.id);
   }
  }
 });
@@ -443,7 +444,7 @@ Deno.test('infantry damages a sealer without a battle and cannot engage or be en
  Object.assign(red,{phase:'walk',x:unit.x+58,y:unit.y,safeUntil:0});
  stepInfantry(room,5100,0);
  stepInfantry(room,6100,0);
- assert.equal(red.hp,hp-1);
+ assert.equal(red.hp,hp-red.maxHp/100);
  assert.equal(room.battles.size,0);
 });
 
@@ -491,8 +492,9 @@ Deno.test('ranged soldiers hit soldiers and sealers once per second and only can
     stepInfantry(room,at-1,0);
     assert.equal(target.hp,hp);
     stepInfantry(room,at,0);
-    const damage=attack*(1+Math.floor(at/240000))*(kind==='fort'&&role==='cannon'?2:1);
-    assert.equal(hp-target.hp,damage,role+' '+kind+' '+at);
+    const damage=kind==='sealer'?target.maxHp*(2+.5*Math.floor(at/240000))/100:
+     attack*(1+Math.floor(at/240000))*(kind==='fort'&&role==='cannon'?2:1);
+    assert.equal(target.hp,hp-damage,role+' '+kind+' '+at);
    }
   }
  }
@@ -581,4 +583,36 @@ Deno.test('each projectile starts at its drawn weapon tip regardless of target d
    }
   }
  }finally{if(saved)globalThis.Image=saved;else delete globalThis.Image;}
+});
+
+Deno.test('troop hits use sealer max HP at impact and halve the full rate for every gladiator tier',()=>{
+ const rates={sword:[1,1.25,1.5,1.75],mage:[2,2.5,3,3.5],cannon:[2,2.5,3,3.5]};
+ const start=850000;
+ for(const cls of ['archer','swordsman','gladiator','paladin','warlord','templar','berserker']){
+  const room=new Match('PERCENT',start);
+  room.join({name:'Blue',cls:'mage'});
+  const red=room.join({name:'Red',cls,botCareer:true,lv:60});
+  room.start(start);
+  assert.equal(red.cls,cls);
+  const half=!['archer','swordsman'].includes(cls);
+  assert.equal(red.baseCls==='gladiator',half);
+  spawnInfantry(room,4);
+  const troops=room.infantry.filter(u=>u.side===0&&u.lane===2);
+  assert.equal(troops.length,3);
+  for(const unit of troops){
+   room.infantry=[unit];
+   unit.waypoint=unit.path.length;
+   Object.assign(red,{x:unit.x+48,y:unit.y,safeUntil:0,maxHp:1237,hp:900});
+   for(const [elapsed,stage] of [[121000,0],[239999,0],[240000,1],[479999,1],[480000,2],[719999,2],[720000,3],[899999,3]]){
+    const now=start+elapsed;
+    delete unit.nextHitAt;
+    stepInfantry(room,now-1000,0);
+    assert.equal(unit.target?.id,red.id);
+    const before=red.hp;
+    stepInfantry(room,now,0);
+    const loss=1237*rates[unit.role][stage]/(half?200:100);
+    assert.ok(Math.abs(before-red.hp-loss)<1e-8,cls+' '+unit.role+' '+elapsed);
+   }
+  }
+ }
 });

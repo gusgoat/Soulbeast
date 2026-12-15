@@ -3,9 +3,9 @@ import {BASES, FLAT, RADIUS, TEAM_ARENA, TEAM_SPEED, cellCenter, distance, walkS
 export const INFANTRY_WAVE_MS=30_000;
 const AGGRO=300, LEASH=600, STRIKE_MS=1000;
 const ROLES={
- sword:{hp:40,hpInterval:120_000,attack:1,range:75,offset:0},
- mage:{hp:20,hpInterval:240_000,attack:3,range:180,offset:90},
- cannon:{hp:40,hpInterval:120_000,attack:2,range:240,offset:180}
+ sword:{hp:40,hpInterval:120_000,attack:1,sealerPct:1,range:75,offset:0},
+ mage:{hp:20,hpInterval:240_000,attack:3,sealerPct:2,range:180,offset:90},
+ cannon:{hp:40,hpInterval:120_000,attack:2,sealerPct:2,range:240,offset:180}
 };
 const DAMAGE_INTERVAL_MS=240_000;
 const LANES=[[1,3],[1,4],[2,5],[2,6],[8,7]];
@@ -193,17 +193,22 @@ export function stepInfantry(room,now,dt){
   if(!unit.stepTo)continue;
   unit.x=unit.stepTo.x;unit.y=unit.stepTo.y;unit.stepTo=null;
  }
- const multiplier=1+Math.floor(Math.max(0,now-room.started)/DAMAGE_INTERVAL_MS);
+ const intervals=Math.floor(Math.max(0,now-room.started)/DAMAGE_INTERVAL_MS);
  for(const {unit,target} of strikes){
   if(room.phase!=='match')break;
   if(target.hp<=0)continue;
-  const damage=ROLES[unit.role??'sword'].attack*multiplier;
+  const stats=ROLES[unit.role??'sword'];
+  const damage=stats.attack*(1+intervals);
   if(target.tier){
    if(canRaidBase(unit.side,target,room.bases))room.hitBase(target,unit,unit.role==='cannon'?damage*2:damage,now);
   }else if(target.infantry){
    target.hp=Math.max(0,target.hp-damage);
    room.baseEffect('infantry-slash',target,unit,now,300);
+  }else if(active(target,now)){
+   // Each four minutes adds a quarter of the starting percentage, without compounding.
+   const pct=stats.sealerPct*(1+intervals/4);
+   const guard=(target.baseCls||target.cls)==='gladiator' ? .5 : 1;
+   room.hitWalker(target,target.maxHp*pct*guard/100,now);
   }
-  else if(active(target,now))room.hitWalker(target,damage,now);
  }
 }
