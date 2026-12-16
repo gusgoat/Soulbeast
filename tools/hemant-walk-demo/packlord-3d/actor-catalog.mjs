@@ -1,4 +1,4 @@
-import {createActor} from './world-actors.mjs?v=live-siege-20261124';
+import {createActor} from './world-actors.mjs?v=motion-126-r1';
 
 const publishedRoot='https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/';
 // Published Blender models live in Storage, including when playing a local copy.
@@ -35,9 +35,16 @@ export function hasActor(key,{beast=false}={}){
  return /^[a-z0-9_-]+$/.test(key)&&(!beast||Object.hasOwn(beasts,aliases[key]||key));
 }
 
+// Approved re-skinned models, addressed by content hash.
+const fittedRigs=Object.freeze({
+ "thief-female": "./rigs/thief-female-e2c4d9cb7f51.glb",
+ "kensei-female": "./rigs/kensei-female-2be106ea8c41.glb",
+ "warlock-male": "./rigs/warlock-male-9616d85db8f3.glb"
+});
 export function loadActor(key,{beast=false,primary=false}={}){
  if(beast)key=aliases[key]||key;
  if(!/^[a-z0-9_-]+$/.test(key)||beast&&!Object.hasOwn(beasts,key))throw new Error('Unknown 3D actor '+key);
- const url=modelRoot+(!beast&&siegeRevisions[key]||((beast?'beast-':'')+key+'-v1.glb'));
+ const file=!beast&&Object.hasOwn(fittedRigs,key)&&fittedRigs[key];
+ const url=file?new URL(file,import.meta.url).href:modelRoot+(!beast&&siegeRevisions[key]||((beast?'beast-':'')+key+'-v1.glb'));
  return createActor(url,{beast,primary,actorKey:key});
 }

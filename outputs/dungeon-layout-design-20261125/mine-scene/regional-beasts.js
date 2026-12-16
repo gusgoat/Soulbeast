@@ -33,7 +33,7 @@ function createRegionalBeastActors(){
    entry={seen:performance.now(),model:null};entries.set(owner,entry);loading++;
    Promise.resolve(window.LivingBeastModels3D?.models[id]?.url||regionalMedia["models/"+id]).then(url=>{
     if(entry.cancelled)return null;
-    if(owner.cls)return import('../../../tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=live-siege-20261124').then(m=>m.loadActor(id));
+    if(owner.cls)return import('../../../tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=motion-126-r1').then(m=>m.loadActor(id));
     return MineCountryActors.createActor(url,{beast:true,locomotionOnly:id!=='solar_cryostag',
      alwaysAnimate:kind==='flight'||kind==='hover',motionKind:kind,renderInterval:.09});
    }).then(model=>{

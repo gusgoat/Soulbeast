@@ -40,7 +40,7 @@ export async function enterRegionalParty({id,dungeon,hud,onState,onLeave,onError
   }
   if(!slot.actor&&performance.now()>=slot.next){
    slot.next=Infinity;
-   import('../../../tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=live-siege-20261124').then(m=>m.loadActor(key)).then(actor=>{
+   import('../../../tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=motion-126-r1').then(m=>m.loadActor(key)).then(actor=>{
     if(closed||avatars.get(member.code)!==slot)actor.dispose();else slot.actor=actor;
    }).catch(()=>slot.next=performance.now()+6000);
   }

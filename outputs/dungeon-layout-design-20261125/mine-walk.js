@@ -975,7 +975,7 @@ async function syncWalker(){
   let actor;
   if(regionalPlan){
    const base=document.querySelector('script[src$="/hud-vitals.js"]').src;
-   const catalog=new URL('../hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=live-siege-20261124',base);
+   const catalog=new URL('../hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=motion-126-r1',base);
    const {loadActor}=await import(catalog.href);
    try{actor=await loadActor(key,{primary:true});}catch{
     await new Promise(resolve=>setTimeout(resolve,1500));
@@ -1138,7 +1138,7 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
  if(regionalPlan){
   const id=previewOptions.get('room');
   if(id){
-   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=party-auto-toggle-1');
+   const {enterRegionalParty}=await import('./mine-scene/regional-party.mjs?v=motion-126-r1');
    regionalParty=await enterRegionalParty({id,dungeon:previewOptions.get('dungeon'),hud:dungeonHud,onLeave:()=>{if(!regionalDefeated)returnToCountry()},
     eligible:nearRegionalFight,
     onTrap:(floor,id,remaining)=>regionalFloors[floor-1]?.blasts.schedule(id,remaining),

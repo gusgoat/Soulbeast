@@ -1,8 +1,16 @@
+import {hasArmPanels} from './arm-fit.mjs';
+import {createArcheryArt} from './archery-art.mjs';
+import {gunnerProfile} from './gunner-pose.mjs';
+import {axeProfile} from './axe-pose.mjs';
+import {hammerProfile} from './hammer-pose.mjs';
+import {swordProfile} from './sword-pose.mjs';
+import {separateSleeves} from './sleeves.mjs';
+const walkingFit=new WeakMap(),tailored=new WeakMap();
 import {
  AmbientLight, AnimationMixer, Box3, DirectionalLight, Group, OrthographicCamera,
  Scene, Vector3, WebGLRenderer, GLTFLoader, MeshoptDecoder, cloneSkeleton,
 } from './vendor/three-gltf-v2.mjs';
-import {createSiegePose,siegeFamily} from './siege-pose.mjs?v=live-siege-20261124';
+import {createSiegePose,siegeFamily} from './siege-pose.mjs?v=motion-126-r1';
 
 const Quaternion=(new Group()).quaternion.constructor;
 const SIDE=256;
@@ -38,6 +46,7 @@ function discardAsset(gltf){
  gltf.scene.traverse(node=>{
   if(!node.isMesh)return;
   geometries.add(node.geometry);
+  for(const versions of [tailored,walkingFit]){const copy=versions.get(node.geometry);if(copy)geometries.add(copy);}
   for(const material of [node.material].flat()){
    materials.add(material);
    for(const value of Object.values(material))if(value?.isTexture)textures.add(value);
@@ -84,6 +93,29 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
  try{
   const model=await ref.ready;
   const asset=cloneSkeleton(model.scene);
+  const warlock=actorKey==='warlock-male';
+  const archery=siegeFamily(actorKey)==='bow';
+  // The same actor switches between locomotion and siege without a second GLB load.
+  const fitted=!beast&&hasArmPanels(actorKey);
+  const skins=[];
+  if(!beast&&actorKey)asset.traverse(node=>{
+   if(!node.isSkinnedMesh)return;
+   const raw=node.geometry;
+   if(fitted&&!walkingFit.has(raw))walkingFit.set(raw,separateSleeves(node,actorKey,Vector3,false,true)||raw);
+   const walk=fitted?walkingFit.get(raw):raw;
+   node.geometry=walk;
+   skins.push({node,raw,walk});
+  });
+  function dressForAttack(attacking){
+   for(const {node,raw,walk} of skins){
+    if(attacking&&!tailored.has(raw)){
+     node.geometry=raw;
+     tailored.set(raw,separateSleeves(node,actorKey,Vector3)||raw);
+    }
+    node.geometry=attacking?tailored.get(raw):walk;
+   }
+  }
+  let resolution=SIDE;
   const bounds=new Box3().setFromObject(asset,true);
   const size=bounds.getSize(new Vector3()),center=bounds.getCenter(new Vector3());
   if(!(size.y>0))throw new Error('Invalid actor bounds');
@@ -107,13 +139,13 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
      return;
     }catch{raster.offscreen=null;}
    }
-   if(!cached){
+   if(!cached||cached.width!==resolution){
     cached=document.createElement('canvas');
-    cached.width=cached.height=SIDE;
+    cached.width=cached.height=resolution;
     pixels=cached.getContext('2d');
    }
    bitmap?.close();bitmap=null;
-   pixels.clearRect(0,0,SIDE,SIDE);
+   pixels.clearRect(0,0,resolution,resolution);
    pixels.drawImage(raster.webgl.domElement,0,0);
   }
   const mixer=new AnimationMixer(asset);
@@ -125,8 +157,10 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
    actions.walk??=actions.run;
   }
   if(!actions.idle||!actions.walk||!actions.run)throw new Error('Incomplete actor animation');
+  const sword=!beast&&swordProfile(actorKey),hammer=!beast&&(hammerProfile(actorKey)||axeProfile(actorKey)||gunnerProfile(actorKey));
   const siege=beast?null:createSiegePose(asset,{Quaternion,Vector3,actorKey});
-  let activeSiege=null,capturePadding=1,handUV=null,attackOrigin=null;
+  let art=null;
+  let activeSiege=null,capturePadding=1,handUV=null,string=null,attackOrigin=null;
   let motion='idle',angle=null,last=null,painted=-Infinity,generation=-1,disposed=false,rasterCount=0;
   actions.idle.play();
   return {
@@ -138,33 +172,62 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
     const now=performance.now()/1000,next=locomotionOnly?(alwaysAnimate?motionKind:moving?'walk':'idle'):moving?(running?'run':'walk'):'idle';
     const targetAngle=-heading*Math.PI/4;
     const idleSettled=locomotionOnly&&next==='idle'&&motion==='idle'&&generation===raster.generation&&angle!==null&&Math.abs(Math.atan2(Math.sin(targetAngle-angle),Math.cos(targetAngle-angle)))<.002;
-    if(!idleSettled&&(now-painted>=(renderInterval??(primary?.029:.079))||next!==motion||generation!==raster.generation||siegeChanged)){
+    if(!idleSettled&&(now-painted>=(renderInterval??(attackPose?(primary?.016:.033):primary?.029:.079))||next!==motion||generation!==raster.generation||siegeChanged)){
      const dt=last===null?1/60:Math.min(.12,Math.max(0,now-last));
      last=now;
      const target=-heading*Math.PI/4;
      angle=angle===null?target:angle+Math.atan2(Math.sin(target-angle),Math.cos(target-angle))*(1-Math.exp(-dt*19));
      pivot.rotation.y=angle;
-     if(next!==motion&&!locomotionOnly){
+     if(attackPose&&motion!=='idle'){
+      mixer.stopAllAction();
+      actions.idle.reset().setEffectiveWeight(1).play();
+      motion='idle';
+     }else if(next!==motion&&!locomotionOnly){
       const to=actions[next],from=actions[motion],speed=next==='run'&&to===actions.walk?1.35:1;
       if(to===from)to.setEffectiveTimeScale(speed);
       else to.reset().setEffectiveWeight(1).setEffectiveTimeScale(speed).play().crossFadeFrom(from,.16,false);
       motion=next;
      }
      siege?.restore();
+     if(!!attackPose!==!!activeSiege)dressForAttack(!!attackPose);
+     resolution=attackPose||fitted||warlock||archery?512:SIDE;
      if(locomotionOnly){motion=next;mixer.setTime((next==='idle'?0:((now+phaseOffset)%3+3)%3)*locomotionClip.duration/3);}else mixer.update(dt);
      siege?.apply(attackPose);activeSiege=attackPose?{...attackPose}:null;
-     const padding=attackPose?1.45:1;
+     const padding=attackPose?(sword?2.02:hammer||archery?1.96:1.45):warlock?1.24:1;
      if(padding!==capturePadding){camera.left=-half*padding;camera.right=half*padding;camera.top=half*padding;camera.bottom=-half*padding;camera.updateProjectionMatrix();capturePadding=padding;}
+     if(raster.webgl.domElement.width!==resolution)raster.webgl.setSize(resolution,resolution,false);
      raster.scene.add(pivot);
      try{
+      string=siege?.bowLine(camera,attackPose);
+      if(string?.world){
+       art??=createArcheryArt(asset,actorKey);
+       art.update(string);
+       raster.scene.add(art.group);
+      }
       raster.webgl.render(raster.scene,camera);rasterCount++;
       capture();handUV=attackPose?siege?.handPoint(camera):null;
-     }finally{raster.scene.remove(pivot);}
+     }finally{art?.group.removeFromParent();raster.scene.remove(pivot);}
      painted=now;
      generation=raster.generation;
     }
     const drawWidth=width*capturePadding,drawAnchor=.5+(anchor-.5)/capturePadding;
     ctx.drawImage(bitmap||cached,x-drawWidth*.5,y-drawWidth*drawAnchor,drawWidth,drawWidth);
+    if(string&&!string.world&&attackPose&&!attackPose.original){
+     const [bottom,nock,top,tail,tip]=string.points.map(v=>[x+v.x*drawWidth*.5,y+(.5-drawAnchor-v.y*.5)*drawWidth]);
+     ctx.save();
+     ctx.globalAlpha*=string.opacity;
+     ctx.strokeStyle='rgba(255,229,165,.64)';ctx.lineWidth=Math.max(.65,width*.004);
+     ctx.beginPath();ctx.moveTo(...bottom);ctx.lineTo(...nock);ctx.lineTo(...top);ctx.stroke();
+     if(string.fly<1&&string.arrowOpacity>0){
+      ctx.globalAlpha*=.88*(1-string.fly)*string.arrowOpacity;
+      ctx.strokeStyle='#ffe3a2';ctx.lineWidth=Math.max(1,width*.0065);
+      ctx.beginPath();ctx.moveTo(...tail);ctx.lineTo(...tip);ctx.stroke();
+      ctx.translate(...tip);ctx.rotate(Math.atan2(tip[1]-tail[1],tip[0]-tail[0]));
+      const size=width*.032;
+      ctx.fillStyle='#fff2c9';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-size,-size*.36);ctx.lineTo(-size,size*.36);ctx.fill();
+     }
+     ctx.restore();
+    }
     attackOrigin=activeSiege&&handUV?{x:x+(handUV.x-.5)*drawWidth,y:y+(handUV.y-drawAnchor)*drawWidth}:null;
     return true;
    },
@@ -180,6 +243,7 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
    dispose(){
     if(disposed)return;
     disposed=true;
+    art?.dispose();
     mixer.stopAllAction();
     mixer.uncacheRoot(asset);
     asset.traverse(node=>{if(node.isSkinnedMesh)node.skeleton.dispose();});
