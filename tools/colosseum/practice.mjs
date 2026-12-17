@@ -80,7 +80,7 @@ export function dispatchTeamDefense(match,now){
  match.threatenedForts=new Set();
  const forts=new Map(match.bases.filter(b=>b.hp>0).map(b=>[b.id,b]));
  const infantry=match.infantry.filter(u=>u.hp>0);
- const walkers=match.players.filter(p=>p.connected&&p.phase==='walk'&&p.hp>0&&now>=p.safeUntil);
+ const walkers=match.players.filter(p=>!p.hiddenWalk&&!p.flying&&p.connected&&p.phase==='walk'&&p.hp>0&&now>=p.safeUntil);
  const threats=new Map(),scouts=[...walkers,...infantry,...forts.values()];
  for(const unit of infantry){
   const goal=unit.path.find((point,i)=>i>=unit.waypoint&&forts.has(point.baseId));
@@ -156,7 +156,7 @@ function chooseObjective(match,bot,now){
  const heal=low&&pick(healingBases);
  if(heal)return {type:'recover',point:heal};
  const career=bot.baseCls||bot.cls;
- const enemies=match.players.filter(p=>p.side!==bot.side&&p.connected&&p.phase==='walk'&&now>=p.safeUntil);
+ const enemies=match.players.filter(p=>p.side!==bot.side&&!p.hiddenWalk&&!p.flying&&p.connected&&p.phase==='walk'&&now>=p.safeUntil);
  const defense=threatenedPlayer(match,bot,healingBases,enemies);
  if(defense)return defense;
  const repair=career==='merchant'&&pick(healingBases.filter(b=>b.hp<b.maxHp&&
@@ -169,7 +169,7 @@ function chooseObjective(match,bot,now){
 
  const visible=p=>canSee(bot,p);
  const opponents=enemies.filter(visible);
- const allies=match.players.filter(p=>p!==bot&&p.side===bot.side&&p.connected&&p.phase==='walk');
+ const allies=match.players.filter(p=>p!==bot&&p.side===bot.side&&!p.hiddenWalk&&!p.flying&&p.connected&&p.phase==='walk');
  const thief=career==='druid'&&pick(opponents.filter(p=>p.baseCls==='thief'));
  const opponent=thief||pick(opponents);
  const infantry=activeInfantry(bot,match);
@@ -217,7 +217,7 @@ function currentObjective(match, bot, now) {
   goal?.type==='repairBase'&&match.threatenedForts?.has(goal.point.id) ||
   (goal?.type==='recover'||goal?.type==='repairBase')&&(goal.point.side!==bot.side||goal.point.hp<=0||goal.type==='repairBase'&&goal.point.hp>=goal.point.maxHp) ||
   goal?.type === 'hunt' && (goal.point.claimed || goal.point.phase !== 'walk') ||
-  goal?.type === 'intercept' && (goal.point.phase !== 'walk' || !canSeeOpponent(bot, goal.point)) ||
+  goal?.type === 'intercept' && (goal.point.hiddenWalk || goal.point.flying || goal.point.phase !== 'walk' || !canSeeOpponent(bot, goal.point)) ||
   goal?.type === 'escort' && (goal.point.phase !== 'walk' || distance(bot,goal.point)<145);
  if (!goal || expired || now >= brain.planAt) {
   if (expired) brain.waypoint = null;
@@ -289,7 +289,7 @@ function survivalObjective(match, bot, danger, preferredZone, now, routes) {
  }
  const viable = point => route(point) && (!preferredZone?.remaining || inside(preferredZone,point));
  const chests = match.chests.filter(chest => !chest.opened && distance(bot,chest)<=900 && viable(chest));
- const enemies = match.players.filter(p => p!==bot && p.connected && p.phase==='walk' && now>=p.safeUntil &&
+ const enemies = match.players.filter(p => p!==bot && !p.hiddenWalk && !p.flying && p.connected && p.phase==='walk' && now>=p.safeUntil &&
   distance(bot,p)<=750 && arena.canSeeOpponent(bot,p) && arena.clearPath(bot,p) && viable(p));
  const lowPower = bot.hp<bot.maxHp*.75 || bot.mp<bot.maxMp*.65 || Object.keys(bot.ailments).length>0;
  if (chests.length && (lowPower || bot.bot.role!=='hunter' || !enemies.length)) return {type:'chest', point:pickNearest(chests)};
@@ -308,7 +308,7 @@ function stepSurvivalBot(match, bot, now, dt) {
  const preferredZone = next?.remaining ? next : zone;
  const goal = brain.goal;
  const lostEnemy = goal?.type==='intercept' && (!goal.point.connected || goal.point.phase!=='walk' ||
-  !arena.canSeeOpponent(bot,goal.point) || arena.indexAt(goal.point)!==brain.goalCell);
+  goal.point.hiddenWalk || goal.point.flying || !arena.canSeeOpponent(bot,goal.point) || arena.indexAt(goal.point)!==brain.goalCell);
  if (!goal || brain.zoneStep!==zone.step || brain.dangerStep!==danger?.step || brain.preferredStep!==preferredZone.step || lostEnemy ||
    (goal.type==='chest' && goal.point.opened)) {
   if (!goal && now<brain.retryAt && brain.zoneStep===zone.step && brain.dangerStep===danger?.step) return;

@@ -1,12 +1,15 @@
+import {aegisCast,meteorSigil,barrier,drawMine,skillAura,prepareMeteor,fieldGround,fieldEffects,reticle,prepareSkills,bird} from './ability-art.mjs?v=field-cast-1';
+import {prepareTowerFx,drawTowerShots,drawTowerFire} from './tower-fx.mjs?v=field-fx-3';
+import {prepareFieldFx,fieldStyle,renderStrike} from './field-fx.mjs?v=field-fx-3';
 import '../../assets/living-beasts/catalog.js?v=field-size-1';
 import '../town-walk-demo/beast-habitats.js?v=living-177-2';
 import '../town-walk-demo/living-beasts.js?v=field-size-1';
 import '../town-walk-demo/sealer-sprite-catalog.js?v=world-walk16-20261117';
-import '../town-walk-demo/sealer-sprites.js?v=motion-126-r1';
+import '../town-walk-demo/sealer-sprites.js?v=field-cast-1';
 import {shieldFor,shieldUrl} from './ranking.mjs?v=shields-2';
 const assets = new URL('../../assets/',import.meta.url).pathname;
 import {BASES, BASE_RECALL_MS, BASE_REPAIR_RANGE, CELL, COLORS, FLAT, TEAM_ARENA, WARP_PADS, WARP_PAD_RANGE, baseDamageStage, capitalSpawn, distance} from './arena.mjs?v=team-bot-tactics-1';
-import {inSight,SIGHT_RANGE} from './sight.mjs?v=colosseum-ranges';
+import {inSight,SIGHT_RANGE} from './sight.mjs?v=walk-skills-3';
 import {SURVIVAL_ARENA} from './survival-arena.mjs';
 import rareArt from './rare-art.mjs';
 import maleSiegeArt from './siege-male-catalog.mjs?v=1';
@@ -147,7 +150,7 @@ const baseArt=['ice','fire'].map(theme=>({
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const flagArt=['sapphire','ruby'].map(team=>img(`./art/capture-flag-${team}-v1.webp`));
 const warpPadArt=['sapphire','ruby'].map(team=>img(`./art/warp-pad-${team}-v1.webp`));
-const siegeArt=Object.fromEntries(['archer','magic','gunner','melee','hammer','tower','collapse']
+const siegeArt=Object.fromEntries(['archer','magic','gunner','melee','hammer','collapse']
  .map(kind=>[kind,img(`./art/siege-${kind}.webp`)]));
 const siegePoses=new Map();
 const siegeCatalogs={male:maleSiegeArt,female:femaleSiegeArt};
@@ -220,8 +223,6 @@ function siegeRelease(player,kind,base){
  const [x,y]=tipOnSprite(sheet,row,frame,tips[row]);
  return {x:player.x+(x-.5)*size,y:player.y*FLAT+(y-(sheet?.feet[row]??.9))*size,at:frame/frames};
 }
-const damageSources=[[.46,.29],[.24,.55],[.72,.47],[.38,.68],[.62,.57],[.82,.65]];
-const damageFire=img('./art/siege-fire.webp'),damageSmoke=img('./art/siege-smoke.webp');
 const pavingArt=img('./art/arena-paving-v1.webp');
 const crowdArt=img('./art/arena-crowd-v1.webp');
 const columnArt=img('./art/arena-column-v1.webp');
@@ -434,7 +435,7 @@ export function drawMap(canvas,state,players,me,zoom=1){
  }
 }
 export class Scene{
- constructor(canvas){this.beastSprites=globalThis.LivingBeasts.create();this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});this.camera=null;this.anim=new Map();this.siegeOrigins=new Map();this.traps=createArenaTraps();this.arena=TEAM_ARENA;}
+ constructor(canvas){this.beastSprites=globalThis.LivingBeasts.create();this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});this.camera=null;this.anim=new Map();this.siegeOrigins=new Map();this.towerShots=new Map();prepareTowerFx();prepareSkills();this.traps=createArenaTraps();this.arena=TEAM_ARENA;}
  render(me,entities,now,chests=[],bases=BASES,traps=[],serverTime=0,zone=null,pan=null,baseEffects=[],warpArrivals=[]){
   const canvas=this.canvas,c=this.c,w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h||!me)return;
@@ -451,7 +452,7 @@ export class Scene{
   const lookX=fieldX+(courtyardX-fieldX)*framing+(pan?.x||0);
   const lookY=(me.y+(home?home.y-me.y:0)*framing)*FLAT-146*framing+(pan?.y||0);
   const homeZoom=Math.min(normalZoom,.94,w/610,h/555);
-  const targetZoom=normalZoom+(homeZoom-normalZoom)*framing;
+  const targetZoom=(normalZoom+(homeZoom-normalZoom)*framing)/(me.flying?1.5:1);
   if(!this.camera||this.camera.warp!==me.warp)this.camera={x:lookX,y:lookY,zoom:targetZoom,warp:me.warp};
   const cam=this.camera;
   cam.x+=(lookX-cam.x)*.18;cam.y+=(lookY-cam.y)*.18;
@@ -462,6 +463,10 @@ export class Scene{
   c.setTransform(dpr*zoom,0,0,dpr*zoom,-left*dpr*zoom,-top*dpr*zoom);
   this.canCacheWall=true;
   const walls=this.drawTerrain(left,top,right,bottom);
+  if(!this.meteorPrepared&&entities.some(e=>(e.baseCls||e.cls)==='mage')){
+   prepareMeteor();this.meteorPrepared=true;
+  }
+  fieldGround(c,this.fieldFx||[],serverTime);
   const castles=bases.filter(b=>b.hp!==0&&inSight(me,b)&&b.x>left-125&&b.x<right+125&&b.y*FLAT>top-60&&b.y*FLAT<bottom+240);
   for(const pad of WARP_PADS){
    if(!bases.some(b=>b.main&&b.side===pad.side&&b.hp!==0)||pad.side!==me.side&&!inSight(me,pad))continue;
@@ -481,14 +486,16 @@ export class Scene{
   }
   for(const box of chests)if(inSight(me,box)&&box.x>left-55&&box.x<right+55&&box.y*FLAT>top-55&&box.y*FLAT<bottom+55)this.chest(box,now);
   drawArenaTraps(this.traps,c,traps.filter(trap=>inSight(me,trap)),serverTime,FLAT);
+  for(const m of this.mines||[])drawMine(c,m,reducedMotion.matches?0:now);
   const seen=entities.filter(p=>p.id===me.id||inSight(me,p));
+  for(const e of seen)meteorSigil(c,e,serverTime,reducedMotion.matches);
   const attacks=new Map(baseEffects.filter(e=>weaponTips[e.kind]&&e.until>serverTime)
    .map(e=>[e.playerId,e]));
   const baseById=new Map([...bases,...seen].map(target=>[target.id,target]));
   const alive=new Set(seen.map(p=>p.id));
-  for(const [id,pose] of this.anim)if(!alive.has(id)){pose.model?.release();this.anim.delete(id);}
+  for(const [id,pose] of this.anim)if(!alive.has(id)){pose.model?.release();pose.hawk?.dispose();this.anim.delete(id);}
   const props=obstacles.filter(p=>inSight(me,p)&&p.x>=left-75&&p.x<=right+75&&p.y*FLAT>=top-80&&p.y*FLAT<=bottom+100);
-  for(const e of [...walls,...castles,...flags,...seen,...props].sort((a,b)=>a.y-b.y)){
+  for(const e of [...walls,...castles,...flags,...seen,...props].sort((a,b)=>Number(!!a.flying)-Number(!!b.flying)||a.y-b.y)){
    if(e.wall){
     this.wall(e.col,e.row,e.wall);
     continue;
@@ -504,11 +511,22 @@ export class Scene{
    else if(e.radius)this.drawProp(e);
    else{
     if(e.recallEndsAt)this.recallCircle(e,serverTime);
-    this.actor(e,now,e.id===me.id,attacks.get(e.id),baseById,serverTime);
+    let attack=attacks.get(e.id);
+    if(e.thunderAngle!=null&&serverTime<e.activeUntil){
+     // One uninterrupted 3D action; sheet fallback still uses three hits.
+     attack={kind:'thunder',at:e.activeUntil-1500,until:e.activeUntil,targetInfantry:{x:e.x+Math.cos(e.thunderAngle)*100,y:e.y+Math.sin(e.thunderAngle)*100/FLAT}};
+    }
+    this.actor(e,now,e.id===me.id,attack,baseById,serverTime);
+    barrier(c,e,serverTime,reducedMotion.matches);
    }
    if(e.healUntil>serverTime)this.healSparks(e,serverTime);
   }
   this.drawBaseEffects(baseEffects,bases,seen,serverTime);
+  fieldEffects(c,this.fieldFx||[],serverTime,reducedMotion.matches);
+  if(this.aim){
+   const point=this.aim.x==null?me:this.aim;
+   reticle(c,point.x,point.y*FLAT,175,distance(point,me)<=300?'#ffb149':'#fa495a');
+  }
   for(const base of castles)this.drawBaseStatus(base);
   for(const arrival of warpArrivals)if(arrival.recallEndsAt>serverTime)this.recallCircle(arrival,serverTime,true);
   this.sightMask(me,left,top,right,bottom);
@@ -591,7 +609,7 @@ export class Scene{
   return walls;
  }
  sightMask(me,left,top,right,bottom){
-  const c=this.c,x=me.x,y=me.y*FLAT,r=SIGHT_RANGE;
+  const c=this.c,x=me.x,y=me.y*FLAT,r=SIGHT_RANGE*(me.flying?1.5:1);
   const dx=Math.max(Math.abs(x-left),Math.abs(x-right)),dy=Math.max(Math.abs(y-top),Math.abs(y-bottom));
   if(dx*dx+dy*dy<=r*r)return;
   c.save();
@@ -798,35 +816,19 @@ export class Scene{
   c.fillStyle=color;c.fillRect(x-w/2+1,y+1,(w-2)*(b.hp??b.maxHp)/b.maxHp,5);
   c.strokeStyle='#d6b786';c.lineWidth=1;c.strokeRect(x-w/2,y,w,7);
  }
- drawBaseDamage(x,y,width,height,level,now){
-  const c=this.c;
-  for(let i=0;i<(level+1)*2;i++){
-   const [u,v]=damageSources[i],px=x+(u-.5)*width,py=y-height*(1-v);
-   const rise=(now/1700+i*.37)%1;
-   const smokeSize=(30+rise*31+level*7)*width/150;
-   const flameSize=(25+level*7+Math.sin(now/70+i)*4)*width/150;
-   c.save();
-   if(ready(damageSmoke)){
-    c.globalAlpha=Math.sin(Math.PI*rise)*(.35+level*.12);
-    c.drawImage(damageSmoke,px-smokeSize*.5+rise*12,py-smokeSize-rise*60,smokeSize,smokeSize);
-   }
-   c.globalAlpha=.9;
-   if(ready(damageFire))c.drawImage(damageFire,px-flameSize*.5,py-flameSize,flameSize,flameSize);
-   else this.flame(px,py-9,now+i*93);
-   c.restore();
-  }
- }
  drawBaseEffects(effects,bases,entities,now){
   const c=this.c;
+  drawTowerShots(c,this.towerShots,effects,bases,entities,now,FLAT,reducedMotion.matches,b=>this.baseAppearance(b).castle);
   for(const [id,origin] of this.siegeOrigins)if(now>=origin.until)this.siegeOrigins.delete(id);
   const colors={archer:'#ff963d',gunner:'#ffcb72',magic:'#aa90ff',melee:'#ffe1a3'};
   for(const e of effects){
-   if(e.kind==='tower-fall'||e.kind==='respawn'||e.kind==='infantry-slash')continue;
+   if(e.kind==='tower'||e.kind==='tower-fall'||e.kind==='respawn'||e.kind==='infantry-slash')continue;
    const base=bases.find(b=>b.id===e.baseId)||
     (e.targetInfantry&&(entities.find(unit=>unit.id===e.baseId)||e.targetInfantry));
    const player=entities.find(p=>p.id===e.playerId);
    if(!base||now>=e.until)continue;
    let t=Math.max(0,(now-e.at)/(e.until-e.at));
+   if(e.explosive)continue;
    const art=siegeArt[e.kind];
    if(e.kind==='collapse'){
     const size=(base.main?268:194)*(.55+t*.65);
@@ -843,26 +845,34 @@ export class Scene{
     continue;
    }
    if(!player)continue;
-   const tower=e.kind==='tower',bx=base.x,by=base.y*FLAT-34;
+   const bx=base.x,by=base.y*FLAT-34;
    const model=this.anim.get(player.id)?.model;
-   const release=tower?null:this.siegeOrigins.get(e.id)??(model?.ready?{...(model.attackOrigin||{x:player.x,y:player.y*FLAT-70}),at:.5}:siegeRelease(player,e.kind,base));
+   const style=!player.infantry&&weaponTips[e.kind]&&fieldStyle(player.cls);
+   if(style){
+    const hand=model?.attackOrigin??(model?.ready?{x:player.x,y:player.y*FLAT-68}:siegeRelease(player,e.kind,base));
+    const feet=base.y*FLAT;
+    renderStrike(c,style,this.siegeOrigins,e,t,hand,player.x,player.y*FLAT,
+     {x:bx,y:feet-(e.targetInfantry?49:base.main?72:51),feet},reducedMotion.matches,art,
+     player.cls+'-'+sealerGender(player),this.anim.get(player.id)?.spriteDir);
+    continue;
+   }
+   const release=this.siegeOrigins.get(e.id)??(model?.ready?{...(model.attackOrigin||{x:player.x,y:player.y*FLAT-70}),at:.5}:siegeRelease(player,e.kind,base));
    if(release){
     if(t<release.at)continue;
     release.until=e.until;
     this.siegeOrigins.set(e.id,release);
     t=(t-release.at)/(1-release.at);
    }
-   const px=tower?player.x:release.x,py=tower?player.y*FLAT-40:release.y;
-   const x=tower?bx:px,y=tower?by:py,tx=tower?px:bx,ty=tower?py:by;
+   const x=release.x,y=release.y,tx=bx,ty=by;
    const dx=tx-x,dy=ty-y,angle=Math.atan2(dy,dx);
    const melee=e.kind==='melee'||e.kind==='hammer';
    const travel=melee?t*Math.min(1,24/Math.max(1,Math.hypot(dx,dy))):t;
    c.save();
    c.translate(x+dx*travel,y+dy*travel);c.rotate(angle);
    c.strokeStyle=colors[e.kind]??COLORS[e.side];c.fillStyle=c.strokeStyle;
-   c.shadowColor=c.strokeStyle;c.shadowBlur=11;c.lineWidth=tower?5:3;c.lineCap='round';
+   c.shadowColor=c.strokeStyle;c.shadowBlur=11;c.lineWidth=3;c.lineCap='round';
    if(ready(art)){
-    const width=melee?108:tower?122:e.kind==='gunner'?78:91;
+    const width=melee?108:e.kind==='gunner'?78:91;
     const height=width*art.naturalHeight/art.naturalWidth;
     if(melee)c.globalAlpha=1-t*.82;
     c.drawImage(art,-width*(melee?.46:.72),-height/2,width,height);
@@ -873,11 +883,11 @@ export class Scene{
     c.beginPath();c.arc(0,0,7,0,2*Math.PI);c.fill();
     c.globalAlpha=.55;c.beginPath();c.moveTo(-20,0);c.lineTo(-7,0);c.stroke();
    }else{
-    c.beginPath();c.moveTo(-Math.min(tower?65:22,Math.hypot(dx,dy)*t),0);c.lineTo(0,0);c.stroke();
+    c.beginPath();c.moveTo(-Math.min(22,Math.hypot(dx,dy)*t),0);c.lineTo(0,0);c.stroke();
     if(e.kind==='archer'){
      c.beginPath();c.moveTo(-7,-4);c.lineTo(1,0);c.lineTo(-7,4);c.stroke();
     }else{
-     c.fillStyle='#fff3dc';c.beginPath();c.arc(0,0,tower?3:4,0,2*Math.PI);c.fill();
+     c.fillStyle='#fff3dc';c.beginPath();c.arc(0,0,4,0,2*Math.PI);c.fill();
     }
    }
    c.restore();
@@ -912,7 +922,7 @@ export class Scene{
    c.fillStyle=shadow;c.fillRect(-1,-1,2,2);
    c.restore();
    c.drawImage(castle,x-width/2,y-height,width,height);
-   if(damage>=0)this.drawBaseDamage(x,y,width,height,damage,now);
+   if(damage>=0)drawTowerFire(c,b,x,y,width,height,damage,now,reducedMotion.matches);
    return;
   }
   c.fillStyle='#221c25c7';c.strokeStyle=color;c.lineWidth=2;
@@ -938,7 +948,9 @@ export class Scene{
  actor(p,now,isMe,attack,bases,serverTime){
   const c=this.c,x=p.x,y=p.y*FLAT,color=p.sp?(p.boss?'#ffc479':p.rare?'#eed079':'#bd9af3'):
    this.arena===SURVIVAL_ARENA?(isMe?'#f1d680':'#ff827a'):COLORS[p.side];
+  if(!p.sp&&this.anim.get(p.id)?.fxClass!==p.cls)prepareFieldFx(p.cls);
   const prev=this.anim.get(p.id)??{x,y,dir:0,phase:0,movingUntil:0,warp:p.warp,at:now,vx:0,vy:0};
+  prev.fxClass=p.cls;
   updateWalkPose(prev,p,now);
   this.anim.set(p.id,prev);
   if(globalThis.sealerSprites.use3d&&!p.sp){
@@ -947,7 +959,24 @@ export class Scene{
   }
   const heading=prev.spriteDir??prev.dir;
   const moving=prev.movingUntil>now;
-  c.save();if(!p.sp&&this.arena.bushAt(p)!==null)c.globalAlpha=.5;
+  // Use the same shared WebGL renderer as the human rig. Keep both poses
+  // ready so switching back on an obstacle never shows a missing actor.
+  if((p.flying||(p.baseCls||p.cls)==='druid')&&!prev.hawk&&!prev.loadingHawk&&
+     globalThis.sealerSprites.use3d&&!reducedMotion.matches&&now>=(prev.retryHawk??0)){
+   prev.loadingHawk=true;
+   import('../hemant-walk-demo/packlord-3d/world-actors.mjs?v=field-cast-1')
+    .then(({createActor})=>createActor(new URL('./art/field-fx/skyfeather.glb',import.meta.url).href,
+     {beast:true,primary:isMe,locomotionOnly:true,alwaysAnimate:true,phaseOffset:Math.random()*3,renderInterval:isMe?.033:.05}))
+    .then(hawk=>{if(this.anim.get(p.id)===prev)prev.hawk=hawk;else hawk.dispose();})
+    .catch(()=>{prev.retryHawk=performance.now()+30000;})
+    .finally(()=>{prev.loadingHawk=false;});
+  }
+  if(p.flying){
+   bird(c,x,y,heading,reducedMotion.matches?0:now,reducedMotion.matches?null:prev.hawk);
+   this.label(p.name,x,y-181,color);return;
+  }
+  skillAura(c,p,serverTime,reducedMotion.matches);
+  c.save();if(p.hiddenWalk)c.globalAlpha=.48;else if(!p.sp&&this.arena.bushAt(p)!==null)c.globalAlpha=.5;
   c.strokeStyle=color;c.fillStyle=p.boss?'#5d2150ad':'#100c1877';c.lineWidth=p.boss?3:isMe?3:1.5;
   c.beginPath();c.ellipse(x,y,p.boss?55:25,p.boss?25:12,0,0,2*Math.PI);c.fill();c.stroke();
   if(p.sp){
@@ -986,15 +1015,17 @@ export class Scene{
    const pose=moving?(p.walkRunning===false?'walk':'run'):'idle';
    const entry=atlas?.entry;
    const [,ay]=entry?.anchor||[.5,.962],size=145*(entry?.renderScale||1);
-   const target=attack&&(bases.get(attack.baseId)||attack.targetInfantry);
-   const progress=attack?Math.max(0,Math.min(1,(serverTime-attack.at)/Math.max(1,attack.until-attack.at))):0;
+   const cast=aegisCast(p,serverTime,moving,reducedMotion.matches);
+   const target=!cast&&attack&&(bases.get(attack.baseId)||attack.targetInfantry||attack.explosive&&attack);
+   const timeline=attack?Math.max(0,Math.min(1,(serverTime-attack.at)/Math.max(1,attack.until-attack.at))):0;
+   const progress=attack?.kind==='thunder'?Math.min(.9999,timeline)*3%1:timeline;
    const attackHeading=target?globalThis.sealerSprites.heading(target.x-p.x,(target.y-p.y)*FLAT):heading;
    if(target){prev.spriteDir=attackHeading;prev.dir=globalThis.sealerSprites.nearestDirection(attackHeading);}
-   const rendered3d=prev.model?.draw(c,x,y,145,attackHeading,target?false:moving,target?false:pose==='run',target?{kind:attack.kind,progress}:null);
+   const rendered3d=prev.model?.draw(c,x,y,145,attackHeading,target?false:moving,target?false:pose==='run',cast||(target?{kind:attack.kind,progress:timeline,reduced:reducedMotion.matches}:null));
    const attackSheet=!rendered3d&&target&&siegeSheet(p);
    const directional=ready(attackSheet?.image);
    const action=!rendered3d&&target&&!directional&&pvpCardArt[`${p.cls}-${sealerGender(p)}`];
-   const close=attack?.kind==='melee'||attack?.kind==='hammer';
+   const close=attack?.kind==='thunder'||attack?.kind==='melee'||attack?.kind==='hammer';
    const posePath=action&&(progress<.25?action.windup:close?action.melee:action.power);
    if(posePath&&!siegePoses.has(posePath))siegePoses.set(posePath,img(posePath.replace(/^\/assets\//,assets)));
    const strike=siegePoses.get(posePath);
@@ -1018,7 +1049,7 @@ export class Scene{
     if(ready(image))c.drawImage(image,x-width/2,y-width,width,width);
     else{c.fillStyle=color;c.fillRect(x-12,y-48,24,44);}
    }
-   const spriteTop=y-(atlas?size*ay:55);
+   const spriteTop=y-(atlas?size*ay:55)-(cast&&rendered3d?43*Math.sin(Math.PI*cast.progress):0);
    this.label(`${p.name}${p.phase==='battle'?' ⚔':''}`,x,spriteTop-16,isMe?'#fff2af':color,p.rating??0,now);
    if(p.phase==='walk'&&Number.isFinite(p.hp)&&p.maxHp>0){
     const width=64,height=7,barY=spriteTop-9;

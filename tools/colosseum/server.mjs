@@ -8,11 +8,20 @@ import {createRankingStore} from './ranking-store.mjs';
 import {createAccountLoader} from './account-auth.mjs';
 
 const TYPES={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
- '.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.mp3':'audio/mpeg'};
+ '.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.mp3':'audio/mpeg','.glb':'model/gltf-binary'};
 const STATIC=new Set(['index.html','team-limits.mjs','client.mjs','ranking.mjs','matchmaking.mjs','arena.mjs','survival-arena.mjs','arena-traps.mjs','scene.mjs','siege-male-catalog.mjs','siege-female-catalog.mjs','sight.mjs','style.css','rare-art.mjs','battle-presentation.mjs','battle-effects.generated.mjs','battle-motion-fx.js','pvp-card-art.mjs','walk-joystick.mjs','labyrinth-demo/traps.js','town-walk-demo/sealer-sprite-catalog.js','town-walk-demo/sealer-sprites.js']);
 const ROOT=new URL('../../',import.meta.url);
 STATIC.add('signature-motion.js');
 STATIC.add('infantry-art.mjs');
+STATIC.add('field-fx.mjs');
+STATIC.add('tower-fx.mjs');
+STATIC.add('abilities.mjs');
+STATIC.add('ability-art.mjs');
+STATIC.add('meteor-vfx.generated.mjs');
+STATIC.add('art/field-fx/meteor_projectile.png');
+STATIC.add('art/field-fx/meteor_fracture.png');
+STATIC.add('art/field-fx/hawk.png');
+STATIC.add('art/field-fx/skyfeather.glb');
 STATIC.add('siege-audio.mjs');
 const TICK=50, LOBBY_TTL=30*60_000, LOBBY_RECONNECT_MS=60_000, FINISH_TTL=5*60_000;
 const MAX_ROOMS=32, MAX_CONNECTIONS=160;
@@ -389,7 +398,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
      }
      room.command(peer.player,m,now);
      if(m.type==='chest')send(peer,{type:'chest-result',id:m.id});
-     if(m.type==='spectate')push(peer,now);
+     if(m.type==='spectate'||m.type==='fieldSkill')push(peer,now);
      else if(phase==='lobby'||room.eventSerial!==serial||room.phase!==phase)for(const q of peers)if(q.room===room)push(q,now);
      return;
     }
@@ -458,7 +467,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
  }
  async function handle(req,url){
   if(url.pathname==='/healthz'&&['GET','HEAD'].includes(req.method)){
-   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','X-Soulbeast-Pacing':'forecast-15-30',...publicHeaders(req)}});
+   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','X-Soulbeast-Pacing':'forecast-15-30','X-Soulbeast-Field-Skills':'nine-v1',...publicHeaders(req)}});
   }
   if(['/ranked-health','/ranked-team-health'].includes(url.pathname)&&['GET','HEAD'].includes(req.method)){
    return new Response(null,{status:await rankedReady()?204:503,
@@ -512,10 +521,10 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
   const asset=path.startsWith('assets/')&&/^assets\/[a-z0-9_./-]+$/i.test(path)&&!path.split('/').some(x=>x.startsWith('.'));
   const atlas=/^art\/(?:(swordsman|archer|mage|summoner)-(idle|run)|tall-grass-v1|tall-hedge-v2|maze-wall-v1|stone-base-v1|arena-(crowd|paving|column|ruins)-v1|mode-(team|survival)-v1|(?:ice|fire)-castle-(?:main|small)-v1)\.webp$/.test(path);
   const effectStyles=path==='game-styles.afa6a43765a67ae5.css';
-  const siegeArt=/^art\/(?:(?:ice|fire)-castle-(?:small|medium|large)-hp-(?:75|50|25)|siege-(?:archer|magic|gunner|melee|hammer|tower|collapse|fire|smoke))\.webp$/.test(path);
+  const siegeArt=/^art\/field-fx\/[a-z_0-9]+\.webp$/.test(path)||/^art\/(?:(?:ice|fire)-castle-(?:small|medium|large)-hp-(?:75|50|25)|siege-(?:archer|magic|gunner|melee|hammer|tower|collapse|fire|smoke))\.webp$/.test(path);
   const soldiers=/^art\/infantry\/(sapphire|ruby)-(sword|mage|cannon)-(walk|attack)-v1\.webp$/.test(path);
   if(!contentType||!(STATIC.has(path)||asset||atlas||soldiers||siegeArt||/^art\/siege-(?:female|male)-v1\/[a-z]+\.webp$/.test(path)||effectStyles))return new Response('Not found',{status:404});
-  const location=asset||effectStyles?new URL(path,ROOT):new URL(path.includes('/')&&STATIC.has(path)?'../'+path:path,import.meta.url);
+  const location=asset||effectStyles?new URL(path,ROOT):new URL(path.includes('/')&&!path.startsWith('art/')&&STATIC.has(path)?'../'+path:path,import.meta.url);
   try{
    const body=req.method==='HEAD'?null:await Deno.readFile(location);
    return new Response(body,{headers:{'Content-Type':contentType,'X-Content-Type-Options':'nosniff','Cache-Control':asset?'public, max-age=3600':'no-store'}});

@@ -25,7 +25,18 @@
  <link rel="stylesheet" href="./controls-theme.css?v=character-portrait-20261124">
  <link rel="preload" as="image" href="https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/ui/colosseum-buttons-v1/recall-base-90c45d1e5752.webp">
  <link rel="preload" as="image" href="https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/ui/colosseum-buttons-v1/select-warp-ba90401cc0ee.webp">
-<link rel="stylesheet" href="../../client/game-menu-art.css?v=5"></head>
+<link rel="stylesheet" href="../../client/game-menu-art.css?v=5"><style>
+#field-skill{position:absolute;bottom:max(175px,calc(env(safe-area-inset-bottom) + 155px));right:max(84px,calc(env(safe-area-inset-right) + 69px));width:76px;height:76px;display:grid;place-content:center;justify-items:center;border-radius:50%;border:2px solid #e1bc79;box-shadow:0 0 0 3px #132330,0 0 0 4px #b49860,0 3px 13px #000a,inset 0 0 10px #52eff84d;background:radial-gradient(ellipse at 50% 35%,#286572,#071c2b 72%);color:#ffe8af;line-height:1.1;padding:0;touch-action:manipulation}
+#field-skill b{font-size:31px}#field-skill span{font:bold 11px Tahoma,sans-serif;white-space:nowrap}
+#field-skill:disabled,#field-skill.live{opacity:1;background:#102331e6;color:#eadcc4}
+#field-skill.live{border-color:#67ffdf;background:#075445}
+#field-skill:disabled b,#field-skill.live b{font-size:18px;line-height:1.7}
+#field-aim{position:absolute;top:27%;left:50%;transform:translateX(-50%);text-align:center;border:1px solid #d9aa68;background:#101523e6;color:#ffe6b9;font:14px Tahoma,sans-serif;padding:8px 14px;border-radius:9px;pointer-events:none;width:max-content;max-width:88%}
+#stick-area[data-stick-on-right]~#field-skill{left:max(84px,calc(env(safe-area-inset-left) + 69px));right:auto}
+#field-skill[hidden],#field-aim[hidden]{display:none}
+@media(max-height:510px){#field-skill{bottom:84px;right:172px;scale:.87}#stick-area[data-stick-on-right]~#field-skill{left:172px}}
+</style>
+</head>
 <body>
  <main id="lobby">
   <header><img src="../../assets/ui/soulbeast-logo-transparent-v3.webp" alt="SoulBeast">
@@ -223,6 +234,8 @@
    </button>
    <button id="walk-sound" class="secondary" type="button" aria-label="เสียงโคลอสเซียม"></button>
   </div>
+  <button id="field-skill" hidden type="button"><b></b><span></span></button>
+  <div id="field-aim" hidden>แตะพื้นหรือลากวงแล้วปล่อยเพื่อร่าย · ระยะ 300</div>
   <div id="base-recall" hidden>
    <progress id="base-recall-progress" max="1" value="0" aria-label="ความคืบหน้าการวาร์ป" hidden></progress>
    <button id="base-recall-button" class="secondary" type="button">วาร์ปกลับฐานใหญ่</button>
@@ -239,6 +252,6 @@
   </div>
   <section id="overlay" hidden aria-live="polite"><h2 id="overlay-title"></h2><p id="overlay-text"></p><div id="match-results" class="team-score-results" hidden></div><button id="dead-team-scores" class="secondary" type="button" aria-haspopup="dialog" hidden>ตารางคะแนน</button><button id="rank-leave-respawn" class="secondary" hidden>ออกจากแมตช์จัดอันดับ</button><button id="back" hidden>กลับห้องโคลอสเซียม</button></section>
  </section>
- <script type="module" src="./client.mjs?v=motion-126-r1"></script>
+ <script type="module" src="./client.mjs?v=field-cast-1"></script>
 <script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script></body>
 </html>

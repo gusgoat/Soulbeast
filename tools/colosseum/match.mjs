@@ -1,17 +1,18 @@
+import {guarded,cast,fieldWalk,updateSkills,endSkill,skillView} from './abilities.mjs?v=field-cast-1';
 import {ENCOUNTER_SIDE_SIZE, ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {ASSIST, BASES, BASE_CONTROL_MS, BASE_ATTACK_HP, BASE_ATTACK_MS, BASE_ATTACK_SCORE_MS, BASE_BOLT_MS, BASE_FIRE_MS, BASE_FIRE_RANGE, BASE_AURA_RANGE, BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_SCORE_MS, BASE_REPAIR_RANGE, BEAST_POINTS, BEAST_SPEED_SCALE, BOSS_INTERVAL, BOSS_POINTS, CELL, CHEST_COUNT, CLASSES, COLS, CONTACT, FLAT, HEAL_TARGET, INFANTRY_HEAL_RANGE, MATCH_MS, RADIUS, RAID_TARGET, SPEED, TEAM_SPEED, TEAM_START_SCORE, TEAMS, REPAIR_TARGET, canRaidBase, hasInfantrySupport, siegeProfile, WARP_ACCESS, WARP_TARGET, WOUNDED_INFANTRY,
  TEAM_ARENA, bushAt, capitalSpawn, cellCenter, distance, maze, spawns, warpArrival} from './arena.mjs?v=team-bot-tactics-1';
 import {teamResults, teamStats} from './ranking.mjs';
-import {inSight} from './sight.mjs?v=colosseum-ranges';
+import {inSight} from './sight.mjs?v=walk-skills-3';
 import {advanceCombat, bossUnit, botLoadout, careerInfo, combatAction, combatView, demoProfile, makeCombat, rareSpecies, setCombatAuto, settleCombat, syncCombatBonuses} from './combat.mjs?v=colosseum-pace-1';
 import rareArt from './rare-art.mjs';
-import {dispatchTeamDefense, resetBotRoute, stepBot} from './practice.mjs?v=team-bot-defense-1';
+import {dispatchTeamDefense, resetBotRoute, stepBot} from './practice.mjs?v=walk-skills-3';
 import {applyTrap,createArenaTraps,trapTypes} from './arena-traps.mjs?v=blast-vfx-20261121';
 import {matchAnnouncer} from './match-announcer.mjs?v=team-warp-1';
 import {SURVIVAL_ARENA, SURVIVAL_CHEST_COUNT, SURVIVAL_SITES, SURVIVAL_SPAWNS, fogZone, insideFogSafe, walkInArena} from './survival-arena.mjs';
-import {INFANTRY_WAVE_MS, spawnInfantry, stepInfantry} from './infantry.mjs?v=infantry-approach-1';
+import {INFANTRY_WAVE_MS, spawnInfantry, stepInfantry} from './infantry.mjs?v=walk-skills-3';
 
-const fresh=(p,now)=>p.connected&&p.phase==='walk'&&now>=p.safeUntil;
+const fresh=(p,now)=>!p.flying&&!p.hiddenWalk&&p.connected&&p.phase==='walk'&&now>=p.safeUntil;
 const PLAYER_DEATH_POINTS=30;
 const INFANTRY_HIT_SCORE_INTERVAL=4000, INFANTRY_KILL_POINTS=5;
 const INFANTRY_DAMAGE={archer:4,swordsman:5,thief:5,mage:3,gunner:3,druid:3,summoner:2,merchant:4,gladiator:4};
@@ -53,7 +54,7 @@ export class Match {
  constructor(code,now,random=Math.random,mode='team'){
   this.code=code;this.id=crypto.randomUUID();this.created=now;this.players=[];this.score=[TEAM_START_SCORE,TEAM_START_SCORE];this.phase='lobby';this.events=[];
   this.battles=new Map();this.shadows=[];this.chests=[];this.bosses=[];this.battleSerial=0;this.eventSerial=0;this.botSerial=0;this.random=random;
-  this.baseBolts=[];this.baseEffects=[];this.baseEffectSerial=0;
+  this.fieldFx=[];this.mines=[];this.meteors=[];this.baseBolts=[];this.baseEffects=[];this.baseEffectSerial=0;
   this.infantry=[];
   this.announcer=matchAnnouncer();
   this.solo=mode==='survival';
@@ -177,12 +178,19 @@ export class Match {
   }
  }
  updateTraps(now,dt){
-  const people=this.players.filter(p=>fresh(p,now)).map(p=>({id:p.id,position:p}));
+  const people=this.players.filter(p=>fresh(p,now)||p.hiddenWalk&&p.connected&&p.phase==='walk'&&now>=p.safeUntil).map(p=>({id:p.id,position:p}));
   for(const event of this.traps.controller.update(dt,people)){
    if(event.kind!=='explode')continue;
    for(const id of event.hit){
     const player=this.players.find(p=>p.id===id);
-    const damage=applyTrap(event.trap.type,player,player.maxHp);
+    // Get the raw blast before HP clamping so the barrier can prevent a lethal hit.
+    const trapType=event.trap.type;
+    let damage;
+    if(trapType==='blast'){
+     const raw=applyTrap(trapType,{hp:player.maxHp},player.maxHp);
+     damage=Math.min(player.hp,guarded(player,raw,now));
+     player.hp-=damage;
+    }else damage=applyTrap(trapType,player,player.maxHp);
     if(damage)cancelRecall(player);
     const label=trapTypes[event.trap.type].name;
     this.note(`${player.name} โดนกับดัก${label}${damage?` · −${damage} HP`:''}`,now);
@@ -221,7 +229,7 @@ export class Match {
   }
  }
  teleport(p,now){
-  Object.assign(p,p.spawn,{phase:'walk',safeUntil:now+2500,dx:0,dy:0,warp:(p.warp||0)+1});
+  Object.assign(p,p.spawn,{faceX:0,faceY:1,phase:'walk',safeUntil:now+2500,dx:0,dy:0,warp:(p.warp||0)+1});
   delete p.battle;delete p.respawnAt;delete p.repair;delete p.siege;delete p.baseRecovery;cancelRecall(p);
   resetBotRoute(p);
  }
@@ -297,11 +305,23 @@ export class Match {
    if(this.phase!=='match')return;
    if(now>=this.ends){this.expire(now);return;}
   }
+  if(m.type==='fieldSkill'){
+   const before=this.meteors.length;
+   cast(this,p,m,now);
+   if(this.meteors.length>before){
+    const target=this.meteors.at(-1);
+    this.baseEffect('magic',target,p,now,750);
+    Object.assign(this.baseEffects.at(-1),{explosive:true,targetInfantry:{x:target.x,y:target.y}});
+   }
+   return;
+  }
+  if(p.flying&&['repairBase','chest','warpSmallBase','recallBase'].includes(m.type))return;
   if(m.type==='move'){
    if(!Number.isSafeInteger(m.seq)||m.seq<=p.seq||!Number.isFinite(m.x)||!Number.isFinite(m.y))return;
    p.seq=m.seq;
    if(p.phase==='walk'&&!p.repair&&!p.recallEndsAt){
     p.dx=Math.max(-1,Math.min(1,m.x));p.dy=Math.max(-1,Math.min(1,m.y));p.inputAt=now;
+    if(p.dx||p.dy){p.faceX=p.dx;p.faceY=p.dy;}
    }
   }else if(m.type==='recallBase'){
    const base=this.bases.find(base=>base.main&&base.side===p.side);
@@ -375,6 +395,7 @@ export class Match {
    this.announcer.add('final-duel',now);
   }
   for(const p of [...teams.flat(),...(neutral?[b]:[])]){
+   if(p.activeUntil)endSkill(this,p,now);
    p.phase='battle';p.battle=id;p.dx=p.dy=0;
    delete p.siege;cancelRecall(p);
    if(p.repair)p.repair.pausedAt=now;
@@ -396,6 +417,7 @@ export class Match {
   if(p.phase==='dead')return;
   const {shutdown,revenge}=bonuses;
   this.announcer.fall(p,killer,now,this.solo,bonuses);
+  if(p.activeUntil)endSkill(this,p,now);
   p.phase='dead';
   delete p.repair;cancelRecall(p);
   if(this.solo){p.eliminationCause=cause;p.eliminatedAt=now;this.note(`${p.name} ตกรอบ${cause?' · '+cause:''}`,now);return;}
@@ -408,6 +430,14 @@ export class Match {
   this.score[p.side]=Math.max(0,this.score[p.side]-PLAYER_DEATH_POINTS);
   const award=killer?`${killer.name} สังหาร ${p.name} · ${TEAMS[killer.side]} +${points}`:`${p.name} ล้มลง`;
   this.note(`${award} · ${TEAMS[p.side]} −${PLAYER_DEATH_POINTS}`,now);
+ }
+ creditKill(killer,victimPoints,revenge,now){
+   killer.kills++;
+   if(this.solo)return;
+   const thief=killer.baseCls==='thief',minimum=thief?30:20;
+   const award=Math.max(minimum,Math.floor(victimPoints*(thief?25:20)/100));
+   killer.earned+=revenge?award+Math.floor(award*5/100):award;
+   this.score[killer.side]+=minimum;
  }
  recordFalls(b,now){
   let changed=false;
@@ -439,15 +469,9 @@ export class Match {
    }
   }
   if(knockouts.length>1)for(const {p} of knockouts)this.announcer.resetStreak(p);
-  for(const {killer,victimPoints,revenge} of rewards){
-   killer.kills++;
-   if(this.solo)continue;
-   const thief=killer.baseCls==='thief',minimum=thief?30:20;
-   const award=Math.max(minimum,Math.floor(victimPoints*(thief?25:20)/100));
-   killer.earned+=revenge?award+Math.floor(award*5/100):award;
-   this.score[killer.side]+=minimum;
-  }
+  for(const {killer,victimPoints,revenge} of rewards)this.creditKill(killer,victimPoints,revenge,now);
   if(this.solo){
+
    const beast=b.beastId&&b.enemies[0];
    if(beast&&beast.hp<=0&&!b.beastScored){
     b.beastScored=true;
@@ -662,14 +686,21 @@ export class Match {
    x:p.x,y:p.y,at:now,until:now+duration,
    ...(p.infantry?{role:p.role}:{}),
    ...(base.infantry?{targetInfantry:{x:base.x,y:base.y}}:{})};
+  if(!p.infantry&&(kind==='magic'&&p.baseCls==='summoner'||kind==='melee'&&p.baseCls==='swordsman')){
+   p.faceX=base.x-p.x;p.faceY=(base.y-p.y)*FLAT;
+  }
   this.baseEffects.push(effect);
  }
- hitWalker(target,damage,now,onFall=null){
+ hitWalker(target,damage,now,onFall=null,killer=null){
   target.hp=Math.max(0,target.hp-damage);
   cancelRecall(target);
   if(!target.hp){
    onFall?.();
-   this.fall(target,now);
+   if(killer){
+    const victimPoints=target.earned,bonuses=this.announcer.bonuses(target,killer,this.solo);
+    this.fall(target,now,'สกิลสนาม',killer,bonuses);
+    this.creditKill(killer,victimPoints,bonuses.revenge,now);
+   }else this.fall(target,now);
   }
  }
  siegeBases(now){
@@ -680,13 +711,13 @@ export class Match {
    const {base,side,target,warp,damage}=bolt;
    if(base.hp<=0||base.side!==side||target.hp<=0)continue;
    if(target.infantry)target.hp=Math.max(0,target.hp-damage);
-   else if(target.connected&&target.phase==='walk'&&target.warp===warp){
-    this.hitWalker(target,damage,now,()=>this.baseEffect('tower-fall',base,target,now,750));
+   else if(target.connected&&!target.hiddenWalk&&target.phase==='walk'&&target.warp===warp){
+    this.hitWalker(target,guarded(target,damage,now),now,()=>this.baseEffect('tower-fall',base,target,now,750));
    }
    if(this.phase!=='match')return;
   }
   this.baseBolts=pending;
-  for(const base of this.bases)base.underAttack=false;
+  for(const base of this.bases)base.underAttack=base.lastSkillHit===now;
   const attacks=new Map();
   for(const p of this.players){
    const walking=p.connected&&p.phase==='walk';
@@ -728,6 +759,7 @@ export class Match {
      if(p.hp>hp||p.mp>mp||petsRecovered)p.healUntil=now+850;
     }
    }
+   if(p.activeUntil&&(p.baseCls==='gunner'||p.thunderHit!=null)){delete p.infantryStrike;delete p.siege;continue;}
    const canAttack=p.hp>0&&!p.repair&&!p.recallEndsAt&&fresh(p,now);
    const soldier=canAttack&&nearest(p,this.infantry.filter(unit=>unit.hp>0&&RAID_TARGET(p,unit)&&this.arena.canSeeOpponent(p,unit)));
    const base=canAttack&&!(p.bot&&soldier)&&nearest(p,this.bases.filter(b=>RAID_TARGET(p,b)&&canRaidBase(p.side,b,this.bases)&&
@@ -823,8 +855,8 @@ export class Match {
    if(this.hitBase(base,p,hitDamage+siegeScoreBonus(p),now))return;
   }
  }
- hitBase(base,p,damage,now){
-  if(!p.infantry&&!hasInfantrySupport(base,p.side,this.infantry))damage/=2;
+ hitBase(base,p,damage,now,fixed=false){
+  if(!fixed&&!p.infantry&&!hasInfantrySupport(base,p.side,this.infantry))damage/=2;
   base.underAttack=true;
   if(now-(base.lastAnnouncedHit??-Infinity)>2500){
    this.announcer.add(base.main?'base-under-attack':'tower-under-attack',now,{side:base.side});
@@ -917,14 +949,17 @@ export class Match {
    if(!this.solo&&!p.retired&&p.phase==='dead'&&now>=p.respawnAt)this.respawn(p,now);
    if(!p.connected)cancelRecall(p);
    if(p.phase!=='walk'||!p.connected)continue;
+   if(p.thunderHit==null&&p.activeUntil&&p.activeUntil<=now)endSkill(this,p,now);
    if(p.recallEndsAt){p.appliedSeq=p.seq;continue;}
    if(p.bot)stepBot(this,p,now,dt);
    else{
-    if(!p.repair&&now-p.inputAt<900)walkInArena(this.arena,this.zone,p,p.dx,p.dy,dt);
+    if(!p.repair&&now-p.inputAt<900)fieldWalk(this.arena,this.zone,p,p.dx,p.dy,dt);
     p.appliedSeq=p.seq;
    }
    if(this.phase!=='match')return;
   }
+  updateSkills(this,now);
+  if(this.phase!=='match')return;
   this.updateTraps(now,dt);
   if(this.phase!=='match')return;
   const {canSeeOpponent,clearPath,bushAt}=this.arena;
@@ -996,7 +1031,7 @@ export class Match {
   const scouts=[...sealers,...infantry,...this.bases.filter(b=>b.hp>0)].filter(unit=>unit.side===side);
   const visible=(unit,concealed)=>scouts.some(scout=>inSight(scout,unit)&&
    (!concealed||this.arena.canSeeOpponent(scout,unit)));
-  const visibleTeams=units=>units.filter(unit=>unit.side===side||visible(unit,true));
+  const visibleTeams=units=>units.filter(unit=>unit.side===side||(!unit.hiddenWalk&&visible(unit,true)));
   const marker=kind=>({id,x,y,side})=>({kind,id,x,y,side});
   return [
    ...visibleTeams(sealers).map(marker('sealer')),
@@ -1013,10 +1048,10 @@ export class Match {
   const players=this.players.map(q=>{
    const {id,side,cls,baseCls,className,gender,name,lv,phase,ready,connected,x,y,warp,safeUntil}=q;
    const ally=this.solo?q===p:side===p.side;
-   const visible=q===p||q===spectating||((this.solo||phase==='walk')&&inSight(viewer,q)&&(ally||canSeeOpponent(viewer,q)));
+   const visible=q===p||q===spectating||((this.solo||phase==='walk')&&inSight(viewer,q)&&(ally||(!q.hiddenWalk&&canSeeOpponent(viewer,q))));
    const vitals=ally||visible&&phase==='walk'?{hp:phase==='dead'?0:(q===p?hero:this.battleHero(q))?.hp??q.hp,maxHp:q.maxHp}:{};
    return {id,side,cls,baseCls,className,gender,name,lv,phase,ready,connected,bot:Boolean(q.bot),rating:q.rating,...vitals,
-    ...(this.solo?{points:q.points,scoreAt:q.scoreAt}:{...teamStats(q),streakTitle:this.announcer.title(q)}),...(visible?{x,y,warp,safeUntil,inBush:bushAt(q)!==null}:{}),
+    ...(this.solo?{points:q.points,scoreAt:q.scoreAt}:{...teamStats(q),streakTitle:this.announcer.title(q)}),...(visible?{x,y,warp,safeUntil,flying:!!q.flying,hiddenWalk:!!q.hiddenWalk,activeUntil:q.activeUntil||0,thunderAngle:q.thunderAngle??null,guardAt:q.guardAt||0,inBush:bushAt(q)!==null}:{}),
     ...(!this.solo&&ally&&visible?{repairingBase:repairing(q)?q.repair.baseId:null}:{}),
     ...(visible&&phase==='walk'&&q.healUntil>now?{healUntil:q.healUntil}:{}),
     ...(visible?{recallEndsAt:this.phase==='match'&&phase==='walk'&&connected?q.recallEndsAt??null:null}:{}),
@@ -1031,7 +1066,8 @@ export class Match {
    ...(this.solo?{mode:'survival',zone:this.zone,survivors:this.players.filter(player=>player.phase!=='dead').length,
     nextEliminationAt:this.phase==='match'?this.nextEliminationAt:null,placement:p.placement,eliminationCause:p.eliminationCause,
     winnerName:this.players.find(player=>player.id===this.winner)?.name}:{}),
-   bases:this.bases.map(({fireAt,underAttack,lastAnnouncedHit,...base})=>({...base,underAttack:base.side===p.side&&Boolean(underAttack)})),
+   bases:this.bases.map(({fireAt,underAttack,lastSkillHit,lastAnnouncedHit,...base})=>({...base,underAttack:base.side===p.side&&Boolean(underAttack)})),
+   skillReady:p.skillReady||0,...skillView(this,viewer,now),
    announcements:this.announcer.forPlayer(p,now),
    warpArrivals:this.phase==='match'&&!this.solo?this.bases.flatMap(base=>{
     const location=base.main?capitalSpawn(base.side):{x:base.x,y:base.y};

@@ -58,7 +58,7 @@ function createModel({beast=false,primary=false}={}){
   next=key;
   const revision=ticket;
   supported=beast?null:true;
-  pending=import('/Soulbeast/tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=motion-126-r1')
+  pending=import('/Soulbeast/tools/hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=field-cast-1')
    .then(async catalog=>{
     if(revision!==ticket)return null;
     supported=catalog.hasActor(key,{beast});

@@ -1,4 +1,4 @@
-import {createActor} from './world-actors.mjs?v=motion-126-r1';
+import {createActor} from './world-actors.mjs?v=field-cast-1';
 
 const publishedRoot='https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/';
 // Published Blender models live in Storage, including when playing a local copy.

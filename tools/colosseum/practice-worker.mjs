@@ -1,5 +1,5 @@
-import {Match} from './match.mjs?v=infantry-approach-1';
-import {startPractice} from './practice.mjs?v=team-five-1';
+import {Match} from './match.mjs?v=field-cast-1';
+import {startPractice} from './practice.mjs?v=walk-skills-3';
 
 let room,player,timer,last,frame=0,battleKey;
 const send=message=>postMessage(message);
@@ -36,7 +36,7 @@ self.onmessage=({data})=>{
    const serial=room.eventSerial,phase=room.phase;
    room.command(player,data,now);
    if(data.type==='chest')send({type:'chest-result',id:data.id});
-   if(data.type==='spectate'||serial!==room.eventSerial||phase!==room.phase)push(now);
+   if(data.type==='fieldSkill'||data.type==='spectate'||serial!==room.eventSerial||phase!==room.phase)push(now);
   }
  }catch(error){send({type:'error',action:data?.type,message:error.message});}
 };

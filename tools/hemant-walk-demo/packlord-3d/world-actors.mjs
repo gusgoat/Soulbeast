@@ -10,7 +10,7 @@ import {
  AmbientLight, AnimationMixer, Box3, DirectionalLight, Group, OrthographicCamera,
  Scene, Vector3, WebGLRenderer, GLTFLoader, MeshoptDecoder, cloneSkeleton,
 } from './vendor/three-gltf-v2.mjs';
-import {createSiegePose,siegeFamily} from './siege-pose.mjs?v=motion-126-r1';
+import {createSiegePose,siegeFamily} from './siege-pose.mjs?v=field-cast-1';
 
 const Quaternion=(new Group()).quaternion.constructor;
 const SIDE=256;
@@ -160,6 +160,47 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
   const sword=!beast&&swordProfile(actorKey),hammer=!beast&&(hammerProfile(actorKey)||axeProfile(actorKey)||gunnerProfile(actorKey));
   const siege=beast?null:createSiegePose(asset,{Quaternion,Vector3,actorKey});
   let art=null;
+  // Sample projected grip and point after rig evaluation. The trail is in actor
+// space, so a camera pan cannot stretch the arc across the battlefield.
+const edgeSamples=[];
+let tipUV=null;
+function edgeTrail(c,progress,grip,tip,x,y,width){
+ const ms=progress*1500,cut=Math.min(2,Math.floor(ms/500)),phase=ms-cut*500;
+ const power=Math.min(1,(phase-102)/87,(429-phase)/88);
+ if(power<=0){edgeSamples.length=0;return;}
+ const last=edgeSamples.at(-1);
+ if(last&&(ms<last.ms||ms-last.ms>115||last.cut!==cut))edgeSamples.length=0;
+ if(last?.ms!==ms)edgeSamples.push({ms,cut,x:tip.x-x,y:tip.y-y,hx:grip.x-x,hy:grip.y-y});
+ while(edgeSamples.length>12||edgeSamples[0].ms<ms-107)edgeSamples.shift();
+ c.save();c.translate(x,y);c.globalCompositeOperation='lighter';
+ const tint=cut===2?'#855eff':'#267fff',light=cut===2?'#e0baff':'#80edff';
+ c.lineCap='round';c.lineJoin='round';
+ const scale=width/145;
+ for(let i=1;i<edgeSamples.length;i++){
+  const a=edgeSamples[i-1],b=edgeSamples[i],w=power*(1-(ms-a.ms)/110)**1.5;
+  c.globalAlpha=w*.35;c.fillStyle=tint;
+  c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);
+  c.lineTo(b.x*.52+b.hx*.48,b.y*.52+b.hy*.48);
+  c.lineTo(a.x*.52+a.hx*.48,a.y*.52+a.hy*.48);c.closePath();c.fill();
+  c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);
+  c.globalAlpha=w*.42;c.lineWidth=8*scale;c.strokeStyle=tint;c.stroke();
+  c.globalAlpha=w*.95;c.lineWidth=2*scale;c.strokeStyle=light;c.stroke();
+ }
+ const dx=tip.x-grip.x,dy=tip.y-grip.y;
+ c.translate(grip.x-x,grip.y-y);c.rotate(Math.atan2(dy,dx));
+ const length=Math.hypot(dx,dy);
+ if(length>scale*4){
+  c.beginPath();c.moveTo(.08*length,0);c.lineTo(length,0);
+  for(const [sw,color,alpha] of [[11,tint,.33],[4,light,.7],[1.6,'#ffffff',1]]){
+   c.strokeStyle=color;c.globalAlpha=power*alpha;c.lineWidth=sw*scale;c.stroke();
+  }
+  c.beginPath();c.moveTo(.11*length,0);
+  for(let j=2;j<=10;j++)c.lineTo(length*j/10,j===10?0:Math.sin(j*27+Math.floor(ms/37)*4)*4*scale);
+  c.lineWidth=scale;c.globalAlpha=power;c.strokeStyle=light;c.stroke();
+ }
+ c.restore();
+}
+
   let activeSiege=null,capturePadding=1,handUV=null,string=null,attackOrigin=null;
   let motion='idle',angle=null,last=null,painted=-Infinity,generation=-1,disposed=false,rasterCount=0;
   actions.idle.play();
@@ -168,7 +209,7 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
     if(disposed||raster.lost)return false;
     const attackPose=!beast&&attack&&Number.isFinite(attack.progress)?attack:null;
     const siegeChanged=!!attackPose!==!!activeSiege||attackPose&&(attackPose.kind!==activeSiege?.kind||attackPose.progress<(activeSiege?.progress||0)-.2);
-    if(attackPose)moving=running=false;
+    if(attackPose&&attackPose.kind!=='aegis')moving=running=false;
     const now=performance.now()/1000,next=locomotionOnly?(alwaysAnimate?motionKind:moving?'walk':'idle'):moving?(running?'run':'walk'):'idle';
     const targetAngle=-heading*Math.PI/4;
     const idleSettled=locomotionOnly&&next==='idle'&&motion==='idle'&&generation===raster.generation&&angle!==null&&Math.abs(Math.atan2(Math.sin(targetAngle-angle),Math.cos(targetAngle-angle)))<.002;
@@ -178,7 +219,7 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
      const target=-heading*Math.PI/4;
      angle=angle===null?target:angle+Math.atan2(Math.sin(target-angle),Math.cos(target-angle))*(1-Math.exp(-dt*19));
      pivot.rotation.y=angle;
-     if(attackPose&&motion!=='idle'){
+     if(attackPose&&attackPose.kind!=='aegis'&&motion!=='idle'){
       mixer.stopAllAction();
       actions.idle.reset().setEffectiveWeight(1).play();
       motion='idle';
@@ -193,7 +234,7 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
      resolution=attackPose||fitted||warlock||archery?512:SIDE;
      if(locomotionOnly){motion=next;mixer.setTime((next==='idle'?0:((now+phaseOffset)%3+3)%3)*locomotionClip.duration/3);}else mixer.update(dt);
      siege?.apply(attackPose);activeSiege=attackPose?{...attackPose}:null;
-     const padding=attackPose?(sword?2.02:hammer||archery?1.96:1.45):warlock?1.24:1;
+     const padding=attackPose?.kind==='aegis'?2.05:attackPose?(sword?2.02:hammer||archery?1.96:1.45):warlock?1.24:1;
      if(padding!==capturePadding){camera.left=-half*padding;camera.right=half*padding;camera.top=half*padding;camera.bottom=-half*padding;camera.updateProjectionMatrix();capturePadding=padding;}
      if(raster.webgl.domElement.width!==resolution)raster.webgl.setSize(resolution,resolution,false);
      raster.scene.add(pivot);
@@ -205,7 +246,8 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
        raster.scene.add(art.group);
       }
       raster.webgl.render(raster.scene,camera);rasterCount++;
-      capture();handUV=attackPose?siege?.handPoint(camera):null;
+      capture();handUV=attackPose?siege?.handPoint(camera,attackPose.kind==='aegis'):null;
+      tipUV=attackPose?.kind==='thunder'&&!attackPose.reduced?siege?.handPoint(camera,'sword'):null;
      }finally{art?.group.removeFromParent();raster.scene.remove(pivot);}
      painted=now;
      generation=raster.generation;
@@ -229,6 +271,27 @@ export async function createActor(url,{beast=false,primary=false,locomotionOnly=
      ctx.restore();
     }
     attackOrigin=activeSiege&&handUV?{x:x+(handUV.x-.5)*drawWidth,y:y+(handUV.y-drawAnchor)*drawWidth}:null;
+    if(tipUV&&attackOrigin&&activeSiege?.kind==='thunder'){
+     const tip={x:x+(tipUV.x-.5)*drawWidth,y:y+(tipUV.y-drawAnchor)*drawWidth};
+     edgeTrail(ctx,activeSiege.progress,attackOrigin,tip,x,y,width);
+    }else edgeSamples.length=0;
+    if(attackOrigin&&activeSiege.kind==='aegis'){
+     const pulse=Math.max(0,1-Math.abs(activeSiege.progress-.43)/.24);
+     if(pulse){
+      ctx.save();ctx.translate(attackOrigin.x,attackOrigin.y);ctx.scale(width/145,width/145);
+      ctx.globalAlpha*=pulse*.78;
+      const light=ctx.createRadialGradient(0,0,0,0,0,17);
+      light.addColorStop(0,'#fffde1');light.addColorStop(.23,'#ffe463ca');light.addColorStop(1,'#ffa90000');
+      ctx.fillStyle=light;ctx.fillRect(-17,-17,34,34);
+      ctx.fillStyle='#fffadb';ctx.beginPath();
+      for(let j=0;j<8;j++){
+       const r=j%2?1.25:j%4?13:8;
+       ctx.lineTo(r*Math.cos(j*Math.PI/4),r*Math.sin(j*Math.PI/4));
+      }
+      ctx.fill();ctx.restore();
+     }
+     attackOrigin=null;
+    }
     return true;
    },
    setRenderInterval(seconds){renderInterval=Math.max(.016,Number(seconds)||.1);},

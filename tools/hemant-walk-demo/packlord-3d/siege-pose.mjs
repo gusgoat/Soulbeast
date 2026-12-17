@@ -1,3 +1,4 @@
+import {createThunderPose} from './thunder-pose.mjs?v=thunder-combo-1';
 import {gunnerProfile,gunnerTiming,gunnerPose} from './gunner-pose.mjs';
 import {axeProfile,axeTiming,axePose} from './axe-pose.mjs';
 import {hammerProfile,hammerTiming,hammerPose} from './hammer-pose.mjs';
@@ -287,8 +288,69 @@ export function createSiegePose(root,{Quaternion,Vector3,actorKey=''}){
   }
   return true;
  }
+  // Lift the axe into a vertical invocation. Keep the locomotion track on
+ // the legs when moving, and plant both feet if the caster is standing.
+ function invokeShield(action){
+  const t=action.progress;
+  if(t<=0||t>=1)return;
+  const ramp=(a,b)=>smooth(Math.min(1,Math.max(0,(t-a)/(b-a))));
+  const pulse=(a,b,c,d)=>ramp(a,b)-ramp(c,d);
+  const set=pulse(0,.13,.15,.40),lift=pulse(.08,.395,.595,.965);
+  const brace=pulse(0,.24,.69,1),release=pulse(.56,.78,.79,1);
+  const lean=6*set-8*lift+3*release,twist=-14*lift+4*release;
+  if(!action.moving&&canStep){
+   savedPosition=pelvis.position.clone();
+   const delta=new Vector3(-.03*set+.02*lift,-.075*set-.022*brace-.045*release,-.035*lift);
+   pelvis.position.add(delta);
+   rotate('pelvis',0,-6*lift,2*set-2*lift);
+   placeLeg(legs[0],new Vector3(),delta,-1,brace);
+   placeLeg(legs[1],new Vector3(),delta,1,brace);
+  }
+  rotate('spine',lean*.45,twist*.35);
+  rotate('chest',lean*.55,twist*.65,4*lift);
+  rotate('head',-lean*.3-13*lift,5*lift);
+  rotate('tabard',-5*set-6*release,4*lift);
+  rotate('cape.01',-lean*.9-5*lift,-twist*.8);
+  rotate('cape.02',-8*pulse(.26,.50,.67,.98),-6*release,4*lift);
+  rotate('ponytail',6*release-7*lift,9*lift);
+  rotate('clavicle.L',0,-4*brace,-6*brace);
+  rotate('upper_arm.L',(axe.shield?-19:-31)*brace,7*lift,-10*brace);
+  rotate('forearm.L',(axe.shield?-16:-26)*brace);
+  rotate('hand.L',6*brace,-5*lift);
+  rotate('clavicle.R',-9*lift,-7*lift,10*brace);
+  const chain=['upperarmr','forearmr','handr'].map(k=>nodes.get(k));
+  const frame=pelvis.parent.getWorldQuaternion(new Quaternion()).invert();
+  const axes=[chain[1].node.position,chain[2].node.position,
+   new Vector3(...axe.tip).applyQuaternion(chain[2].basis.clone().invert())];
+  const poses=[[-.55-axe.width*.3,.66+axe.load*.4,.39],[.16,1,.16],[-.09,.99,.12]];
+  for(let i=0;i<chain.length;i++){
+   const {node,basis}=chain[i];
+   const weight=pulse(.04+i*.035,.355+i*.037,.615+i*.038,.935+i*.032);
+   const dir=new Vector3(...poses[i]).normalize();
+   const start=axes[i].clone().normalize().applyQuaternion(basis);
+   const target=new Quaternion().setFromUnitVectors(start,dir).multiply(basis);
+   if(i===2&&axe.shield)target.premultiply(new Quaternion().setFromAxisAngle(dir,-1.05));
+   const parent=node.parent.getWorldQuaternion(new Quaternion()).premultiply(frame);
+   saved.set(node,node.quaternion.clone());
+   node.quaternion.slerp(parent.invert().multiply(target),weight);
+  }
+ }
+
+ let thunder;
  function apply(action){
   if(!action)return;
+  if(action.kind==='aegis'){
+   if(axe&&pelvis&&nodes.has('upperarmr')&&nodes.has('forearmr')&&nodes.has('handr'))invokeShield(action);
+   return;
+  }
+  if(action.kind==='thunder'&&style&&canStep){
+   thunder??=createThunderPose(style,{nodes,pelvis,legs,rotate,placeLeg,saved,Vector3,Quaternion});
+   if(thunder){
+    savedPosition=pelvis.position.clone();
+    thunder(action.progress);
+    return;
+   }
+  }
   const revisedBow=!action.original&&!action.previousArcher&&!!bowAxis;
   const family=musical&&!revisedBow?'magic':siegeFamily(actorKey,action.kind);let[upper,elbow,wrist,twist,lean,other]=siegePoseValues(family,action.progress);
   const activeHammer=hammer&&!action.original&&!action.previousHammer;
@@ -398,6 +460,8 @@ export function createSiegePose(root,{Quaternion,Vector3,actorKey=''}){
   const points=[bottom,nock,top,arrow,tip].map(v=>v.project(camera));
   return {points,opacity:base?1:opacity,fly,arrowOpacity:opacity};
  }
- function handPoint(camera){const side=leftHanded||bowAxis?'L':'R',entry=nodes.get(normalize('hand.'+side));if(!entry)return null;entry.node.getWorldPosition(point);point.project(camera);return {x:(point.x+1)/2,y:(1-point.y)/2};}
+ function handPoint(camera,weapon=false){const side=leftHanded||bowAxis?'L':'R',entry=nodes.get(normalize('hand.'+side));if(!entry)return null;const extent=weapon==='sword'?style:weapon?axe:null;
+  if(extent)entry.node.localToWorld(point.set(...extent.tip).applyQuaternion(entry.basis.clone().invert()));
+  else entry.node.getWorldPosition(point);point.project(camera);return {x:(point.x+1)/2,y:(1-point.y)/2};}
  return {apply,restore,handPoint,bowLine,get boneCount(){return nodes.size;}};
 }

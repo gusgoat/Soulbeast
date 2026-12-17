@@ -11,7 +11,7 @@ const DAMAGE_INTERVAL_MS=240_000;
 const LANES=[[1,3],[1,4],[2,5],[2,6],[8,7]];
 const teams=[0,1];
 const neighbors=[[-1,0],[1,0],[0,-1],[0,1]];
-const active=(p,now)=>p.connected&&p.phase==='walk'&&p.hp>0&&now>=p.safeUntil;
+const active=(p,now)=>!p.hiddenWalk&&!p.flying&&p.connected&&p.phase==='walk'&&p.hp>0&&now>=p.safeUntil;
 
 function cellPath(arena,from,to,allowed=()=>true){
  const start=arena.indexAt(from),goal=arena.indexAt(to);
