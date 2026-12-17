@@ -524,14 +524,19 @@ export class Scene{
   }
   this.drawBaseEffects(baseEffects,bases,seen,serverTime);
   fieldEffects(c,this.fieldFx||[],serverTime,reducedMotion.matches);
-  if(this.aim){
-   const point=this.aim.x==null?me:this.aim;
-   reticle(c,point.x,point.y*FLAT,175,distance(point,me)<=300?'#ffb149':'#fa495a');
-  }
   for(const base of castles)this.drawBaseStatus(base);
   for(const arrival of warpArrivals)if(arrival.recallEndsAt>serverTime)this.recallCircle(arrival,serverTime,true);
   this.sightMask(me,left,top,right,bottom);
   if(zone?.step)this.fog(zone,left,top,right,bottom,now);
+  if(this.aim){
+   // A held finger stays fixed on screen even when the joystick moves the camera.
+   this.refreshAim?.();
+   if(!this.aim)return;
+   const point=this.aim.waiting?me:this.aim;
+   c.save();c.setLineDash([10,8]);c.lineWidth=2;c.strokeStyle='#ffd87ebd';
+   c.beginPath();c.arc(me.x,me.y*FLAT,SIGHT_RANGE,0,Math.PI*2);c.stroke();c.restore();
+   reticle(c,point.x,point.y*FLAT,175,this.aim.valid===false?'#ff4658':'#ffbe46');
+  }
  }
  captureFlag(base,now){
   const image=flagArt[base.flagSide];

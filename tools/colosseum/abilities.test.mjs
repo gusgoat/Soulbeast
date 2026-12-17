@@ -308,3 +308,53 @@ Deno.test('skill and ordinary soldier attacks award the same five points only on
  const next=mob(p.x+30,p.y);next.hp=1;
  p.infantryStrike={id:next.id,nextAt:4700};room.attackInfantry(p,next,4700);eq(p.earned,10);
 });
+
+import {stepBot} from './practice.mjs';
+function fieldBot(cls,mode='team'){
+ const setupBot=setup(cls,mode),{p,q,ally,room}=setupBot;
+ for(const other of room.players)if(other!==p&&other!==q)other.x+=1300;
+ room.shadows=[];room.chests=[];room.infantry=[];room.bases=[];room.bosses=[];
+ p.bot={routeSeed:1,role:'hunter',patrol:0,lane:0,planAt:9000,goal:{type:'patrol',point:{x:p.x+90,y:p.y}}};
+ q.x+=105;
+ return setupBot;
+}
+for(const cls of ['mage','swordsman','thief','archer','gladiator','gunner','merchant','druid','summoner']){
+ Deno.test('field bot '+cls+' uses career skill with player cooldown',()=>{
+  const {p,q,room,ally}=fieldBot(cls);
+  const x=p.x;
+  if(cls==='summoner'){
+   room.arena={...room.arena,fits:()=>true};
+   ally.hp=350;ally.x=p.x+800;
+  }
+  if(cls==='druid')p.hp=500;
+  stepBot(room,p,3000,.05);
+  eq(p.skillReady,63000);
+  if(cls==='mage'){eq(room.meteors.length,1);eq(room.meteors[0].x,q.x)}
+  if(cls==='swordsman'){eq(p.thunderHit,0);eq(p.thunderAngle,0)}
+  if(cls==='thief'||cls==='archer'){ok(p.hiddenWalk);ok(p.x>x)}
+  if(cls==='merchant')eq(room.mines.length,1);
+  if(cls==='gladiator')eq(p.activeUntil,11000);
+  if(cls==='gunner')eq(p.activeUntil,8000);
+  if(cls==='druid'){ok(p.flying);ok(p.x>x)}
+  updateSkills(room,4000);
+  if(cls==='summoner'){eq(p.x,ally.x);eq(ally.hp,450)}
+  if(cls==='druid')eq(p.hp,520);
+  if(cls==='gunner')eq(q.hp,950);
+  stepBot(room,p,4010,.05);eq(p.skillReady,63000);
+ });
+}
+Deno.test('mage bot weighs clustered targets, ignores stealth and does not cast beyond sight',()=>{
+ const {p,q,room,mob}=fieldBot('mage');
+ q.x=p.x+301;stepBot(room,p,3000,0);ok(!p.skillReady);
+ q.x=p.x+120;q.hiddenWalk=true;stepBot(room,p,3300,0);ok(!p.skillReady);
+ const a=mob(p.x+45,p.y),b=mob(p.x+260,p.y);
+ stepBot(room,p,3600,0);
+ eq(room.meteors.length,1);
+ for(const unit of [a,b])ok(distance(unit,room.meteors[0])<=175);
+});
+Deno.test('survival mage can cast on a visible opponent with the same side id',()=>{
+ const {p,q,room}=fieldBot('mage','survival');
+ const pt=room.sites.find(pos=>room.arena.bushAt(pos)===null&&room.arena.fits(pos.x+60,pos.y));
+ Object.assign(p,pt);Object.assign(q,{x:p.x+60,y:p.y});
+ stepBot(room,p,3000,0);eq(room.meteors.length,1);
+});

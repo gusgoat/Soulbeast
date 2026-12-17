@@ -38,7 +38,7 @@ export function endSkill(room,p,now){
  }
  p.flying=p.hiddenWalk=false;p.activeUntil=0;delete p.healTick;delete p.nextRoundAt;delete p.thunderAngle;delete p.thunderHit;
 }
-function blink(room,p){
+export function blink(room,p){
  const dx=p.faceX||0,dy=p.faceY||0,len=Math.hypot(dx,dy)||1;
  for(let r=800;r>=4;r-=4){
   const x=p.x+dx*r/len,y=p.y+(dx||dy?dy:1)*r/len/FLAT;

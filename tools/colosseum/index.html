@@ -41,7 +41,9 @@
 #field-skill:active:not(:disabled){transform:scale(.95)}
 #field-skill[data-icon=thunder]{--tile:0% 0%}
 #field-skill[data-icon=aegis]{--tile:50% 0%}
-#field-skill[data-icon=meteor]{--tile:100% 0%}
+#field-skill[data-icon=meteor]{--tile:100% 0%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#field-skill[data-icon=meteor]>*{pointer-events:none}
+#field-aim[data-invalid]{color:#ffbfbc;border-color:#ed7169}
 #field-skill[data-icon=veil]{--tile:0% 50%}
 #field-skill[data-icon=flight]{--tile:50% 50%}
 #field-skill[data-icon=blink]{--tile:100% 50%}
@@ -253,7 +255,7 @@
    <button id="walk-sound" class="secondary" type="button" aria-label="เสียงโคลอสเซียม"></button>
   </div>
   <button id="field-skill" hidden type="button"><b></b><span></span></button>
-  <div id="field-aim" hidden>แตะพื้นหรือลากวงแล้วปล่อยเพื่อร่าย · ระยะ 300</div>
+  <div id="field-aim" hidden>ลากไปยังเป้าหมายแล้วปล่อย · ระยะ 300</div>
   <div id="base-recall" hidden>
    <progress id="base-recall-progress" max="1" value="0" aria-label="ความคืบหน้าการวาร์ป" hidden></progress>
    <button id="base-recall-button" class="secondary" type="button">วาร์ปกลับฐานใหญ่</button>
@@ -270,6 +272,6 @@
   </div>
   <section id="overlay" hidden aria-live="polite"><h2 id="overlay-title"></h2><p id="overlay-text"></p><div id="match-results" class="team-score-results" hidden></div><button id="dead-team-scores" class="secondary" type="button" aria-haspopup="dialog" hidden>ตารางคะแนน</button><button id="rank-leave-respawn" class="secondary" hidden>ออกจากแมตช์จัดอันดับ</button><button id="back" hidden>กลับห้องโคลอสเซียม</button></section>
  </section>
- <script type="module" src="./client.mjs?v=field-balance-2"></script>
+ <script type="module" src="./client.mjs?v=meteor-drag-1"></script>
 <script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script></body>
 </html>

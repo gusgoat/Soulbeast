@@ -1,4 +1,6 @@
-import {fieldWalk,skillOf} from './abilities.mjs?v=field-balance-2';
+import {bindMeteorAim} from './meteor-aim.mjs?v=meteor-drag-1';
+import {inSight as withinSight} from './sight.mjs?v=walk-skills-3';
+import {fieldWalk,skillOf} from './abilities.mjs?v=meteor-drag-1';
 import {ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
 import {companionPortrait} from './companion-portraits.mjs';
@@ -6,7 +8,7 @@ import {paintActionControl} from './control-art.mjs?v=ornate-controls-20261124';
 const assets = new URL('../../assets/',import.meta.url).pathname;
 import {BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_RANGE, CHEST_COUNT, CLASSES, COLORS, FLAT, HEAL_TARGET, RAID_TARGET, REPAIR_TARGET, TEAM_ARENA, TEAMS, WIDTH, HEIGHT, WARP_ACCESS, WARP_TARGET, canRaidBase, distance, personalCombatBonus, siegeProfile} from './arena.mjs?v=team-bot-tactics-1';
 import {SURVIVAL_ARENA, insideFogSafe, walkInArena} from './survival-arena.mjs';
-import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=field-balance-2';
+import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=meteor-drag-1';
 import {teamResults} from './ranking.mjs?v=team-balance-2';
 import {SHIELDS,shieldFor,shieldUrl} from './ranking.mjs?v=shields-2';
 import {premadeRankTotal} from './matchmaking.mjs?v=rank-team-1';
@@ -100,7 +102,7 @@ const field=(await import('./connected-field.mjs?v=cap-5')).createConnectedField
 const practiceType=type=>type==='practice'||type==='survivalPractice';
 const onlineEnabled=!gameWeb||/^https:\/\//i.test(serverURL);
 function practiceSocket(){
- const worker=new Worker(new URL('./practice-worker.mjs?v=field-balance-2',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./practice-worker.mjs?v=meteor-drag-1',import.meta.url),{type:'module'});
  const socket={readyState:WebSocket.OPEN,local:true,send:data=>worker.postMessage(JSON.parse(data)),close:()=>worker.terminate()};
  worker.onmessage=({data})=>socket.onmessage?.({data:JSON.stringify(data)});
  worker.onerror=()=>socket.onmessage?.({data:JSON.stringify({type:'error',message:'เปิดสนามทดลองไม่ได้'})});
@@ -280,7 +282,7 @@ function requestRoomExit(){
  leaveTimer=setTimeout(()=>{leaving=false;$('leave').disabled=false;feedback.textContent='ยังไม่ได้รับการยืนยันจากห้อง กรุณาลองอีกครั้ง';feedback.hidden=false;},8000);
 }
 function reset(message='',clearInvite=false){
- scene.aim=null;
+ meteorAim.cancel();
  backGuard?.close();backGuard=null;
  field?.reset();
  battleUpdates.length=0;
@@ -950,7 +952,7 @@ function fieldButton(time){
  const kind=me&&skillOf(me);
  const visible=!!kind&&state.phase==='match'&&me.phase==='walk'&&!me.recallEndsAt&&!state.baseRepair&&!field.coversArena&&!walkModalOpen();
  const cd=Math.max(0,Math.ceil((state.skillReady-time)/1000)||0);
- if(!visible||cd||kind!=='meteor')scene.aim=null;
+ if(!visible||cd||kind!=='meteor'){if(scene.aim)meteorAim.cancel()}
  aimNotice.hidden=!scene.aim;
  castButton.hidden=!visible;
  if(!visible)return;
@@ -968,29 +970,35 @@ function fieldButton(time){
   castButton.title=caption;castButton.setAttribute('aria-label',caption);
  }
 }
-castButton.onclick=()=>{
+const meteorAim=bindMeteorAim({
+ button:castButton,world,
+ enabled:()=>me&&local&&scene.camera&&state?.phase==='match'&&me.phase==='walk'&&skillOf(me)==='meteor'&&
+  !castButton.disabled&&!castButton.hidden&&!me.recallEndsAt&&!state.baseRepair&&!field.coversArena&&!walkModalOpen(),
+ project(clientX,clientY){
+  const cam=scene.camera,r=world.getBoundingClientRect(),a=scene.arena;
+  const x=cam.x+((clientX-r.left)/r.width-.5)*world.clientWidth/cam.zoom;
+  const y=(cam.y+((clientY-r.top)/r.height-.5)*world.clientHeight/cam.zoom)/FLAT;
+  const valid=clientX>=r.left&&clientX<=r.right&&clientY>=r.top&&clientY<=r.bottom&&
+   x>=0&&y>=0&&x<=a.width&&y<=a.height&&withinSight(local,{x,y})&&withinSight(me,{x,y});
+  return {x,y,valid};
+ },
+ cast:dest=>send({type:'fieldSkill',...dest}),
+ show(point){
+  scene.aim=point;
+  aimNotice.hidden=!point;
+  if(!point)return;
+  const message=point.waiting?'ลากไปยังเป้าหมาย · ระยะ 300':point.valid?'ปล่อยเพื่อร่าย · ลากกลับปุ่มเพื่อยกเลิก':'นอกระยะ · ปล่อยเพื่อยกเลิก';
+  if(aimNotice.textContent!==message)aimNotice.textContent=message;
+  aimNotice.toggleAttribute('data-invalid',point.valid===false);
+ }
+});
+scene.refreshAim=meteorAim.refresh;
+castButton.onclick=e=>{
  if(!me||castButton.disabled||castButton.hidden)return;
- if(skillOf(me)==='meteor')scene.aim=scene.aim?null:{};
- else send({type:'fieldSkill'});
+ if(skillOf(me)==='meteor'){
+  if(e.detail===0)meteorAim.toggle(); // keyboard / accessibility activation
+ }else send({type:'fieldSkill'});
 };
-function aimAt(e){
- const cam=scene.camera,rect=world.getBoundingClientRect();
- return {x:cam.x+(e.clientX-rect.left-rect.width/2)/cam.zoom,y:cam.y+(e.clientY-rect.top-rect.height/2)/cam.zoom/FLAT};
-}
-world.addEventListener('pointerdown',e=>{
- if(!scene.aim||!scene.camera)return;
- scene.aim={...aimAt(e),pointer:e.pointerId};world.setPointerCapture(e.pointerId);
-});
-world.addEventListener('pointermove',e=>{
- if(scene.aim?.pointer===e.pointerId)Object.assign(scene.aim,aimAt(e));
-});
-world.addEventListener('pointercancel',()=>{scene.aim=null});
-world.addEventListener('pointerup',e=>{
- if(scene.aim?.pointer!==e.pointerId)return;
- const dest=aimAt(e);
- if(distance(local,dest)>300||distance(me,dest)>300){scene.aim=dest;return;}
- if(send({type:'fieldSkill',...dest}))scene.aim=null;
-});
 
 world.addEventListener('pointerdown',e=>{
  if(!state?.spectating)return;

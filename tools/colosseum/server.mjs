@@ -16,6 +16,7 @@ STATIC.add('infantry-art.mjs');
 STATIC.add('field-fx.mjs');
 STATIC.add('tower-fx.mjs');
 STATIC.add('abilities.mjs');
+STATIC.add('meteor-aim.mjs');
 STATIC.add('ability-art.mjs');
 STATIC.add('meteor-vfx.generated.mjs');
 STATIC.add('art/field-fx/meteor_projectile.png');
@@ -468,7 +469,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
  }
  async function handle(req,url){
   if(url.pathname==='/healthz'&&['GET','HEAD'].includes(req.method)){
-   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','X-Soulbeast-Pacing':'forecast-15-30','X-Soulbeast-Field-Skills':'nine-v2',...publicHeaders(req)}});
+   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','X-Soulbeast-Pacing':'forecast-15-30','X-Soulbeast-Field-Skills':'nine-v3',...publicHeaders(req)}});
   }
   if(['/ranked-health','/ranked-team-health'].includes(url.pathname)&&['GET','HEAD'].includes(req.method)){
    return new Response(null,{status:await rankedReady()?204:503,

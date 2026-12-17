@@ -1,5 +1,5 @@
-import {Match} from './match.mjs?v=field-balance-2';
-import {startPractice} from './practice.mjs?v=walk-skills-3';
+import {Match} from './match.mjs?v=meteor-drag-1';
+import {startPractice} from './practice.mjs?v=meteor-drag-1';
 
 let room,player,timer,last,frame=0,battleKey;
 const send=message=>postMessage(message);

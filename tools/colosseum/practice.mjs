@@ -1,7 +1,8 @@
 import {ROOM_SIZE} from './team-limits.mjs';
 import {BASE_FIRE_RANGE, BASE_INFANTRY_SUPPORT_RANGE, CHEST_TARGET, COLS, FLAT, HEAL_TARGET, INFANTRY_HEAL_RANGE, RADIUS, RAID_TARGET, REPAIR_TARGET, TEAM_ARENA, WOUNDED_INFANTRY, canRaidBase, canSeeOpponent, cellCenter, distance, hasInfantrySupport, indexAt, nextCell, walkSpeed} from './arena.mjs?v=team-bot-tactics-1';
 import {inSight} from './sight.mjs';
-import {fogZone, insideFogSafe, walkInArena} from './survival-arena.mjs';
+import {fieldWalk,skillOf,blink} from './abilities.mjs?v=meteor-drag-1';
+import {fogZone, insideFogSafe} from './survival-arena.mjs';
 
 export function startPractice(match, profile, now, character=null) {
  const player = match.join(profile,character);
@@ -182,7 +183,7 @@ function chooseObjective(match,bot,now){
    distance(bot,p)<=570&&routeDistance(bot,p)<=760));
   if(shadow)return {type:'hunt',point:shadow};
  }
- const chest=pick(match.chests.filter(p=>!p.opened&&visible(p)&&(role!=='guard'||distance(bot,p)<160)));
+ const chest=pick(match.chests.filter(p=>!bot.hiddenWalk&&!p.opened&&visible(p)&&(role!=='guard'||distance(bot,p)<160)));
  if(chest&&['thief','merchant'].includes(career))return {type:'chest',point:chest};
 
  const push=pushWithInfantry(match,bot,infantry,pick);
@@ -251,8 +252,8 @@ function walkStep(bot, point, dt, arena, zone) {
  const dy = (point.y - bot.y) * FLAT;
  const length = Math.hypot(dx, dy);
  if (length < 0.01) return;
- const speed = walkSpeed(arena,bot);
- walkInArena(arena, zone, bot, dx / length, dy / length, Math.min(dt, length / speed));
+ const speed = walkSpeed(arena,bot)*(bot.hiddenWalk?1.25:1);
+ fieldWalk(arena, zone, bot, dx / length, dy / length, Math.min(dt, length / speed));
 }
 
 const inside = (zone, point) => insideFogSafe(zone, point.x, point.y);
@@ -288,7 +289,7 @@ function survivalObjective(match, bot, danger, preferredZone, now, routes) {
   if (shelter) return {type:'escape', point:shelter.point};
  }
  const viable = point => route(point) && (!preferredZone?.remaining || inside(preferredZone,point));
- const chests = match.chests.filter(chest => !chest.opened && distance(bot,chest)<=900 && viable(chest));
+ const chests = match.chests.filter(chest => !bot.hiddenWalk && !chest.opened && distance(bot,chest)<=900 && viable(chest));
  const enemies = match.players.filter(p => p!==bot && !p.hiddenWalk && !p.flying && p.connected && p.phase==='walk' && now>=p.safeUntil &&
   distance(bot,p)<=750 && arena.canSeeOpponent(bot,p) && arena.clearPath(bot,p) && viable(p));
  const lowPower = bot.hp<bot.maxHp*.75 || bot.mp<bot.maxMp*.65 || Object.keys(bot.ailments).length>0;
@@ -322,6 +323,7 @@ function stepSurvivalBot(match, bot, now, dt) {
   brain.path = [];
   for (let node=routes.get(brain.goalCell);node;node=node.parent) brain.path.push(node.point);
  }
+ if(skillStep(match,bot,now,dt,brain.goal))return;
  const {type, point} = brain.goal;
  if (type==='chest' && arena.chestInReach(bot,point)) {
   match.command(bot,{type,id:point.id},now);
@@ -334,8 +336,139 @@ function stepSurvivalBot(match, bot, now, dt) {
  else brain.goal = null;
 }
 
+// Use the same commands as players. Never aim an offensive skill at a
+// concealed unit, or use the location of an undiscovered mine as a hint.
+function chooseBlast(bot,targets){
+ let best,score=0;
+ const points=targets.slice();
+ for(let i=0;i<targets.length;i++)for(const b of targets.slice(i+1)){
+  const a=targets[i];
+  if(distance(a,b)<=350)points.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+ }
+ for(const point of points){
+  const value=targets.reduce((sum,t)=>sum+(distance(point,t)<=175?
+   (t.infantry?1:3)+(t.hp<=t.maxHp*(t.infantry ? .5 : .25)?2:0):0),0);
+  if(value>score){best=point;score=value}
+ }
+ return best;
+}
+function face(bot,target){
+ bot.faceX=target.x-bot.x;bot.faceY=(target.y-bot.y)*FLAT;
+}
+function useBotSkill(match,bot,now,goal){
+ const kind=skillOf(bot),brain=bot.bot;
+ if(!kind||bot.flying||bot.repair||bot.recallEndsAt||bot.activeUntil>now||now<bot.skillReady||now<brain.thinkSkillAt)return;
+ brain.thinkSkillAt=now+200;
+ const near=t=>inSight(bot,t)&&match.arena.canSeeOpponent(bot,t);
+ const path=t=>match.arena.clearPath(bot,t);
+ const enemies=match.players.filter(p=>p!==bot&&(match.solo||p.side!==bot.side)&&p.connected&&
+  p.phase==='walk'&&p.hp>0&&!p.hiddenWalk&&!p.flying&&now>=p.safeUntil&&near(p));
+ const troops=match.infantry.filter(p=>p.side!==bot.side&&p.hp>0&&near(p));
+ const forts=match.bases.filter(b=>canRaidBase(bot.side,b,match.bases)&&inSight(bot,b));
+ // A merchant at a guarded tower must be challenged before damaging the tower.
+ if(forts.some(f=>RAID_TARGET(bot,f)&&enemies.some(p=>p.repair?.baseId===f.id&&path(p))))return;
+ const point=goal?.point;
+ const use=target=>match.command(bot,target?{type:'fieldSkill',x:target.x,y:target.y}:{type:'fieldSkill'},now);
+ switch(kind){
+  case 'meteor':{
+   const aim=chooseBlast(bot,[...forts,...enemies,...troops]);
+   if(aim)use(aim);
+   break;
+  }
+  case 'thunder':{
+   // Save the combo if a teammate already covers the sole soldier.
+   const covered=troops.length===1&&match.players.some(q=>q!==bot&&q.side===bot.side&&q.bot?.defense?.point===troops[0]);
+   const beasts=match.shadows.filter(b=>b.phase==='walk'&&b.hp>0&&near(b));
+   const target=nearestTo(bot,enemies.filter(path))||nearestTo(bot,[...beasts,...(covered?[]:troops)].filter(path));
+   if(target){face(bot,target);use()}
+   break;
+  }
+  case 'aegis':
+   if(match.baseBolts.some(b=>b.target===bot)||match.meteors.some(m=>
+     (match.solo||m.owner.side!==bot.side)&&m.owner!==bot&&distance(m,bot)<=175)||
+     forts.some(b=>distance(bot,b)<=BASE_FIRE_RANGE)||enemies.some(p=>distance(bot,p)<=220))use();
+   break;
+  case 'veil':
+   if(enemies.length)use();
+   break;
+  case 'mine':
+   if([...enemies,...troops].some(p=>distance(bot,p)<=185&&path(p))&&
+      !match.mines.some(m=>m.owner===bot&&distance(m,bot)<100))use();
+   break;
+  case 'ammo':
+   if([...forts,...troops,...enemies].some(path))use();
+   break;
+  case 'flight':
+   if(bot.hp<bot.maxHp*.8||goal?.type==='escape'||point&&distance(bot,point)>370&&!path(point)){
+    use();
+    if(bot.flying)brain.flightTarget=point?{x:point.x,y:point.y}:{x:bot.x,y:bot.y};
+   }
+   break;
+  case 'blink':{
+   // Predict the actual landing, including walls and the survival boundary.
+   const help=match.solo?[]:[...match.players.filter(p=>p!==bot&&p.phase==='walk'&&p.connected),...match.infantry]
+    .filter(p=>p.side===bot.side&&p.hp>0&&p.hp<p.maxHp*.75&&distance(bot,p)>100)
+    .sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp);
+   for(const dest of [...help,point]){
+    if(!dest)continue;
+    const toward=dest===point,dist=distance(bot,dest);
+    if(toward&&dist<640)continue;
+    const test={...bot};face(test,dest);
+    const end=blink(match,test);
+    if(!end||distance(end,dest)>(toward?dist-350:95))continue;
+    face(bot,dest);use();
+    if(bot.activeUntil>now){
+     resetBotRoute(bot);
+     if(distance(bot,dest)<=100&&dest.hp<dest.maxHp*.75)brain.healTarget=dest;
+    }
+    break;
+   }
+   break;
+  }
+ }
+}
+function skillStep(match,bot,now,dt,goal){
+ const brain=bot.bot,warp=bot.warp;
+ useBotSkill(match,bot,now,goal);
+ if(bot.flying){
+  const target=brain.flightTarget||bot;
+  if(match.zone?.remaining){
+   target.x=Math.max(match.zone.min,Math.min(match.zone.max,target.x));
+   target.y=Math.max(match.zone.min,Math.min(match.zone.max,target.y));
+  }
+  const dx=target.x-bot.x,dy=(target.y-bot.y)*FLAT,len=Math.hypot(dx,dy);
+  if(len>8){
+   fieldWalk(match.arena,match.zone,bot,dx/len,dy/len,dt);
+  }else if(bot.hp>=bot.maxHp*.95){
+   match.command(bot,{type:'fieldSkill'},now);
+   resetBotRoute(bot);
+  }
+  return true;
+ }
+ if(bot.hiddenWalk){
+  // Chests cannot be opened in stealth. Pursue a visible contact first.
+  const victim=nearestTo(bot,match.players.filter(p=>p!==bot&&(match.solo||p.side!==bot.side)&&
+   p.connected&&p.phase==='walk'&&!p.hiddenWalk&&!p.flying&&p.hp>0&&now>=p.safeUntil&&
+   inSight(bot,p)&&match.arena.canSeeOpponent(bot,p)&&match.arena.clearPath(bot,p,RADIUS)));
+  if(victim){
+   walkStep(bot,victim,dt,match.arena,match.zone);
+   brain.waypoint=null;brain.goal=null;
+   return true;
+  }
+  if(goal?.type==='chest'){brain.goal=null;return true}
+ }
+ if(brain.healTarget){
+  const t=brain.healTarget;
+  if(bot.activeUntil>now&&t.hp>0&&t.hp<t.maxHp&&distance(bot,t)<=100&&(!t.phase||t.phase==='walk'))return true;
+  delete brain.healTarget;
+ }
+ return bot.warp!==warp;
+}
+
 export function stepBot(match, bot, now, dt) {
  if (now < bot.safeUntil) return;
+ if(bot.flying)return skillStep(match,bot,now,dt,bot.bot.goal);
+ if(bot.bot.flightTarget){delete bot.bot.flightTarget;resetBotRoute(bot)}
  if (match.solo) return stepSurvivalBot(match,bot,now,dt);
  const brain = bot.bot;
  const defense=brain.defense?.point.hp>0?brain.defense:null;
@@ -344,7 +477,9 @@ export function stepBot(match, bot, now, dt) {
   brain.waypoint=null;
   brain.blockedAt=null;
  }
- const {type, point}=defense||currentObjective(match,bot,now);
+ const objective=defense||currentObjective(match,bot,now);
+ if(skillStep(match,bot,now,dt,objective))return;
+ const {type, point}=objective;
  if(bot.repair){
   if(type==='repairBase'&&bot.repair.baseId===point.id)return;
   match.command(bot,{type:'stopRepair'},now);
@@ -374,6 +509,7 @@ export function stepBot(match, bot, now, dt) {
 
 export function resetBotRoute(bot) {
  if (!bot.bot) return;
+ delete bot.bot.healTarget;delete bot.bot.flightTarget;
  bot.bot.waypoint = null;
  bot.bot.goal = null;
  bot.bot.retryAt = 0;
