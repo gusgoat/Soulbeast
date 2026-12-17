@@ -1,6 +1,6 @@
 import {ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {Match} from './match.mjs';
-import {demoProfile,settleCombat} from './combat.mjs?v=colosseum-ranks-1';
+import {demoProfile,settleCombat} from './combat.mjs?v=field-balance-2';
 import {matchRankChanges,teamResults} from './ranking.mjs';
 import {balanceRankedTeams,compatiblePlayers,premadeRankPair,rankedBanMessage,rankedGroup,RANKED_RECONNECT_MS} from './matchmaking.mjs';
 import {startPractice} from './practice.mjs';
@@ -21,6 +21,7 @@ STATIC.add('meteor-vfx.generated.mjs');
 STATIC.add('art/field-fx/meteor_projectile.png');
 STATIC.add('art/field-fx/meteor_fracture.png');
 STATIC.add('art/field-fx/hawk.png');
+STATIC.add('art/field-fx/field-skills.webp');
 STATIC.add('art/field-fx/skyfeather.glb');
 STATIC.add('siege-audio.mjs');
 const TICK=50, LOBBY_TTL=30*60_000, LOBBY_RECONNECT_MS=60_000, FINISH_TTL=5*60_000;
@@ -467,7 +468,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
  }
  async function handle(req,url){
   if(url.pathname==='/healthz'&&['GET','HEAD'].includes(req.method)){
-   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','X-Soulbeast-Pacing':'forecast-15-30','X-Soulbeast-Field-Skills':'nine-v1',...publicHeaders(req)}});
+   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','X-Soulbeast-Pacing':'forecast-15-30','X-Soulbeast-Field-Skills':'nine-v2',...publicHeaders(req)}});
   }
   if(['/ranked-health','/ranked-team-health'].includes(url.pathname)&&['GET','HEAD'].includes(req.method)){
    return new Response(null,{status:await rankedReady()?204:503,

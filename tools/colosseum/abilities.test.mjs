@@ -23,17 +23,17 @@ Deno.test('meteor validates range and values server side then hits only the 350 
  eq(room.meteors.length,0);
  cast(3000,{x:p.x,y:p.y});cast(3100,{x:p.x,y:p.y});eq(room.meteors.length,1);
  updateSkills(room,3649);eq(q.hp,1000);updateSkills(room,3650);
- eq(q.hp,750);eq(p.hp,1000);eq(ally.hp,1000);eq(edge.hp,50);eq(out.hp,100);eq(base.hp,base.maxHp*.85);
+ eq(q.hp,750);eq(p.hp,1000);eq(ally.hp,1000);eq(edge.hp,50);eq(out.hp,100);eq(base.hp,base.maxHp*.75);
  cast(62999,{x:p.x,y:p.y});eq(room.meteors.length,0);cast(63000,{x:p.x,y:p.y});eq(room.meteors.length,1);
 });
-for(const cls of ['archer','thief'])Deno.test(cls+' hidden from enemy view, map and collision, +25% for 15s',()=>{
+for(const cls of ['archer','thief'])Deno.test(cls+' hidden from enemy view and map, ambush on collision, +25% for 15s',()=>{
  const {room,p,q,cast,ally}=setup(cls);
- Object.assign(p,cellCenter(3,1));Object.assign(q,cellCenter(3,1));ally.x+=1000;
+ Object.assign(p,cellCenter(3,1));Object.assign(q,cellCenter(3,1));ally.x+=1000;room.players[3].x+=1300;room.traps.controller.list=[];
  cast();ok(p.hiddenWalk);ok(!room.snapshot(q,3050).players.find(u=>u.id===p.id).x);
  ok(!room.teamMapUnits(1).some(u=>u.id===p.id));
  const x=p.x;fieldWalk(room.arena,null,p,1,0,.05);eq(p.x-x,15);
- room.tick(3100,.05);eq(p.phase,'walk');
- updateSkills(room,18000);ok(!p.hiddenWalk);ok(room.snapshot(q,18000).players.find(u=>u.id===p.id).x);
+ room.tick(3100,.05);eq(p.phase,'battle');eq(q.hp,750);
+ ok(!p.hiddenWalk);
 });
 Deno.test('druid lands safely automatically or manually inside wall; 450 sight',()=>{
  for(const manual of [true,false]){
@@ -125,31 +125,31 @@ Deno.test('storm hits on three contacts half a second apart, checks front, allie
  const b=room.bases.find(b=>b.side===1);Object.assign(b,{x:480,y:270});const hp=b.hp;
  cast();eq(p.skillReady,63000);
  updateSkills(room,3249);eq(q.hp,1000);
- updateSkills(room,3250);eq(q.hp,880);eq(edge.hp,88);
+ updateSkills(room,3250);eq(q.hp,880);eq(edge.hp,85);
  p.faceX=-1;cast(3400);
- updateSkills(room,3749);eq(edge.hp,88);q.x=430;
- updateSkills(room,3750);eq(edge.hp,76);eq(q.hp,880);
+ updateSkills(room,3749);eq(edge.hp,85);q.x=430;
+ updateSkills(room,3750);eq(edge.hp,70);eq(q.hp,880);
  q.x=600;updateSkills(room,4250);updateSkills(room,4500);
- eq(edge.hp,64);eq(q.hp,760);eq(ally.hp,1000);eq(b.hp,hp);eq(p.activeUntil,0);
+ eq(edge.hp,55);eq(q.hp,760);eq(ally.hp,1000);eq(b.hp,hp);eq(p.activeUntil,0);
  for(const m of [beyond,behind,friend,blocked,wide])eq(m.hp,100);
 });
 Deno.test('storm late tick resolves exactly three slashes, shield halves each slash',()=>{
  const {room,p,q,cast}=setup('swordsman');
- Object.assign(q,{baseCls:'gladiator',x:670});p.faceX=1;
+ Object.assign(q,{baseCls:'gladiator',x:670});p.faceX=1;p.faceY=0;
  room.arena={...room.arena,clearPath:()=>true};
  room.command(q,{type:'fieldSkill'},3000);cast();
  updateSkills(room,4570);updateSkills(room,5000);
  eq(q.hp,820);
 });
-Deno.test('storm golden shield halves tower impact and trap before lethal clamp, expires exactly at five seconds',()=>{
+Deno.test('storm golden shield halves tower impact and trap before lethal clamp, expires exactly at eight seconds',()=>{
  const {room,p,cast}=setup('gladiator');
- cast();eq(p.activeUntil,8000);eq(p.skillReady,63000);
+ cast();eq(p.activeUntil,11000);eq(p.skillReady,63000);
  const bolt=at=>{room.baseBolts=[{base:room.bases.find(b=>b.side===1),side:1,target:p,warp:p.warp,damage:80,at}];room.siegeBases(at)};
  bolt(3050);eq(p.hp,960);
  room.hitWalker(p,30,3200);eq(p.hp,930);
  room.traps.controller.update=()=>[{kind:'explode',trap:{type:'blast'},hit:[p.id]}];
  p.hp=60;room.updateTraps(3600,.05);eq(p.hp,10);
- p.hp=1000;bolt(7999);eq(p.hp,960);bolt(8000);eq(p.hp,880);
+ p.hp=1000;bolt(10999);eq(p.hp,960);bolt(11000);eq(p.hp,880);
 });
 Deno.test('storm shield protects from meteor and enemy merchant mines',()=>{
  for(const kind of ['merchant','mage']){
@@ -178,7 +178,7 @@ Deno.test('axe invocation plays once over running while protection stays on',()=
  const action=aegisCast(view,3475,true,false);
  ok(action?.moving&&action.kind==='aegis');eq(action.progress,475/1100);
  for(const t of [2999,4100,7999,8000])ok(!aegisCast(view,t,false,false));
- ok(!aegisCast(view,3475,true,true));eq(view.activeUntil,8000);
+ ok(!aegisCast(view,3475,true,true));eq(view.activeUntil,11000);
 });
 Deno.test('meteor sigil follows the caster and never moves the impact',()=>{
  const {room,p,q,cast}=setup('mage');
@@ -191,4 +191,120 @@ Deno.test('meteor sigil follows the caster and never moves the impact',()=>{
  eq(starts.length,1);eq(starts[0][0],x+44);eq(starts[0][1],view.y*FLAT);
  eq(room.fieldFx.find(f=>f.kind==='meteor').x,x);
  updateSkills(room,3950);eq(p.activeUntil,0);
+});
+
+for(const mode of ['team','survival']){
+ Deno.test(mode+' thunder wounds transfer to hex and cannot affect bosses',()=>{
+  const {p,room,cast}=setup('swordsman',mode),beast=room.shadows[0];
+  Object.assign(beast,{x:p.x+30,y:p.y});p.faceX=1;p.faceY=0;
+  const boss={...beast,boss:true};room.bosses=[boss];
+  cast();updateSkills(room,4250);
+  eq(beast.hp,beast.maxHp*.55);eq(boss.hp,boss.maxHp);
+  room.encounter(p,beast,4300,true);
+  const enemy=room.battles.get(p.battle).enemies[0];
+  eq(enemy.hp,beast.hp);eq(enemy.st.hp,beast.maxHp);
+ });
+ Deno.test(mode+' thunder kills a wounded beast once',()=>{
+  const {p,room,cast}=setup('swordsman',mode),beast=room.shadows[0];
+  room.shadows=[beast];Object.assign(beast,{x:p.x+30,y:p.y,hp:1});p.faceX=1;p.faceY=0;
+  cast();updateSkills(room,3250);eq(beast.phase,'rest');eq(beast.hp,0);
+  const credit=room.solo?p.points:p.beastKills;ok(credit>0);
+  updateSkills(room,4550);eq(room.solo?p.points:p.beastKills,credit);
+ });
+ Deno.test(mode+' ambush carries 75% HP into the fight for the contact target only',()=>{
+  const {p,q,ally,room,cast}=setup('thief',mode);
+  q.baseCls='mage';q.hp=q.maxHp=100;cast();room.encounter(q,p,3001);
+  const b=room.battles.get(p.battle);
+  eq([...b.allies,...b.enemies].find(u=>u.kind==='player'&&u.sealer===q.id).hp,75);
+  eq(ally.hp,1000);ok(!p.hiddenWalk);eq(p.skillReady,63000);
+ });
+}
+Deno.test('veil KO does not bring a dead opponent into the hex match',()=>{
+ const {p,q,room,cast}=setup('archer');q.hp=240;cast();room.encounter(p,q,3010);
+ eq(p.kills,1);eq(p.phase,'walk');eq(q.phase,'dead');ok(!p.hiddenWalk);eq(room.battles.size,0);
+});
+Deno.test('hawk heals on exact seconds and reveals enemies and explosives only to the flying observer',()=>{
+ const {p,q,ally,room,cast}=setup('druid');p.hp=400;
+ Object.assign(q,{x:p.x+400,baseCls:'thief'});
+ room.command(q,{type:'fieldSkill'},3000);room.mines=[{owner:q,x:q.x,y:q.y}];
+ room.traps.controller.list=[{id:'near',x:p.x+10,y:q.y,type:'blast'}];
+ const check=()=>room.snapshot(p,3010);
+ cast();updateSkills(room,3999);eq(p.hp,400);
+ const snap=check();eq(snap.players.find(e=>e.id===q.id).x,q.x);ok(snap.mines[0].enemy);ok(snap.traps[0].detected);
+ ok(snap.mapUnits.some(e=>e.id===q.id));ok(!room.snapshot(ally,3010).mapUnits.some(e=>e.id===q.id));
+ updateSkills(room,4000);eq(p.hp,420);updateSkills(room,5100);eq(p.hp,440);
+ cast(6100);eq(p.hp,460);ok(!p.flying);eq(check().mines.length,0);eq(check().traps.length,0);
+ updateSkills(room,8000);eq(p.hp,460);
+});
+Deno.test('hawk awards exactly 15 ticks and caps HP',()=>{
+ const {p,room,cast}=setup('druid');p.hp=500;cast();updateSkills(room,18010);eq(p.hp,800);ok(!p.flying);
+ p.hp=995;cast(63001);updateSkills(room,64001);eq(p.hp,1000);
+});
+Deno.test('blink heals the caster, nearby team and troops for six ticks in a moving 200 diameter',()=>{
+ const {p,q,room,cast,mob,ally}=setup('summoner');p.faceX=1;p.faceY=0;
+ p.hp=100;cast();eq(p.activeUntil,9000);
+ Object.assign(q,{x:p.x,hp:200});Object.assign(ally,{x:p.x+100,hp:500});
+ const u=mob(p.x,p.y+99/FLAT,0),dead=mob(p.x,p.y,0),enemy=mob(p.x,p.y);
+ u.hp=20;dead.hp=0;enemy.hp=10;
+ updateSkills(room,3999);eq(p.hp,100);updateSkills(room,4000);eq(ally.hp,600);eq(u.hp,30);
+ p.x-=120;updateSkills(room,5000);eq(ally.hp,600);eq(u.hp,30);
+ p.x+=120;updateSkills(room,9100);eq(p.hp,700);eq(ally.hp,1000);eq(u.hp,70);
+ eq(q.hp,200);eq(dead.hp,0);eq(enemy.hp,10);eq(p.activeUntil,0);
+});
+Deno.test('ammo fires to 400 units, never past that distance or after expiration',()=>{
+ const {room,p,q,cast}=setup('gunner');room.bases=[];room.players=[p,q];
+ room.arena={...room.arena,clearPath:()=>true,canSeeOpponent:()=>true};
+ q.x=p.x+400.1;cast();updateSkills(room,3000);eq(q.hp,1000);
+ q.x=p.x+400;updateSkills(room,3010);eq(q.hp,950);
+ updateSkills(room,8000);eq(q.hp,950);
+});
+
+
+Deno.test('veil expires without damaging a late contact',()=>{
+ const {p,q,room,cast}=setup('thief');
+ cast();updateSkills(room,18000);ok(!p.hiddenWalk);
+ room.encounter(p,q,18001);eq(q.hp,1000);eq(q.phase,'battle');
+});
+Deno.test('gladiator guard halves the ambush before combat',()=>{
+ const {p,q,room,cast}=setup('archer');q.baseCls='gladiator';
+ room.command(q,{type:'fieldSkill'},3000);cast();room.encounter(p,q,10999);
+ eq(q.hp,875);eq(q.phase,'battle');
+});
+Deno.test('solo blink never heals bystanders even when standing inside the aura',()=>{
+ const {p,q,room,cast}=setup('summoner','survival');p.hp=200;
+ p.faceX=1;p.faceY=0;cast();Object.assign(q,{x:p.x,y:p.y,hp:300});
+ updateSkills(room,9000);eq(p.hp,800);eq(q.hp,300);
+});
+
+for(const mode of ['team','survival']){
+ for(const [cls,damage] of Object.entries({archer:250,thief:250,swordsman:120,mage:250,merchant:400,gunner:50})){
+  Deno.test(mode+' '+cls+' exact lethal and overkill both give one normal kill without a duel',()=>{
+   for(const excess of [0,1]){
+    const {room,p,q,cast}=setup(cls,mode);
+    for(const other of room.players)if(other!==q&&other!==p)other.x+=1200;
+    room.bases=[];room.shadows=[];p.faceX=1;p.faceY=0;
+    q.hp=damage-excess;q.earned=200;q.x=p.x+10;
+    const before=room.score?.[p.side]||0;
+    cast(3000,{x:q.x,y:q.y});
+    if(p.hiddenWalk)room.encounter(q,p,3010);
+    else updateSkills(room,3650);
+    eq(q.hp,0);eq(q.phase,'dead');eq(p.phase,'walk');eq(room.battles.size,0);
+    room.hitWalker(q,10,3650,null,p);updateSkills(room,4600);
+    eq(p.kills,1);
+    if(room.solo)eq(p.points,20);
+    else{
+     eq(q.deaths,1);eq(p.earned,cls==='thief'?50:40);
+     eq(room.score[p.side]-before,cls==='thief'?30:20);
+    }
+   }
+  });
+ }
+}
+Deno.test('skill and ordinary soldier attacks award the same five points only on the killing hit',()=>{
+ const {p,room,mob,cast}=setup('swordsman');p.faceX=1;p.faceY=0;
+ const unit=mob(p.x+30,p.y);unit.hp=15;
+ cast();updateSkills(room,3250);eq(unit.hp,0);eq(p.earned,5);
+ updateSkills(room,4500);room.attackInfantry(p,unit,4600);eq(p.earned,5);
+ const next=mob(p.x+30,p.y);next.hp=1;
+ p.infantryStrike={id:next.id,nextAt:4700};room.attackInfantry(p,next,4700);eq(p.earned,10);
 });

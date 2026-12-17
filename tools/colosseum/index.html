@@ -27,10 +27,28 @@
  <link rel="preload" as="image" href="https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/ui/colosseum-buttons-v1/select-warp-ba90401cc0ee.webp">
 <link rel="stylesheet" href="../../client/game-menu-art.css?v=5"><style>
 #field-skill{position:absolute;bottom:max(175px,calc(env(safe-area-inset-bottom) + 155px));right:max(84px,calc(env(safe-area-inset-right) + 69px));width:76px;height:76px;display:grid;place-content:center;justify-items:center;border-radius:50%;border:2px solid #e1bc79;box-shadow:0 0 0 3px #132330,0 0 0 4px #b49860,0 3px 13px #000a,inset 0 0 10px #52eff84d;background:radial-gradient(ellipse at 50% 35%,#286572,#071c2b 72%);color:#ffe8af;line-height:1.1;padding:0;touch-action:manipulation}
-#field-skill b{font-size:31px}#field-skill span{font:bold 11px Tahoma,sans-serif;white-space:nowrap}
-#field-skill:disabled,#field-skill.live{opacity:1;background:#102331e6;color:#eadcc4}
-#field-skill.live{border-color:#67ffdf;background:#075445}
-#field-skill:disabled b,#field-skill.live b{font-size:18px;line-height:1.7}
+#field-skill{isolation:isolate;overflow:hidden;align-content:center;position:absolute;background:linear-gradient(150deg,#fff3ba,#bd7b2b 30%,#704112 50%,#ffdc82 76%,#9e5e26);border:1px solid #ffda87;box-shadow:0 0 0 2px #11181b,0 0 0 3px #b59456,0 4px 12px #050914b8}
+#field-skill::before,#field-skill::after{content:"";position:absolute;inset:3px;pointer-events:none;border-radius:50%;z-index:-1}
+#field-skill::before{background:#081522 var(--field-art,none) var(--tile,0% 0%)/300% 300% no-repeat;box-shadow:0 0 0 1px #271c0d,inset 0 0 5px #08080f}
+#field-skill::after{background:linear-gradient(transparent 51%,#040811bd 76%,#030916fa);box-shadow:inset 0 1px 1px #ffe7a96b}
+#field-skill b{font:bold 25px/1 Tahoma,sans-serif;color:#ffefbf;text-shadow:0 1px 3px #000}
+#field-skill span{position:absolute;left:0;bottom:10px;right:0;font:bold 10px/1.35 Tahoma,sans-serif;white-space:nowrap;color:#fff6d4;text-shadow:0 1px 3px #000,0 1px 4px #000}
+#field-skill:disabled,#field-skill.live{opacity:1}
+#field-skill.live{border-color:#a0fff3;box-shadow:0 0 0 2px #073732,0 0 0 3px #74ffdc,0 0 13px #03a8a8}
+#field-skill:disabled::before{filter:brightness(.45) saturate(.35)}
+#field-skill.live::before{filter:brightness(.78)}
+#field-skill:disabled b,#field-skill.live b{font-size:17px;line-height:1.1;color:#fff;transform:translateY(-4px);text-shadow:0 1px 2px #000,0 0 5px #000,0 0 9px #000}
+#field-skill:active:not(:disabled){transform:scale(.95)}
+#field-skill[data-icon=thunder]{--tile:0% 0%}
+#field-skill[data-icon=aegis]{--tile:50% 0%}
+#field-skill[data-icon=meteor]{--tile:100% 0%}
+#field-skill[data-icon=veil]{--tile:0% 50%}
+#field-skill[data-icon=flight]{--tile:50% 50%}
+#field-skill[data-icon=blink]{--tile:100% 50%}
+#field-skill[data-icon=ammo]{--tile:0% 100%}
+#field-skill[data-icon=mine]{--tile:50% 100%}
+#field-skill[data-icon=human]{--tile:100% 100%}
+
 #field-aim{position:absolute;top:27%;left:50%;transform:translateX(-50%);text-align:center;border:1px solid #d9aa68;background:#101523e6;color:#ffe6b9;font:14px Tahoma,sans-serif;padding:8px 14px;border-radius:9px;pointer-events:none;width:max-content;max-width:88%}
 #stick-area[data-stick-on-right]~#field-skill{left:max(84px,calc(env(safe-area-inset-left) + 69px));right:auto}
 #field-skill[hidden],#field-aim[hidden]{display:none}
@@ -252,6 +270,6 @@
   </div>
   <section id="overlay" hidden aria-live="polite"><h2 id="overlay-title"></h2><p id="overlay-text"></p><div id="match-results" class="team-score-results" hidden></div><button id="dead-team-scores" class="secondary" type="button" aria-haspopup="dialog" hidden>ตารางคะแนน</button><button id="rank-leave-respawn" class="secondary" hidden>ออกจากแมตช์จัดอันดับ</button><button id="back" hidden>กลับห้องโคลอสเซียม</button></section>
  </section>
- <script type="module" src="./client.mjs?v=field-cast-1"></script>
+ <script type="module" src="./client.mjs?v=field-balance-2"></script>
 <script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script></body>
 </html>

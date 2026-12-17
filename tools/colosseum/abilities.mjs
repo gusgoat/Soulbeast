@@ -8,7 +8,7 @@ export const skillOf=p=>skills[p.baseCls||p.cls];
 const hostile=(room,p,q)=>p!==q&&(room.solo||p.side!==q.side);
 const walking=(p,now)=>p.phase==='walk'&&p.connected&&p.hp>0&&now>=p.safeUntil;
 export const THUNDER={reach:300,halfAngle:Math.PI/3,interval:500,hits:3};
-const duration={meteor:IMPACT+300,thunder:THUNDER.interval*THUNDER.hits,aegis:5000,veil:15000,flight:15000,ammo:5000};
+const duration={meteor:IMPACT+300,thunder:THUNDER.interval*THUNDER.hits,aegis:8000,blink:6000,veil:15000,flight:15000,ammo:5000};
 const point=p=>({x:p.x,y:p.y});
 const permitted=(a,zone,p,x,y)=>a.fits(x,y)&&(!zone||!insideFogSafe(zone,p.x,p.y)||insideFogSafe(zone,x,y));
 export function fieldWalk(a,zone,p,dx,dy,dt){
@@ -36,7 +36,7 @@ export function endSkill(room,p,now){
   land(room,p);p.warp++;delete p.takeoff;
   flash(room,'flight',p,now,460);
  }
- p.flying=p.hiddenWalk=false;p.activeUntil=0;delete p.nextRoundAt;delete p.thunderAngle;delete p.thunderHit;
+ p.flying=p.hiddenWalk=false;p.activeUntil=0;delete p.healTick;delete p.nextRoundAt;delete p.thunderAngle;delete p.thunderHit;
 }
 function blink(room,p){
  const dx=p.faceX||0,dy=p.faceY||0,len=Math.hypot(dx,dy)||1;
@@ -48,7 +48,7 @@ function blink(room,p){
 export function cast(room,p,m,now){
  const kind=skillOf(p);
  if(!kind||!p.connected||p.phase!=='walk'||p.repair||p.recallEndsAt||p.hp<=0)return;
- if(p.flying){endSkill(room,p,now);return;}
+ if(p.flying){pulseHeals(room,p,now);endSkill(room,p,now);return;}
  if(now<p.skillReady)return;
  if(kind==='thunder'){
   // Lock the facing on cast. Re-evaluate enemy positions on each blade contact.
@@ -77,6 +77,7 @@ export function cast(room,p,m,now){
   if(kind==='ammo')p.nextRoundAt=now;
   flash(room,kind,p,now,470,{owner:p.id});
  }
+ if(kind==='flight'||kind==='blink')p.healTick=now+1000;
  p.activeUntil=duration[kind]?now+duration[kind]:0;p.skillReady=now+COOLDOWN;
 }
 // Applies only to field skills, turret bolts and traps. Existing passive
@@ -103,17 +104,27 @@ function thunder(room,p,now){
    flash(room,'shock',q,at,285);
   }
   for(const q of room.infantry)if(q.hp>0&&within(q)){
-   q.hp=Math.max(0,q.hp-q.maxHp*.12);
-   if(!q.hp)p.earned+=5;
+   hitSoldier(p,q,q.maxHp*.15);
    flash(room,'shock',q,at,285);
+  }
+  for(const beast of room.shadows||[]){
+   if(beast.phase!=='walk'||beast.boss||!(beast.hp>0)||!within(beast))continue;
+   beast.hp=Math.max(0,beast.hp-beast.maxHp*.15);
+   flash(room,'shock',beast,at,285);
+   if(!beast.hp)room.defeatFieldBeast(p,beast,now);
   }
   if(room.solo)room.checkScore(now);
  }
 }
+// The last hit earns the same infantry reward for basic attacks and skills.
+const INFANTRY_KILL_POINTS=5;
+export function hitSoldier(p,soldier,damage){
+ if(soldier.hp<=0)return;
+ soldier.hp=Math.max(0,soldier.hp-damage);
+ if(!soldier.hp)p.earned+=INFANTRY_KILL_POINTS;
+}
 function hurt(room,p,q,amount,now){
-
  room.hitWalker(q,guarded(q,amount,now),now,null,p);
- if(q.hp<=0&&room.solo)room.addSurvivalPoints(p,20,now);
 }
 function blast(room,p,at,kind,now){
  const meteor=kind==='meteor',mine=kind==='mine',radius=meteor?175:100;
@@ -123,24 +134,52 @@ function blast(room,p,at,kind,now){
  }
  for(const u of room.infantry){
   if(u.hp<=0||!hit(u))continue;
-  u.hp=Math.max(0,u.hp-(meteor?u.maxHp*.5:mine?u.maxHp*.75:3+Math.floor(p.earned/75)));
-  if(!u.hp)p.earned+=5;
+  hitSoldier(p,u,meteor?u.maxHp*.5:mine?u.maxHp*.75:3+Math.floor(p.earned/75));
  }
  if(room.solo)room.checkScore(now);
  if(!mine){
   const targets=room.bases.filter(b=>hit(b)&&canRaidBase(p.side,b,room.bases));
   for(const b of targets){
-   const dmg=meteor?b.maxHp*.15:1.25*(BASE_ATTACK_HP+Math.floor(p.earned/75));
+   const dmg=meteor?b.maxHp*.25:1.25*(BASE_ATTACK_HP+Math.floor(p.earned/75));
    b.lastSkillHit=now;
    room.hitBase(b,p,dmg,now,meteor);
    if(room.phase!=='match')break;
   }
  }
 }
+// Ticks use the match clock, including an exact final second before landing.
+function heal(unit,rate,now){
+ if(unit.hp<=0||unit.hp>=unit.maxHp)return;
+ unit.hp=Math.min(unit.maxHp,unit.hp+unit.maxHp*rate);
+ unit.healUntil=now+750;
+}
+function pulseHeals(room,p,now){
+ if(!p.healTick||!p.connected||p.phase!=='walk'||p.hp<=0)return;
+ while(p.healTick<=now&&p.healTick<=p.activeUntil){
+  p.healTick+=1000;
+  if(p.flying){heal(p,.02,now);continue;}
+  heal(p,.10,now);
+  if(room.solo)continue;
+  const close=q=>q.side===p.side&&distance(p,q)<=100;
+  for(const q of room.players)if(q!==p&&q.connected&&q.phase==='walk'&&close(q))heal(q,.10,now);
+  for(const q of room.infantry)if(close(q))heal(q,.10,now);
+ }
+}
+export function ambush(room,a,b,now){
+ const attackers=[a,b].filter(p=>p.hiddenWalk&&p.activeUntil>now);
+ for(const p of attackers){
+  const target=p===a?b:a;
+  endSkill(room,p,now);
+  hurt(room,p,target,target.maxHp*.25,now);
+  room.note(p.name+' ซุ่มโจมตี '+target.name,now);
+ }
+ if(attackers.length&&room.solo)room.checkScore(now);
+}
 export function updateSkills(room,now){
  room.fieldFx=room.fieldFx.filter(f=>f.end>now);
  for(const p of room.players){
   if(!p.activeUntil)continue;
+  pulseHeals(room,p,now);
   if(p.connected&&p.phase==='walk'&&p.thunderHit!=null)thunder(room,p,now);
   if(now>=p.activeUntil||!p.connected||p.phase!=='walk')endSkill(room,p,now);
  }
@@ -159,7 +198,7 @@ export function updateSkills(room,now){
  });
  for(const p of room.players){
   if(room.phase!=='match'||skillOf(p)!=='ammo'||!p.activeUntil||!walking(p,now)||p.repair||p.recallEndsAt||now<p.nextRoundAt)continue;
-  const valid=q=>hostile(room,p,q)&&q.hp>0&&distance(p,q)<=siegeProfile(p).range&&room.arena.clearPath(p,q)&&room.arena.canSeeOpponent(p,q);
+  const valid=q=>hostile(room,p,q)&&q.hp>0&&distance(p,q)<=siegeProfile(p).range+150&&room.arena.clearPath(p,q)&&room.arena.canSeeOpponent(p,q);
   const nearest=list=>list.filter(valid).sort((a,b)=>distance(p,a)-distance(p,b))[0];
   const aim=nearest(room.bases.filter(b=>canRaidBase(p.side,b,room.bases)))||nearest(room.infantry)||nearest(room.players.filter(q=>walking(q,now)&&!q.hiddenWalk));
   if(!aim)continue;
@@ -180,7 +219,7 @@ export function updateSkills(room,now){
 }
 export function skillView(room,viewer,now){
  const friendly=q=>!hostile(room,viewer,q);
- return {mines:room.mines.filter(m=>friendly(m.owner)&&inSight(viewer,m)).map(point),
+ return {mines:room.mines.filter(m=>(friendly(m.owner)||viewer.flying)&&inSight(viewer,m)).map(m=>friendly(m.owner)?point(m):{...point(m),enemy:true}),
   fieldFx:room.fieldFx.filter(f=>f.end>now&&inSight(viewer,f)&&
    (f.kind!=='veil'||room.players.some(p=>p.id===f.owner&&friendly(p))))};
 }

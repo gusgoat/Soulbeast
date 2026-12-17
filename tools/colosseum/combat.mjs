@@ -125,6 +125,14 @@ export function syncCombatBonuses(b){
   u.colosseumStatMultiplier=multiplier;
  }
 }
+export function shadowUnit(shadow,teamSiege){
+ const u=core.shadow(shadow.sp,shadow.lv,0);
+ if(teamSiege){
+  for(const stat of ['hp','pdef','mdef'])u.st[stat]=Math.round(u.st[stat]*1.5);
+  u.hp=u.st.hp;
+ }
+ return u;
+}
 export function makeCombat(id,teams,shadow,now,auraOwners=new Map(),teamSiege=false){
  const roster=teams.flat();
  const b={id,kind:shadow?'hunt':'pvp',round:0,turns:0,turn:0,cur:null,queue:[],deadline:0,
@@ -153,11 +161,8 @@ export function makeCombat(id,teams,shadow,now,auraOwners=new Map(),teamSiege=fa
   }
  }
  if(shadow){
-  const u=shadow.boss?bossUnit(shadow):core.shadow(shadow.sp,shadow.lv,0);
-  if(teamSiege&&!shadow.boss){
-   for(const stat of ['hp','pdef','mdef'])u.st[stat]=Math.round(u.st[stat]*1.5);
-   u.hp=u.st.hp;
-  }
+  const u=shadow.boss?bossUnit(shadow):shadowUnit(shadow,teamSiege);
+  if(!shadow.boss&&Number.isFinite(shadow.hp))u.hp=Math.max(1,Math.min(u.st.hp,shadow.hp));
   u.owner=-1;u.name=shadow.label;b.enemies.push(u);b.boss=!!shadow.boss;
  }
  syncCombatBonuses(b);

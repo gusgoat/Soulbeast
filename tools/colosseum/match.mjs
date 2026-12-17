@@ -1,10 +1,10 @@
-import {guarded,cast,fieldWalk,updateSkills,endSkill,skillView} from './abilities.mjs?v=field-cast-1';
+import {hitSoldier,ambush,guarded,cast,fieldWalk,updateSkills,endSkill,skillView} from './abilities.mjs?v=field-balance-2';
 import {ENCOUNTER_SIDE_SIZE, ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {ASSIST, BASES, BASE_CONTROL_MS, BASE_ATTACK_HP, BASE_ATTACK_MS, BASE_ATTACK_SCORE_MS, BASE_BOLT_MS, BASE_FIRE_MS, BASE_FIRE_RANGE, BASE_AURA_RANGE, BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_SCORE_MS, BASE_REPAIR_RANGE, BEAST_POINTS, BEAST_SPEED_SCALE, BOSS_INTERVAL, BOSS_POINTS, CELL, CHEST_COUNT, CLASSES, COLS, CONTACT, FLAT, HEAL_TARGET, INFANTRY_HEAL_RANGE, MATCH_MS, RADIUS, RAID_TARGET, SPEED, TEAM_SPEED, TEAM_START_SCORE, TEAMS, REPAIR_TARGET, canRaidBase, hasInfantrySupport, siegeProfile, WARP_ACCESS, WARP_TARGET, WOUNDED_INFANTRY,
  TEAM_ARENA, bushAt, capitalSpawn, cellCenter, distance, maze, spawns, warpArrival} from './arena.mjs?v=team-bot-tactics-1';
 import {teamResults, teamStats} from './ranking.mjs';
 import {inSight} from './sight.mjs?v=walk-skills-3';
-import {advanceCombat, bossUnit, botLoadout, careerInfo, combatAction, combatView, demoProfile, makeCombat, rareSpecies, setCombatAuto, settleCombat, syncCombatBonuses} from './combat.mjs?v=colosseum-pace-1';
+import {advanceCombat, shadowUnit, bossUnit, botLoadout, careerInfo, combatAction, combatView, demoProfile, makeCombat, rareSpecies, setCombatAuto, settleCombat, syncCombatBonuses} from './combat.mjs?v=field-balance-2';
 import rareArt from './rare-art.mjs';
 import {dispatchTeamDefense, resetBotRoute, stepBot} from './practice.mjs?v=walk-skills-3';
 import {applyTrap,createArenaTraps,trapTypes} from './arena-traps.mjs?v=blast-vfx-20261121';
@@ -14,7 +14,7 @@ import {INFANTRY_WAVE_MS, spawnInfantry, stepInfantry} from './infantry.mjs?v=wa
 
 const fresh=(p,now)=>!p.flying&&!p.hiddenWalk&&p.connected&&p.phase==='walk'&&now>=p.safeUntil;
 const PLAYER_DEATH_POINTS=30;
-const INFANTRY_HIT_SCORE_INTERVAL=4000, INFANTRY_KILL_POINTS=5;
+const INFANTRY_HIT_SCORE_INTERVAL=4000;
 const INFANTRY_DAMAGE={archer:4,swordsman:5,thief:5,mage:3,gunner:3,druid:3,summoner:2,merchant:4,gladiator:4};
 const INFANTRY_HEAL_HP=2, INFANTRY_HEAL_MS=1000;
 const siegeScoreBonus=p=>Math.floor(p.earned/75);
@@ -149,7 +149,8 @@ export class Match {
    SHADOW_SPAWNS.forEach(([x,y,sp,offsetY=0],i)=>{
     const center=cellCenter(side?COLS-1-x:x,y);
     const home=this.solo?this.site(this.shadows,350):{x:center.x,y:center.y+offsetY};
-    this.shadows.push({sp,label:`${rareArt[sp].name}เงา`,rare:true,...home,home,id:`s${side}${i}`,lv,phase:'walk'});
+    const hp=shadowUnit({sp,lv},!this.solo).st.hp;
+    this.shadows.push({sp,hp,maxHp:hp,label:`${rareArt[sp].name}เงา`,rare:true,...home,home,id:`s${side}${i}`,lv,phase:'walk'});
    });
   }
   this.spawnChests(this.solo?SURVIVAL_CHEST_COUNT:CHEST_COUNT);
@@ -371,7 +372,22 @@ export class Match {
  expire(now){
   this.finish(this.score[0]===this.score[1]?-1:this.score[0]>this.score[1]?0:1,'time',now);
  }
+ defeatFieldBeast(p,beast,now){
+  beast.phase='rest';beast.reviveAt=now+25000;
+  if(this.solo){
+   this.addSurvivalPoints(p,SURVIVAL_POINTS.beast,now);
+   this.recover(p,p,.2,now,'ชนะอสูร',false);
+  }else{
+   p.beastKills++;this.earn(p,hunterBonus(p)?8:BEAST_POINTS);
+  }
+  if(this.announcer.beast(p,now))this.note(p.name+' ล่าอสูรครบ 5 ตัวในชีวิตเดียว',now);
+  this.note(p.name+' ชนะ '+beast.label,now);
+ }
  encounter(a,b,now,neutral=false){
+  if(!neutral&&(a.hiddenWalk||b.hiddenWalk)){
+   ambush(this,a,b,now);
+   if(a.hp<=0||b.hp<=0||this.phase!=='match')return;
+  }
   const group=p=>[p,...this.players.filter(q=>q!==p&&q.side===p.side&&fresh(q,now)&&distance(p,q)<=ASSIST&&this.arena.clearPath(p,q)).sort((a,b)=>distance(p,a)-distance(p,b)).slice(0,ENCOUNTER_SIDE_SIZE-1)];
   const teams=this.solo?(neutral?[[a],[]]:[[a],[b]]):
    neutral?[b.boss?group(a):[a],[]]:[a,b].sort((x,y)=>x.side-y.side).map(group);
@@ -692,6 +708,8 @@ export class Match {
   this.baseEffects.push(effect);
  }
  hitWalker(target,damage,now,onFall=null,killer=null){
+  // A later hit in the same update must not award the same defeat again.
+  if(target.phase==='dead'||target.hp<=0)return;
   target.hp=Math.max(0,target.hp-damage);
   cancelRecall(target);
   if(!target.hp){
@@ -700,6 +718,7 @@ export class Match {
     const victimPoints=target.earned,bonuses=this.announcer.bonuses(target,killer,this.solo);
     this.fall(target,now,'สกิลสนาม',killer,bonuses);
     this.creditKill(killer,victimPoints,bonuses.revenge,now);
+    if(this.solo)this.addSurvivalPoints(killer,SURVIVAL_POINTS.player,now);
    }else this.fall(target,now);
   }
  }
@@ -828,13 +847,12 @@ export class Match {
   strike.nextAt+=BASE_ATTACK_MS;
   const {effect}=siegeProfile(player);
   const damage=(INFANTRY_DAMAGE[player.baseCls||player.cls]??4)+siegeScoreBonus(player);
-  soldier.hp=Math.max(0,soldier.hp-damage);
+  hitSoldier(player,soldier,damage);
   player.infantryAttackTime=(player.infantryAttackTime??0)+BASE_ATTACK_MS;
   if(player.infantryAttackTime>=INFANTRY_HIT_SCORE_INTERVAL){
    player.infantryAttackTime-=INFANTRY_HIT_SCORE_INTERVAL;
    player.earned++;
   }
-  if(soldier.hp===0)player.earned+=INFANTRY_KILL_POINTS;
   this.baseEffect(effect,soldier,player,now,BASE_ATTACK_MS);
  }
  damageBase(base,p,now){
@@ -949,7 +967,7 @@ export class Match {
    if(!this.solo&&!p.retired&&p.phase==='dead'&&now>=p.respawnAt)this.respawn(p,now);
    if(!p.connected)cancelRecall(p);
    if(p.phase!=='walk'||!p.connected)continue;
-   if(p.thunderHit==null&&p.activeUntil&&p.activeUntil<=now)endSkill(this,p,now);
+   if(!p.healTick&&p.thunderHit==null&&p.activeUntil&&p.activeUntil<=now)endSkill(this,p,now);
    if(p.recallEndsAt){p.appliedSeq=p.seq;continue;}
    if(p.bot)stepBot(this,p,now,dt);
    else{
@@ -963,14 +981,18 @@ export class Match {
   this.updateTraps(now,dt);
   if(this.phase!=='match')return;
   const {canSeeOpponent,clearPath,bushAt}=this.arena;
+  // A concealed player can initiate contact, but cannot be pulled into a
+  // nearby fight as an assist or be targeted by ordinary attacks.
+  const contactReady=p=>!p.flying&&p.connected&&p.phase==='walk'&&now>=p.safeUntil;
   for(const a of this.players){
-   if(!fresh(a,now))continue;
-   const b=nearest(a,this.players.filter(p=>p!==a&&(this.solo||p.side!==a.side)&&fresh(p,now)&&distance(p,a)<=CONTACT&&canSeeOpponent(a,p)&&canSeeOpponent(p,a)&&clearPath(p,a)));
+   if(!contactReady(a))continue;
+   const b=nearest(a,this.players.filter(p=>p!==a&&(this.solo||p.side!==a.side)&&contactReady(p)&&distance(p,a)<=CONTACT&&canSeeOpponent(a,p)&&canSeeOpponent(p,a)&&clearPath(p,a)));
    if(b)this.encounter(a,b,now);
+   if(this.phase!=='match')return;
   }
   for(const b of [...this.shadows,...this.bosses]){
    if(b.phase==='rest'&&now>=b.reviveAt){
-    Object.assign(b,b.home,{phase:'walk',pursuedId:undefined,nav:null});
+    Object.assign(b,b.home,{phase:'walk',hp:b.maxHp,pursuedId:undefined,nav:null});
    }
    if(b.phase!=='walk'||now<(b.safeUntil??0))continue;
    const players=this.players.filter(p=>fresh(p,now)&&bushAt(p)===null&&!this.inBaseFireRange(p));
@@ -1025,13 +1047,13 @@ export class Match {
   const viewer=this.spectatorTarget(p)||p;
   return viewer.phase==='battle'?this.battles.get(viewer.battle):null;
  }
- teamMapUnits(side){
+ teamMapUnits(side,viewer){
   const sealers=this.players.filter(p=>p.connected&&p.phase==='walk');
   const infantry=this.infantry.filter(unit=>unit.hp>0);
   const scouts=[...sealers,...infantry,...this.bases.filter(b=>b.hp>0)].filter(unit=>unit.side===side);
   const visible=(unit,concealed)=>scouts.some(scout=>inSight(scout,unit)&&
    (!concealed||this.arena.canSeeOpponent(scout,unit)));
-  const visibleTeams=units=>units.filter(unit=>unit.side===side||(!unit.hiddenWalk&&visible(unit,true)));
+  const visibleTeams=units=>units.filter(unit=>unit.side===side||(unit.hiddenWalk?viewer?.flying&&inSight(viewer,unit):visible(unit,true)));
   const marker=kind=>({id,x,y,side})=>({kind,id,x,y,side});
   return [
    ...visibleTeams(sealers).map(marker('sealer')),
@@ -1048,7 +1070,7 @@ export class Match {
   const players=this.players.map(q=>{
    const {id,side,cls,baseCls,className,gender,name,lv,phase,ready,connected,x,y,warp,safeUntil}=q;
    const ally=this.solo?q===p:side===p.side;
-   const visible=q===p||q===spectating||((this.solo||phase==='walk')&&inSight(viewer,q)&&(ally||(!q.hiddenWalk&&canSeeOpponent(viewer,q))));
+   const visible=q===p||q===spectating||((this.solo||phase==='walk')&&inSight(viewer,q)&&(ally||(q.hiddenWalk?viewer.flying:canSeeOpponent(viewer,q))));
    const vitals=ally||visible&&phase==='walk'?{hp:phase==='dead'?0:(q===p?hero:this.battleHero(q))?.hp??q.hp,maxHp:q.maxHp}:{};
    return {id,side,cls,baseCls,className,gender,name,lv,phase,ready,connected,bot:Boolean(q.bot),rating:q.rating,...vitals,
     ...(this.solo?{points:q.points,scoreAt:q.scoreAt}:{...teamStats(q),streakTitle:this.announcer.title(q)}),...(visible?{x,y,warp,safeUntil,flying:!!q.flying,hiddenWalk:!!q.hiddenWalk,activeUntil:q.activeUntil||0,thunderAngle:q.thunderAngle??null,guardAt:q.guardAt||0,inBush:bushAt(q)!==null}:{}),
@@ -1061,7 +1083,7 @@ export class Match {
    ...(this.phase==='lobby'?{canManageBots:this.host===p.id&&this.rankSearch==null}:{}),
    ...(this.premade&&this.phase==='lobby'?{premade:true,rankSearching:this.rankSearch!=null,canSearchRankTeam:this.canSearchRankTeam()}:{}),
    score:this.score,now,ends:this.ends,winner:this.winner,reason:this.reason,spectating:spectating?.id,
-   ...(!this.solo&&this.phase==='match'?{mapUnits:this.teamMapUnits(p.side)}:{}),
+   ...(!this.solo&&this.phase==='match'?{mapUnits:this.teamMapUnits(p.side,viewer)}:{}),
    ...(this.phase==='finished'?{results:this.results,rankDelta:p.rankDelta,rankSaved:p.rankSaved,rankingAvailable:this.rankingAvailable,rankPending:this.ranked&&!this.rankEvaluated}:{}),
    ...(this.solo?{mode:'survival',zone:this.zone,survivors:this.players.filter(player=>player.phase!=='dead').length,
     nextEliminationAt:this.phase==='match'?this.nextEliminationAt:null,placement:p.placement,eliminationCause:p.eliminationCause,
@@ -1081,7 +1103,9 @@ export class Match {
 
    traps:this.traps.controller.list.flatMap(({id,x,y,type})=>{
     const state=this.traps.state.revealed[id];
-    if(!state||(state.done&&!state.burst)||!inSight(viewer,{x,y}))return [];
+    if(!inSight(viewer,{x,y}))return [];
+    if(!state)return viewer.flying&&type==='blast'?[{id,x,y,type,detected:true}]:[];
+    if(state.done&&!state.burst)return [];
     return [{id,x,y,type,endsAt:now+state.remaining*1000,burstUntil:state.done?now+state.burst*1000:0}];
    }),
    players,vitals:{mp:hero?.mp??p.mp,maxMp:p.maxMp,ailments:Object.keys(hero?.status??p.ailments??{}),
@@ -1089,7 +1113,7 @@ export class Match {
    ...(repairing(p)?{baseRepair:{id:p.repair.baseId,nextAt:p.repair.nextAt}}:{}),
    siegeBaseId:p.phase==='walk'?p.siege?.id:null,
    respawnAt:p.respawnAt,finishedAt:this.finishedAt,ack:p.appliedSeq??-1,input:[p.dx,p.dy],battleId:p.phase==='battle'?p.battle:null,
-   shadows:this.shadows.filter(b=>b.phase==='walk'&&inSight(viewer,b)).map(({id,x,y,sp,rare,lv,label})=>({id,x,y,sp,rare,lv,label})),
+   shadows:this.shadows.filter(b=>b.phase==='walk'&&inSight(viewer,b)).map(({id,x,y,sp,rare,lv,label,hp,maxHp})=>({id,x,y,sp,rare,lv,label,hp,maxHp})),
    infantry:this.infantry.filter(unit=>unit.hp>0&&inSight(viewer,unit)&&
     (unit.side===p.side||canSeeOpponent(viewer,unit))).map(({id,x,y,side,hp,maxHp,dir,pose,frame,role,stride,nextHitAt,target,healUntil})=>
     ({id,x,y,side,hp,maxHp,dir,pose,frame,role,infantry:true,

@@ -1,4 +1,4 @@
-import {fieldWalk,skillOf} from './abilities.mjs?v=field-cast-1';
+import {fieldWalk,skillOf} from './abilities.mjs?v=field-balance-2';
 import {ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
 import {companionPortrait} from './companion-portraits.mjs';
@@ -6,7 +6,7 @@ import {paintActionControl} from './control-art.mjs?v=ornate-controls-20261124';
 const assets = new URL('../../assets/',import.meta.url).pathname;
 import {BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_RANGE, CHEST_COUNT, CLASSES, COLORS, FLAT, HEAL_TARGET, RAID_TARGET, REPAIR_TARGET, TEAM_ARENA, TEAMS, WIDTH, HEIGHT, WARP_ACCESS, WARP_TARGET, canRaidBase, distance, personalCombatBonus, siegeProfile} from './arena.mjs?v=team-bot-tactics-1';
 import {SURVIVAL_ARENA, insideFogSafe, walkInArena} from './survival-arena.mjs';
-import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=field-cast-1';
+import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=field-balance-2';
 import {teamResults} from './ranking.mjs?v=team-balance-2';
 import {SHIELDS,shieldFor,shieldUrl} from './ranking.mjs?v=shields-2';
 import {premadeRankTotal} from './matchmaking.mjs?v=rank-team-1';
@@ -100,7 +100,7 @@ const field=(await import('./connected-field.mjs?v=cap-5')).createConnectedField
 const practiceType=type=>type==='practice'||type==='survivalPractice';
 const onlineEnabled=!gameWeb||/^https:\/\//i.test(serverURL);
 function practiceSocket(){
- const worker=new Worker(new URL('./practice-worker.mjs?v=field-cast-1',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./practice-worker.mjs?v=field-balance-2',import.meta.url),{type:'module'});
  const socket={readyState:WebSocket.OPEN,local:true,send:data=>worker.postMessage(JSON.parse(data)),close:()=>worker.terminate()};
  worker.onmessage=({data})=>socket.onmessage?.({data:JSON.stringify(data)});
  worker.onerror=()=>socket.onmessage?.({data:JSON.stringify({type:'error',message:'เปิดสนามทดลองไม่ได้'})});
@@ -941,6 +941,11 @@ const world=$('world');
 const castButton=$('field-skill'),aimNotice=$('field-aim');
 const skillTitles={thunder:'ดาบอัสนีย์กัมปนาท',aegis:'โล่ศักดิ์สิทธิ์',flight:'แปลงร่างเหยี่ยว',veil:'ล่องหน',meteor:'อุกกาบาตถล่ม',blink:'เทเลพอร์ต',ammo:'กระสุนระเบิด',mine:'วางระเบิด'};
 const skillIcons={thunder:'⚡',aegis:'♜',meteor:'☄',flight:'❧',veil:'◐',blink:'✧',ammo:'✹',mine:'✷'};
+const fieldAtlas=new Image();
+fieldAtlas.onload=()=>{
+ castButton.style.setProperty('--field-art','url("'+fieldAtlas.src+'")');
+};
+fieldAtlas.src=new URL('./art/field-fx/field-skills.webp',import.meta.url).href;
 function fieldButton(time){
  const kind=me&&skillOf(me);
  const visible=!!kind&&state.phase==='match'&&me.phase==='walk'&&!me.recallEndsAt&&!state.baseRepair&&!field.coversArena&&!walkModalOpen();
@@ -953,9 +958,11 @@ function fieldButton(time){
  castButton.disabled=cd>0&&!me.flying;
  castButton.classList.toggle('live',!!active||!!scene.aim);
  const caption=scene.aim?'ยกเลิก':me.flying?'คืนร่าง':skillTitles[kind];
- const line=active?active+' วิ':cd?cd+' วิ':skillIcons[kind];
+ const icon=me.flying?'human':kind;
+ if(castButton.dataset.icon!==icon)castButton.dataset.icon=icon;
+ const line=active?active+' วิ':cd?cd+' วิ':scene.aim?'×':fieldAtlas.naturalWidth?'':skillIcons[kind];
  if(castButton.firstElementChild.textContent!==line)castButton.firstElementChild.textContent=line;
- const label=kind==='thunder'?'ดาบอัสนีย์':caption;
+ const label=scene.aim||me.flying?caption:({thunder:'ดาบอัสนีย์',flight:'เหยี่ยว',meteor:'อุกกาบาต',ammo:'ยิงระเบิด',aegis:'โล่ศักดิ์สิทธิ์'})[kind]||caption;
  if(castButton.lastElementChild.textContent!==label){
   castButton.lastElementChild.textContent=label;
   castButton.title=caption;castButton.setAttribute('aria-label',caption);

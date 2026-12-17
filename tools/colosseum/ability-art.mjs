@@ -70,6 +70,7 @@ export function reticle(c,x,y,r,col='#ffb149',angle=0){
 export function drawMine(c,m,now){
  const x=m.x,y=m.y*flat;
  c.save();c.translate(x,y);c.scale(1,.68);
+ if(m.enemy){rim(c,0,0,25,'#e72539',4);rim(c,0,0,27,'#fff1ca',1.5);}
  glow(c,0,0,23,'#ffa12a');rim(c,0,0,17,'#412022',5);rim(c,0,0,18,'#ffc860',2);
  c.fillStyle='#341d28';c.beginPath();c.arc(0,0,13,0,TAU);c.fill();
  for(let i=0;i<6;i++){c.rotate(TAU/6);c.fillStyle='#ffcc7b';c.fillRect(-2,10,4,5)}
@@ -97,7 +98,7 @@ export function bird(c,x,y,heading,time,hawk=null,phase=null){
 }
 export function aegisCast(p,now,moving,reduced){
  if((p.baseCls||p.cls)!=='gladiator'||!(p.activeUntil>now)||reduced)return null;
- const t=(now-(p.activeUntil-5000))/1100;
+ const t=(now-(p.activeUntil-8000))/1100;
  return t>=0&&t<1?{kind:'aegis',progress:t,moving}:null;
 }
 
@@ -148,7 +149,7 @@ export function meteorSigil(c,p,now,reduced){
 
 export function barrier(c,p,now,reduced){
  if((p.baseCls||p.cls)!=='gladiator'||!(p.activeUntil>now))return;
- const age=5000-(p.activeUntil-now),t=reduced?0:age/1000;
+ const age=8000-(p.activeUntil-now),t=reduced?0:age/1000;
  const flare=p.guardAt?Math.max(0,1-(now-p.guardAt)/285):0;
  c.save();c.translate(p.x,p.y*flat);
  c.globalAlpha=Math.max(0,Math.min(1,age/160,(p.activeUntil-now)/210));
@@ -291,4 +292,37 @@ export function fieldEffects(c,list,now,reduced){
   }
   c.restore();
  }
+}
+
+// The circle is in world coordinates, before any player is rendered.
+// distance() already applies FLAT to y, so its radius is 100 on both axes.
+export function healingCircle(c,p,now,reduced){
+ if((p.baseCls||p.cls)!=='summoner'||!(p.activeUntil>now))return;
+ const age=6000-(p.activeUntil-now);
+ if(age<0)return;
+ const t=reduced?0:age/1000,beat=reduced?0:t%1;
+ c.save();c.translate(p.x,p.y*flat);
+ c.globalAlpha*=Math.min(1,age/140,(6000-age)/200);
+ const aura=c.createRadialGradient(0,0,0,0,0,100);
+ aura.addColorStop(0,'#55fbaa14');aura.addColorStop(.67,'#0ad99738');
+ aura.addColorStop(.91,'#063b2db5');aura.addColorStop(1,'#16ff8daa');
+ c.fillStyle=aura;c.beginPath();c.arc(0,0,100,0,TAU);c.fill();
+ rim(c,0,0,99,'#00f990',4);rim(c,0,0,100,'#dbffbf',1.25);
+ rim(c,0,0,82,'#a3ffca',1.5);
+ c.save();c.rotate(-t*.44);
+ for(let i=0;i<12;i++){
+  c.rotate(TAU/12);
+  c.fillStyle='#bfffd3';c.beginPath();
+  c.moveTo(84,0);c.lineTo(90,-3.6);c.lineTo(98,0);c.lineTo(90,3.6);c.closePath();c.fill();
+  c.strokeStyle='#52f3ae';c.lineWidth=1.6;c.beginPath();c.arc(0,0,90,.085,.43);c.stroke();
+  c.beginPath();c.moveTo(80,0);c.quadraticCurveTo(27,-3,23,40);c.quadraticCurveTo(60,31,80,0);c.stroke();
+ }
+ c.restore();
+ if(!reduced){c.save();c.globalAlpha*=1-beat;rim(c,0,0,12+beat*85,'#b6ffd5',3);c.restore()}
+ for(let i=0;i<6;i++){
+  const a=i*TAU/6+t*.18,x=62*Math.cos(a),y=62*Math.sin(a),h=reduced?.45:(t+i*.37)%1;
+  c.save();c.translate(x,y-24*h);c.globalAlpha*=Math.sin(h*Math.PI);
+  glow(c,0,0,16,'#21fc84');c.fillStyle='#f5ffda';c.fillRect(-6,-1.6,12,3.2);c.fillRect(-1.6,-6,3.2,12);c.restore();
+ }
+ c.restore();
 }

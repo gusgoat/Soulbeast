@@ -1,4 +1,4 @@
-import {aegisCast,meteorSigil,barrier,drawMine,skillAura,prepareMeteor,fieldGround,fieldEffects,reticle,prepareSkills,bird} from './ability-art.mjs?v=field-cast-1';
+import {healingCircle,aegisCast,meteorSigil,barrier,drawMine,skillAura,prepareMeteor,fieldGround,fieldEffects,reticle,prepareSkills,bird} from './ability-art.mjs?v=field-balance-2';
 import {prepareTowerFx,drawTowerShots,drawTowerFire} from './tower-fx.mjs?v=field-fx-3';
 import {prepareFieldFx,fieldStyle,renderStrike} from './field-fx.mjs?v=field-fx-3';
 import '../../assets/living-beasts/catalog.js?v=field-size-1';
@@ -485,10 +485,11 @@ export class Scene{
    this.repairRing(b,active);
   }
   for(const box of chests)if(inSight(me,box)&&box.x>left-55&&box.x<right+55&&box.y*FLAT>top-55&&box.y*FLAT<bottom+55)this.chest(box,now);
-  drawArenaTraps(this.traps,c,traps.filter(trap=>inSight(me,trap)),serverTime,FLAT);
+  drawArenaTraps(this.traps,c,traps.filter(trap=>!trap.detected&&inSight(me,trap)),serverTime,FLAT);
+  for(const m of traps)if(m.detected&&inSight(me,m))drawMine(c,{...m,enemy:true},reducedMotion.matches?0:now);
   for(const m of this.mines||[])drawMine(c,m,reducedMotion.matches?0:now);
   const seen=entities.filter(p=>p.id===me.id||inSight(me,p));
-  for(const e of seen)meteorSigil(c,e,serverTime,reducedMotion.matches);
+  for(const e of seen){meteorSigil(c,e,serverTime,reducedMotion.matches);healingCircle(c,e,serverTime,reducedMotion.matches);}
   const attacks=new Map(baseEffects.filter(e=>weaponTips[e.kind]&&e.until>serverTime)
    .map(e=>[e.playerId,e]));
   const baseById=new Map([...bases,...seen].map(target=>[target.id,target]));
@@ -1005,7 +1006,7 @@ export class Scene{
     if(ready(a))c.drawImage(a,x-size/2,y-size+lift,size,size);
    }
    this.label(`${p.boss?'♛ ':''}${p.label} · Lv ${p.lv}`,x,y-fieldSize,color);
-   if(p.boss){
+   if(p.boss||p.maxHp&&p.hp<p.maxHp){
     c.fillStyle='#231525';c.fillRect(x-44,y-119,88,9);
     c.fillStyle='#e07e4e';c.fillRect(x-43,y-118,86*Math.max(0,p.hp/p.maxHp),7);
     c.strokeStyle='#ffca79';c.lineWidth=1;c.strokeRect(x-44,y-119,88,9);
