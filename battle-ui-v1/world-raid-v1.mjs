@@ -3286,8 +3286,11 @@ function makeRaidRules(seed,combatRevision){
     const origin=footprint(a,at);
     return Math.min(...footprint(b).map(p=>distanceToCell(origin,p)));
   }
-  const allowance = speed => speed<=15?1:speed<=40?2:speed<=70?3:4;
-  const bonusAllowance = speed => speed<=100?0:speed<=130?1:speed<=190?2:speed<=220?3:4;
+  // Apply the high-SPD penalty once per phase, including any class or beast bonus.
+  const walkSteps = (speed,steps) => Math.max(0,Math.min(3,steps-Number(speed>70)));
+  const baseRange = speed => speed<=15?1:speed<=40?2:speed<=70?3:4;
+  const allowance = (speed,extra=0) => walkSteps(speed,baseRange(speed)+extra);
+  const bonusAllowance = (speed,extra=0) => walkSteps(speed,(speed<=100?0:speed<=130?1:speed<=190?2:speed<=220?3:4)+extra);
   const scenery = {
     forest:[
       {name:'ก้อนหิน',art:'rock',size:1,width:47},
@@ -3302,7 +3305,7 @@ function makeRaidRules(seed,combatRevision){
     ]
   };
   const effectiveSpeed = u => Math.round(u.speed*(1+modifier(u,'spd')+(u.haste?.speedBonus||0)+(u.command ? .15*u.commandScale : 0)));
-  const postSteps=u=>bonusAllowance(effectiveSpeed(u))+Number(catalog.trialBeasts[u.characterId]?.ability==='agile'||gunJobs.has(u.characterId.replace(/-(male|female)$/,'')));
+  const postSteps=u=>bonusAllowance(effectiveSpeed(u),Number(catalog.trialBeasts[u.characterId]?.ability==='agile'||gunJobs.has(u.characterId.replace(/-(male|female)$/,''))));
   function beastTier(species,form=0){
     return six.actors[species]?.tier??catalog.beastTiers[species]?.[form]??null;
   }
@@ -3448,12 +3451,12 @@ function makeRaidRules(seed,combatRevision){
   const current = s => s.units.find(u=>u.id===s.order[s.cursor]);
   function openingSteps(u) {
     const swordsman=legacy.actors[u.originalActor||u.characterId]?.base==='swordsman';
-    return allowance(effectiveSpeed(u))+Number(combatRevision>=2&&swordsman);
+    return allowance(effectiveSpeed(u),Number(combatRevision>=2&&swordsman));
   }
   function movementBudget(s) {
     const u=current(s);
     if(taunter(s,u))return 0;
-    return s.afterSkill?s.bonusSteps:openingSteps(u);
+    return s.afterSkill?Math.min(3,s.bonusSteps):openingSteps(u);
   }
   const visibleTo=(u,team)=>!u.away&&(!u.hiddenTurns||u.team===team);
   const occupies=u=>u.hp>0&&u.away!=='flying_p2';
@@ -3473,7 +3476,7 @@ function makeRaidRules(seed,combatRevision){
   function landings(s){
     const u=current(s);
     if(!u.away||s.winner!==null)return [];
-    const limit=u.away==='ground_p1'?1:allowance(effectiveSpeed(u));
+    const limit=u.away==='ground_p1'?1:baseRange(effectiveSpeed(u));
     return cells.filter(p=>distance(u.pos,p)<=limit&&freeAt(s,u,p));
   }
   const adjacentFoes=(s,u,at)=>s.units.filter(v=>v.team!==u.team&&v.hp>0&&visibleTo(v,u.team)&&separation(u,v,at)===1);
