@@ -22,7 +22,7 @@
 body.in-battle{background:#060d14}
 .in-battle main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(min(208px,40%),calc(40% - min(7.5vw,36px)),40%);width:min(100%,480px);height:100dvh;max-height:1020px;min-height:min(540px,100dvh);margin:auto;padding:0;overflow:hidden;border-inline:1px solid #ffffff18}
 .in-battle main>header,.in-battle main>details,.in-battle main>.log{display:none}
-.field{display:flex;flex-direction:column}
+.field{display:flex;flex-direction:column}.field{background-image:linear-gradient(#172327,#242a27)}
 .in-battle .field{border:0;border-radius:0;min-height:0}
 .in-battle .board{width:100%;height:0;min-height:0;max-height:none;flex:1 1 0}
 #partySetup{display:flex;flex-wrap:wrap;gap:8px 14px}#partySetup label{max-width:100%;font-size:13px}#partySetup select{max-width:100%;padding:5px}
@@ -248,9 +248,13 @@ body.in-battle{background:#060d14}
  display:block;flex:0 0 44px;width:44px;height:44px;box-sizing:border-box;border-radius:4px;
  background-image:url("training-forest/turn-portraits.webp");background-size:1600% 2100%;background-repeat:no-repeat
 }
-</style><style>.online-duel #itemMenu,.online-duel #switchMenu,.online-duel #sealMenu{display:none!important}.online-duel #reset:not([hidden]){display:inline-block!important}</style></head><body><main>
+</style><style>.online-duel #itemMenu,.online-duel #switchMenu,.online-duel #sealMenu{display:none!important}.online-duel #reset:not([hidden]){display:inline-block!important}</style><script src="training-forest/scenes.js"></script><script src="hex-ground.js?v=1"></script></head><body><main>
 <header><h1>สนามทดลองหกเหลี่ยม</h1><label>สนาม <select id="mode"><option value="normal">ปะทะ 3 ต่อ 3</option><option value="party">ปาร์ตี้ทดลอง · 2–3 คนต่อฝั่ง</option><option value="custom">จัดทีมเอง · 1–8 ต่อฝั่ง</option><option value="worldBoss">บอสโลก · ร่วมสู้ 1–3 คน</option><optgroup label="บอสดันเจี้ยน"><option value="dungeon-1">ชั้น 1 · วินเทอร์ฟาง เวนดิโกหิวโหย</option><option value="dungeon-2">ชั้น 2 · เคอร์เบอรัส</option><option value="dungeon-3">ชั้น 3 · เรดวิง มังกรตะวันตก</option><option value="dungeon-4">ชั้น 4 · เนวารอส ลิชน้ำแข็งนิรันดร์</option><option value="dungeon-5">ชั้น 5 · วาลดริเซีย ราชินีแวมไพร์</option><option value="dungeon-6">ชั้น 6 · ไตรเซฟาลอส มังกรสามเศียร</option><option value="dungeon-7">ชั้น 7 · เพนทาไพโรส มังกรห้าเศียรสุริยัน</option></optgroup><option value="boss">ท้าบอสจอมมาร</option></select></label></header>
-<section class="panel" id="pushReview" hidden><h2>เอฟเฟกต์สกิลผลัก</h2><div class="controls"><select id="pushFighter" aria-label="ตัวละครและสกิลผลัก"></select><button id="pushReplay">เล่นซ้ำ</button></div><p class="hint" id="pushDetail"></p><a href="?teams=8&amp;preset=tactics">กลับสนามทดลอง 8 ต่อ 8</a></section><section id="teamSetup" hidden><div id="teams"></div><a href="?preview=push" style="color:#eed6a6">ดูเอฟเฟกต์สกิลผลัก</a><details id="beast-specialties"><summary>รายชื่ออสูรและสกิลพิเศษ</summary><div id="specialtyList"></div></details></section><section class="field"><output id="raidScore" hidden></output><button type="button" id="rotateAim" hidden>↻ หมุนทิศ</button><svg class="board" id="board" viewBox="0 0 610 365" preserveAspectRatio="xMidYMax meet" role="group" aria-label="สนามรบหกเหลี่ยม"><defs><linearGradient id="portalPillar" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#d5fffb" stop-opacity=".9"/><stop offset=".22" stop-color="#74dfff" stop-opacity=".72"/><stop offset=".63" stop-color="#a685ff" stop-opacity=".44"/><stop offset="1" stop-color="#9d83ff" stop-opacity="0"/></linearGradient><linearGradient id="portalThread" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#fff"/><stop offset="1" stop-color="#afffff" stop-opacity="0"/></linearGradient></defs><defs><linearGradient id="throneCeiling" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="black"/><stop offset=".14" stop-color="white"/></linearGradient><mask id="throneWallMask" maskUnits="userSpaceOnUse" x="0" y="-232" width="610" height="407"><rect x="0" y="-232" width="610" height="407" fill="url(#throneCeiling)"/></mask></defs><g id="throneGround" pointer-events="none" hidden><image id="throneWall" mask="url(#throneWallMask)" x="0" y="-232" width="610" height="407"/><svg x="0" y="64" width="610" height="302" viewBox="0 620 1280 233" preserveAspectRatio="none" overflow="hidden"><image id="throneFloor" width="1280" height="853"/></svg></g><g id="tiles"></g><g id="sprites" aria-hidden="true"></g><g id="gaps" aria-hidden="true" pointer-events="none"></g></svg><div id="battleCards" hidden><button type="button" class="hex-unit" id="card0" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button><button type="button" class="hex-unit" id="card1" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button></div></section>
+<section class="panel" id="pushReview" hidden><h2>เอฟเฟกต์สกิลผลัก</h2><div class="controls"><select id="pushFighter" aria-label="ตัวละครและสกิลผลัก"></select><button id="pushReplay">เล่นซ้ำ</button></div><p class="hint" id="pushDetail"></p><a href="?teams=8&amp;preset=tactics">กลับสนามทดลอง 8 ต่อ 8</a></section><section id="teamSetup" hidden><div id="teams"></div><a href="?preview=push" style="color:#eed6a6">ดูเอฟเฟกต์สกิลผลัก</a><details id="beast-specialties"><summary>รายชื่ออสูรและสกิลพิเศษ</summary><div id="specialtyList"></div></details></section><section class="field"><output id="raidScore" hidden></output><button type="button" id="rotateAim" hidden>↻ หมุนทิศ</button><svg class="board" id="board" viewBox="0 0 610 365" preserveAspectRatio="xMidYMax meet" role="group" aria-label="สนามรบหกเหลี่ยม"><defs><linearGradient id="portalPillar" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#d5fffb" stop-opacity=".9"/><stop offset=".22" stop-color="#74dfff" stop-opacity=".72"/><stop offset=".63" stop-color="#a685ff" stop-opacity=".44"/><stop offset="1" stop-color="#9d83ff" stop-opacity="0"/></linearGradient><linearGradient id="portalThread" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#fff"/><stop offset="1" stop-color="#afffff" stop-opacity="0"/></linearGradient></defs><g id="labBackdrop" pointer-events="none" aria-hidden="true">
+<defs><image id="labScenery" width="100" height="100" preserveAspectRatio="none"/></defs>
+<svg id="hexHorizon" preserveAspectRatio="none" overflow="hidden"><use href="#labScenery"/></svg>
+<svg id="hexFloor" preserveAspectRatio="none" overflow="hidden"><use href="#labScenery"/></svg>
+</g><g id="tiles"></g><g id="sprites" aria-hidden="true"></g><g id="gaps" aria-hidden="true" pointer-events="none"></g></svg><div id="battleCards" hidden><button type="button" class="hex-unit" id="card0" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button><button type="button" class="hex-unit" id="card1" aria-haspopup="dialog"><img class="card-background" alt=""><span class="card-actor" data-phase="idle"><span class="um-aura" aria-hidden="true"></span><span class="um-body"><img class="card-picture" alt=""></span><span class="um-embers" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></span></span><span class="hex-card-data"><span class="card-elements"></span><span class="unit-top"><b></b><small class="card-level"></small></span><span class="health"><i></i></span><small class="card-meter-label" data-meter="HP"></small><span class="health mana"><i></i></span><small class="card-meter-label" data-meter="MP"></small><span class="card-status"><span></span></span></span><img class="card-frame" alt=""></button></div></section>
 <section class="panel" id="partySetup" aria-label="จัดทีมปาร์ตี้" hidden></section><section id="formation" class="panel"><h2>จัดทัพก่อนสู้</h2><p class="hint" id="placement" role="status">เลือกตัวละครแล้วแตะช่อง หรือลากไปวางในสามคอลัมน์ริมขวา</p><div id="roster"></div><label class="controls"><input type="checkbox" id="fastTrial"> ทดลอง SPD 229 · เทพอสูรสายฟ้าเดิน 4+4 ช่อง · มือปืนเดิน 4+5 ช่อง</label><div class="controls deploy-actions"><label>ฝั่งตอนสู้ <select id="side"><option value="left">ซ้าย</option><option value="right">ขวา</option></select></label><button id="start">เริ่มต่อสู้</button></div></section>
 <section id="combat" class="panel" hidden><div class="head"><strong id="turn"></strong><span class="queue" id="queue" aria-label="ลำดับตา"></span></div><div class="actor"><h2 id="actor"></h2><output id="commandSeconds" aria-label="เวลาสั่งการ" hidden></output><output id="stepsLeft" aria-live="polite"></output><span class="stats" id="stats"></span></div><div id="controlsScroll">
 <div id="homeActions">
@@ -4614,10 +4618,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
    $('teamSetup').hidden=!custom()||party();
    $('partySetup').hidden=!party();if(party())partySetup().render();
    propNodes=[];
-   const throne=s.scene==='throne';
-   document.querySelector('.field').style.backgroundImage=throne?'linear-gradient(#211b25,#2e2730 78%,#201b24)':'linear-gradient(0deg,#14202960,#13202755),url("'+(s.dungeon?art['dungeonStage'+s.dungeon.floor]:art.stage)+'")';
-   $('throneGround').style.display=throne?'':'none';$('throneGround').removeAttribute('hidden');
-   if(throne)for(const id of ['throneWall','throneFloor'])$(id).setAttribute('href',art.throneStage);
+   paintHexGround(s.scene==='throne'?'castle-throne':s.dungeon?'dungeon-'+s.dungeon.floor:'training-1');
    $('raidScore').hidden=true;$('raidResult').hidden=true;$('raidResult').replaceChildren();
    selected=party()?s.units.find(editable):allies()[0];mode='walk';resetSprites();$('gaps').replaceChildren();
    $('queue').replaceChildren();$('turn').textContent='ตำแหน่งเริ่มต้น · จัดจากฝั่งขวา';
@@ -4770,7 +4771,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
        const cells=triangle?H.cells.filter(p=>triangle.has(H.key(p))):
          sk.shape==='ring'?[H.cell(4,2),H.cell(3,1),H.cell(3,3)]:[at];
        enemies.forEach((u,i)=>{u.pos=cells[i];u.hp=u.max=500;});
-       document.querySelector('.field').style.backgroundImage='url("'+(s.dungeon?art['dungeonStage'+s.dungeon.floor]:art.stage)+'")';
+       paintHexGround(s.dungeon?'dungeon-'+s.dungeon.floor:'training-1');
        const area=sk.shape?H.areaPreview(s,id,at,0).area:new Set([H.key(at)]);
        for(const p of H.cells){
          const tile=tiles.get(H.key(p));tile.setAttribute('points',tilePoints(p));
@@ -4956,11 +4957,8 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
        $('mode').value=livePacket.stream?'custom':'worldBoss';if(livePacket.stream)$('side').value=livePacket.viewerTeam?'left':'right';planning=false;busy=true;auto=true;mode='walk';
        $('board').classList.remove('planning');$('battleCards').hidden=false;$('combat').hidden=false;
        document.querySelector('.tools').hidden=false;
-       for(const id of ['throneWall','throneFloor'])$(id).setAttribute('href',art.throneStage);
-       $('throneGround').removeAttribute('hidden');
-       if(livePacket.activity){
-         $('throneGround').style.display='none';document.querySelector('.field').style.backgroundImage='url("'+(livePacket.stageUrl||art.stage)+'")';
-       }
+       if(livePacket.activity)paintHexGround('colosseum-1',livePacket.stageUrl);
+       else paintHexGround('castle-throne');
        for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
        $('reset').textContent='ข้ามรีเพลย์';$('reset').onclick=liveResult;
        render();
@@ -5023,7 +5021,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
     open(floor){
      epoch++;resetSprites();planning=false;busy=false;mode='walk';panelPage='home';command=null;aim=null;
      $('mode').value='custom';$('side').value=(duel||kingdom)&&new URLSearchParams(location.search).get('seat')==='1'?'left':'right';document.body.classList.add('in-battle');
-     for(const name of ['formation','teamSetup','partySetup','reset','throneGround','raidScore','raidResult','petAuto'])$(name).hidden=true;
+     for(const name of ['formation','teamSetup','partySetup','reset','raidScore','raidResult','petAuto'])$(name).hidden=true;
      if(duel){
       document.body.classList.add('online-duel');
       const leave=$('reset');leave.hidden=false;leave.textContent='ยอมแพ้';
@@ -5032,7 +5030,7 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      if(kingdom){$('auto').hidden=true;$('petAuto').hidden=true;}
      if(regional){$('petAuto').hidden=false;$('combat').classList.remove('show-result');}
      $('board').classList.remove('planning');$('combat').hidden=false;$('battleCards').hidden=false;
-     document.querySelector('.field').style.backgroundImage='url("'+(art['dungeonStage'+floor]||art.stage)+'")';
+     paintHexGround(kingdom?'war-capital':duel?'pvp-arena':'dungeon-'+floor);
      for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
      resumeEffects();
      dungeonAudioReady=import('./world-raid-audio.mjs?v=battle-sound-1').then(configureFieldAudio).catch(console.warn);
