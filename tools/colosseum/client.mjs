@@ -1,14 +1,14 @@
 import {bindMeteorAim} from './meteor-aim.mjs?v=meteor-drag-1';
 import {inSight as withinSight} from './sight.mjs?v=walk-skills-3';
-import {fieldWalk,skillOf} from './abilities.mjs?v=meteor-drag-1';
+import {fieldWalk,skillOf} from './abilities.mjs?v=tower-repair-1';
 import {ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
 import {companionPortrait} from './companion-portraits.mjs';
 import {paintActionControl} from './control-art.mjs?v=ornate-controls-20261124';
 const assets = new URL('../../assets/',import.meta.url).pathname;
-import {BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_RANGE, CHEST_COUNT, CLASSES, COLORS, FLAT, HEAL_TARGET, RAID_TARGET, REPAIR_TARGET, TEAM_ARENA, TEAMS, WIDTH, HEIGHT, WARP_ACCESS, WARP_TARGET, canRaidBase, distance, personalCombatBonus, siegeProfile} from './arena.mjs?v=team-bot-tactics-1';
+import {BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_RANGE, CHEST_COUNT, CLASSES, COLORS, FLAT, HEAL_TARGET, RAID_TARGET, REPAIR_TARGET, TEAM_ARENA, TEAMS, WIDTH, HEIGHT, WARP_ACCESS, WARP_TARGET, canRaidBase, distance, personalCombatBonus, siegeProfile} from './arena.mjs?v=tower-repair-1';
 import {SURVIVAL_ARENA, insideFogSafe, walkInArena} from './survival-arena.mjs';
-import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=meteor-drag-1';
+import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=tower-repair-1';
 import {teamResults} from './ranking.mjs?v=team-balance-2';
 import {SHIELDS,shieldFor,shieldUrl} from './ranking.mjs?v=shields-2';
 import {premadeRankTotal} from './matchmaking.mjs?v=rank-team-1';
@@ -102,7 +102,7 @@ const field=(await import('./connected-field.mjs?v=cap-5')).createConnectedField
 const practiceType=type=>type==='practice'||type==='survivalPractice';
 const onlineEnabled=!gameWeb||/^https:\/\//i.test(serverURL);
 function practiceSocket(){
- const worker=new Worker(new URL('./practice-worker.mjs?v=meteor-drag-1',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./practice-worker.mjs?v=tower-repair-1',import.meta.url),{type:'module'});
  const socket={readyState:WebSocket.OPEN,local:true,send:data=>worker.postMessage(JSON.parse(data)),close:()=>worker.terminate()};
  worker.onmessage=({data})=>socket.onmessage?.({data:JSON.stringify(data)});
  worker.onerror=()=>socket.onmessage?.({data:JSON.stringify({type:'error',message:'เปิดสนามทดลองไม่ได้'})});
@@ -1107,7 +1107,7 @@ function objective(){
   else label=`เตรียมโจมตี${base.label}`;
   return {disabled:true,label};
  }
- const friendly=state.bases.filter(b=>HEAL_TARGET(me,b)).sort((a,b)=>b.points-a.points)[0];
+ const friendly=state.bases.find(b=>HEAL_TARGET(me,b));
  return friendly?{disabled:true,label:`เขตฟื้นพลัง${friendly.label} · ${friendly.points*3}% ต่อวินาที`}:null;
 }
 

@@ -1,5 +1,5 @@
 import {Match} from './match.mjs';
-import {distance,TEAM_ARENA,FLAT,cellCenter,canRaidBase} from './arena.mjs?v=team-bot-tactics-1';
+import {distance,TEAM_ARENA,FLAT,cellCenter,canRaidBase} from './arena.mjs?v=tower-repair-1';
 import {updateSkills,fieldWalk} from './abilities.mjs';
 import {inSight} from './sight.mjs';
 function ok(n,msg='check'){if(!n)throw Error(msg)}

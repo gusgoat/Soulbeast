@@ -1,16 +1,16 @@
-import {hitSoldier,ambush,guarded,cast,fieldWalk,updateSkills,endSkill,skillView} from './abilities.mjs?v=meteor-drag-1';
+import {hitSoldier,ambush,guarded,cast,fieldWalk,updateSkills,endSkill,skillView} from './abilities.mjs?v=tower-repair-1';
 import {ENCOUNTER_SIDE_SIZE, ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {ASSIST, BASES, BASE_CONTROL_MS, BASE_ATTACK_HP, BASE_ATTACK_MS, BASE_ATTACK_SCORE_MS, BASE_BOLT_MS, BASE_FIRE_MS, BASE_FIRE_RANGE, BASE_AURA_RANGE, BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_SCORE_MS, BASE_REPAIR_RANGE, BEAST_POINTS, BEAST_SPEED_SCALE, BOSS_INTERVAL, BOSS_POINTS, CELL, CHEST_COUNT, CLASSES, COLS, CONTACT, FLAT, HEAL_TARGET, INFANTRY_HEAL_RANGE, MATCH_MS, RADIUS, RAID_TARGET, SPEED, TEAM_SPEED, TEAM_START_SCORE, TEAMS, REPAIR_TARGET, canRaidBase, hasInfantrySupport, siegeProfile, WARP_ACCESS, WARP_TARGET, WOUNDED_INFANTRY,
- TEAM_ARENA, bushAt, capitalSpawn, cellCenter, distance, maze, spawns, warpArrival} from './arena.mjs?v=team-bot-tactics-1';
+ TEAM_ARENA, bushAt, capitalSpawn, cellCenter, distance, maze, spawns, warpArrival} from './arena.mjs?v=tower-repair-1';
 import {teamResults, teamStats} from './ranking.mjs';
 import {inSight} from './sight.mjs?v=walk-skills-3';
 import {advanceCombat, shadowUnit, bossUnit, botLoadout, careerInfo, combatAction, combatView, demoProfile, makeCombat, rareSpecies, setCombatAuto, settleCombat, syncCombatBonuses} from './combat.mjs?v=field-balance-2';
 import rareArt from './rare-art.mjs';
-import {dispatchTeamDefense, resetBotRoute, stepBot} from './practice.mjs?v=meteor-drag-1';
+import {dispatchTeamDefense, resetBotRoute, stepBot} from './practice.mjs?v=tower-repair-1';
 import {applyTrap,createArenaTraps,trapTypes} from './arena-traps.mjs?v=blast-vfx-20261121';
 import {matchAnnouncer} from './match-announcer.mjs?v=team-warp-1';
 import {SURVIVAL_ARENA, SURVIVAL_CHEST_COUNT, SURVIVAL_SITES, SURVIVAL_SPAWNS, fogZone, insideFogSafe, walkInArena} from './survival-arena.mjs';
-import {INFANTRY_WAVE_MS, spawnInfantry, stepInfantry} from './infantry.mjs?v=walk-skills-3';
+import {INFANTRY_WAVE_MS, spawnInfantry, stepInfantry} from './infantry.mjs?v=tower-repair-1';
 
 const fresh=(p,now)=>!p.flying&&!p.hiddenWalk&&p.connected&&p.phase==='walk'&&now>=p.safeUntil;
 const PLAYER_DEATH_POINTS=30;
@@ -763,7 +763,7 @@ export class Match {
     }
    }
    if(!walking){delete p.siege;delete p.infantryStrike;delete p.nextInfantryHealAt;delete p.baseRecovery;continue;}
-   const home=this.bases.filter(b=>HEAL_TARGET(p,b)).sort((a,b)=>b.points-a.points||distance(p,a)-distance(p,b))[0];
+   const home=this.bases.find(b=>HEAL_TARGET(p,b));
    if(!home)delete p.baseRecovery;
    else{
     if(p.baseRecovery?.id!==home.id)p.baseRecovery={id:home.id,nextAt:now+1000};

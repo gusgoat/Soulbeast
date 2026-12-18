@@ -136,6 +136,29 @@ h3{font-size:15px;font-weight:600}
 .pt img{width:100%;height:100%;object-fit:cover}
 .pt.unk{filter:grayscale(1) brightness(.5)}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.tabs.team-tools{display:grid;grid-template-columns:1.1fr 1.1fr 1fr;gap:6px;overflow:visible}
+.tabs.team-tools button{min-width:0;padding:7px 4px;font-size:clamp(11px,3.2vw,13px);white-space:normal;line-height:1.4}
+.tabs.team-tools .release-tab{color:#ffd1bb;background:linear-gradient(#582c2a,#2a171e)}
+.tabs.team-tools .release-tab.on{color:#fff2bf;background:linear-gradient(#923d2b,#572022)}
+.camp-release{display:grid;gap:12px}
+.camp-release p{margin:0;line-height:1.6}
+.camp-release h3{margin:0;color:var(--gold)}
+.release-groups,.release-list{display:grid;gap:7px}
+.release-groups button,.release-choice{display:flex;gap:10px;align-items:center;text-align:left;border-radius:9px;color:#f5ebd4;background:linear-gradient(105deg,#183849,#0b202e);border:1px solid #b79a5b77;padding:10px 12px;min-height:50px;cursor:pointer}
+.release-groups button:not(:disabled):hover,.release-choice[aria-pressed=true]{border-color:#d8b46a;background:linear-gradient(105deg,#224554,#112d3b)}
+.release-groups button:disabled{cursor:default;opacity:.56}
+.release-groups b{color:#ffd78a}
+.release-groups strong{font-variant-numeric:tabular-nums;color:#a2e7d9}
+.release-groups .grow{font-size:13px}
+.release-list{overflow:auto;max-height:36vh;max-height:36dvh;padding:2px;overscroll-behavior:contain}
+.release-choice{padding:6px 11px}
+.release-choice small{display:block}
+.release-choice .tick{display:grid;place-items:center;width:22px;height:22px;border:1px solid #a98d56;border-radius:5px}
+.release-choice[aria-pressed=true] .tick{background:#e6c17b;color:#192535}
+.release-choice[aria-pressed=true] .tick::before{content:'✓';font-weight:bold}
+.release-choice[aria-pressed=false]{opacity:.7}
+.camp-release .release-actions{display:flex;gap:8px}
+.release-actions button{flex:1;padding-inline:6px}
 .tabs button{flex:none;border:1px solid var(--line);background:none;border-radius:99px;padding:5px 12px;font-size:13px;cursor:pointer;color:var(--muted)}
 .tabs button.on{border-color:var(--gold);color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent)}
 .statgrid{display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;font-size:14px}
@@ -4487,7 +4510,11 @@ function vTeam(){const P=S.P,tab=S.ui.team||'team';if(S.ui.petView!=null){const 
  const tabs=`<div class="tabs"><button class="${tab==='team'?'on':''}" data-a="teamtab" data-v="team">จัดทีมและค่าย ${P.pets.length}</button></div>`;
  if(tab==='chart')return `<div class="stack"><h2>ตารางธาตุ</h2>${tabs}${vChart()}</div>`;
   if(tab==='dex')return fullBestiary(tabs);
- return vRoster(tabs.replace('</div>','<button data-a="teamtab" data-v="hexFormation">จัดตำแหน่งต่อสู้</button></div>'))}
+ const buttons=tabs.replace('class="tabs"','class="tabs team-tools"').replace('</div>',
+  '<button data-a="teamtab" data-v="hexFormation">จัดตำแหน่งต่อสู้</button>'+
+  (campReadOnly?'':'<button class="release-tab '+(tab==='releaseCamp'?'on':'')+'" data-a="campReleaseMenu">'+ctext('ปล่อยหลายตัว','Release group','批量放生')+'</button>')+'</div>');
+ if(tab==='releaseCamp')return campReleaseView(buttons);
+ return vRoster(buttons)}
 function bagVitals(){const P=S.P,s=pStats();const row=(name,hp,mp,st)=>`<div class="card stack"><b>${esc(name)}</b><small>HP ${hp}/${st.hp}</small>${bar(hp,st.hp)}<small>MP ${mp}/${st.mp}</small>${bar(mp,st.mp,'mp')}</div>`;return `<div class="bag-vitals">`+row(P.name,P.hp,P.mp,s)+carriedPets().map(p=>row(petName(p),p.hp,p.mp,calcPet(p))).join('')+'</div>'}
 function compareGear(it){const old=EQ[S.P.eq[it.slot]],bonus=x=>Object.fromEntries(Object.entries(x?.st||{}).map(([k,v])=>[k,Math.round(v*(x.slot==='weapon'&&x.wt!==clsWeapon(S.P.cls)?.8:1))])),ns=bonus(it),os=bonus(old);const keys=[...new Set([...Object.keys(it.st||{}),...Object.keys(old?.st||{})])];return keys.map(k=>{const delta=(ns[k]||0)-(os[k]||0);return `<span style="color:${delta>0?'var(--good)':delta<0?'var(--bad)':'#eee'}">${SH[k]} ${ns[k]||0} (${delta>0?'+':''}${delta})</span>`}).join(' · ')}
 function vBag(){const P=S.P,its=Object.keys(CON).filter(k=>P.items[k]>0),parts=Object.entries(P.parts).filter(([,n])=>n>0),pp=party();
@@ -4524,6 +4551,112 @@ function toggleActive(id){normalizePack();const P=S.P,p=petBy(Number(id));if(!p)
 function rosterSummary(){normalizePack();const P=S.P,cap=carryLimit(),slots=Array.from({length:cap},(_,i)=>{const p=petBy(P.carried[i]),active=p&&P.party.includes(p.uid);return `<div class="pack-slot ${p?active?'active':'':'empty'}" ${p?`title="${esc(petName(p))}"`:''}>${p?portrait(p.sp,38,{form:p.form||0}):'✧'}${active?'<em>◆</em>':''}</div>`}).join('');return `<section class="card roster-banner" data-panel-art="retinue"><div><div class="eyebrow">THE SUMMONER'S RETINUE</div><div class="roster-title">ขบวนอสูรคู่พันธสัญญา</div><p class="roster-help" style="margin:6px 0 0">${S.zone?'อยู่ในป่า · เรียกสลับได้เฉพาะอสูรที่พกมา':'จัดทีมและฝากอสูรพักที่ค่ายก่อนออกเดินทาง'}</p><div class="roster-count"><span>พก ${P.carried.length}/${cap}</span><span>ออกสู้ ${P.party.length}/${clsSum(P.cls)}</span><span>ค่าย ${storedPets().length}</span></div></div><div class="pack-slots ${cap===8?'eight':''}">${slots}</div></section>`}
 function vRoster(tabs){const P=S.P;normalizePack();const filter=S.ui.packFilter||'carried';const categories=[['carried','ติดตัว '+P.carried.length],['active','ออกสู้ '+P.party.length],['reserve','สำรอง '+(P.carried.length-P.party.length)],['camp','พักที่ค่าย '+storedPets().length],['pending','รออัปแต้ม '+P.pets.filter(p=>p.free>0).length]];const list=filter==='pending'?P.pets.filter(p=>p.free>0):filter==='camp'?storedPets():filter==='active'?carriedPets().filter(p=>P.party.includes(p.uid)):filter==='reserve'?carriedPets().filter(p=>!P.party.includes(p.uid)):carriedPets();return `<div class="stack"><div class="row"><h2 class="grow">สำนักพันธสัญญา</h2><span class="sub">ทั้งหมด ${P.pets.length}/${MAXPETS}</span></div>${tabs}${rosterSummary()}${advicePanel()}<div class="tabs">${categories.map(([id,n])=>`<button data-a="packFilter" data-v="${id}" class="${filter===id?'on':''}">${n}</button>`).join('')}</div><p class="roster-help" style="margin:0">${filter==='camp'?'อสูรพักค่ายไม่ใช้พื้นที่กระเป๋า และเรียกจากป่าไม่ได้':'จำนวนพกรวมทีมออกสู้และตัวสำรอง ◆ คือทีมออกสู้ สามารถเปลี่ยนทีมจากอสูรที่พกได้'}${carryLimit()===8?' · สายนักอัญเชิญพกได้ 8 ตัว':''}</p><div class="pet-management">${list.map(p=>{const st=calcPet(p),carried=P.carried.includes(p.uid),active=P.party.includes(p.uid),location=active?'active':carried?'reserve':'camp';return `<article class="card pet-tile unit-frame" ${UnitFrames.attributes(p)} data-location="${location}">${UnitFrames.decoration()}<button class="pet-open" data-a="petview" data-v="${p.uid}">${portrait(p.sp,58,{form:p.form||0})}<span class="grow"><b>${esc(petName(p))}</b><small class="sub">Lv ${p.lv} · ${tChips(SP[p.sp].t)}</small></span></button><div class="row wrap"><span class="pet-location">${active?'◆ ทีมออกสู้':carried?'✧ พกสำรอง':'⌂ พักที่ค่าย'}</span>${p.free?`<span class="chip">แต้ม +${p.free}</span>`:''}</div>${carried?`<small class="num">HP ${p.hp}/${st.hp} · MP ${p.mp}/${st.mp}</small>${bar(p.hp,st.hp)}${bar(p.mp,st.mp,'mp')}`:''}<div class="pet-actions">${beastStoryButton(p.sp,p.form||0)}${p.free>0?`<button class="btn sm" data-a="autoStats" data-v="${p.uid}" ${statsLocked()?'disabled':''}>อัปอัตโนมัติ +${p.free}</button>`:''}${carried?`<button class="btn sm ${active?'':'pri'}" data-a="partytoggle" data-v="${p.uid}" ${S.battle?'disabled':''}>${active?'เป็นสำรอง':'ออกสู้'}</button><button class="btn sm" data-a="petStore" data-v="${p.uid}" ${packLocked()?'disabled':''}>พักที่ค่าย</button>`:`<button class="btn sm pri" data-a="petCarry" data-v="${p.uid}" ${packLocked()||P.carried.length>=carryLimit()?'disabled':''}>นำติดตัว</button>`}</div></article>`}).join('')||'<p class="empty-roster">ยังไม่มีอสูรในกลุ่มนี้</p>'}</div></div>`}
 Object.assign(handlers,{partytoggle:toggleActive,petCarry:id=>movePet(id,true),petStore:id=>movePet(id,false),packFilter:id=>{S.ui.packFilter=id;render()}});
+
+// Release only normal camp residents. Each preset is [total forms, highest included form] (one-based).
+const campReadOnly=new URLSearchParams(location.search).has('partyInventory');
+const campReleaseGroups=[[1,1],[2,1],[3,1],[2,2],[3,2],[3,3]];
+let campReview=null;
+function campMatches(P,group){
+ const [forms,through]=group,protectedIds=new Set([...P.carried,...P.party]);
+ return P.pets.filter(p=>{
+  const species=SP[p.sp];if(!species)return false;
+  const stage=p.form??formFor(p.sp,p.lv);
+  return !protectedIds.has(p.uid)&&!p.locked&&!species.noseal&&beastRarity(species)==='normal'
+   &&(species.ev?.length||0)+1===forms&&Number.isInteger(stage)&&stage>=0&&stage<through;
+ });
+}
+function campGroupLabel([forms,through]){
+ const family=ct('มี '+forms+' ร่าง',forms===1?'1 form':forms+' forms',forms+' 种形态');
+ const stages=through===forms?ct('ทุกร่าง','All forms','全部形态'):through===1?ct('เฉพาะร่างแรก','First only','仅第一形态'):ct('ร่างแรกและร่าง 2','First and second','第一和第二形态');
+ return [family,stages];
+}
+function campReleaseView(tabs){
+ normalizePack();
+ const P=S.P;
+ const title='<div class="row"><h2 class="grow">'+ct('ปล่อยคืนป่า','Release to the wild','放归森林')+'</h2><span class="sub">'+P.pets.length+'/'+MAXPETS+'</span></div>';
+ const head='<div class="stack">'+title+tabs+'<section class="camp-release">';
+ if(packLocked())return head+'<p>'+ct('กลับเมืองก่อนปล่อยอสูรหลายตัว','Return to town to release a group.','请回城后批量放生。')+'</p></section></div>';
+ if(!campReview){
+  const groups=campReleaseGroups.map((group,i)=>{
+   const n=campMatches(P,group).length,[family,stages]=campGroupLabel(group);
+   return '<button data-a="campPreview" data-v="'+i+'" '+(n?'':'disabled')+'><b>'+family+'</b><span class="grow">'+stages+'</span><strong>'+n+ct(' ตัว','',' 只')+'</strong><span aria-hidden="true">›</span></button>';
+  });
+  return head+'<p>'+ct('เลือกอสูรทั่วไปที่พักในค่ายเท่านั้น อสูรติดตัวและทีมออกสู้จะถูกเก็บไว้','Only common beasts in camp. Carried and active beasts are kept.','仅选择营地中的普通灵兽，随身及出战灵兽将保留。')+'</p><div class="release-groups">'+groups.join('')+'</div><small class="sub">'+ct('เลือกกลุ่มเพื่อตรวจรายชื่อก่อนยืนยัน','Choose a group to review before confirming.','选择分组后可核对名单再确认。')+'</small></section></div>';
+ }
+ const {group,rows,chosen}=campReview;
+ const list=rows.map(p=>'<button class="release-choice" data-a="campToggle" data-v="'+p.uid+'" aria-pressed="'+chosen.has(p.uid)+'">'+portrait(p.sp,38,{form:p.form})+'<span class="grow"><b>'+esc(petName(p))+'</b><small class="sub">Lv '+p.lv+' · '+ct('ร่าง ','Form ','形态 ')+(p.form+1)+'/'+group[0]+'</small></span><span class="tick" aria-hidden="true"></span></button>');
+ return head+'<h3>'+campGroupLabel(group).join(' · ')+'</h3><p class="sub">'+ct('เอาเครื่องหมายออกจากตัวที่ต้องการเก็บไว้','Uncheck any beasts you want to keep.','取消勾选要保留的灵兽。')+'</p><div class="release-list">'+list.join('')+'</div>'+
+  '<div class="release-actions"><button class="btn" data-a="campReleaseMenu">'+ct('เปลี่ยนกลุ่ม','Back','重新选择')+'</button><button class="btn danger" data-a="campAsk" '+(!chosen.size?'disabled':'')+'>'+campActionLabel()+'</button></div></section></div>';
+}
+function campActionLabel(){
+ const n=campReview.chosen.size;
+ return ct('ปล่อย '+n+' ตัว','Release '+n,'放生 '+n+' 只');
+}
+function campRender(){
+ render();
+ const main=document.querySelector('main');if(main)main.scrollTop=0;
+}
+function campReady(){
+ return S.screen==='team'&&S.ui.team==='releaseCamp'&&!campReadOnly&&!packLocked();
+}
+function campSelectionValid(P){
+ if(!P||P.code!==campReview.code||!Array.isArray(P.pets)||!Array.isArray(P.carried)||!Array.isArray(P.party))return false;
+ const {rows,chosen,group}=campReview;
+ if(!chosen.size||P.pets.length<=chosen.size||new Set(P.pets.map(p=>p.uid)).size!==P.pets.length)return false;
+ const eligible=new Map(campMatches(P,group).map(p=>[p.uid,p]));
+ return rows.filter(row=>chosen.has(row.uid)).every(row=>{
+  const p=eligible.get(row.uid);
+  return p&&row.sp===p.sp&&row.lv===p.lv&&row.form===(p.form??formFor(p.sp,p.lv));
+ });
+}
+function campChanged(){
+ campReview=null;campRender();
+ toast(ct('ข้อมูลอสูรเปลี่ยนไป กรุณาตรวจรายชื่อใหม่','Roster changed. Review the group again.','名单已变更，请重新核对。'));
+}
+Object.assign(handlers,{
+ campReleaseMenu(){
+  if(S.screen!=='team'||campReadOnly)return;
+  S.ui.team='releaseCamp';S.ui.petView=null;campReview=null;campRender();
+ },
+ campPreview(v){
+  const group=campReleaseGroups[Number(v)];
+  if(!group||!campReady()||campReview)return;
+  const rows=campMatches(S.P,group).map(p=>({uid:p.uid,sp:p.sp,lv:p.lv,form:p.form??formFor(p.sp,p.lv)}));
+  if(!rows.length)return;
+  campReview={group,rows,code:S.P.code,chosen:new Set(rows.map(p=>p.uid))};campRender();
+ },
+ campToggle(v){
+  if(!campReview||campReview.confirm||!campReady())return;
+  const uid=Number(v),{rows,chosen}=campReview;
+  if(!rows.some(p=>p.uid===uid))return;
+  if(!chosen.delete(uid))chosen.add(uid);
+  const list=document.querySelector('.release-list');
+  list.querySelector('[data-v="'+uid+'"]').setAttribute('aria-pressed',String(chosen.has(uid)));
+  const ask=document.querySelector('[data-a="campAsk"]');
+  ask.disabled=!chosen.size;ask.textContent=campActionLabel();
+ },
+ campAsk(){
+  if(!campReview||!campReady()||campReview.confirm)return;
+  if(campReview.chosen.size>=S.P.pets.length)return toast(ct('ต้องมีอสูรอย่างน้อย 1 ตัว','Keep at least one beast.','请至少保留一只灵兽。'));
+  if(!campSelectionValid(S.P))return campChanged();
+  const n=campReview.chosen.size;
+  campReview.confirm={message:campGroupLabel(campReview.group).join(' · ')+' — '+ct('ยืนยันปล่อยอสูร '+n+' ตัวคืนป่า? เมื่อปล่อยแล้วจะนำกลับมาไม่ได้','Release '+n+' to the wild? This cannot be undone.','确定放生 '+n+' 只灵兽？此操作无法撤销。'),accept:'campCommit',cancel:'campCancel'};
+  render();
+ },
+ campCancel(){if(campReview){campReview.confirm=null;render()}},
+ campCommit(){
+  if(!campReview?.confirm||!campReady())return;
+  const {chosen}=campReview,P=S.P;
+  const current=JSON.parse(sessionStorage.getItem('soulbeast-walk-preview-player-v1')||'null');
+  if(!campSelectionValid(P)||(current&&!campSelectionValid(current)))return campChanged();
+  campReview=null;
+  S.P={...P,pets:P.pets.filter(p=>!chosen.has(p.uid))};
+  try{fixParty();save()}catch(err){
+   S.P=P;campRender();toast(ct('บันทึกไม่สำเร็จ กรุณาเปิดค่ายอีกครั้ง','Save failed. Reopen camp.','保存失败，请重新打开营地。'));return;
+  }
+  campRender();toast(ct('ปล่อยอสูรคืนป่าแล้ว '+chosen.size+' ตัว','Released '+chosen.size+' to the wild.','已放生 '+chosen.size+' 只灵兽。'));
+ }
+});
 
 /* Discovery is per species AND form. Existing saves have no historical form log. */
 function markFormSeen(sp,form=0){if(!S.P||!SP[sp])return;const P=S.P,max=(SP[sp].ev||[]).length,f=Math.max(0,Math.min(max,Math.floor(form)||0));P.seen=P.seen||{};P.seen[sp]=1;P.seenForms=P.seenForms||{};const a=Array.isArray(P.seenForms[sp])?P.seenForms[sp]:[];if(!a.includes(f))a.push(f);P.seenForms[sp]=a.sort((x,y)=>x-y)}
@@ -4645,7 +4778,8 @@ function render(){
  const P=S.P,inB=S.screen==='battle',start=S.screen==='start'||!S.P;
  const priorMain=app.querySelector('main'),keepScroll=app.dataset.screen===S.screen,mainScroll=keepScroll&&priorMain?priorMain.scrollTop:0;
  const menuPositions=keepScroll&&priorMain&&!inB&&!priorMain.classList.contains('online-combat-screen')?menuViewPositions(priorMain):null;
- const confirmation=S.screen==='countrywar'&&COUNTRY_WAR.pending?{message:COUNTRY_WAR.pending.message,accept:'cwConfirm',cancel:'cwCancel',busy:COUNTRY_WAR.busy}:['guild','guildwar'].includes(S.screen)&&GUILD_UI.confirm?{message:GUILD_UI.confirm.message,accept:'guildConfirmAccept',cancel:'guildConfirmCancel'}:null;
+ if(S.screen!=='team'||S.ui.team!=='releaseCamp')campReview=null;
+ const confirmation=campReview?.confirm??(S.screen==='countrywar'&&COUNTRY_WAR.pending?{message:COUNTRY_WAR.pending.message,accept:'cwConfirm',cancel:'cwCancel',busy:COUNTRY_WAR.busy}:['guild','guildwar'].includes(S.screen)&&GUILD_UI.confirm?{message:GUILD_UI.confirm.message,accept:'guildConfirmAccept',cancel:'guildConfirmCancel'}:null);
  const battlePanelScroll=keepScroll&&!!priorMain?.querySelector('.walk-battle-panel .res')===!!S.battle?.over?priorMain?.querySelector('.walk-battle-panel')?.scrollTop:0;
  const battleArenaScroll=keepScroll?priorMain?.querySelector('.walk-battle-split .battle-vitals')?.scrollTop:0;
  const navOn=k=>({town:['statusbook','guild','guildwar','town','shop','hospital','arena','forge','leader','pvp','camp','weaponbook','gacha','friends','guide','bestiary','classes','elements'],wild:['wild','zone'],hero:['hero'],team:['team'],bag:['bag']})[k].includes(S.screen);
@@ -10501,5 +10635,5 @@ handlers.hexPlace=v=>{
 
 }
 
-</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=boss-portrait-1"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=world-form3-1"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=manual-card-reveal-1"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=draw-fallback-1"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=forest-party-2"></script><script src="/Soulbeast/client/guild-siege-map.js?v=1"></script><script src="/Soulbeast/client/guild-siege-menu.js?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script></body>
+</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=boss-profile-2"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=world-form3-1"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=manual-card-reveal-1"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=draw-fallback-1"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=forest-party-2"></script><script src="/Soulbeast/client/guild-siege-map.js?v=1"></script><script src="/Soulbeast/client/guild-siege-menu.js?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script></body>
 </html>

@@ -9,7 +9,7 @@ export function normalizeAnnouncement(value) {
  return { id: value.id, status: value.status === 'active' && !value.serverManaged && end <= Date.now() ? 'expired' : value.status,
   end, serverManaged: value.serverManaged===true, country: Object.hasOwn(countries,value.country) ? value.country : null,
   name: String(value.name || 'บอสอาณาจักร').slice(0, 80),
-  species: /^[a-z][a-z0-9_]{0,59}$/.test(value.species||'') ? value.species : null,
+  species: /^[a-z][a-z0-9_-]{0,59}$/.test(value.species||'') ? value.species : null,
   level: Math.max(1, Math.min(999, Number(value.level) || 1)),
   location: String(value.location || '').slice(0, 120),
   winner: String(value.winner || '').slice(0, 80) };
@@ -20,25 +20,70 @@ export function newerAnnouncement(previous, next) {
  return next.end > previous.end;
 }
 const asset = name => new URL('../assets/' + name, import.meta.url).href;
-let portraits;
-function bossPortraits() {
- if (!portraits) portraits = Promise.all([
-  fetch(asset('rare-beast-walk-20261103/catalog.json')).then(r => r.json()).catch(() => []),
-  fetch(new URL('../tools/labyrinth-demo/party-portraits.json', import.meta.url)).then(r => r.json()).catch(() => ({}))
- ]).then(([walking, battle]) => {
-  const entries = new Map(Object.entries(battle));
-  for (const entry of Array.isArray(walking) ? walking : []) {
-   if (!entry.reference) continue;
-   // The eight Mist beasts share a portrait atlas but have individual idle art.
-   const path = entry.reference.endsWith('/mist-beasts.webp')
-    ? 'assets/beasts/motion/' + entry.id.replaceAll('_','-') + '-idle-v1.webp'
-    : entry.reference;
-   entries.set(entry.id, path);
-  }
-  return entries;
- });
- return portraits;
-}
+// Profile art from the beast menu (atlasFace / mistPortrait). Numeric values
+// index its 4 x 4 atlas in row-major order. Never use map or motion sprites.
+const bossProfiles = {
+ "qilin": "assets/media/f52f778aef5eaa0b132732a2.webp",
+ "unicorn": "assets/media/753e705ed4fa81d696da5c89.webp",
+ "pegasus": "assets/media/e41600f77497fb2ff95ae313.webp",
+ "erawan": "assets/media/f96e518e78a1b5589f007485.webp",
+ "baihu": "assets/media/cf6ac6efb738d271f91db73d.webp",
+ "lamassu": "assets/media/0d9d292549eab4b3c3a69477.webp",
+ "fenrir": "assets/media/958ea09c91f58c6a5fb56477.webp",
+ "kraken": "assets/media/2f813cea18302c90647107e4.webp",
+ "phoenix": "assets/media/f9fac85ae3e5cb34ce505614.webp",
+ "garuda": "assets/media/ca34639e25d56fdf43dacedb.webp",
+ "lunar_stag": "assets/media/4b0a2196167c8ed764adbcbe.webp",
+ "thorn_queen": "assets/media/0eb5fdd83f1f6243cde572a5.webp",
+ "mist_serpent": "assets/media/c19c317808811f4c7dbf0da2.webp",
+ "crow_emperor": "assets/media/7e072f0e64cd160e21c337f5.webp",
+ "sand_colossus": "assets/media/2c16ac22fe502a09609ecb88.webp",
+ "scorpion_pharaoh": "assets/media/14223d5f6936da182382d6ef.webp",
+ "storm_wyvern": "assets/media/03dfce2222898d89a486de11.webp",
+ "frost_lich": "assets/media/7fb6bb38aeca3da2ad55807c.webp",
+ "fallen_seraph": "assets/media/c0f2a25d9a2841b900d41bc9.webp",
+ "sun_devourer": "assets/media/a32799c94f8c7ea4c1876fc1.webp",
+ "vampire_queen": "assets/media/5285257e210501529040eae3.webp",
+ "abyss_emperor": "assets/media/c175dddb0800084a19e3deac.webp",
+ "jade_moon_hare": 0,
+ "tempest_lynx": 1,
+ "bloom_jade_mare": 2,
+ "obsidian_scarab": 3,
+ "aurora_whale": 4,
+ "ember_jackal": 5,
+ "prism_owl": 6,
+ "dusk_panther": 7,
+ "primordial_ouroboros": 8,
+ "dawn_valkyrie": 9,
+ "astral_dragon": 10,
+ "cosmic_tortoise": 11,
+ "solar_sovereign": 12,
+ "infinite_sea_serpent": 13,
+ "void_phoenix": 14,
+ "eclipse_wolf": 15,
+ "legend2_aegis_dragon": "assets/beasts/eclipse-v2/legend2_aegis_dragon.webp",
+ "legend2_tricephalos": "assets/beasts/eclipse-v2/legend2_tricephalos.webp",
+ "legend2_aurorion": "assets/beasts/eclipse-v2/legend2_aurorion.webp",
+ "legend2_abyssarch": "assets/beasts/eclipse-v2/legend2_abyssarch.webp",
+ "legend2_selestia": "assets/beasts/eclipse-v2/legend2_selestia.webp",
+ "legend2_aerelion": "assets/beasts/eclipse-v2/legend2_aerelion.webp",
+ "legend2_myriapod": "assets/beasts/eclipse-v2/legend2_myriapod.webp",
+ "legend2_yggwarden": "assets/beasts/eclipse-v2/legend2_yggwarden.webp",
+ "tide-dragon-lancer": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/f80631010ac003dc6be6227b12b7d59c6da2980453d53c1a722226bba1c2bfd5.webp",
+ "emerald-gorgon": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/a90d7f17b52080a929fcc280db3294252b2a834316e73fb3e7bdb0029308923f.webp",
+ "solar_pentadrake": "assets/beasts/solar/solar_pentadrake.webp",
+ "solar_mortivar": "assets/beasts/solar/solar_mortivar.webp",
+ "solar_aureolith": "assets/beasts/solar/solar_aureolith.webp",
+ "solar_heliotheon": "assets/beasts/solar/solar_heliotheon.webp",
+ "solar_ferroth": "assets/beasts/solar/solar_ferroth.webp",
+ "solar_cryostag": "assets/beasts/solar/solar_cryostag.webp",
+ "solar_raijaku": "assets/beasts/solar/solar_raijaku.webp",
+ "solar_thalassyr": "assets/beasts/solar/solar_thalassyr.webp",
+ "fel-axe-drake": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/156e319781902a73a2c9f0848bf3d313df6a04b6f226e7b1aeda841826ad3c9b.webp",
+ "violet-dread-rider": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/0c55948e13779c4d2d964368c2bde7c4ac68eab86ea36f0e7d99f2826685c2ba.webp",
+ "crimson-wing-demon": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/a3d0ee7c0066b79d87efdd0256023212c2730cac170f93f7d461149b588fe0ec.webp",
+ "golden-staff-monkey": "https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/21d9bc42078fac4b95589d50dad0186791ba72f1c2780bc715ff430c49eb9e7e.webp"
+};
 function visible(el) {
  if (!el || !el.getClientRects().length) return false;
  for (let node = el; node?.nodeType === 1; node = node.parentElement) {
@@ -66,10 +111,12 @@ export function mountAnnouncements() {
  .compact .details{flex:1;text-align:left;border:0;background:none;padding:5px;line-height:1.5}.close{padding:5px 12px;font-size:22px}
  .shade{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:16px;box-sizing:border-box}
  .card{box-sizing:border-box;position:relative;width:min(440px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:26px 22px;border:2px solid #d2ae59;border-radius:18px;background:radial-gradient(ellipse at top,#194b58,#061923 80%);box-shadow:0 0 0 4px #132d37,0 15px 50px #000b;text-align:center}
- .boss-portrait{display:block;width:min(164px,48vw);aspect-ratio:1;object-fit:contain;margin:0 auto 10px;border:1px solid #a8844d;border-radius:12px;background:#091d2a}.compact .boss-portrait{width:44px;flex:none;margin:0;border-radius:8px}.logo{width:190px;max-width:70%;height:auto}.card h2{font-size:25px;margin:16px 0}.card p{line-height:1.7}.flag{width:48px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px}.card .close{position:absolute;right:8px;top:8px}.continue{width:100%;margin-top:12px}
+ .boss-portrait{display:block;width:min(164px,48vw);aspect-ratio:1;overflow:hidden;margin:0 auto 10px;border:1px solid #a8844d;border-radius:12px;background:#091d2a}.boss-portrait img{display:block;width:100%;height:100%;object-fit:contain}
+ .boss-portrait img.atlas{width:400%;height:400%;object-fit:fill}
+ .compact .boss-portrait{width:44px;flex:none;margin:0;border-radius:8px}.logo{width:190px;max-width:70%;height:auto}.card h2{font-size:25px;margin:16px 0}.card p{line-height:1.7}.flag{width:48px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px}.card .close{position:absolute;right:8px;top:8px}.continue{width:100%;margin-top:12px}
  @media(prefers-reduced-motion:no-preference){.card{animation:appear .15s ease-out}@keyframes appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}}
- </style><aside class="compact" hidden aria-label="ประกาศกิจกรรม"><img class="boss-portrait" alt="" hidden><button class="details"></button><button class="close" aria-label="อ่านแล้วและปิดประกาศ">×</button></aside>
- <div class="shade" hidden><section class="card" role="dialog" aria-modal="true" aria-labelledby="eventTitle" tabindex="-1"><button class="close" aria-label="ปิดประกาศ">×</button><img class="logo" alt="SoulBeast"><h2 id="eventTitle"></h2><img class="boss-portrait" alt="" hidden><p class="country"></p><p class="description"></p><p class="location"></p><button class="continue">รับทราบ</button></section></div>`;
+ </style><aside class="compact" hidden aria-label="ประกาศกิจกรรม"><span class="boss-portrait" hidden></span><button class="details"></button><button class="close" aria-label="อ่านแล้วและปิดประกาศ">×</button></aside>
+ <div class="shade" hidden><section class="card" role="dialog" aria-modal="true" aria-labelledby="eventTitle" tabindex="-1"><button class="close" aria-label="ปิดประกาศ">×</button><img class="logo" alt="SoulBeast"><h2 id="eventTitle"></h2><span class="boss-portrait" hidden></span><p class="country"></p><p class="description"></p><p class="location"></p><button class="continue">รับทราบ</button></section></div>`;
  const get = selector => shadow.querySelector(selector);
  get('.logo').src = asset('ui/soulbeast-logo-v2.webp');
  const signature = () => pending ? pending.id + ':' + pending.status : '';
@@ -88,21 +135,30 @@ export function mountAnnouncements() {
   else if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
  }
  function renderPortrait(event) {
-  const images = [...shadow.querySelectorAll('.boss-portrait')];
-  images.forEach(image => { image.hidden = true; image.removeAttribute('src'); });
-  if (event.status !== 'active' || !event.species) return;
-  void bossPortraits().then(entries => {
-   if (pending?.id !== event.id || pending.species !== event.species || pending.status !== 'active') return;
-   const path = entries.get(event.species)?.replace(/^\/Soulbeast\//, '');
-   if (!/^assets\/[a-z\d_./-]+\.webp$/i.test(path || '')) return;
-   const src = asset(path.slice('assets/'.length));
-   images.forEach(image => {
-    image.alt = event.name;
-    image.onload = () => { image.hidden = false; };
-    image.onerror = () => { image.hidden = true; };
-    image.src = src;
-   });
-  });
+  const slots = shadow.querySelectorAll('.boss-portrait');
+  for (const slot of slots) {
+   slot.hidden = true;
+   slot.replaceChildren();
+  }
+  if (event.status !== 'active' || !Object.hasOwn(bossProfiles, event.species)) return;
+  const art = bossProfiles[event.species];
+  const atlas = typeof art === 'number';
+  const url = atlas ? asset('beasts/mist-beasts.webp') : new URL(art, new URL('../', import.meta.url)).href;
+  for (const slot of slots) {
+   const image = new Image();
+   image.alt = event.name;
+   if (atlas) {
+    image.className = 'atlas';
+    image.style.transform = 'translate(' + (-25 * (art % 4)) + '%, ' + (-25 * Math.floor(art / 4)) + '%)';
+   }
+   image.onload = () => { if (image.parentNode === slot) slot.hidden = false; };
+   image.onerror = () => {
+    image.onerror = null;
+    setTimeout(() => { if (image.parentNode === slot) image.src = url; }, 1000);
+   };
+   slot.append(image);
+   image.src = url;
+  }
  }
  function render() {
   scheduled = false;

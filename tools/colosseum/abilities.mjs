@@ -1,4 +1,4 @@
-import {BASE_ATTACK_HP,distance,FLAT,CELL,TEAM_ARENA,TEAM_SPEED,SPEED,canRaidBase,siegeProfile,BASE_ATTACK_MS} from './arena.mjs?v=team-bot-tactics-1';
+import {BASE_ATTACK_HP,distance,FLAT,CELL,TEAM_ARENA,TEAM_SPEED,SPEED,canRaidBase,siegeProfile,BASE_ATTACK_MS} from './arena.mjs?v=tower-repair-1';
 import {insideFogSafe,walkInArena} from './survival-arena.mjs';
 import {inSight} from './sight.mjs?v=walk-skills-3';
 

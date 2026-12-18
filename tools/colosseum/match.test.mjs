@@ -398,7 +398,7 @@ Deno.test('shadows spawn outside turret range and creatures cannot cross through
 Deno.test('merchant stays put and earns one personal point per four seconds of active repair within 70 units',()=>{
  const {r,p:[a,b]}=match();start(r,[a,b]);r.shadows=[];
  const base=r.bases.find(x=>x.side===a.side&&x.tier==='small');
- base.hp=55;Object.assign(a,{x:base.x,y:base.y});
+ base.hp=52;Object.assign(a,{x:base.x,y:base.y});
  let denied=false;
  try{r.command(a,{type:'repairBase',id:base.id},3000);}catch{denied=true;}
  ok(denied);a.baseCls='merchant';
@@ -408,20 +408,21 @@ Deno.test('merchant stays put and earns one personal point per four seconds of a
  ok(denied);a.x=base.x+70;
  r.command(a,{type:'repairBase',id:base.id},3000);
  r.command(a,{type:'move',seq:2,x:1,y:0},3300);
- r.tick(5499,.05);eq(base.hp,55);eq(a.x,base.x+70);
- r.tick(5500,.05);eq(base.hp,56);eq(a.earned,0);
+ r.tick(4249,.05);eq(base.hp,52);eq(a.x,base.x+70);
+ r.tick(4250,.05);eq(base.hp,53);eq(a.earned,0);
+ r.tick(5500,.05);eq(base.hp,54);eq(a.earned,0);
  r.tick(6999,0);eq(a.earned,0);
  r.tick(7000,0);eq(a.earned,1);
- r.tick(7999,0);eq(base.hp,56);eq(a.earned,1);
- r.tick(8000,0);eq(base.hp,57);eq(a.earned,1);
+ r.tick(7999,0);eq(base.hp,55);eq(a.earned,1);
+ r.tick(8000,0);eq(base.hp,56);eq(a.earned,1);
  r.command(a,{type:'stopRepair'},8500);
- r.tick(9000,0);eq(base.hp,57);
+ r.tick(9800,0);eq(base.hp,56);
  r.command(a,{type:'repairBase',id:base.id},10000);
- r.tick(17499,0);eq(base.hp,59);
- r.tick(17500,0);eq(base.hp,60);eq(a.repair,undefined);eq(a.earned,2);eq(r.score,[300,300]);
+ r.tick(14999,0);eq(base.hp,59);
+ r.tick(15000,0);eq(base.hp,60);eq(a.repair,undefined);eq(a.earned,2);eq(r.score,[300,300]);
 });
-Deno.test('every friendly base restores walking sealers and revives their pets at its tier rate',()=>{
- for(const [tier,ratio] of [['small',.03],['medium',.06],['large',.09]]){
+Deno.test('only the main base restores sealers and pets and revives fallen pets',()=>{
+ for(const [tier,ratio] of [['small',0],['medium',0],['large',.09]]){
   const {r,p:[a,b]}=match();start(r,[a,b]);r.shadows=[];
   const base=r.bases.find(x=>x.side===a.side&&x.tier===tier);
   r.bases=[base];Object.assign(a,{x:base.x,y:base.y,hp:a.maxHp/2,mp:0,ailments:{poison:2}});
@@ -431,8 +432,37 @@ Deno.test('every friendly base restores walking sealers and revives their pets a
   ok(Math.abs(a.hp-a.maxHp*(.5+ratio))<.001);
   eq([a.mp,pet.hp,pet.mp],[a.maxMp*ratio,pet.maxHp*ratio,pet.maxMp*ratio]);
   eq(a.ailments,{poison:2});
-  eq(r.snapshot(a,4000).players.find(p=>p.id===a.id).healUntil,4850);
+  eq(r.snapshot(a,4000).players.find(p=>p.id===a.id).healUntil,ratio?4850:undefined);
   eq(r.snapshot(a,4850).players.find(p=>p.id===a.id).healUntil,undefined);
+ }
+});
+Deno.test('team bots recall for self or pet recovery and walk from spawn to the main base without looping',()=>{
+ for(const [tier,reason] of [['small','hp'],['medium','mp'],['medium','pet']]){
+  const {r,p:[human]}=match(1),bot=r.addBot(1,10);
+  start(r,r.players);r.shadows=[];r.chests=[];human.phase='battle';
+  const fort=r.bases.find(b=>b.side===bot.side&&b.tier===tier);
+  const home=r.bases.find(b=>b.side===bot.side&&b.main);
+  const pet=bot.petVitals.values().next().value;
+  Object.assign(bot,{x:fort.x,y:fort.y});
+  if(reason==='pet')pet.hp=0;
+  else bot[reason]=1;
+  const warps=bot.warp;
+  r.tick(3000,.05);
+  eq(bot.recallEndsAt,8000);
+  r.tick(7999,.05);eq(bot.warp,warps);
+  r.tick(8000,.05);eq(bot.warp,warps+1);
+  let reached=false;
+  for(let t=8050;t<20000;t+=50){
+   r.tick(t,.05);
+   eq(bot.recallEndsAt,undefined);
+   if(!reached&&(reason==='pet'?pet.hp>0:bot[reason]>1)){
+    ok(distance(home,bot)<=165);reached=true;
+   }
+   if(bot.hp>=bot.maxHp*.58&&bot.mp>=bot.maxMp*.34&&pet.hp>=pet.maxHp*.58)break;
+  }
+  ok(reached);
+  ok(bot.hp>=bot.maxHp*.58&&bot.mp>=bot.maxMp*.34&&pet.hp>=pet.maxHp*.58);
+  eq(bot.warp,warps+1);
  }
 });
 Deno.test('a raider bot holds its attack position and damages a base through the same siege ticks',()=>{
@@ -509,7 +539,8 @@ Deno.test('a merchant bot defends a threatened fort and repairs once the infantr
  eq(bot.repair,undefined);
  r.tick(4000,0);eq(enemy.hp,0);
  r.tick(5000,0);eq(bot.repair?.baseId,base.id);
- r.tick(7500,0);eq(base.hp,base.maxHp-4);
+ r.tick(6250,0);eq(base.hp,base.maxHp-4);
+ r.tick(7500,0);eq(base.hp,base.maxHp-3);
 });
 
 Deno.test('team defense sends the first bot able to reach the approaching wave',()=>{

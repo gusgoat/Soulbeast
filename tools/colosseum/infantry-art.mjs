@@ -1,4 +1,4 @@
-import {FLAT, TEAM_SPEED} from './arena.mjs?v=team-bot-tactics-1';
+import {FLAT, TEAM_SPEED} from './arena.mjs?v=tower-repair-1';
 
 const sheets=new Map();
 const teams=['sapphire','ruby'];

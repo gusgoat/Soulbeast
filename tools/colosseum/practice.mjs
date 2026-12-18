@@ -1,7 +1,7 @@
 import {ROOM_SIZE} from './team-limits.mjs';
-import {BASE_FIRE_RANGE, BASE_INFANTRY_SUPPORT_RANGE, CHEST_TARGET, COLS, FLAT, HEAL_TARGET, INFANTRY_HEAL_RANGE, RADIUS, RAID_TARGET, REPAIR_TARGET, TEAM_ARENA, WOUNDED_INFANTRY, canRaidBase, canSeeOpponent, cellCenter, distance, hasInfantrySupport, indexAt, nextCell, walkSpeed} from './arena.mjs?v=team-bot-tactics-1';
+import {BASE_HEAL_RANGE, BASE_FIRE_RANGE, BASE_INFANTRY_SUPPORT_RANGE, CHEST_TARGET, COLS, FLAT, HEAL_TARGET, INFANTRY_HEAL_RANGE, RADIUS, RAID_TARGET, REPAIR_TARGET, TEAM_ARENA, WOUNDED_INFANTRY, canRaidBase, canSeeOpponent, cellCenter, distance, hasInfantrySupport, indexAt, nextCell, walkSpeed} from './arena.mjs?v=tower-repair-1';
 import {inSight} from './sight.mjs';
-import {fieldWalk,skillOf,blink} from './abilities.mjs?v=meteor-drag-1';
+import {fieldWalk,skillOf,blink} from './abilities.mjs?v=tower-repair-1';
 import {fogZone, insideFogSafe} from './survival-arena.mjs';
 
 export function startPractice(match, profile, now, character=null) {
@@ -73,6 +73,9 @@ function defenseTime(bot,unit){
  return routeDistance(bot,unit)/speed;
 }
 
+const lowVitals=u=>u.hp<u.maxHp*.58||u.mp<u.maxMp*.34;
+const needsRecovery=bot=>lowVitals(bot)||[...bot.petVitals.values()].some(lowVitals);
+
 export function dispatchTeamDefense(match,now){
  if(match.nextDefensePlanAt>now)return;
  match.nextDefensePlanAt=now+250;
@@ -92,7 +95,7 @@ export function dispatchTeamDefense(match,now){
   const front=threats.get(fort);
   if(!front||distance(fort,unit)<distance(fort,front))threats.set(fort,unit);
  }
- const available=new Set(walkers.filter(p=>p.bot&&!p.recallEndsAt));
+ const available=new Set(walkers.filter(p=>p.bot&&!p.recallEndsAt&&!needsRecovery(p)));
  const ordered=[...threats].sort(([a,u],[b,v])=>Number(b.main)-Number(a.main)||
   distance(a,u)-distance(b,v)||a.hp/a.maxHp-b.hp/b.maxHp);
  for(const [fort,unit] of ordered){
@@ -151,16 +154,12 @@ function pushWithInfantry(match,bot,allies,pick){
 function chooseObjective(match,bot,now){
  const {role,skipPoint}=bot.bot;
  const pick=points=>nearestTo(bot,points.filter(p=>p!==skipPoint||now>=bot.bot.skipUntil));
- const healingBases=match.bases.filter(base=>base.side===bot.side&&base.hp>0);
- const lowVitals=u=>u.hp<u.maxHp*.58||u.mp<u.maxMp*.34;
- const low=lowVitals(bot)||[...bot.petVitals.values()].some(lowVitals);
- const heal=low&&pick(healingBases);
- if(heal)return {type:'recover',point:heal};
+ const alliedBases=match.bases.filter(base=>base.side===bot.side&&base.hp>0);
  const career=bot.baseCls||bot.cls;
  const enemies=match.players.filter(p=>p.side!==bot.side&&!p.hiddenWalk&&!p.flying&&p.connected&&p.phase==='walk'&&now>=p.safeUntil);
- const defense=threatenedPlayer(match,bot,healingBases,enemies);
+ const defense=threatenedPlayer(match,bot,alliedBases,enemies);
  if(defense)return defense;
- const repair=career==='merchant'&&pick(healingBases.filter(b=>b.hp<b.maxHp&&
+ const repair=career==='merchant'&&pick(alliedBases.filter(b=>b.hp<b.maxHp&&
   !match.players.some(p=>p!==bot&&p.repair?.baseId===b.id)));
  if(repair){
   const chest=merchantDetour(match,bot,repair,enemies,pick);
@@ -216,7 +215,7 @@ function currentObjective(match, bot, now) {
   (goal?.type==='fightInfantry'||goal?.type==='followInfantry')&&goal.point.hp<=0 ||
   goal?.type==='healInfantry'&&!WOUNDED_INFANTRY(bot,goal.point) ||
   goal?.type==='repairBase'&&match.threatenedForts?.has(goal.point.id) ||
-  (goal?.type==='recover'||goal?.type==='repairBase')&&(goal.point.side!==bot.side||goal.point.hp<=0||goal.type==='repairBase'&&goal.point.hp>=goal.point.maxHp) ||
+  goal?.type==='repairBase'&&(goal.point.side!==bot.side||goal.point.hp<=0||goal.point.hp>=goal.point.maxHp) ||
   goal?.type === 'hunt' && (goal.point.claimed || goal.point.phase !== 'walk') ||
   goal?.type === 'intercept' && (goal.point.hiddenWalk || goal.point.flying || goal.point.phase !== 'walk' || !canSeeOpponent(bot, goal.point)) ||
   goal?.type === 'escort' && (goal.point.phase !== 'walk' || distance(bot,goal.point)<145);
@@ -471,6 +470,25 @@ export function stepBot(match, bot, now, dt) {
  if(bot.bot.flightTarget){delete bot.bot.flightTarget;resetBotRoute(bot)}
  if (match.solo) return stepSurvivalBot(match,bot,now,dt);
  const brain = bot.bot;
+ if(needsRecovery(bot)){
+  const home=match.bases.find(b=>b.main&&b.side===bot.side&&b.hp>0);
+  if(home){
+   if(brain.goal?.type!=='recover'){
+    resetBotRoute(bot);
+    brain.goal={type:'recover',point:home};
+   }
+   // Recall lands at the team's spawn, outside the recovery radius. Walk
+   // the final stretch instead of recalling again from the landing pad.
+   if(distance(bot,home)>distance(bot.spawn,home)+BASE_HEAL_RANGE){
+    match.command(bot,{type:'recallBase'},now);
+   }else{
+    if(bot.repair)match.command(bot,{type:'stopRepair'},now);
+    if(!HEAL_TARGET(bot,home))walkToward(bot,home,dt,true);
+   }
+   return;
+  }
+ }
+ if(brain.goal?.type==='recover')resetBotRoute(bot);
  const defense=brain.defense?.point.hp>0?brain.defense:null;
  if(brain.defending!==defense?.point){
   brain.defending=defense?.point;
@@ -485,7 +503,7 @@ export function stepBot(match, bot, now, dt) {
   match.command(bot,{type:'stopRepair'},now);
  }
  if(((type==='raid'||type==='fightInfantry')&&RAID_TARGET(bot,point)&&
-  (type==='raid'||canSeeOpponent(bot,point)))||(type==='recover'&&HEAL_TARGET(bot,point))||
+  (type==='raid'||canSeeOpponent(bot,point)))||
   (type==='followInfantry'&&distance(bot,point)<=WAVE_FOLLOW_RANGE&&match.arena.clearPath(bot,point))||
   (type==='healInfantry'&&distance(bot,point)<=INFANTRY_HEAL_RANGE))return;
  if((type==='repairBase'&&REPAIR_TARGET(bot,point))||(type==='chest'&&CHEST_TARGET(bot,point))){

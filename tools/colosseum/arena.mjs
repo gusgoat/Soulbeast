@@ -8,7 +8,7 @@ export const TEAM_START_SCORE=300;
 export const BASE_CONTROL_MS=30_000;
 export const BASE_AURA_RANGE=300;
 export const BASE_RECALL_MS=5000, WARP_PAD_RANGE=124, WARP_PAD_DEPTH=72;
-export const BASE_HEAL_RANGE=150, BASE_REPAIR_RANGE=70, BASE_REPAIR_MS=2500, BASE_REPAIR_SCORE_MS=4000, BASE_ATTACK_SCORE_MS=1000;
+export const BASE_HEAL_RANGE=150, BASE_REPAIR_RANGE=70, BASE_REPAIR_MS=1250, BASE_REPAIR_SCORE_MS=4000, BASE_ATTACK_SCORE_MS=1000;
 export const personalCombatBonus=points=>Math.min(60,Math.floor(Math.max(0,points??0)/5));
 export const MATCH_MS=15*60_000;
 export const BOSS_INTERVAL=2*60_000, BOSS_POINTS=50, CHEST_COUNT=10;
@@ -176,7 +176,7 @@ export const BASE_INFANTRY_SUPPORT_RANGE=300, INFANTRY_HEAL_RANGE=180;
 export const hasInfantrySupport=(base,side,infantry,range=BASE_INFANTRY_SUPPORT_RANGE)=>infantry.some(unit=>
  unit.side===side&&unit.hp>0&&distance(unit,base)<=range);
 export const WOUNDED_INFANTRY=(p,unit)=>unit.side===p.side&&unit.hp>0&&unit.hp<unit.maxHp;
-export const HEAL_TARGET=(p,b)=>p.side===b.side&&b.hp>0&&distance(p,b)<=BASE_HEAL_RANGE;
+export const HEAL_TARGET=(p,b)=>b.main&&p.side===b.side&&b.hp>0&&distance(p,b)<=BASE_HEAL_RANGE;
 export const REPAIR_TARGET=(p,b)=>(p.baseCls||p.cls)==='merchant'&&p.side===b.side&&b.hp>0&&
  b.hp<b.maxHp&&distance(p,b)<=BASE_REPAIR_RANGE;
 export function baseDamageStage(base){

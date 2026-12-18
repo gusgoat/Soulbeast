@@ -121,9 +121,9 @@ Deno.test('repair fills a fort with fractional damage without exceeding its maxi
  room.damageBase(fort,red,4000);
  assert.equal(fort.hp,58.5);
  room.command(blue,{type:'repairBase',id:fort.id},4001);
- room.siegeBases(6501);
+ room.siegeBases(5251);
  assert.equal(fort.hp,59.5);
- room.siegeBases(9001);
+ room.siegeBases(6501);
  assert.equal(fort.hp,60);
  assert.equal(blue.repair,undefined);
 });

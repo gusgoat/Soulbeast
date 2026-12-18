@@ -1,4 +1,4 @@
-import {BASES, FLAT, RADIUS, TEAM_ARENA, TEAM_SPEED, cellCenter, distance, walkSpeed, canRaidBase} from './arena.mjs?v=team-bot-tactics-1';
+import {BASES, FLAT, RADIUS, TEAM_ARENA, TEAM_SPEED, cellCenter, distance, walkSpeed, canRaidBase} from './arena.mjs?v=tower-repair-1';
 
 export const INFANTRY_WAVE_MS=30_000;
 const AGGRO=300, LEASH=600, STRIKE_MS=1000;
