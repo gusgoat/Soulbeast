@@ -47,7 +47,7 @@ function vital(value,from,to){
 }
 function equipLab(lab,u,n){
  const {H,applyFighterProfile,commonBeastScale}=lab;
- const factor=n.boss||n.dungeonBoss?1:commonBeastScale(u.tier,u.level);
+ const factor=n.forestStats||n.boss||n.dungeonBoss?1:commonBeastScale(u.tier,u.level);
  const stats=Object.fromEntries(Object.entries(n.st).map(([k,v])=>[k,Math.round(v*factor)]));
  const skills=(n.equipmentSkills||[]).map(id=>H.skills[id]?id:'original_'+id).filter(id=>H.skills[id]);
  applyFighterProfile(u,H.skills,{stats,skills,eq:n.kind==='player'?{}:null,types:n.types||[],passives:n.pas||[]});
@@ -92,7 +92,7 @@ export function startDungeonHex(run,members,formations,engine,lab=null){
   u.status={...n.status};u.ownerCode=n.ownerCode;
   if(n.boss||n.dungeonBoss){
    u.size=3;u.dungeonBoss=true;
-   const spot=H.cells.filter(p=>H.footprint(u,p).every(q=>H.inside(q)&&!s.units.some(other=>other!==u&&H.key(other.pos)===H.key(q)))).sort((a,b)=>H.distance(a,u.pos)-H.distance(b,u.pos))[0];
+   const spot=H.cells.filter(p=>H.footprint(u,p).every(q=>H.inside(q)&&!s.units.some(other=>other!==u&&H.footprint(other,other.pos).some(cell=>H.key(cell)===H.key(q))))).sort((a,b)=>H.distance(a,u.pos)-H.distance(b,u.pos))[0];
    if(!spot)throw Error('boss_formation_full');u.pos=spot;
   }
   if(n.bossHelper)u.dungeonMinion=true;

@@ -5,8 +5,18 @@ import {connectDungeonParty,partySessionKey} from '../../client/dungeon-party.mj
 import {partyRules} from './online-party-rules.mjs';
 import {regionalPartyCommand} from '../../client/regional-dungeon-party.mjs';
 const selectedDungeon=new URL(location.href).searchParams.get('regional');
-const regional=['hemant','pana'].includes(selectedDungeon)?selectedDungeon:null;
-if(regional){
+const forest=/^forest[1-8]$/.test(selectedDungeon)?Number(selectedDungeon.at(-1)):0;
+const regional=forest||['hemant','pana'].includes(selectedDungeon)?selectedDungeon:null;
+if(forest){
+ const names={"1": "ป่าแสงจันทร์", "2": "หุบเขาหมอกเซียน", "3": "ทะเลทรายสุสานทอง", "4": "ยอดเขามังกรหลับ", "5": "แดนสวรรค์ล่มสลาย", "6": "ปราสาทจอมมาร", "7": "ป่าฝึกหัด", "8": "ป่าทมิฬพันธนาการ"};
+ document.title=document.querySelector('h1').textContent='ปาร์ตี้ · '+names[forest];
+ document.querySelector('a.back').href='../hemant-walk-demo/index.html';
+ document.getElementById('start').textContent='เริ่มเดินป่า';
+ document.getElementById('resume').textContent='กลับเข้าป่า';
+ const info=document.createElement('p');
+ info.textContent='เดินแยกกันได้ · คนที่อยู่ใกล้จะเข้าต่อสู้ด้วยกัน';
+ document.querySelector('.intro').append(info);
+}else if(regional){
  document.querySelector('h1').textContent=regional==='hemant'?'ปาร์ตี้ · นครน้ำแข็งใต้ขุนเขา':'ปาร์ตี้ · วิหารใต้ธารมรกต';
  document.querySelector('a.back').href='../hemant-walk-demo/index.html?country='+(regional==='hemant'?'blue':'green');
 }
@@ -47,7 +57,8 @@ function render(){
  $('start').hidden=room.host!==connection.code||room.state!=='waiting';
  $('start').disabled=partyDuplicateFamilies(room.members)||busy||room.state!=='waiting'||room.members.length<2||room.members.length>3||!room.members.every(m=>m.ready&&m.online);
  const size=room.startedSize||room.members.length;
- if(regional&&size>=2)$('requirements').textContent='ต่อชั้น · ต้องชนะโจร '+size+' ค่ายเพื่อเปิดประตูบอส';
+ if(forest)$('requirements').textContent='อสูรและบอสตามจำนวนคนที่เข้าสู้ · 2 คน ×1.8 · 3 คน ×2.5 · โจรและนักผจญภัยมาเท่าจำนวนคน';
+ else if(regional&&size>=2)$('requirements').textContent='ต่อชั้น · ต้องชนะโจร '+size+' ค่ายเพื่อเปิดประตูบอส';
  else if(size>=2){const rule=partyRules(size);$('requirements').textContent=`ต่อชั้น: อสูรเงา ${rule.shadows} ตัว · โจรป่า ${rule.bandits} ตัว · พลังบอสและสมุน ×${rule.bossMultiplier.toFixed(1)}`;}
  else $('requirements').textContent='รอผู้ผนึกอีกอย่างน้อย 1 คน';
  $('requirements').textContent+=' · สมาชิกต้องไม่ซ้ำสายอาชีพหลักทั้ง 9 สาย';
@@ -58,6 +69,9 @@ let returningRoom=history.state?.departedForParty;
 function resume(askBeforeLeaving=false){
  stopped=true;clearInterval(timer);
  history.replaceState({...history.state,departedForParty:room.id},'');
+ if(forest){
+  location.assign('../town-walk-demo/forest-party.html?dungeon='+regional+'&room='+encodeURIComponent(room.id));return;
+ }
  if(regional){
   location.assign('../../outputs/dungeon-layout-design-20261125/mine-walk.html?dungeon='+regional+'&entry=country&room='+encodeURIComponent(room.id));return;
  }

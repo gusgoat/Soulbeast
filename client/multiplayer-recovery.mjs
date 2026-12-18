@@ -98,7 +98,8 @@ function start(ctx){
  function resume(room){
   let url;
   if(room.regional){
-   url=new URL(room.state==='active'?'outputs/dungeon-layout-design-20261125/mine-walk.html':'tools/labyrinth-demo/online-party-lobby.html',root);
+   const forest=/^forest[1-8]$/.test(room.regional);
+   url=new URL(room.state==='active'?(forest?'tools/town-walk-demo/forest-party.html':'outputs/dungeon-layout-design-20261125/mine-walk.html'):'tools/labyrinth-demo/online-party-lobby.html',root);
    if(room.state==='active')url.search=new URLSearchParams({dungeon:room.regional,entry:'country',room:room.id});
    else url.searchParams.set('regional',room.regional);
   }else if(room.kind==='dungeon'){

@@ -5033,7 +5033,8 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      if(kingdom){$('auto').hidden=true;$('petAuto').hidden=true;}
      if(regional){$('petAuto').hidden=false;$('combat').classList.remove('show-result');}
      $('board').classList.remove('planning');$('combat').hidden=false;$('battleCards').hidden=false;
-     paintHexGround(kingdom?'war-capital':duel?'pvp-arena':'dungeon-'+floor);
+     const forestScene=new URLSearchParams(location.search).get('forestScene');
+     paintHexGround(regional&&['training-1','moon-1','immortal-1','desert-1','dragon-1','heaven-1','castle-throne','darkforest-1'].includes(forestScene)?forestScene:kingdom?'war-capital':duel?'pvp-arena':'dungeon-'+floor);
      for(const p of H.cells)tiles.get(H.key(p)).setAttribute('points',tilePoints(p));
      resumeEffects();
      dungeonAudioReady=import('./world-raid-audio.mjs?v=battle-sound-1').then(configureFieldAudio).catch(console.warn);

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Soulbeast · ปาร์ตี้เดินป่า</title>
+<link rel="stylesheet" href="forest-walk.css?v=surrender-20261125">
+<link rel="stylesheet" href="forest-party.css?v=2">
+<script src="music-channel.js"></script><script src="walk-audio-catalog.js"></script><script src="walk-audio.js?v=forest-party-1"></script>
+<script src="hud-vitals.js"></script><script src="sealer-sprite-catalog.js"></script><script src="sealer-sprites.js?v=motion-126-r1"></script>
+<script src="companion-catalog.js"></script><script src="companion-followers.js"></script><script src="../labyrinth-demo/party-art.js"></script>
+<script src="../../assets/living-beasts/catalog.js"></script><script src="../../assets/living-beasts/models-3d.js"></script><script src="living-beasts.js"></script>
+<script src="../hemant-walk-demo/forest-catalog.js"></script>
+<script src="../../client/game-locale-extra.js?v=three-languages-1"></script><script src="../../client/game-locale.js?v=quest-editorial-2" data-translate-page></script>
+</head><body>
+<header>
+<img class="portrait" id="portrait" alt="">
+<div class="who"><div><b data-user-content id="heroName"></b> <span id="job"></span></div>
+<small id="level"></small><div class="gold"><strong id="gold"></strong> เหรียญ <img id="flag" alt=""></div></div>
+<button data-menu="friends" class="frame" aria-label="เพื่อน">♟ เพื่อน</button>
+<button data-menu="settings" class="frame" aria-label="ตั้งค่า">⚙</button>
+<button data-menu="coupon" aria-label="ร้านคูปอง"><img src="../../assets/shop/coupon-shop-entry-square.png.webp" alt="SHOP"></button>
+<div class="seam"></div></header>
+<main class="forest-walk-scene">
+<canvas id="field" class="forest-walk-canvas"></canvas>
+<div class="forest-walk-note"><b id="name">ปาร์ตี้เดินป่า</b><p id="progress"></p><p id="hint" role="status">กำลังเชื่อมต่อปาร์ตี้…</p></div>
+<canvas class="forest-walk-map" width="160" height="160" id="map" aria-label="แผนที่ทางแยก"></canvas>
+<aside id="members" aria-label="สมาชิกปาร์ตี้"></aside>
+<template id="member"><div class="member"><img class="portrait" alt=""><div><div class="peerName"><b data-user-content></b><small></small></div><div class="bar hp" aria-label="HP"><i></i></div><div class="bar mp" aria-label="MP"><i></i></div></div></div></template>
+<button id="stick" class="forest-walk-stick" aria-label="จอยเดินทาง"><span></span></button>
+<button class="frame" id="retry" hidden>ลองอีกครั้ง</button>
+<button class="frame forest-walk-surrender" id="exit">ยอมแพ้ / ออกจากป่า</button>
+<div hidden id="sound"></div>
+</main>
+<nav><div class="seam"></div>
+<button disabled><img src="../../assets/media/460b762d271285c444b0f7fa.webp" alt="">เดิน</button>
+<button data-menu="hero"><img id="heroIcon" alt="">ตัวละคร</button>
+<button aria-current="page" id="forestTab"><img id="forestIcon" src="../../assets/media/441f2850a4d085c9a53196cc.webp" alt="">ป่า</button>
+<button data-menu="team"><img id="teamIcon" src="../../assets/media/533590be0f60f8f973681e54.webp" alt="">อสูร</button>
+<button data-menu="bag"><img src="../../assets/media/37b22ac5cdb395aa00137a62.webp" alt="">กระเป๋า</button>
+</nav>
+<dialog id="panel"><button id="back" class="frame">กลับเข้าป่า</button></dialog>
+<dialog id="regionalBattle"></dialog><script type="module" src="forest-party.mjs?v=2"></script></body></html>

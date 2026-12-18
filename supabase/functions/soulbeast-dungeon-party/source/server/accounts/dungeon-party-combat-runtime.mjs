@@ -15,7 +15,7 @@ export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs
   const run={id,kind,enemyId,participants:members.map(m=>m.code),status:'active',wallets,
    nextTurnAt:now()+turnMs,startedAt:now(),loading:{pending:members.map(m=>m.code),deadline:now()+90000},
    battle:{kind:'dungeonParty',allies,enemies:structuredClone(enemies),round:0,turns:0,queue:[],cur:null,log:[],fx:[],effects:[]}};
-  if(members.length<=3&&(room.proximityHex||members.every(m=>room.personal?.[m.code]?.hexVersion===1)))startDungeonHex(run,members,null,engine,members.length>1?partyLab:null);
+  if(members.length<=3&&(room.proximityHex||members.every(m=>room.personal?.[m.code]?.hexVersion===1)))startDungeonHex(run,members,null,engine,members.length>1||room.forest?partyLab:null);
   return run;
  }
  function sync(room,run) {

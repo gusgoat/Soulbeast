@@ -1,3 +1,4 @@
+import '../../tools/town-walk-demo/walk-climate.js?v=forest-party-1';
 import {demonScenery,demonThicket} from './demon-scenery.js?v=demon-castle-release-1';
 import {bindingScenery,bindingThicket} from './binding-scenery.js?v=binding-release-1';
 import {startWaterfallAudio} from './waterfall-audio.js?v=heaven-waterfall-release-1';
@@ -298,7 +299,7 @@ function makeGround(images, props, paths, openAreas, footprints, moonlight = fal
   return ground;
 }
 
-export async function openForest(canvas, progress, report, {minimap, entrance = false, landmark, onLandmark, playerAvatar, encounterAvatar, footprintPack, beastRenderer, resume = {}, onContact, onBanditLoot, traveler, onMeetTraveler, onExit, onTownExit, onPray, onSearch, onVisitVillage, onVisitHealer, onStep, mist = false, ruins = false, training = true, well, onUseWell, wellEffects, wellAudio, soundMix, trainingScene, storyActorURL, trapIndex = -1, onTrap, onQuest, questSites = [], zoneTheme, moonlightScene, placeMap, castleStep=1,castleRoom,bindingDepth=0} = {}) {
+export async function openForest(canvas, progress, report, {minimap, party, entrance = false, landmark, onLandmark, playerAvatar, encounterAvatar, footprintPack, beastRenderer, resume = {}, onContact, onBanditLoot, traveler, onMeetTraveler, onExit, onTownExit, onPray, onSearch, onVisitVillage, onVisitHealer, onStep, mist = false, ruins = false, training = true, well, onUseWell, wellEffects, wellAudio, soundMix, trainingScene, storyActorURL, trapIndex = -1, onTrap, onQuest, questSites = [], zoneTheme, moonlightScene, placeMap, castleStep=1,castleRoom,bindingDepth=0} = {}) {
   const mistValley = zoneTheme === 'mist';
   const moonlight = zoneTheme === 'moonlight' || mistValley;
   const heaven = zoneTheme === 'heaven', demon=zoneTheme==='demon',binding=zoneTheme==='binding';
@@ -640,7 +641,7 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
         axes = [0, 0];
         keys.clear();
         player.moving = player.running = false;
-        onContact(pursuers.length);
+        if(onContact(pursuers.length)===false && party)battle=false;
         return;
       }
       // Keep the pack spread out on the approach, then converge near the player.
@@ -759,6 +760,8 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
     ctx.restore();
   }
 
+  const weather=window.WalkClimate.create();
+  const climate=bossRoom||castleInterior?(demon||binding?'embers':''):window.WalkClimate.forests[zoneTheme];
   function paintPlayer() {
     const lift = rim ? player.rim * rim.height * zoom : 0;
     const x = screenX(player.x), y = screenY(player.z) - lift, cell = 160;
@@ -869,6 +872,14 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
     for (const prop of props) if (prop.ground) paintProp(prop);
     ctx = groundShadows.begin(FLATTEN,0,[],screenX,screenY,zoom);
     const actors = [{z: wellSupportsPlayer ? GLADE_CENTER[1] : player.z, paint: paintPlayer}];
+    if(party)for(const friend of party.nearby()){
+      actors.push({z:friend.z,paint:()=>{
+        const x=screenX(friend.x),y=screenY(friend.z);
+        friend.avatar.draw(shadowSprite(x,y),x,y,COUNTRY_PLAYER_SIZE,friend.dir,player.phase,friend.moving,friend.running);
+        ctx.save();ctx.font='bold 13px Tahoma';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#071825';ctx.fillStyle='#91f9ff';
+        ctx.strokeText(friend.name,x,y-103);ctx.fillText(friend.name,x,y-103);ctx.restore();
+      }});
+    }
     if (lotus) {
       // Both sprites sit above the basin. Their true ground positions decide who is in front.
       actors.splice(player.z >= lotus.z ? 1 : 0, 0, {z: GLADE_CENTER[1], paint: paintLotus});
@@ -890,6 +901,7 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
     canvas.dataset.shadowCasters = String(shadowCasts);
     canvas.dataset.fadedLayers = String(props.filter(p => p.layered && p.opacity < .9).length);
     if (mist || mistValley && !bossRoom) paintMist();
+    weather.draw(canvas,climate,prior,!!soundMix?.().enabled&&!battle&&!paused);
   }
 
   function paintMap() {
@@ -926,6 +938,7 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
     if (feature) markers.push([GLADE_CENTER, 5, "#f2cd85"]);
     if (trapIndex >= 0) markers.push([[0, -29], 5, "#efaa86"]);
     for(const site of questSites)markers.push([site.position, 5, "#9fdce2"]);
+    if(party)for(const p of party.nearby())markers.push([[p.x,p.z],5,'#74fafa']);
     markers.push([[player.x, player.z], 5, "#faffd1"]);
     for (const [point, radius, color] of markers) {
       map.beginPath();
@@ -969,6 +982,7 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
     const dt = prior ? Math.min(.05, (now - prior) / 1000) : 0;
     prior = now;
     step(dt);
+    party?.move(player);
     chase(dt);
     updateWellPosition();
     if (player.moving) {
@@ -1077,6 +1091,7 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
     setPaused(value) {
       if (paused === value) return;
       paused = value;
+      if(paused)weather.silence();
       prior = 0;
       nextUI = 0;
       axes = [0, 0];
@@ -1087,6 +1102,7 @@ export async function openForest(canvas, progress, report, {minimap, entrance = 
     reset,
     finishGladeChest() { if (searchOutcome === "chest") searchOutcome = "opened"; },
     dispose() {
+      weather.dispose();
       cancelAnimationFrame(animation);
       waterfallAudio?.close();
       input.abort();

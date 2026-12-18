@@ -1,0 +1,194 @@
+import {openForest} from '../../assets/forest-walk/forest-25d.js?v=forest-party-1';
+import {connectDungeonParty,partyMotion,partySessionKey} from '../../client/dungeon-party.mjs?v=party-vitals-1';
+import {regionalPartyCommand} from '../../client/regional-dungeon-party.mjs';
+import {regionalFight} from '../../outputs/dungeon-layout-design-20261125/mine-scene/regional-fight.mjs?v=forest-party-1';
+import {appendPose,readPose} from '../../outputs/dungeon-layout-design-20261125/mine-scene/party-walk-sync.mjs';
+import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
+
+import {forestHud} from './forest-party-hud.mjs?v=2';
+const $=id=>document.getElementById(id),params=new URL(location.href).searchParams;
+const room=params.get('room'),key=params.get('dungeon'),zone=Number(key?.at(-1));
+const themes=['','moonlight','mist','desert','dragon','heaven','demon','training','binding'];
+const backgrounds=['','moon-1','immortal-1','desert-1','dragon-1','heaven-1','castle-throne','training-1','darkforest-1'];
+const tracks=['','peace','jungle','desert','snow','castle','lava','jungle','deepMine'];
+const labels={shadow:'ฝูงอสูร',camp:'โจรป่า',stranger:'นักผจญภัยปริศนา',boss:'บอสประจำป่า',entrance:'ทางเข้าป่า'};
+let hintTimer;
+function say(text){
+ clearTimeout(hintTimer);$('hint').textContent=text;
+ hintTimer=setTimeout(()=>{if(!done&&$('retry').hidden)$('hint').textContent=''},3500);
+}
+const read=()=>JSON.parse(sessionStorage.getItem('soulbeast-walk-preview-player-v1'));
+const peers=new Map(),avatars=new Map();
+let session,rpc,state,scene,plan,motion,fight,guard,timer,hero,foe,renderer,mixer;
+let loading=false,fetching=false,closed=false,done=false,cleared=false,last=0,retryAt=0;
+const hud=forestHud({read,zone,pause,
+ available:()=>!!scene&&!loading&&!closed&&!fight?.busy,
+ resume:()=>{if(!done&&!closed&&!loading&&!fight?.busy){hero?.sync(read());scene?.setPaused(false);void sync()}}});
+function peer(code,p){
+ if(!p||p.floor!==plan?.scene)return;
+ const at=performance.now();peers.set(code,{at,track:appendPose(peers.get(code)?.track,p,at)});
+}
+function nearby(){
+ const list=[];
+ for(const [code,p] of peers){
+  const member=state.members.find(m=>m.code===code);
+  if(!member||performance.now()-p.at>6500)continue;
+  if(!avatars.has(code)){
+   const avatar=sealerSprites.create();avatar.sync(member);avatars.set(code,avatar);
+  }
+  const pos=readPose(p.track,performance.now());
+  list.push({...pos,name:member.name,avatar:avatars.get(code),x:pos.x-64,z:pos.y-64});
+ }
+ return list;
+}
+function move(p){
+ if(!plan||loading||closed||fight.busy)return;
+ motion?.send({x:p.x+64,y:p.z+64,dir:Math.round(p.direction)%8},p.moving,p.running);
+ const now=performance.now();mixer.tick(Math.min(.08,(now-last)/1000),{position:{x:p.x*20,y:p.z*20},moving:p.moving,running:p.running});
+ last=now;
+}
+function pause(){
+ scene?.setPaused(true);mixer?.tick(0,{position:{x:0,y:0},blocked:true});
+}
+function eligible(d){
+ if(!scene||hud.open||loading||closed||done||document.hidden||d.scene!==plan.scene)return false;
+ const [x,y]=scene.position();return Math.hypot(d.contact.x-x,d.contact.y-y)<=12;
+}
+function dispose(){
+ if(closed)return;
+ closed=true;clearInterval(timer);guard?.close();scene?.dispose();fight?.stop();mixer?.dispose();hero?.release();foe?.release();
+ for(const a of avatars.values())a.release();
+ void motion?.close();
+}
+async function leave(){
+ if(closed||fight?.busy)return false;
+ try{
+  if(rpc)await rpc('leave',{room});
+ }catch(e){if(!['party_not_member','party_unavailable'].includes(e.message)){say('ออกจากห้องไม่สำเร็จ กรุณาลองใหม่');return false}}
+ dispose();sessionStorage.removeItem(partySessionKey);
+ const country=read()?.country||'blue';
+ location.replace('../hemant-walk-demo/index.html?country='+country);
+ return true;
+}
+function fail(e){
+ console.warn(e);say(({forest_locked:'ยังไม่ปลดล็อกป่านี้',player_defeated:'ต้องฟื้นพลังก่อนเข้าป่า',party_not_member:'ไม่พบปาร์ตี้ที่กำลังเดินป่า',forest_path_locked:'ต้องชนะศัตรูในจุดนี้ก่อน'})[e.message]||'ยังเชื่อมต่อป่าไม่ได้');
+ $('retry').hidden=false;
+}
+function contact(){
+ if(fight.busy||loading||done||cleared||performance.now()<retryAt)return false;
+ const [x,y]=scene.position();pause();
+ void fight.start({scene:plan.scene,x,y}).finally(()=>{
+  if(!fight.busy&&!closed){
+   retryAt=performance.now()+2000;void sync(undefined,true);
+  }
+ });
+ return true;
+}
+async function mount(data,reset){
+ const previous=plan?.scene===data.plan.scene&&!reset?scene?.position():null;
+ scene?.dispose();scene=null;foe?.release();foe=null;
+ plan=data.plan;cleared=data.cleared;hud.refresh(plan.depth);
+ peers.clear();motion?.setFloor(plan.scene);
+ const {kind,depth}=plan,active=!cleared&&kind!=='entrance';
+ const map=({camp:'bandit',shadow:'footprints'})[kind]||kind;
+ const pack=active?plan.pack:null;
+ if(pack)renderer??=LivingBeasts.create({preloadFallback:true});
+ if(plan.humans){foe=sealerSprites.create();foe.sync(plan.humans[0]);await foe.whenReady?.()}
+ $('progress').textContent=(kind==='boss'?'หน้าประตูบอส':'ก้าว '+depth+'/10')+' · '+labels[kind];
+ say('กำลังเปิดเส้นทาง…');
+ const next=await openForest($('field'),()=>{},()=>{},{
+  minimap:$('map'),playerAvatar:hero,encounterAvatar:foe,party:{move,nearby},zoneTheme:themes[zone],
+  placeMap:map,training:zone===7,entrance:kind==='entrance',bindingDepth:depth,castleStep:Math.max(1,depth),
+  footprintPack:pack,beastRenderer:renderer,traveler:kind==='stranger'?{}:null,
+  soundMix:()=>({enabled:document.documentElement.dataset.walkAudio==='enabled'}),
+  landmark:kind==='boss'?'gate':null,onLandmark:kind==='boss'?contact:null,
+  onContact:active&&kind!=='boss'?contact:null,onBanditLoot:kind==='camp'?()=>false:null,
+  resume:{position:previous,completed:cleared,banditOutcome:cleared?'claimed':'',travelerOutcome:cleared?'clear':''},
+  onExit:kind==='boss'?null:side=>{
+   if(loading||fight.busy)return;
+   if(!cleared&&kind!=='entrance'){say('เอาชนะ'+labels[kind]+'ก่อนเดินต่อ');return}
+   void sync(side==='left'?0:1);
+  }
+ });
+ if(closed){next.dispose();return}
+ scene=next;
+ say(kind==='boss'?'เดินเข้าใกล้ประตูบอสพร้อมเพื่อน':active?'อยู่ใกล้กันเพื่อเข้าสู้ด้วยกัน':'เลือกเดินทางซ้ายหรือขวาได้อิสระ');
+}
+let pending;
+async function sync(side,reset=false){
+ if(closed||done||fight.busy||hud.open)return;
+ if(fetching){
+  if(reset||side!==undefined){await pending;return sync(side,reset)}
+  return;
+ }
+ fetching=true;
+ if(reset||side!==undefined||!scene){loading=true;pause()}
+ const [x,y]=scene?.position()||[0,-43.05];
+ pending=(async()=>{
+  const data=await fight.trap('forestPath',{from:plan?.scene,x,y,side,vitals:hud.readVitals()});
+  if(closed||fight.busy)return;
+  if(data.zone!==zone)throw Error('wrong_regional_dungeon');
+  if(data.complete){done=true;pause();say('พิชิตบอสแล้ว · ออกจากป่าเพื่อกลับแผนที่');$('exit').textContent='กลับแผนที่';return}
+  if(!scene||plan.scene!==data.plan.scene||data.cleared!==cleared||reset){
+   loading=true;await mount(data,reset);
+  }
+  hud.roster(state.members,session.code,data.routes);
+  for(const m of state.members){
+   if(m.code===session.code)continue;
+   const p=data.routes[m.code];
+   if(!p||p.scene!==plan.scene||Date.now()-p.at>6500)continue;
+   if(performance.now()-(peers.get(m.code)?.at??-Infinity)>1800)
+    peer(m.code,{floor:p.scene,x:p.x+64,y:p.y+64,dir:4,session:'slow'});
+  }
+  $('retry').hidden=true;
+ })().catch(fail).finally(()=>{fetching=false;loading=false;if(!done&&!fight.busy&&!hud.open)scene?.setPaused(false)});
+ await pending;
+}
+async function start(){
+ if(!/^forest[1-8]$/.test(key)||!room)throw Error('bad_request');
+ session=connectDungeonParty();rpc=regionalPartyCommand(session,key);
+ state=await rpc('status',{room});
+ if(state.state!=='active')throw Error('party_not_member');
+ $('name').textContent=ForestEntranceData.zones[zone].name;hud.refresh();
+ hud.roster(state.members,session.code,{});
+ $('forestTab').onclick=()=>say(plan?.kind==='boss'?'เดินเข้าใกล้ประตูบอสพร้อมเพื่อน':'อีก '+(10-(plan?.depth||0))+' ก้าวถึงบอส');
+ mixer=WalkAudio.create({kind:'dungeon',music:tracks[zone],weather:false,iosAudio:true,toggleHost:$('sound'),surface:[1,2,7].includes(zone)?'leaves':'stone'});
+ hero=sealerSprites.create();hero.sync(read());await hero.whenReady?.();
+ fight=regionalFight({connection:session,room,eligible,notify:kind=>motion?.encounter({kind}),
+  encounterLabel:d=>labels[d.contact.kind],onError:say,onUnavailable:()=>sync(),
+  onOpen:()=>{pause();return backgrounds[zone]},
+  onReturn:async(s,result,dead)=>{
+   hud.refresh();
+   if(dead){dispose();const {exitDefeatedDungeon}=await import('../../client/dungeon-defeat.mjs');await exitDefeatedDungeon({country:read()?.country,leave:()=>rpc('leave',{room})});return}
+   if(result!=='win')retryAt=performance.now()+1500;
+   await sync(undefined,result!=='win');
+  }});
+ guard=roomBackExit({room:'forest:'+room,prompt:()=>'ออกจากปาร์ตี้เดินป่าหรือไม่?',leave:()=>leave()});
+ await sync();
+ void partyMotion(session,{...state,floor:plan?.scene??0},peer,()=>{},(_,notice)=>{
+  if(notice?.kind==='settled')void sync();else void fight.find();
+ },{away:code=>peers.delete(code),patrols:()=>{},readVitals:hud.readVitals,receiveVitals:hud.receiveVitals}).then(api=>{if(closed)void api.close();else{motion=api;api.setFloor(plan?.scene??0)}}).catch(()=>{});
+ void fight.find();
+ let pulses=0;
+ timer=setInterval(()=>{
+  if(document.hidden||closed||fight.busy||done)return;
+  void sync();
+  if(++pulses%6===0)void rpc('status',{room}).then(r=>state=r).catch(fail);
+ },1800);
+}
+$('regionalBattle').oncancel=e=>e.preventDefault();
+$('exit').onclick=()=>{if(done||!session||confirm('ออกจากปาร์ตี้เดินป่าใช่ไหม?'))void leave()};
+$('retry').onclick=()=>location.reload();
+const stick=$('stick');let pointer;
+function steer(e){
+ if(e.pointerId!==pointer)return;
+ const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+ const radius=r.width*.33,scale=Math.max(radius,Math.hypot(x,y));
+ stick.firstElementChild.style.transform='translate('+x/scale*radius+'px,'+y/scale*radius+'px)';
+ scene?.setStick(x/scale,-y/scale);
+}
+stick.onpointerdown=e=>{if(pointer!==null||!scene||e.button!==0)return;pointer=e.pointerId;stick.classList.add('active');stick.setPointerCapture(pointer);steer(e)};
+stick.onpointermove=steer;
+stick.onlostpointercapture=()=>{pointer=null;stick.classList.remove('active');scene?.setStick(0,0);stick.firstElementChild.style.transform=''};
+addEventListener('pagehide',dispose,{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+start().catch(fail);

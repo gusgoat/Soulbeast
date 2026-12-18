@@ -1046,7 +1046,9 @@ const dungeonAudioThemes=['','mine','desert','jungle','snow','castle','deepMine'
 const dungeonAudioSurfaces={desert:'forest',jungle:'leaves',snow:'forest',castle:'hall'};
 const dungeonAudioSurfaceY=.64;
 const dungeonWaterAudio=walkAudioCatalog.countryWater;
+const regionalVoices=WalkClimate.voiceActors();
 const dungeonAudio=WalkAudio.create({kind:'dungeon',iosAudio:true,
+ beastSources:()=>regionalVoices(room?.patrols||[],unitsPerPixel*(room?.scale||1)),
  toggleHost:regionalPlan?document.querySelector('#dungeonSoundSettings'):null,
  waterSrc:dungeonWaterAudio.ambience,steps:{water:dungeonWaterAudio.steps}});
 const audioWaterDirections=Array.from({length:12},(_,i)=>{
@@ -1075,7 +1077,8 @@ function tickDungeonAudio(dt,t,blocked){
  if(!blocked&&(audioRoom!==room||t>=nextWaterProbe)){
   audioRoom=room;nextWaterProbe=t+150;audioWaterDistance=probeWaterDistance(scale);
  }
- dungeonAudio.tick(dt,{music,position:{x:hero.x*scale,y:hero.y*scale},
+ const climate=room?.regionalInterior?'':source===1?'fireflies':source===5?'butterflies':WalkClimate.themes[music];
+ dungeonAudio.tick(dt,{music,climate,position:{x:hero.x*scale,y:hero.y*scale},
   moving:hero.moving,running:hero.running,blocked,
   surface:wet?'water':room?.regionalInterior?'stone':dungeonAudioSurfaces[music]||'stone',
   waterDistance:wet?0:audioWaterDistance});

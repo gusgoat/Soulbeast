@@ -1,6 +1,6 @@
 import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
 import {personalParty} from './online-party-personal.mjs?v=party-hex-1';
-import {partyAudio} from './online-party-audio.mjs?v=dungeon-walk-audio-3';
+import {partyAudio} from './online-party-audio.mjs?v=forest-party-1';
 import {partyMenu} from './online-party-menu.mjs?v=expedition-1';
 import {expeditionTravel} from './expedition-travel.mjs';
 import {partyArt} from './online-party-art.mjs?v=expedition-1';
@@ -462,8 +462,9 @@ try{
   }
   const showMap=$('battle').hidden;
   if(showMap)scene.frame();
-  sceneAudio.tick(dt,{position,moving:selfMoving,running:selfRunning,wet,ready,world,nav,traps,blocked:expeditionHud.paused||menus.open||!$('mapPanel').hidden||!$('battle').hidden||!!window.WalkControls?.editing});
   if(showMap){render();renderMinimap();}
+  sceneAudio.tick(dt,{position,enemies:localWorld.enemies,moving:selfMoving,running:selfRunning,wet,ready,world,nav,traps,blocked:expeditionHud.paused||menus.open||!$('mapPanel').hidden||!$('battle').hidden||!!window.WalkControls?.editing});
+
   frameId=requestAnimationFrame(frame);
  }
  frameId=requestAnimationFrame(frame);

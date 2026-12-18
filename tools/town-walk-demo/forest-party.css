@@ -1,0 +1,41 @@
+*{box-sizing:border-box}
+body{margin:0;background:#101e2a;color:#ffe5a4;font:14px/1.4 Tahoma,sans-serif;touch-action:none;overflow:hidden;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{color:inherit;font:inherit;cursor:pointer;border:none;background:none;padding:0;touch-action:manipulation}
+header,nav{position:relative;z-index:2;background:#091b24 url('../../assets/ui/walk-skin-20261103/menu-top.png.webp') center/100% 100% no-repeat}
+header{display:flex;align-items:flex-start;gap:6px;padding:10px 11px 0;height:98px}
+.portrait{border:2px solid #d4a751;border-radius:50%;object-fit:cover;background:#0c1e24;box-shadow:0 0 0 3px #0a1820bd,0 2px 5px #0007;width:38px;height:38px;flex-shrink:0;align-self:center}
+header .portrait{align-self:flex-start;margin-top:7px}
+.who{min-width:0;flex:1}
+.who>*,.peerName b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.who span,small,nav button{color:#b6c2cc}
+small{display:block;font-size:11px}
+.gold{font-size:12px;color:#fed36d}.gold img{width:18px;vertical-align:middle}
+.frame{border-radius:10px;background:linear-gradient(#314352,#142331);color:#ffedd4;font-weight:bold;position:relative;min-height:36px;padding:4px 8px;font-size:12px}
+.frame:before{content:'';position:absolute;inset:-1px;border:6px solid transparent;border-image:url('../../assets/ui/menu-theme/frame-button.png.webp') 190 350 220 / 6px stretch;pointer-events:none}
+button:active:not(:disabled){filter:brightness(1.3)}
+[data-menu=settings]{font-size:18px}
+[data-menu=coupon] img{width:44px;height:44px;border-radius:10px}
+.seam{height:14px;position:absolute;left:0;right:0;bottom:7px;background:url('../../assets/ui/world-polish-20261103/hud-separator.png.webp') center/100% 800% no-repeat;pointer-events:none}
+.seam:after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:146px;height:49px;background:url('../../assets/ui/soulbeast-logo-v2.webp') center/contain no-repeat,radial-gradient(#122130 55%,transparent 73%)}
+nav{display:flex;background-image:url('../../assets/ui/walk-skin-20261103/menu-bottom.png.webp');height:84px;padding:14px 4px 6px}
+nav .seam{bottom:auto;top:-5px}nav .seam:after{height:42px}
+nav button{flex:1;display:grid;place-items:center;gap:4px;font-size:12px}
+nav button:disabled{cursor:default;opacity:.32}
+nav button[aria-current]{color:#ffe2a6;background:radial-gradient(#d7aa5326,transparent 75%)}
+nav img{width:30px;height:30px;border:1px solid #b69a6355;border-radius:9px;object-fit:cover}
+nav button[aria-current] img{border-color:#eaca7c;box-shadow:0 0 13px #ffe7914a}
+#hint{max-width:46vw;font-size:11px;color:#caf0db}
+#members{position:absolute;top:calc(21px + clamp(62px,18vw,104px));right:7px;display:grid;gap:13px;pointer-events:none}
+.member{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:6px;width:clamp(122px,36vw,168px);padding:3px 4px;border-radius:24px 7px 7px 24px;background:linear-gradient(90deg,#06101ac2,#0411208a);text-shadow:0 1px 3px #000}
+.member .portrait{width:35px;height:35px;box-shadow:0 0 0 1px #131b20}
+.peerName{display:flex;align-items:center;gap:3px;font-size:12px;color:white}
+.peerName small{color:#ffe4ac;flex-shrink:0}
+.bar{height:5px;border-radius:4px;overflow:hidden;margin:3px 0;background:#05121e}
+.bar i{display:block;width:0;height:100%;background:linear-gradient(90deg,#1d9957,#6be180);transition:width .18s}
+.mp i{background:linear-gradient(90deg,#6453df,#ab87ff)}
+#retry{position:absolute;top:43%;left:50%;transform:translateX(-50%)}
+dialog{padding:0;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:none;background:#091922;color:#ffedc1}
+dialog p{margin:42vh 10vw;text-align:center}iframe{width:100%;height:100%;border:none;display:block}
+#panel[open]{display:grid;grid-template-rows:minmax(0,1fr) auto;padding-bottom:env(safe-area-inset-bottom)}#back{grid-row:2;margin:5px auto;min-width:140px}
+@media(max-width:365px){header{gap:4px;padding:8px;height:89px}.who{font-size:12px}.who small{font-size:10px}nav{height:76px}header .frame{padding:4px 6px}}
+@media(max-height:580px){header{height:64px;padding-top:4px}nav{height:54px;padding:3px}.seam{display:none}nav img{width:24px;height:24px}nav button{gap:0}#map{width:56px}#members{top:70px;gap:4px}}

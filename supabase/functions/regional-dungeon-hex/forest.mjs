@@ -1,0 +1,107 @@
+import {partyLab} from '../soulbeast-dungeon-party/party-lab.mjs';
+import {bossFor} from './forest-bosses.mjs';
+const artByForm=new Map(Object.entries(partyLab.H.legacy.actors).filter(([,a])=>a.species).map(([id,a])=>[a.species+'/'+a.stage,id]));
+import {zones} from './forest-species.mjs';
+
+const order=[7,1,2,3,4,5,6,8];
+const bands=[['thief','gunner','swordsman','gladiator','archer'],['rogue','assassin','marksman','berserker','ranger'],['masterthief','ninja','ronin','gunsaint','warlord']];
+const binding=[['gargoyle','golem','cerberus','obsidian_scarab'],['wisp','jiangshi','jorogumo','frost_lich','vampire_queen'],['dragon','nue','wendigo','fallen_seraph','abyss_emperor']];
+const attributes=['hp','patk','matk','pdef','mdef'];
+export function forestNumber(key){return /^forest[1-8]$/.test(key)?Number(key.at(-1)):0}
+export function access(player,zone){
+ if(!zones[zone]||!order.slice(0,order.indexOf(zone)).every(id=>player.forestClears?.[id]>0))throw Error('forest_locked');
+}
+export function nextScene(scene,side,cleared){
+ if(![0,1].includes(side)||scene===22||scene!==0&&!cleared[scene])throw Error('forest_path_locked');
+ const depth=Math.floor(scene/2)+1;
+ return depth>10?22:depth*2+side;
+}
+// All clients in a branch get the same encounter. Neither stats nor species come from the client.
+export function describe(room,zone,scene,catalog){
+ const z=zones[zone];
+ if(!scene)return {scene,kind:'entrance',depth:0};
+ const depth=Math.floor(scene/2);
+
+ let state=17;
+ for(const ch of room+'/'+zone+'/'+scene)state=(Math.imul(state,31)+ch.charCodeAt(0))>>>0;
+ const roll=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
+ if(depth===11)return {scene,kind:'boss',depth,seed:state};
+ const pick=a=>a[Math.floor(roll()*a.length)];
+ const [min,max]=z.levels;
+ const kind=depth===1?'shadow':pick(['shadow','shadow','shadow','camp','stranger']);
+ const lv=min+Math.floor(roll()*(max-min+1));
+ if(kind!=='shadow'){
+  const tier=lv>=40?2:lv>=25?1:0;
+  const pool=kind==='camp'?bands[tier]:catalog.classes.filter(c=>c.tier===tier).map(c=>c.id);
+  return {scene,depth,kind,lv,humans:Array.from({length:3},()=>({cls:pick(pool),gender:roll()<.5?'male':'female'})),
+   pets:Array.from({length:3},()=>pick(z.normal))};
+ }
+ const r=roll()*100,stage=depth<=3?0:depth<=6?1:2;
+ const thresholds=zone===8?[[10,100],[0,0,100],[0,0,50,95,100]][stage]:zone===7?[65,93,97,99,100]:[45,78,92,97,100];
+ const count=thresholds.findIndex(x=>x>r)+1;
+ const pack=Array.from({length:count},()=>{
+  const sp=zone===8?pick(binding[stage]):pick(z.rare.length&&roll()<.05?z.rare:z.normal);
+  const lv=min+Math.floor(roll()*Math.max(1,max-min+1-Math.min(2,count-1)));
+  return {sp,lv,evo:(catalog.species[sp].ev||[]).filter(([level])=>lv>=level).length};
+ });
+ return {scene,depth,kind,pack};
+}
+function boost(unit,factor,keys=attributes){
+ for(const key of keys)unit.st[key]=Math.round(unit.st[key]*factor);
+ unit.hp=unit.st.hp;unit.mp=unit.st.mp;
+ return unit;
+}
+export function forestEnemies(engine,catalog,zone,plan,size){
+ if(!Number.isInteger(size)||size<1||size>3)throw Error('party_size');
+ const multiplier=[0,1,1.8,2.5][size],z=zones[zone],units=[];
+ const beast=(sp,level)=>engine.beast(sp,level,'wild'+units.length);
+ if(plan.kind==='camp'||plan.kind==='stranger'){
+  const traveler=plan.kind==='stranger';
+  for(const human of plan.humans.slice(0,size)){
+   const u=engine.human(human.cls,plan.lv,'human'+units.length);
+   u.gender=human.gender;u.name=traveler?'นักผจญภัยปริศนา':'โจรป่า';
+   units.push(traveler?boost(u,1.1,[...attributes,'spd']):u);
+  }
+  const cap=catalog.classes.find(c=>c.id===plan.humans[0].cls).capacity;
+  for(const sp of plan.pets.slice(0,cap)){
+   const unit=beast(sp,plan.lv);
+   units.push(Object.assign(unit,{kind:'npcpet',owner:units[0].id,noseal:true}));
+  }
+ }else if(plan.kind==='shadow'){
+  for(const {sp,lv} of plan.pack)units.push(beast(sp,lv));
+ }else if(plan.kind==='boss'){
+  let seed=plan.seed??1;
+  const boss=bossFor(zone,()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296));
+  const leaders=boss.partner?[boss,{...boss,...boss.partner}]:boss.pair?[boss,boss]:[boss];
+  function add(spec,chief){
+   const art=partyLab.H.legacy.actors[spec.id];
+   if(spec.commander){
+    units.push(Object.assign(engine.human(spec.id.replace(/-male$/,''),spec.level,'general'+units.length),{name:'แม่ทัพปีศาจ',gender:'male'}));
+    return;
+   }
+   const unit=engine.beast(art.species,spec.level,'wild'+units.length,art.stage);
+   if(chief)Object.assign(unit,{boss:true,dungeonBoss:true,name:spec.name,forestProfile:spec});
+   else unit.bossHelper=true;
+   unit.noseal=true;
+   units.push(unit);
+  }
+  for(const leader of leaders)add(leader,true);
+  for(const helper of boss.helpers)add(helper,false);
+  if(boss.equalLevelHelper)add(boss.equalLevelHelper,false);
+ }else throw Error('bad_contact');
+ for(const unit of units)if(unit.sp){
+  const art=artByForm.get(unit.sp+'/'+unit.evo);
+  Object.assign(unit.st,partyLab.forestStats(art,unit.lv,unit.forestProfile));
+  unit.forestStats=true;
+  delete unit.forestProfile;
+  boost(unit,multiplier);
+ }
+ return units;
+}
+export function recordBossClear(team,run,zone){
+ if(run.result!=='win'||run.kind!=='boss')return;
+ for(const m of team.members)if(m.hp>0&&run.participants.includes(m.code)){
+  const p=m.save.P;
+  p.forestClears??={};p.forestClears[zone]=(p.forestClears[zone]||0)+1;
+ }
+}

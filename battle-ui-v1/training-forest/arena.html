@@ -268,7 +268,7 @@ function readLabOptions(query){
  const p=new URLSearchParams(query),id=Object.hasOwn(labModes,p.get('mode'))?p.get('mode'):'forest',profile=labModes[id];
  const floor=Math.min(7,Math.max(1,parseInt(p.get('floor'))||1));
  const seats=profile.seats?.includes(Number(p.get('seats')))?Number(p.get('seats')):(profile.seats?.[0]||1);
- const scene=profile.dungeon?'dungeon-'+floor:profile.scenes.includes(p.get('scene'))?p.get('scene'):profile.scenes[0];
+ const scene=id==='dungeonParty'&&labModes.forest.scenes.includes(p.get('forestScene'))?p.get('forestScene'):profile.dungeon?'dungeon-'+floor:profile.scenes.includes(p.get('scene'))?p.get('scene'):profile.scenes[0];
  const encounter=p.get('encounter');
  const forestEncounter=id==='forest'&&forestBossStages[scene]&&['boss','rematch'].includes(encounter)?encounter:null;
  const forestStage=forestEncounter?forestBossStages[scene]:null;
