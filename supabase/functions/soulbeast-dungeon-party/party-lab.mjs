@@ -1218,6 +1218,9 @@ const classicStatus={
   function replaceableWall(prop,builder){
     return !prop||(prop.wall&&prop.builderId===builder.id);
   }
+  function treeWall(u,id){
+    return id==='raise_wall'&&!!(catalog.trialBeasts[u.characterId]||legacy.actors[u.characterId]?.species);
+  }
   function terrainCells(s,id,at=current(s).pos){
     const u=current(s),sk=skills[id];
     if(!sk||s.winner!==null||s.afterSkill||u.strike||taunter(s,u,at)||!u.kit.includes(id)||!available(s,u,id))return [];
@@ -1230,9 +1233,9 @@ const classicStatus={
       if(sk.terrain==='teleport')return key(p)!==key(at)&&freeAt(s,u,p);
       const prop=s.blocked.get(key(p));
       if(!canReachCell(sk,origin,p,blockers,u))return false;
-      if(merchantWall(u,id)){
+      if(merchantWall(u,id)||treeWall(u,id)){
         const parts=wallParts(at,p);
-        return parts.length===3&&parts.every(c=>inside(c)&&replaceableWall(s.blocked.get(key(c)),u)&&
+        return parts.length===3&&parts.every(c=>inside(c)&&!origin.some(t=>key(t)===key(c))&&replaceableWall(s.blocked.get(key(c)),u)&&
           !s.units.some(v=>v!==u&&occupies(v)&&footprint(v).some(t=>key(t)===key(c))));
       }
       if(sk.terrain==='build')return replaceableWall(prop,u)&&!origin.some(t=>key(t)===key(p))&&
@@ -2518,7 +2521,9 @@ const classicStatus={
     if(terrainCast&&sk.terrain==='build'){
       const beast=catalog.trialBeasts[actor.characterId];
       const hp=merchantWallHp(actor);
-      const wall={name:beast?.title||'กำแพง',wall:true,builderId:actor.id,team:actor.team,builtRound:s.round,art:beast?.element==='grass'?'tree':'ruins',width:58,parts:[v],hp,max:hp,defense:1};
+      const trees=treeWall(actor,id);
+      const wall={name:beast?.title||'กำแพง',wall:true,builderId:actor.id,team:actor.team,builtRound:s.round,art:trees?'tree':'ruins',
+        width:58,parts:trees?wallParts(actor.pos,v):[v],hp,max:hp,defense:1};
       if(merchantWall(actor,id)){
         wall.armor={p:defensiveScale(actor,'p'),m:defensiveScale(actor,'m')};
         wall.origin={...patternOrigin(actor.pos,v)};wall.direction=wallDirection(wall.origin,v);wall.parts=wallParts(actor.pos,v);
@@ -3328,7 +3333,7 @@ const classicStatus={
     return teamBuffPlan(s,actor,enemies,best)||defensiveWallPlan(s,actor,enemies,best);
   }
   function breaksStealth(sk){return !!sk.taunt||sk.tactic==='scatter'||!!sk.debuff||!!sk.power&&!sk.heal;}
-  return {scaleOwnedBeast,worldPair,worldSkillElement,worldScore,worldFormReward,withRandom,wallFactor,merchantWall,merchantWallHp,skillReach,wallParts,leapLanding,wallet,coinCost,canPayCoins,armorPierce,keepsTurn,freeSkillGroup,observeAilments,observeForestBossVoice,charmTarget,elementResult,defenseElements,revivePlan,isCompanion,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
+  return {scaleOwnedBeast,worldPair,worldSkillElement,worldScore,worldFormReward,withRandom,wallFactor,merchantWall,merchantWallHp,skillReach,wallParts,leapLanding,wallet,coinCost,canPayCoins,armorPierce,keepsTurn,freeSkillGroup,observeAilments,observeForestBossVoice,charmTarget,elementResult,defenseElements,revivePlan,isCompanion,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,treeWall,wallDirection,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
 })();
 if(typeof module!=='undefined')module.exports=HexBattle;
 

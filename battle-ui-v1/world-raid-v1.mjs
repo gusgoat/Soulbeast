@@ -3655,6 +3655,22 @@ function makeRaidRules(seed,combatRevision){
     if(wall.hp===0)removeProp(s,wall);
     else s.terrainVersion=(s.terrainVersion||0)+1;
   }
+  function treeWall(u,id){
+    return id==='raise_wall'&&!!(catalog.trialBeasts[u.characterId]||legacy.actors[u.characterId]?.species);
+  }
+  function patternOrigin(at,p){
+    if(distance(at,p)<=1)return at;
+    const dq=p.q-at.q,dr=p.r-at.r;
+    const dot=([q,r])=>dq*(2*q+r)+dr*(q+2*r);
+    const [q,r]=dirs.reduce((best,d)=>dot(d)>dot(best)?d:best);
+    return {q:p.q-q,r:p.r-r};
+  }
+  function wallDirection(at,p){return dirs.findIndex(([q,r])=>at.q+q===p.q&&at.r+r===p.r);}
+  function wallParts(at,p){
+    at=patternOrigin(at,p);
+    const i=wallDirection(at,p);
+    return i<0?[]:[neighbor(at,i-1),p,neighbor(at,i+1)];
+  }
   function terrainCells(s,id,at=current(s).pos){
     const u=current(s),sk=skills[id];
     if(!sk||s.winner!==null||s.afterSkill||u.strike||taunter(s,u,at)||!u.kit.includes(id)||!available(s,u,id))return [];
@@ -3667,6 +3683,11 @@ function makeRaidRules(seed,combatRevision){
       if(sk.terrain==='teleport')return key(p)!==key(at)&&freeAt(s,u,p);
       const prop=s.blocked.get(key(p));
       if(!canReachCell(sk,origin,p,blockers))return false;
+      if(treeWall(u,id)){
+        const parts=wallParts(at,p);
+        return parts.length===3&&parts.every(c=>inside(c)&&!origin.some(t=>key(t)===key(c))&&!s.blocked.has(key(c))&&
+          !s.units.some(v=>v!==u&&occupies(v)&&footprint(v).some(t=>key(t)===key(c))));
+      }
       if(sk.terrain==='build')return !prop&&!origin.some(t=>key(t)===key(p))&&
         !s.units.some(v=>v!==u&&occupies(v)&&footprint(v).some(t=>key(t)===key(p)));
       return sk.terrain==='remove'?!!prop:!!prop?.wall;
@@ -4097,8 +4118,10 @@ function makeRaidRules(seed,combatRevision){
     }
     if(terrainCast&&sk.terrain==='build'){
       const beast=catalog.trialBeasts[actor.characterId];
-      const wall={name:beast?.title||'กำแพง',wall:true,builderId:actor.id,art:beast?.element==='grass'?'tree':'ruins',width:58,parts:[v],hp:80,max:80,defense:1};
-      s.props.push(wall);s.blocked.set(key(v),wall);s.terrainVersion=(s.terrainVersion||0)+1;
+      const trees=treeWall(actor,id);
+      const wall={name:beast?.title||'กำแพง',wall:true,builderId:actor.id,art:trees?'tree':'ruins',
+        width:58,parts:trees?wallParts(actor.pos,v):[v],hp:80,max:80,defense:1};
+      s.props.push(wall);for(const part of wall.parts)s.blocked.set(key(part),wall);s.terrainVersion=(s.terrainVersion||0)+1;
     }else if(terrainCast&&sk.terrain==='remove')removeProp(s,s.blocked.get(key(v)));
     if(terrainCast&&sk.terrain==='teleport')actor.pos=v;
     if(sk.tactic==='detect'){
@@ -4381,7 +4404,7 @@ function makeRaidRules(seed,combatRevision){
     return best;
   }
   function breaksStealth(sk){return !!sk.taunt||sk.tactic==='scatter'||!!sk.debuff||!!sk.power&&!sk.heal;}
-  return {roll:Math.random,shuffleRaid:ids=>shuffle(ids,Math.random),revivePlan,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
+  return {roll:Math.random,shuffleRaid:ids=>shuffle(ids,Math.random),revivePlan,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,treeWall,wallDirection,wallParts,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
 }
 // The service and the replay use this exact synchronous ruleset and seed.
 export function openRaid(input) {
