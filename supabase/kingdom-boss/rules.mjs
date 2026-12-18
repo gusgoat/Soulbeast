@@ -19,7 +19,11 @@ export function kingdomBossStats(st){
 }
 export function kingdomBossSpawn(now,{species,points,baseStats,random=Math.random,testing=false}){
  const slot=kingdomBossWindow(now,testing);if(!slot)return null;
- const pool=species.filter(s=>s.rare&&!s.legendary&&!s.solar);
+ // Roll the tier once per new round. Elite species may also carry the rare flag.
+ const roll=random();
+ const pool=roll<0.90 ? species.filter(s=>s.rare&&!s.legendary&&!s.solar)
+           :roll<0.99 ? species.filter(s=>s.legendary&&!s.solar)
+                      : species.filter(s=>s.solar);
  const pick=a=>a[Math.min(a.length-1,Math.floor(random()*a.length))];
  if(!pool.length||KB_COUNTRIES.some(c=>!points[c]?.length))throw Error('Incomplete boss catalog or spawn points');
  const country=pick(KB_COUNTRIES),beast=pick(pool),home=pick(points[country]),level=50+Math.min(10,Math.floor(random()*11)),stats=kingdomBossStats(baseStats(beast.id,level));

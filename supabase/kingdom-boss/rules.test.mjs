@@ -13,6 +13,22 @@ assert.equal(kingdomBossNextStart(start,false),start+12*3600000);
 assert.equal(kingdomBossNextStart(start+12*3600000,true),start+24*3600000);
 const base={hp:100,mp:20,pdef:40,mdef:40,patk:60,matk:60,spd:80};
 const options={species:[{id:'legend',rare:true,legendary:true},{id:'solar',rare:true,solar:true},{id:'baihu',rare:true}],points:{blue:[{x:1000,y:1000}],green:[{x:1,y:1}],red:[{x:1,y:1}]},baseStats:()=>base,random:()=>0};
+// Exhaust an evenly spaced set of rolls, including the exact cutoffs.
+const counts={baihu:0,legend:0,solar:0};
+for(let i=0;i<10000;i++){
+ const {species}=kingdomBossSpawn(start,{...options,random:()=>i/10000});
+ assert.equal(species,i<9000?'baihu':i<9900?'legend':'solar');
+ counts[species]++;
+}
+assert.deepEqual(counts,{baihu:9000,legend:900,solar:100});
+for(const [roll,expected] of [[0,'rare2'],[.9,'legend2'],[.99,'solar2']]){
+ const species=[...options.species,{id:'rare2',rare:true},{id:'legend2',legendary:true},
+  {id:'solar2',rare:true,legendary:true,solar:true},{id:'ordinary'}];
+ const rolls=[roll,.5,.999,0,0];
+ const boss=kingdomBossSpawn(start,{...options,species,random:()=>rolls.shift()});
+ assert.equal(boss.species,expected);
+ assert.equal(boss.country,'green');
+}
 const spawn=()=>kingdomBossSpawn(start,options),A={id:'a',country:'blue'},B={id:'b',country:'red'},C={id:'c',country:'blue'},D={id:'d',country:'green'};
 const move=(s,p,x,t=1,running=true)=>kingdomBossMove(s,p,{country:'blue',x,y:1000,running},start+t);
 let s=spawn();assert.equal(s.species,'baihu');assert.deepEqual(s.stats,{hp:2000,mp:400,pdef:80,mdef:80,patk:90,matk:90,spd:100});
@@ -46,4 +62,4 @@ kingdomBossMove(s,A,{country:'blue',x:750,y:1310},start+1);
 assert.equal(s.chase,null);
 kingdomBossMove(s,A,{country:'blue',x:1300,y:1310},start+1100);
 assert.equal(s.chase.id,A.id,'a player crossing the detection radius between samples triggers pursuit');
-console.log('PASS Bangkok windows, rare pool, aura, first collision, hidden fighters, chase limit, shared damage, expiry, last hit and single claim');
+console.log('PASS Bangkok windows, tier rolls 9000/900/100, aura, first collision, hidden fighters, chase limit, shared damage, expiry, last hit and single claim');

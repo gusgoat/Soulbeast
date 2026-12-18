@@ -5,7 +5,7 @@ import {regionalFight} from '../../outputs/dungeon-layout-design-20261125/mine-s
 import {appendPose,readPose} from '../../outputs/dungeon-layout-design-20261125/mine-scene/party-walk-sync.mjs';
 import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
 
-import {forestHud} from './forest-party-hud.mjs?v=2';
+import {forestHud} from './forest-party-hud.mjs?v=3';
 const $=id=>document.getElementById(id),params=new URL(location.href).searchParams;
 const room=params.get('room'),key=params.get('dungeon'),zone=Number(key?.at(-1));
 const themes=['','moonlight','mist','desert','dragon','heaven','demon','training','binding'];
@@ -48,6 +48,7 @@ function move(p){
  last=now;
 }
 function pause(){
+ resetStick();
  scene?.setPaused(true);mixer?.tick(0,{position:{x:0,y:0},blocked:true});
 }
 function eligible(d){
@@ -179,7 +180,7 @@ async function start(){
 $('regionalBattle').oncancel=e=>e.preventDefault();
 $('exit').onclick=()=>{if(done||!session||confirm('ออกจากปาร์ตี้เดินป่าใช่ไหม?'))void leave()};
 $('retry').onclick=()=>location.reload();
-const stick=$('stick');let pointer;
+const stick=$('stick');let pointer=null;
 function steer(e){
  if(e.pointerId!==pointer)return;
  const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
@@ -187,8 +188,19 @@ function steer(e){
  stick.firstElementChild.style.transform='translate('+x/scale*radius+'px,'+y/scale*radius+'px)';
  scene?.setStick(x/scale,-y/scale);
 }
-stick.onpointerdown=e=>{if(pointer!==null||!scene||e.button!==0)return;pointer=e.pointerId;stick.classList.add('active');stick.setPointerCapture(pointer);steer(e)};
+stick.onpointerdown=e=>{if(pointer!==null||!scene||loading||closed||done||fight?.busy||hud.open||e.button!==0)return;pointer=e.pointerId;stick.classList.add('active');stick.setPointerCapture(pointer);steer(e)};
 stick.onpointermove=steer;
-stick.onlostpointercapture=()=>{pointer=null;stick.classList.remove('active');scene?.setStick(0,0);stick.firstElementChild.style.transform=''};
+function resetStick(e){
+ if(pointer===null||(e&&e.pointerId!==pointer))return;
+ const id=pointer;
+ pointer=null;
+ if(stick.hasPointerCapture(id))stick.releasePointerCapture(id);
+ stick.classList.remove('active');
+ scene?.setStick(0,0);
+ stick.firstElementChild.style.transform='';
+}
+stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=resetStick;
+addEventListener('blur',()=>resetStick());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetStick()});
 addEventListener('pagehide',dispose,{once:true});addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 start().catch(fail);

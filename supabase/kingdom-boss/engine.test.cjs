@@ -10,7 +10,7 @@ Math.random=()=>((arenaSeed=(Math.imul(arenaSeed,1664525)+1013904223)>>>0)/2**32
 const source=fs.readFileSync(process.argv[2],'utf8');
 let now=Date.parse('2026-11-07T05:00:00Z');class Clock extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
 const math=Object.create(Math);math.random=()=>0.3;
-const ctx=vm.createContext({...await import(moduleUrl('duel-lab.mjs')),openEncounter,raidActors,Set,Math:math,console,TextEncoder,TextDecoder,Uint8Array,Date:Clock,structuredClone,crypto:crypto.webcrypto,btoa,atob,sha256:v=>crypto.createHash('sha256').update(v).digest()});
+const ctx=vm.createContext({...await import(moduleUrl('guild-siege.mjs')),...await import(moduleUrl('guild-siege-service.mjs')),...await import(moduleUrl('duel-lab.mjs')),openEncounter,raidActors,Set,Math:math,console,TextEncoder,TextDecoder,Uint8Array,Date:Clock,structuredClone,crypto:crypto.webcrypto,btoa,atob,sha256:v=>crypto.createHash('sha256').update(v).digest()});
 vm.runInContext(fs.readFileSync(path.resolve(path.dirname(process.argv[2]),'beast-names.js'),'utf8'),ctx);
 vm.runInContext(source.split('const accountCors=')[0].replace(/^import .*\r?\n/gm,''),ctx);
 const book=vm.runInContext('createWorkbook({})',ctx),utils=vm.runInContext('createUtilities(s=>sha256(new TextEncoder().encode(s)),()=>crypto.randomUUID())',ctx);

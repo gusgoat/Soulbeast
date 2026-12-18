@@ -55,7 +55,6 @@ export function forestHud({read,zone,pause,resume,available}){
   frame.title=screen;panel.append(frame);if(!panel.open)panel.showModal();
  }
  for(const btn of document.querySelectorAll('[data-menu]'))btn.onclick=()=>open(btn.dataset.menu);
- $('back').onclick=()=>panel.close();
  panel.onclose=()=>{frame?.remove();frame=null;refresh();resume()};
  window.addEventListener('message',e=>{
   if(e.origin!==location.origin||!frame||e.source!==frame.contentWindow)return;

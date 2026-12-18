@@ -1,5 +1,5 @@
 /* Injected into the authoritative account engine by install-engine.py. */
-const kbPool=Object.entries(SP).filter(([,s])=>s.rare&&!s.legendary&&!s.solar).map(([id])=>({id,rare:true}));
+const kbPool=Object.entries(SP).map(([id,{rare,legendary,solar}])=>({id,rare,legendary,solar}));
 const kbPoints=__KINGDOM_BOSS_POINTS__;
 function kbSummary(s){
  const beast=SP[s.species],winner=s.winnerName;

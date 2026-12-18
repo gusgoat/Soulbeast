@@ -1,5 +1,7 @@
 # Kingdom boss rollout
 
+Each new round rolls one tier (90% rare, 9% legendary, 1% solar eclipse), then chooses uniformly within that tier. Existing rounds retain their species. The last-hit level 10 pet still matches the boss.
+
 Apply `schema.sql`, then apply `install-engine.py` to the current, unmodified
 account-function source and deploy `soulbeast-accounts` with its existing Auth
 configuration. The status endpoint requires a verified login and returns only

@@ -37,6 +37,64 @@ function drawBossHealth(context,x,y,hp,maxHP){
  context.fillText(label,x,y+height/2,width-8);
 }
 
+// Full-body walking clips from the hex roster for species outside the field
+// catalogues. Floating species without a walk cycle use their animated idle.
+const bossClips={
+ "solar_sovereign":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/8a39bf93a1d504766fdddf501efc8213681eaf4e47130f6ba0981fe32ed9a3d5.webp","cell":256,"columns":5,"anchor":[115,172],"scale":1.55,"count":23,"fps":30},
+ "eclipse_wolf":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/b9cea7d3451455502f738278d1b1bdc28536445cfb69b2441d3bb7c253fa1843.webp","cell":256,"columns":5,"anchor":[140,178],"scale":1.42,"count":24,"fps":30},
+ "legend2_tricephalos":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/4478ffcbd021eff6d0e7b3dac8a7afcc0cdbe52f15787fb5281d588489210119.webp","cell":256,"columns":5,"anchor":[126,179],"scale":1.48,"count":21,"fps":30},
+ "tide-dragon-lancer":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/0bb285a4a589fd28f3ff9d8184bcbbca08f211731be13188e6d63656bc6da54b.webp","cell":256,"columns":5,"anchor":[157,188],"scale":1.29,"count":14,"fps":24},
+ "emerald-gorgon":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/224f339ac1c983a51c2356327df96d5207a1a312c4cd93bbd6318aa3e8a1e287.webp","cell":256,"columns":5,"anchor":[154,184],"scale":1.37,"count":10,"fps":24},
+ "solar_pentadrake":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/7fc087bcc1937e6ff05611b32a21a301c109fb761f4bac6d8375bf8e8045a277.webp","cell":256,"columns":5,"anchor":[112,179],"scale":1.48,"count":21,"fps":30},
+ "solar_mortivar":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/sprites-v1/5e0027b2880decc5926076d604cd11b349c1c004d8dc35c4aa5cb5f5c70bd0ce.webp","fps":21.003,"count":49,"interpolate":false,"cell":342,"anchor":[122.45603010141159,300.8],"scale":1,"columns":7},
+ "solar_aureolith":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/bd0d54f4b4ff3b8fd6003002f6b1571a7a7ca1e1d6b4a785d629b094eb371302.webp","cell":256,"columns":5,"anchor":[137,193],"scale":1.19,"count":8,"fps":24},
+ "solar_heliotheon":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/sprites-v1/d5f1862a34694342e3437d397f6f4f9b97c942925cd30a7cc46607f4da9d1a8b.webp","fps":21.003,"count":49,"interpolate":false,"cell":393,"anchor":[148.83298345484624,265.8255265245897],"scale":1,"columns":7},
+ "solar_ferroth":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/e033488571a0e643fd498cf34b866e7c1fa0bca64fcfa743874332080bcda93d.webp","cell":256,"columns":5,"anchor":[120,194],"scale":1.19,"count":24,"fps":30},
+ "solar_cryostag":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/3efecd2e26495c3ef2ff9cfdac4e9485c975f31a3012fcb5e68e0ad1d077c21d.webp","cell":256,"columns":5,"anchor":[134,189],"scale":1.18,"count":24,"fps":30},
+ "solar_raijaku":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/5baba97fa3733b62fd9697d65f9c07fadf59bdb16ffa10e2340314abc825a9eb.webp","cell":256,"columns":5,"anchor":[139,185],"scale":1.27,"count":24,"fps":30},
+ "solar_thalassyr":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/sprites-v1/d37ea0ff096db4c08a0ed3cb10e78687186a3c449c4439e8c8d5afa586eefc27.webp","fps":21.003,"count":49,"interpolate":false,"cell":257,"anchor":[111.0,202.5531914893617],"scale":1,"columns":7},
+ "fel-axe-drake":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/9316b38fd7518c4268cd9199ca4e9bc3a55f2a7f294416df634281ce44d7f4cf.webp","cell":256,"columns":5,"anchor":[146,190],"scale":1.23,"count":24,"fps":30},
+ "violet-dread-rider":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/9650fd86a08e55b89dd09c554a81e71e50c04bdaba790bdd7e86776eee4196d6.webp","cell":256,"columns":5,"anchor":[148,200],"scale":1.1,"count":24,"fps":30},
+ "crimson-wing-demon":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/6185da1ef88da27c9ce4c12f84f6f66f6a1d5ef190eee20dc523959f853e2971.webp","cell":256,"columns":5,"anchor":[123,218],"scale":0.84,"count":24,"fps":30},
+ "golden-staff-monkey":{"src":"https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/hex-trial/c3cf2f45047f22cee753040e211d66d0ca0df57132b7584cc42332805761f8ae.webp","cell":256,"columns":5,"anchor":[130,214],"scale":0.87,"count":24,"fps":30}
+};
+function createBossArt(){
+ const rare=window.RareBossSprites?.create();
+ let living,actor,model,clip,image,isRare;
+ function clear(){
+  rare?.release();living?.dispose();model?.release();
+  living=actor=model=image=clip=null;isRare=false;
+ }
+ async function sync(sp){
+  clear();
+  isRare=!!rare&&window.RareBeastWalkCatalog?.some(entry=>entry.id===sp);
+  if(isRare)return rare.sync(sp);
+  const spec=window.LivingBeasts?.model(sp);
+  if(spec){
+   actor={beastModelId:spec.id,x:0,y:0};
+   living=window.LivingBeasts.create({maxActors:1,preloadFallback:true});
+   return living.preload([actor]);
+  }
+  model=window.sealerSprites?.createModel?.({beast:true});
+  void model?.sync(sp);
+  clip=bossClips[sp];
+  if(clip){image=new Image();image.src=clip.src;}
+ }
+ function draw(c,x,y,size,heading,time,moving){
+  if(isRare)return rare.draw(c,x,y,size,heading,time,moving,true);
+  if(living)return living.draw(c,actor,x,y,size,time,{heading,moving});
+  if(model?.draw(c,x,y,size,heading,moving,false))return true;
+  if(!image?.naturalWidth)return false;
+  const {anchor,scale,cell,columns,count,fps}=clip;
+  const frame=Math.floor(time*fps)%count,k=size*.72*scale/160;
+  c.save();c.translate(x,y);c.scale(heading>0&&heading<4?-k:k,k);
+  c.drawImage(image,frame%columns*cell,Math.floor(frame/columns)*cell,cell,cell,-anchor[0],-anchor[1],cell,cell);
+  c.restore();return true;
+ }
+ addEventListener('pagehide',e=>{if(!e.persisted)clear()});
+ return {sync,draw,clear};
+}
+
 function mount(scene,context){
  const account=connectAccounts(()=>{}),connection=connectOnlineWalk(undefined,{client:account});
  const send=(action,extra)=>account.game('kingdom_boss_'+action,{code:context.code,...extra},context.environment);
@@ -44,7 +102,7 @@ function mount(scene,context){
  const button=document.createElement('button');button.type='button';button.hidden=true;
  button.style.cssText='position:fixed;z-index:85;top:calc(var(--walk-top, 0px) + 70px);left:10px;padding:7px 10px;max-width:52vw;background:#102831ed;border:1px solid #e4bc68;color:#ffedb1;border-radius:9px;font:600 12px Tahoma,sans-serif';
  document.body.append(button);button.onclick=()=>{if(scene.canMove()||scene.overview())scene.openMap();};
- const art=window.RareBossSprites?.create();
+ const art=createBossArt();
  let event=null,sprite='',frame=null,fight=null,queued=null,lastMove=0,ready=false,visible=false,waitTurn=null,
   polling=null,requesting=false,withdrawing=false,stayClear=false,resumed=false,feedback=null;
  let health=null,healthWatch=null,realtimeClient=null,motion=null,playerPosition=null;
@@ -122,7 +180,8 @@ function mount(scene,context){
   }
   event=e;button.hidden=!sameMap()||!active()||!!frame;
   if(!button.hidden){button.textContent='บอสอาณาจักร · '+event.name;button.title='ดูตำแหน่งบอสบนแผนที่ประเทศ';}
-  if(sameMap()&&active()&&sprite!==event.species){sprite=event.species;art?.sync(sprite).catch(()=>{});}
+  if(sameMap()&&active()&&sprite!==event.species){sprite=event.species;art.sync(sprite).catch(()=>{});}
+  else if(sprite&&(!sameMap()||!active())){sprite='';art.clear();}
   void watchHealth();
  };
  addEventListener('soulbeast-kingdom-boss-update',e=>sync(e.detail));
