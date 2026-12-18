@@ -5806,7 +5806,7 @@ async function flightContact(ms,approach){
  // Paint in the SVG board's own units, using the exact cells committed by areaPreview.
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='../skill-fx/stage.html?v=seven-bursts-1';
+skillStage.src='../skill-fx/stage.html?v=hex-beam-light-2';
 const skillStageReady=new Promise(resolve=>skillStage.addEventListener('load',resolve,{once:true}));
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;
@@ -7082,6 +7082,29 @@ const SealVFX=(()=>{
  const colors=[['#ffb45c','#fff1ba'],['#35f5b3','#d1fff0'],['#ff991e','#fff497'],['#b36aff','#ffcffc'],['#60eaff','#fff7da']];
  const sheets=['44bc62074c6e139d1143999b','b293c93f1a40578578d1ab5a','23d71e7c1a708a33bab453a8','a5ffa3c46c5ff76130347b78','51ac846d102b967e9ff892d9'];
  const cache=new Map(),tau=2*Math.PI,cl=x=>Math.min(1,Math.max(0,x)),ease=x=>1-(1-cl(x))**3;
+ // Silhouettes in the 209 x 209 bag icon coordinates, including cords and tassels.
+ // Clip before drawing so the opaque navy background never enters the FX layer.
+ const sealOutlines=[
+  // Paper talisman
+  'M17 167 Q43 135 81 14 L115 24 C106 0 146 -5 152 30 L173 37 L162 69 Q173 85 175 108 Q186 117 179 126 L183 141 Q201 171 178 193 L170 188 L157 194 L149 185 Q178 163 174 140 L173 125 Q157 121 170 108 L159 77 Q141 130 115 198 Z M124 25 L147 30 Q137 1 124 25 Z',
+  // Jade dragon
+  'M113 28 Q111 8 129 9 Q137 -2 154 3 Q173 4 184 38 Q193 63 188 83 Q200 92 185 101 L188 120 Q203 157 171 182 L164 177 L154 182 L148 173 Q178 150 179 120 L181 101 Q167 91 181 81 C187 48 162 -14 143 15 Q141 24 131 26 L127 33 C198 73 160 182 69 173 L66 190 Q53 205 46 191 Q41 179 57 174 L60 164 C-13 109 35 15 113 28 Z M82 58 Q101 46 111 61 Q104 72 82 58 Z M85 87 Q103 90 100 110 L84 122 Q92 100 85 87 Z M128 90 Q144 104 119 123 Q133 100 128 90 Z',
+  // Gold guardian stamp
+  'M19 162 L19 155 L24 153 L24 110 L42 101 Q36 78 58 68 L81 62 L83 51 Q72 34 87 26 Q92 8 116 12 Q156 13 146 59 Q151 82 144 98 L174 108 L175 159 L179 161 L179 166 L91 196 Z',
+  // Violet guardian stamp
+  'M16 161 L17 151 L22 149 L22 106 L46 97 Q40 72 63 59 L79 58 L77 44 Q73 26 91 21 Q104 4 129 16 Q145 13 141 35 Q157 37 156 67 Q164 67 162 83 Q176 85 173 101 Q191 116 197 170 L193 167 L187 181 L181 177 L171 186 Q164 163 170 138 Q173 118 165 104 Q153 94 158 84 Q149 79 150 69 Q151 45 141 42 Q141 81 132 96 L158 105 L159 152 L163 154 L163 163 L76 193 Z',
+  // Celestial orb
+  'M15 169 L16 158 L25 151 L25 139 L36 130 Q6 111 18 80 L30 104 Q27 43 94 26 L103 4 L114 25 Q176 38 179 104 L190 80 Q203 108 173 131 L183 143 L181 152 L193 160 L193 169 L104 197 Z'
+ ].map(d=>new Path2D(d));
+ function drawSealIcon(c,icon,i){
+  c.save();
+  c.translate(-21,-21);
+  c.scale(42/209,42/209);
+  c.clip(sealOutlines[i-1],'evenodd');
+  c.drawImage(icon,0,0,209,209);
+  c.restore();
+ }
+
  function load(i){
   if(cache.has(i))return cache.get(i);
   const pair=[new Image(),new Image()];
@@ -7117,7 +7140,7 @@ const SealVFX=(()=>{
     for(let j=24;j>=1;j--){const q=p-j*.013;if(q<0)continue;const u=point(q);glow(c,u.x,u.y,(25-j)*.5,a,.11*(1-j/25));if(j%4===0)star(c,u.x,u.y+Math.sin(j*27+t*15)*6,2,b)}
     c.globalAlpha=cl(t/.18)*cl((.92-t)/.09);glow(c,v.x,v.y,33,a,.75);
     c.translate(v.x,v.y);c.rotate(p*tau-.25);c.globalCompositeOperation='screen';
-    if(icon.naturalWidth)c.drawImage(icon,-21,-21,42,42);else star(c,0,0,15,b);
+    if(icon.naturalWidth)drawSealIcon(c,icon,i);else star(c,0,0,15,b);
    }
    c.restore();if(t<.82)return;
    const q=cl((t-.82)/.4),z=cl((t-1.62)/.7),pulse=1+.035*Math.sin(t*18),R=r*ease(q)*pulse;
