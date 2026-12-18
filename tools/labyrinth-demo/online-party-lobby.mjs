@@ -14,7 +14,7 @@ if(forest){
  document.getElementById('start').textContent='เริ่มเดินป่า';
  document.getElementById('resume').textContent='กลับเข้าป่า';
  const info=document.createElement('p');
- info.textContent='เดินแยกกันได้ · คนที่อยู่ใกล้จะเข้าต่อสู้ด้วยกัน';
+ info.textContent='เลเวลสูงสุดกับต่ำสุดในทีมต้องห่างกันไม่เกิน 10 เลเวล · คนที่ถึงทางออกก่อนเลือกทางให้ทั้งปาร์ตี้ · คนที่อยู่ใกล้จะเข้าต่อสู้ด้วยกัน';
  document.querySelector('.intro').append(info);
 }else if(regional){
  document.querySelector('h1').textContent=regional==='hemant'?'ปาร์ตี้ · นครน้ำแข็งใต้ขุนเขา':'ปาร์ตี้ · วิหารใต้ธารมรกต';
@@ -25,7 +25,7 @@ function lobbyCall(action,data){
  return regionalPartyCommand(connection,regional)(action==='publicStatus'?'status':action,data);
 }
 const $=id=>document.getElementById(id);
-const errors={wrong_regional_dungeon:'ห้องนี้อยู่คนละดันเจี้ยน · กรุณาเข้าจากประเทศที่ตรงกับห้อง',party_duplicate_class_family:'ปาร์ตี้นี้มีสายอาชีพหลักของคุณแล้ว · สมาชิกต้องต่างกันทั้ง 9 สาย แม้เป็นคนละขั้นอาชีพ',party_class_unknown:'ไม่พบสายอาชีพหลัก กรุณาบันทึกตัวละครแล้วเข้าเกมใหม่',public_room_unavailable:'ยังไม่มีห้องสาธารณะที่ว่าง ลองสร้างห้องสาธารณะเพื่อรอผู้เล่นคนอื่น',login_required:'กรุณาเข้าสู่ระบบออนไลน์ก่อน',party_full:'ห้องนี้มีผู้ผนึกครบ 3 คนแล้ว',
+const errors={forest_level_gap:'เลเวลสูงสุดกับต่ำสุดในปาร์ตี้ป่าห่างกันได้ไม่เกิน 10 เลเวล',wrong_regional_dungeon:'ห้องนี้อยู่คนละดันเจี้ยน · กรุณาเข้าจากประเทศที่ตรงกับห้อง',party_duplicate_class_family:'ปาร์ตี้นี้มีสายอาชีพหลักของคุณแล้ว · สมาชิกต้องต่างกันทั้ง 9 สาย แม้เป็นคนละขั้นอาชีพ',party_class_unknown:'ไม่พบสายอาชีพหลัก กรุณาบันทึกตัวละครแล้วเข้าเกมใหม่',public_room_unavailable:forest?'ยังไม่พบห้องว่างที่สายอาชีพไม่ซ้ำและเลเวลห่างกันไม่เกิน 10 เลเวล':'ยังไม่มีห้องสาธารณะที่ว่าง ลองสร้างห้องสาธารณะเพื่อรอผู้เล่นคนอื่น',login_required:'กรุณาเข้าสู่ระบบออนไลน์ก่อน',party_full:'ห้องนี้มีผู้ผนึกครบ 3 คนแล้ว',
  party_not_ready:'สมาชิกต้องออนไลน์และกดพร้อมทุกคน',party_host_only:'เฉพาะหัวหน้าห้องเท่านั้นที่เริ่มได้',
  save_conflict:'เซฟตัวละครมีการเปลี่ยนแปลง กรุณาเข้าเกมใหม่ก่อนเริ่มปาร์ตี้',party_already_active:'ตัวละครนี้อยู่ในปาร์ตี้แล้ว',party_unavailable:'ไม่พบห้องที่เปิดอยู่ในโลกนี้ · ตรวจรหัสและชื่อโลกให้ตรงกับหัวหน้าห้อง',
  ready_not_confirmed:'เซิร์ฟเวอร์ยังไม่ยืนยันสถานะพร้อม กรุณากดอีกครั้ง',party_started:'ห้องนี้เริ่มดันเจี้ยนแล้ว',party_size:'ต้องมีสมาชิกอย่างน้อย 2 คน',
@@ -55,13 +55,16 @@ function render(){
  $('ready').hidden=room.state!=='waiting';$('ready').disabled=busy;$('leave').disabled=busy;
  $('resume').hidden=room.state!=='active';$('resume').disabled=busy;
  $('start').hidden=room.host!==connection.code||room.state!=='waiting';
- $('start').disabled=partyDuplicateFamilies(room.members)||busy||room.state!=='waiting'||room.members.length<2||room.members.length>3||!room.members.every(m=>m.ready&&m.online);
+ const levels=room.members.map(m=>m.level);
+ const levelGap=forest&&Math.max(...levels)-Math.min(...levels)>10;
+ $('start').disabled=levelGap||partyDuplicateFamilies(room.members)||busy||room.state!=='waiting'||room.members.length<2||room.members.length>3||!room.members.every(m=>m.ready&&m.online);
  const size=room.startedSize||room.members.length;
  if(forest)$('requirements').textContent='อสูรและบอสตามจำนวนคนที่เข้าสู้ · 2 คน ×1.8 · 3 คน ×2.5 · โจรและนักผจญภัยมาเท่าจำนวนคน';
  else if(regional&&size>=2)$('requirements').textContent='ต่อชั้น · ต้องชนะโจร '+size+' ค่ายเพื่อเปิดประตูบอส';
  else if(size>=2){const rule=partyRules(size);$('requirements').textContent=`ต่อชั้น: อสูรเงา ${rule.shadows} ตัว · โจรป่า ${rule.bandits} ตัว · พลังบอสและสมุน ×${rule.bossMultiplier.toFixed(1)}`;}
  else $('requirements').textContent='รอผู้ผนึกอีกอย่างน้อย 1 คน';
  $('requirements').textContent+=' · สมาชิกต้องไม่ซ้ำสายอาชีพหลักทั้ง 9 สาย';
+ if(levelGap&&room.state==='waiting')$('requirements').textContent=errors.forest_level_gap;
  if(partyDuplicateFamilies(room.members)&&room.state==='waiting')$('requirements').textContent='มีสมาชิกสายอาชีพหลักซ้ำกัน · กรุณาจัดทีมใหม่ก่อนเริ่ม';
 }
 // Some mobile browsers skip scripted history entries on a Back gesture.
@@ -70,7 +73,7 @@ function resume(askBeforeLeaving=false){
  stopped=true;clearInterval(timer);
  history.replaceState({...history.state,departedForParty:room.id},'');
  if(forest){
-  location.assign('../town-walk-demo/forest-party.html?dungeon='+regional+'&room='+encodeURIComponent(room.id));return;
+  location.assign('../town-walk-demo/forest-party.html?dungeon='+regional+'&room='+encodeURIComponent(room.id)+(askBeforeLeaving===true?'#confirm-party-exit':''));return;
  }
  if(regional){
   location.assign('../../outputs/dungeon-layout-design-20261125/mine-walk.html?dungeon='+regional+'&entry=country&room='+encodeURIComponent(room.id));return;
@@ -89,6 +92,7 @@ async function update(action='status',extra={}){
    await walkSave.flush(true);saving=false;
    $('status').textContent=action==='ready'?'กำลังยืนยันพร้อม…':'กำลังเริ่มดันเจี้ยน…';
   }
+  if(forest&&action==='leave'&&room?.state==='active'){resume(true);return;}
   if(!regional&&action==='leave'&&room?.state==='active'){
    await connection.run(room.id,'leave');
    result={left:true};
@@ -149,7 +153,7 @@ $('joinPublic').onclick=()=>update('joinPublic');$('retryLobby').onclick=()=>upd
  if(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)){void update('join',{room:id});return;}
  $('status').textContent='กรุณาใส่รหัสห้อง 8 ตัวตามที่หัวหน้าห้องส่งให้';};
 $('ready').onclick=()=>update('ready',{ready:!room.members.find(m=>m.code===connection.code)?.ready});
-$('start').onclick=()=>update('start');$('leave').onclick=()=>lobbyGuard?.ask();$('resume').onclick=resume;
+$('start').onclick=()=>update('start');$('leave').onclick=()=>forest&&room?.state==='active'?resume(true):lobbyGuard?.ask();$('resume').onclick=resume;
 $('copy').onclick=async()=>{if(!room?.joinCode)return;try{await navigator.clipboard.writeText(room.joinCode);$('status').textContent='คัดลอกรหัสห้องแล้ว';}catch{$('status').textContent='เลือกและคัดลอกรหัสห้องด้านบนได้เลย';}};
 const requestedWorld=new URL(location.href).searchParams.get('world');
 const worldLabel=world=>world==='test'?'โลกทดสอบ':'โลกจริง';

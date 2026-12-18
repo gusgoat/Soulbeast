@@ -95,7 +95,7 @@ function start(ctx){
   url.searchParams.set('city',(['blue','red','green'].includes(player?.country)?player.country:'blue')+'-capital');
   return url;
  }
- function resume(room){
+ function resume(room,confirmExit=false){
   let url;
   if(room.regional){
    const forest=/^forest[1-8]$/.test(room.regional);
@@ -117,6 +117,7 @@ function start(ctx){
    sessionStorage.setItem(destination,JSON.stringify(room));
    url=cityURL();url.searchParams.set('returnRoom',room.kind);
   }
+  if(confirmExit)url.hash='confirm-party-exit';
   // A recovery choice can navigate to the same document that was just restored.
   sessionStorage.setItem(destination+':navigation',url.pathname+url.search);
   location.replace(url.href);
@@ -152,7 +153,7 @@ function start(ctx){
    if(room.kind==='kingdom'&&room.duel)label('การออกจากการประลองที่เริ่มแล้วถือว่ายอมแพ้');
    if(room.ranked)label('การออกระหว่างแมตช์จัดอันดับมีบทลงโทษตามกติกา');
    button('กลับเข้าไปเล่นต่อ',()=>resume(room));
-   button('ออกจากห้อง',()=>void settle(room));open();return;
+   button('ออกจากห้อง',()=>room.state==='active'&&/^forest[1-8]$/.test(room.regional)?resume(room,true):void settle(room));open();return;
   }
   if(localStorage.getItem(syncKey)){
    label('กำลังตรวจเซฟตัวละครหลังออกจากห้อง');button('ลองอีกครั้ง',()=>void settle());open();return;

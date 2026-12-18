@@ -12,7 +12,7 @@ const themes=['','moonlight','mist','desert','dragon','heaven','demon','training
 const backgrounds=['','moon-1','immortal-1','desert-1','dragon-1','heaven-1','castle-throne','training-1','darkforest-1'];
 const tracks=['','peace','jungle','desert','snow','castle','lava','jungle','deepMine'];
 const labels={shadow:'ฝูงอสูร',camp:'โจรป่า',stranger:'นักผจญภัยปริศนา',boss:'บอสประจำป่า',entrance:'ทางเข้าป่า'};
-let hintTimer;
+let hintTimer,leaving=false,exitResult,exitUncertain=false;
 function say(text){
  clearTimeout(hintTimer);$('hint').textContent=text;
  hintTimer=setTimeout(()=>{if(!done&&$('retry').hidden)$('hint').textContent=''},3500);
@@ -22,7 +22,7 @@ const peers=new Map(),avatars=new Map();
 let session,rpc,state,scene,plan,motion,fight,guard,timer,hero,foe,renderer,mixer;
 let loading=false,fetching=false,closed=false,done=false,cleared=false,last=0,retryAt=0;
 const hud=forestHud({read,zone,pause,
- available:()=>!!scene&&!loading&&!closed&&!fight?.busy,
+ available:()=>!leaving&&!exitResult&&!!scene&&!loading&&!closed&&!fight?.busy,
  resume:()=>{if(!done&&!closed&&!loading&&!fight?.busy){hero?.sync(read());scene?.setPaused(false);void sync()}}});
 function peer(code,p){
  if(!p||p.floor!==plan?.scene)return;
@@ -52,7 +52,7 @@ function pause(){
  scene?.setPaused(true);mixer?.tick(0,{position:{x:0,y:0},blocked:true});
 }
 function eligible(d){
- if(!scene||hud.open||loading||closed||done||document.hidden||d.scene!==plan.scene)return false;
+ if(leaving||exitResult||!scene||hud.open||loading||closed||done||document.hidden||d.scene!==plan.scene)return false;
  const [x,y]=scene.position();return Math.hypot(d.contact.x-x,d.contact.y-y)<=12;
 }
 function dispose(){
@@ -61,14 +61,54 @@ function dispose(){
  for(const a of avatars.values())a.release();
  void motion?.close();
 }
-async function leave(){
- if(closed||fight?.busy)return false;
+
+function exitQuestion(){
+ return done?'กลับแผนที่ประเทศหรือไม่?':'ยอมแพ้และกลับโรงพยาบาลหรือไม่? เฉพาะคุณจะเสีย 10% ของเงิน และคุณกับอสูรในทีมเสีย EXP 8% ของค่าที่ใช้ขึ้นเลเวล (เลเวลไม่ลด)';
+}
+async function leave(defeated=false){
+ if(closed||leaving||fight?.busy)return false;
+ leaving=true;pause();
  try{
-  if(rpc)await rpc('leave',{room});
- }catch(e){if(!['party_not_member','party_unavailable'].includes(e.message)){say('ออกจากห้องไม่สำเร็จ กรุณาลองใหม่');return false}}
+  if(!exitResult){
+   if(fight){
+    exitResult=await fight.trap('forestExit');
+    if(!exitResult?.left)throw Error('exit_unconfirmed');
+   }else if(rpc)await rpc('leave',{room});
+  }
+ }catch(e){
+  if(!['party_not_member','party_unavailable'].includes(e.message)){
+   leaving=false;exitResult=null;
+   if(e.name==='TimeoutError'||e.name==='TypeError')exitUncertain=true;
+   say(e.message==='battle_active'?'กรุณาจบการต่อสู้ก่อนออก':'ออกจากห้องไม่สำเร็จ กรุณาลองใหม่');
+   if(!done&&!defeated&&!fight?.busy&&!hud.open)scene?.setPaused(false);
+   if(e.message==='battle_active')void fight?.find();
+   return false;
+  }
+  exitResult={left:true,returnToHospital:exitUncertain&&!done};
+ }
+ if(exitResult){
+  try{
+   const {connectOnlineWalk}=await import('../../client/online-walk.mjs?v=party-auto-return-1');
+   await connectOnlineWalk().reloadWalk({settledBattle:true});
+  }catch{
+   say('ออกจากห้องแล้ว · แตะเพื่อลองโหลดตัวละครอีกครั้ง');
+   $('retry').hidden=false;$('retry').onclick=()=>void leave(defeated);leaving=false;
+   return false;
+  }
+ }
  dispose();sessionStorage.removeItem(partySessionKey);
- const country=read()?.country||'blue';
- location.replace('../hemant-walk-demo/index.html?country='+country);
+ const country=read()?.country||'blue',loss=exitResult?.loss;
+ if(loss){
+  const lines=['เสีย '+loss.gold+' เหรียญ · เสีย EXP '+loss.exp+' (เลเวลไม่ลด)'];
+  if(loss.item)lines.push('ถูกขโมย '+loss.item.name+' ×'+loss.item.count);
+  if(loss.pet)lines.push('ถูกขโมยอสูรสำรอง '+loss.pet.name+' Lv.'+loss.pet.level);
+  alert(lines.join('\n'));
+ }
+ if(loss||defeated||exitResult?.returnToHospital){
+  const {exitDefeatedDungeon,hospitalURL}=await import('../../client/dungeon-defeat.mjs');
+  if(defeated||loss?.defeat)await exitDefeatedDungeon({country});
+  else location.replace(hospitalURL(country).href);
+ }else location.replace('../hemant-walk-demo/index.html?country='+country);
  return true;
 }
 function fail(e){
@@ -76,7 +116,7 @@ function fail(e){
  $('retry').hidden=false;
 }
 function contact(){
- if(fight.busy||loading||done||cleared||performance.now()<retryAt)return false;
+ if(leaving||exitResult||fight.busy||loading||done||cleared||performance.now()<retryAt)return false;
  const [x,y]=scene.position();pause();
  void fight.start({scene:plan.scene,x,y}).finally(()=>{
   if(!fight.busy&&!closed){
@@ -113,25 +153,34 @@ async function mount(data,reset){
  });
  if(closed){next.dispose();return}
  scene=next;
- say(kind==='boss'?'เดินเข้าใกล้ประตูบอสพร้อมเพื่อน':active?'อยู่ใกล้กันเพื่อเข้าสู้ด้วยกัน':'เลือกเดินทางซ้ายหรือขวาได้อิสระ');
+ say(kind==='boss'?'เดินเข้าใกล้ประตูบอสพร้อมเพื่อน':active?'อยู่ใกล้กันเพื่อเข้าสู้ด้วยกัน':'คนที่ถึงทางออกก่อนเลือกทางให้ทั้งปาร์ตี้');
 }
-let pending;
-async function sync(side,reset=false){
- if(closed||done||fight.busy||hud.open)return;
+let pending,requestId=0;
+async function sync(side,reset=false,follow=false){
+ if(leaving||exitResult||closed||done||fight.busy||(hud.open&&!follow))return;
  if(fetching){
-  if(reset||side!==undefined){await pending;return sync(side,reset)}
-  return;
+  if(side===undefined){
+   if(reset||follow){await pending;return sync(undefined,reset,follow)}
+   return;
+  }
+  if(loading)return;
+  // Send an exit immediately, even when a background position poll is in flight.
  }
+ const id=++requestId;
  fetching=true;
  if(reset||side!==undefined||!scene){loading=true;pause()}
  const [x,y]=scene?.position()||[0,-43.05];
  pending=(async()=>{
   const data=await fight.trap('forestPath',{from:plan?.scene,x,y,side,vitals:hud.readVitals()});
-  if(closed||fight.busy)return;
+  if(id!==requestId||closed||leaving||exitResult||fight.busy)return;
+  if(data.defeated){await leave(true);return}
   if(data.zone!==zone)throw Error('wrong_regional_dungeon');
   if(data.complete){done=true;pause();say('พิชิตบอสแล้ว · ออกจากป่าเพื่อกลับแผนที่');$('exit').textContent='กลับแผนที่';return}
   if(!scene||plan.scene!==data.plan.scene||data.cleared!==cleared||reset){
-   loading=true;await mount(data,reset);
+   loading=true;pause();
+   if(data.advanced)motion?.encounter({kind:'forestAdvance',scene:data.plan.scene});
+   await mount(data,reset);
+   if(hud.open||fight.busy)scene?.setPaused(true);
   }
   hud.roster(state.members,session.code,data.routes);
   for(const m of state.members){
@@ -142,7 +191,11 @@ async function sync(side,reset=false){
     peer(m.code,{floor:p.scene,x:p.x+64,y:p.y+64,dir:4,session:'slow'});
   }
   $('retry').hidden=true;
- })().catch(fail).finally(()=>{fetching=false;loading=false;if(!done&&!fight.busy&&!hud.open)scene?.setPaused(false)});
+ })().catch(e=>{if(id===requestId)fail(e)}).finally(()=>{
+  if(id!==requestId)return;
+  fetching=false;loading=false;
+  if(!closed&&!leaving&&!exitResult&&!done&&!fight.busy&&!hud.open)scene?.setPaused(false);
+ });
  await pending;
 }
 async function start(){
@@ -160,16 +213,26 @@ async function start(){
   onOpen:()=>{pause();return backgrounds[zone]},
   onReturn:async(s,result,dead)=>{
    hud.refresh();
-   if(dead){dispose();const {exitDefeatedDungeon}=await import('../../client/dungeon-defeat.mjs');await exitDefeatedDungeon({country:read()?.country,leave:()=>rpc('leave',{room})});return}
+   if(dead){await leave(true);return}
    if(result!=='win')retryAt=performance.now()+1500;
    await sync(undefined,result!=='win');
   }});
- guard=roomBackExit({room:'forest:'+room,prompt:()=>'ออกจากปาร์ตี้เดินป่าหรือไม่?',leave:()=>leave()});
+ guard=roomBackExit({room:'forest:'+room,prompt:exitQuestion,stopMoving:resetStick,leave:()=>leave()});
  await sync();
+ if(closed||leaving||exitResult)return;
+ if(location.hash==='#confirm-party-exit'){
+  history.replaceState(history.state,'',location.pathname+location.search);
+  if(done)await leave();else guard.ask();
+  if(closed||leaving||exitResult)return;
+ }
  void partyMotion(session,{...state,floor:plan?.scene??0},peer,()=>{},(_,notice)=>{
-  if(notice?.kind==='settled')void sync();else void fight.find();
+  // Broadcast is only a wake-up. Read the winning branch from the server.
+  if(notice?.kind==='forestAdvance'){
+   if(notice.scene!==plan?.scene)void sync(undefined,false,true);
+  }else if(notice?.kind==='settled')void sync();else void fight.find();
  },{away:code=>peers.delete(code),patrols:()=>{},readVitals:hud.readVitals,receiveVitals:hud.receiveVitals}).then(api=>{if(closed)void api.close();else{motion=api;api.setFloor(plan?.scene??0)}}).catch(()=>{});
  void fight.find();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void sync(undefined,false,true)});
  let pulses=0;
  timer=setInterval(()=>{
   if(document.hidden||closed||fight.busy||done)return;
@@ -178,7 +241,7 @@ async function start(){
  },1800);
 }
 $('regionalBattle').oncancel=e=>e.preventDefault();
-$('exit').onclick=()=>{if(done||!session||confirm('ออกจากปาร์ตี้เดินป่าใช่ไหม?'))void leave()};
+$('exit').onclick=()=>{if(done||!guard||exitResult)void leave();else guard.ask()};
 $('retry').onclick=()=>location.reload();
 const stick=$('stick');let pointer=null;
 function steer(e){
@@ -188,7 +251,7 @@ function steer(e){
  stick.firstElementChild.style.transform='translate('+x/scale*radius+'px,'+y/scale*radius+'px)';
  scene?.setStick(x/scale,-y/scale);
 }
-stick.onpointerdown=e=>{if(pointer!==null||!scene||loading||closed||done||fight?.busy||hud.open||e.button!==0)return;pointer=e.pointerId;stick.classList.add('active');stick.setPointerCapture(pointer);steer(e)};
+stick.onpointerdown=e=>{if(leaving||exitResult||pointer!==null||!scene||loading||closed||done||fight?.busy||hud.open||e.button!==0)return;pointer=e.pointerId;stick.classList.add('active');stick.setPointerCapture(pointer);steer(e)};
 stick.onpointermove=steer;
 function resetStick(e){
  if(pointer===null||(e&&e.pointerId!==pointer))return;

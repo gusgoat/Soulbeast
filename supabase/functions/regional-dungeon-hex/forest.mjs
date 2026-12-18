@@ -98,6 +98,41 @@ export function forestEnemies(engine,catalog,zone,plan,size){
  }
  return units;
 }
+// Solo surrender uses the active party. A defeat uses each owner's deployed
+// pets (including those switched out), even if the other players survived.
+export function forestLoss(engine,member,run,kind,random=Math.random){
+ const p=member.save.P,bandit=!!run&&(kind==='camp'||kind==='stranger');
+ const used=new Set(run?[...run.battle.allies,...(run.battle.retiredUnits||[])]
+  .filter(u=>u.kind==='pet'&&u.ownerCode===member.code&&!u.temporary).map(u=>u.uid):p.party||[]);
+ function loseExp(unit){
+  const need=Math.floor(18*Math.pow(unit.lv,1.6)*(1+Math.max(0,unit.lv-20)*.03));
+  const lost=Math.min(unit.exp||0,Math.floor(need*(bandit?.15:.08)));
+  unit.exp=(unit.exp||0)-lost;
+  return lost;
+ }
+ const gold=Math.max(0,Math.floor((p.gold||0)*(bandit?.25:.1)));
+ p.gold=(p.gold||0)-gold;
+ const receipt={defeat:!!run,gold,exp:loseExp(p)};
+ for(const pet of p.pets||[])if(used.has(pet.uid))loseExp(pet);
+ if(bandit){
+  const pick=list=>list[Math.floor(random()*list.length)];
+  const reserve=(p.pets||[]).filter(pet=>p.carried?.includes(pet.uid)&&!used.has(pet.uid)&&!p.party?.includes(pet.uid));
+  if(reserve.length&&random()<.4){
+   const v=pick(reserve),sp=engine.catalog().species[v.sp];
+   p.pets=p.pets.filter(pet=>pet.uid!==v.uid);
+   p.carried=p.carried.filter(id=>id!==v.uid);
+   receipt.pet={name:sp?.ev?.[v.form-1]?.[1]||sp?.n||v.sp,level:v.lv};
+  }
+  const keys=Object.keys(p.items||{}).filter(k=>p.items[k]>0);
+  if(keys.length){
+   const id=pick(keys),count=Math.ceil(p.items[id]/2);
+   p.items[id]-=count;
+   receipt.item={name:engine.lootCatalog().items.find(item=>item.id===id)?.name||id,count};
+  }
+ }
+ Object.assign(member,engine.recover(p));
+ return receipt;
+}
 export function recordBossClear(team,run,zone){
  if(run.result!=='win'||run.kind!=='boss')return;
  for(const m of team.members)if(m.hp>0&&run.participants.includes(m.code)){

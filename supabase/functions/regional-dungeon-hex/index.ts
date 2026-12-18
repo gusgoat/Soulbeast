@@ -1,4 +1,4 @@
-import {access,describe,forestEnemies,forestNumber,nextScene,recordBossClear} from './forest.mjs';
+import {access,forestLoss,describe,forestEnemies,forestNumber,nextScene,recordBossClear} from './forest.mjs';
 import {partyLab} from '../soulbeast-dungeon-party/party-lab.mjs';
 import {Pool} from 'npm:pg@8.16.3';
 import {createHash,randomUUID} from 'node:crypto';
@@ -27,6 +27,7 @@ async function dispatch(tx,user,input){
  const {room,code,environment,action,data={}}=input;
  if(!['live','test'].includes(environment)||typeof code!=='string')throw Error('bad_request');
  const one=async(sql,args)=>(await tx.query(sql,args)).rows[0];
+ if(action==='forestExit')await tx.query("select pg_advisory_xact_lock(hashtextextended('sb-party-room:'||$1::text,0))",[environment]);
  const membership=await one(`select r.id,g.dungeon,g.unlocked,g.forest_routes,g.cleared from public.sb_dungeon_party_rooms r
  join public.sb_regional_dungeon_runs g on g.room_id=r.id join public.sb_dungeon_party_members m on m.room_id=r.id
  join public.sb_player_characters c on c.game_env=r.game_env and c.code=m.code
@@ -38,15 +39,39 @@ async function dispatch(tx,user,input){
  const zone=forestNumber(membership.dungeon);
  const routes=membership.forest_routes||{},cleared=membership.cleared||{};
  const position=routes[code];
+ if(zone&&action==='forestExit'){
+  if(f&&!f.finished)throw Error('battle_active');
+  let loss=position?.defeat;
+  if(position&&!loss&&!cleared[22]){
+   const team=await saves.initialize(tx,{environment,codes:[code],floor:1});
+   loss=forestLoss(engine,team.members[0]);
+   await saves.persist(tx,{environment,roomId:room,serverNow:Date.now()},team,team.members);
+  }
+  // Commit the save and the membership change together. Retries cannot pay twice.
+  await tx.query('update public.sb_regional_dungeon_runs set forest_routes=forest_routes-$2::text where room_id=$1',[room,code]);
+  await tx.query("select public.sb_regional_dungeon_party($1,$2,'leave',$3,$4)",[environment,code,membership.dungeon,room]);
+  return {left:true,loss};
+ }
+ if(zone&&position?.defeat&&['forestPath','start'].includes(action))return {zone,defeated:true};
  if(zone&&action==='forestPath'){
-  let scene=position?.scene??0;
+  // The membership query locks the run until commit. All positions share one
+  // branch. Reunite legacy split parties at the furthest reached junction.
+  const positions=Object.values(routes).filter(p=>!p.defeat);
+  let scene=positions.reduce((best,p)=>Math.floor(p.scene/2)>Math.floor(best/2)?p.scene:best,0);
+  let advanced=false;
   if(!position){
    const {members}=await saves.initialize(tx,{environment,codes:[code],floor:1});
    access(members[0].save.P,zone);
   }
-  if(data.side!==undefined){
-   if(f||data.from!==scene||cleared[22])throw Error('forest_path_locked');
+  // First committed exit wins. An exit from the previous junction is a read,
+  // even if the group has already cleared the next one.
+  if(data.side!==undefined&&data.from===scene){
+   if(f||!position||position.scene!==scene||cleared[22])throw Error('forest_path_locked');
    scene=nextScene(scene,data.side,cleared);
+   advanced=true;
+  }
+  for(const p of positions){
+   if(p.scene!==scene)Object.assign(p,{scene,x:0,y:-43.05,at:0});
   }
   const same=data.from===scene;
   const x=same&&Number.isFinite(data.x)&&Math.abs(data.x)<=50?data.x:0;
@@ -57,7 +82,9 @@ async function dispatch(tx,user,input){
     ?{hp:v.hp,mp:v.mp,maxHp:v.maxHp,maxMp:v.maxMp}:null;
   routes[code]={scene,x,y,at:Date.now(),vitals};
   await tx.query('update public.sb_regional_dungeon_runs set forest_routes=$2 where room_id=$1',[room,routes]);
-  return {zone,plan:describe(room,zone,scene,catalog),cleared:!!cleared[scene],complete:!!cleared[22],routes};
+  // Loss details stay private. Defeated characters cannot be invited again.
+  for(const [id,p] of Object.entries(routes))if(p.defeat)delete routes[id];
+  return {zone,advanced,plan:describe(room,zone,scene,catalog),cleared:!!cleared[scene],complete:!!cleared[22],routes};
  }
  if(zone&&action==='start'&&!f){
   if(!position||data.scene!==position.scene||!data.scene||cleared[data.scene]||cleared[22]||
@@ -65,7 +92,7 @@ async function dispatch(tx,user,input){
   const plan=describe(room,zone,data.scene,catalog);
   const taken=await one('select 1 from public.sb_regional_hex_fights where room_id=$1 and scene=$2 and not finished and expires_at>now()',[room,data.scene]);
   if(taken)throw Error('guard_unavailable');
-  const contacts=Object.keys(routes).filter(other=>other!==code&&routes[other].scene===data.scene&&
+  const contacts=Object.keys(routes).filter(other=>other!==code&&!routes[other].defeat&&routes[other].scene===data.scene&&
     Date.now()-routes[other].at<6500&&Math.hypot(routes[other].x-data.x,routes[other].y-data.y)<=32);
   const available=await tx.query(`select code from public.sb_dungeon_party_members m where room_id=$1 and code=any($2::text[])
    and not exists(select from public.sb_regional_hex_fights f where f.room_id=m.room_id and m.code=any(f.invited)
@@ -156,7 +183,18 @@ async function dispatch(tx,user,input){
   await combat.advance(team,run);
   if(run.status==='finished'&&!run.presentation){
    await rewards.settle(team,run);
-   if(zone)recordBossClear(team,run,zone);
+   if(zone){
+    recordBossClear(team,run,zone);
+    let changed=false;
+    for(const member of team.members){
+     if(!run.participants.includes(member.code))continue;
+     if(run.result!=='lose'&&!(run.result==='win'&&member.hp<=0))continue;
+     const defeat=forestLoss(engine,member,run,f.contact.kind);
+     routes[member.code]={defeat};
+     changed=true;
+    }
+    if(changed)await tx.query('update public.sb_regional_dungeon_runs set forest_routes=$2 where room_id=$1',[room,routes]);
+   }
    await saves.persist(tx,{environment,roomId:room,serverNow:Date.now()},team,team.members);
    if(zone&&run.result==='win'){
     await tx.query('update public.sb_regional_dungeon_runs set cleared=jsonb_set(cleared,array[$2::text],to_jsonb(true)) where room_id=$1',[room,String(f.scene)]);
