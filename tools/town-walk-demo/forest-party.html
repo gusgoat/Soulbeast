@@ -9,7 +9,68 @@
 <script src="../../assets/living-beasts/catalog.js"></script><script src="../../assets/living-beasts/models-3d.js"></script><script src="living-beasts.js"></script>
 <script src="../hemant-walk-demo/forest-catalog.js"></script>
 <script src="../../client/game-locale-extra.js?v=three-languages-1"></script><script src="../../client/game-locale.js?v=quest-editorial-2" data-translate-page></script>
-</head><body>
+<style id="mobile-landscape">@media (orientation: landscape) and (max-height: 600px) {
+/* The two embedded HUD documents and the menu use the same controls. */
+body #app {--land-bar-top:50px;--land-bar-bottom:46px}
+body #app>header.top {
+  height:var(--land-bar-top)!important;min-height:0!important;max-height:var(--land-bar-top);
+  padding:3px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left))!important;
+  display:flex;align-items:center;gap:9px;box-sizing:border-box;flex:none;flex-wrap:nowrap;
+  background-color:#071d29;border-bottom:1px solid #a47e3e
+}
+body #app>header.top .pt {--s:36px!important;flex:none}
+body #app>header.top .who {flex:0 1 auto;min-width:0;line-height:1.2;font-size:13px}
+body #app>header.top .who>* {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:34vw}
+body #app>header.top .who small {font-size:11px}
+body #app>header.top .coin {position:static!important;margin:0 auto 0 5px;display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap}
+body #app>header.top .btn {margin:0;min-height:36px;padding:3px 10px;font-size:13px}
+body #app>header.top .coupon-shop-entry,body #app>header.top .coupon-shop-entry img {width:41px!important;height:41px!important;margin:0;flex:none}
+body #app>.brand-seam,body #app>nav.bottom .walk-bottom-brand {display:none!important}
+body #app>nav.bottom {
+  height:var(--land-bar-bottom)!important;min-height:0!important;padding:2px max(10px,env(safe-area-inset-right)) 2px max(10px,env(safe-area-inset-left))!important;
+  box-sizing:border-box;align-items:stretch;border-top:1px solid #ac8b51;flex:none;background-color:#071d29
+}
+body #app>nav.bottom>button {
+  display:flex!important;flex-direction:row!important;align-items:center;justify-content:center;
+  gap:7px;padding:2px!important;margin:0;min-height:0!important;height:40px!important;font-size:13px!important;
+  white-space:nowrap;border-radius:9px
+}
+body #app>nav.bottom>button :is(img.town-nav-art,.walk-nav-icon) {width:29px!important;height:29px!important;margin:0!important;flex:none}
+body[data-edge=top] #app #walkHeroVitals {top:40px;left:58px;width:min(155px,26vw);height:7px;display:flex;gap:3px}
+body[data-edge=top] #app #walkHeroVitals .mini-vital {height:3px;flex:1}
+body[data-edge=top] #app #walkCountryFlag {left:56%;top:13px;max-height:23px}
+body[data-edge=top] #app header.top .who {max-width:26vw}
+body[data-edge=top] #app header.top .who>* {max-width:100%}
+body[data-edge=bottom] #app>header.top,body[data-edge=top] #app>nav.bottom {display:none!important}
+
+
+body:has(>main.forest-walk-scene)>header {height:50px;align-items:center;padding:4px 12px;gap:9px;border-bottom:1px solid #ac8b51}
+body>header #portrait {margin:0;align-self:center}
+body>header:has(#portrait) .who {display:grid;grid-template-columns:auto 1fr;column-gap:12px;font-size:13px}
+body>header .who #level {grid-area:2/1}
+body>header .who .gold {grid-area:1/2/3/3;align-self:center}
+body>header [data-menu=coupon] img {width:40px;height:40px;display:block}
+body:has(>main.forest-walk-scene)>nav {height:46px;padding:2px 10px;border-top:1px solid #ac8b51}
+body:has(>main.forest-walk-scene)>nav button {display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px}
+body:has(>main.forest-walk-scene)>nav img {width:29px;height:29px}
+body .forest-walk-scene {--compass:clamp(52px,18dvh,86px)}
+body .forest-walk-scene .forest-walk-map {width:var(--compass)!important;height:auto;top:7px;right:10px}
+body .forest-walk-scene .forest-walk-note {padding:4px 9px;font-size:13px;top:7px;line-height:1.4;max-width:37vw}
+body .forest-walk-scene .forest-walk-stick {
+  width:clamp(88px,30dvh,122px)!important;height:clamp(88px,30dvh,122px)!important;left:max(14px,env(safe-area-inset-left));bottom:12px
+}
+body .forest-walk-scene #members {right:9px;top:calc(var(--compass) + 12px);gap:4px}
+body .forest-walk-scene .member {padding:2px 4px;grid-template-columns:31px 1fr;width:148px;gap:4px}
+body .forest-walk-scene .member .portrait {width:30px;height:30px}
+body .forest-walk-scene .member .bar {margin:2px 0;height:4px}
+body .forest-walk-scene .forest-walk-surrender {min-height:40px;right:12px;bottom:9px;font-size:13px;padding:6px 13px}
+@media(max-height:340px) {
+  body .forest-walk-scene #exit {right:169px}
+}
+body #app.forest-fork main:has(#forest-walk-mount) {padding:0!important;overflow:hidden!important}
+body #app.forest-fork main:has(#forest-walk-mount)>.btn[data-a=surrender] {display:none}
+
+}</style></head><body>
 <header>
 <img class="portrait" id="portrait" alt="">
 <div class="who"><div><b data-user-content id="heroName"></b> <span id="job"></span></div>

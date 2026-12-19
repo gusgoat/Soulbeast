@@ -9,7 +9,180 @@
 <link rel="stylesheet" href="../town-walk-demo/dialogue-skin.css?v=service-reading-1">
 <link rel="stylesheet" href="../hemant-walk-demo/fusion.css?v=fusion-catalog-20261104">
 <link rel="stylesheet" href="../town-walk-demo/social-scene.css">
-<link rel="stylesheet" href="island.css?v=3"><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/game-clock.css?v=1"><script src="/Soulbeast/tools/town-walk-demo/game-clock.js?v=1"></script><script src="/Soulbeast/tools/hemant-walk-demo/daylight.js?v=game-clock-1"></script><link rel="stylesheet" href="../../client/world-chat.css?v=menu-art-2"><script type="module" src="../../client/world-chat.mjs?v=menu-art-1"></script><link rel="stylesheet" href="../../client/game-menu-art.css?v=5"><script src="/Soulbeast/tools/town-walk-demo/walk-graphics.js?v=beasts-3d-six-20261121"></script></head>
+<link rel="stylesheet" href="island.css?v=3"><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/game-clock.css?v=1"><script src="/Soulbeast/tools/town-walk-demo/game-clock.js?v=1"></script><script src="/Soulbeast/tools/hemant-walk-demo/daylight.js?v=game-clock-1"></script><link rel="stylesheet" href="../../client/world-chat.css?v=menu-art-2"><script type="module" src="../../client/world-chat.mjs?v=team-1"></script><link rel="stylesheet" href="../../client/game-menu-art.css?v=5"><script src="/Soulbeast/tools/town-walk-demo/walk-graphics.js?v=beasts-3d-six-20261121"></script><style id="mobile-landscape">@media (orientation: landscape) and (max-height: 600px) {
+html[data-walk-kind=world] body:not(.walk-hud-hidden) {--walk-top:50px;--walk-bottom:46px}
+html body #hudTop.walk-hud {height:var(--walk-top)!important}
+html body #hudBottom.walk-hud {height:var(--walk-bottom)!important}
+body {
+  --land-x:max(10px,env(safe-area-inset-right));--land-y:calc(var(--walk-top) + 7px);
+  --land-map:clamp(66px,23dvh,100px)
+}
+html body:not(.overview) aside.map {top:var(--land-y)!important;right:var(--land-x)!important;width:var(--land-map)!important}
+html body:not(.overview) aside.map :is(#minimap,#map,#mini) {width:var(--land-map)!important;height:var(--land-map)!important}
+html body:not(.overview) aside.map .game-clock {font-size:10px;line-height:1.3;padding:3px 1px;white-space:nowrap;max-width:none}
+html body:not(.overview) .location {top:var(--land-y)!important;max-width:30vw;left:max(12px,env(safe-area-inset-left))!important}
+html body:not(.overview) .location h1 {font-size:15px!important;margin-top:2px!important;letter-spacing:0!important}
+html body:not(.overview) #walkHudToggle {top:var(--land-y)!important;right:calc(var(--land-x) + var(--land-map) + 8px)!important;width:38px;height:38px}
+html body:not(.overview) div.tools {
+  top:var(--land-y)!important;right:calc(var(--land-x) + var(--land-map) + 54px)!important;
+  width:auto!important;flex-flow:row nowrap!important;gap:5px!important
+}
+html body:not(.overview) #nearby {top:auto!important;bottom:calc(var(--walk-bottom) + 10px)!important;padding:5px 12px;pointer-events:none;max-width:31vw}
+html body:not(.overview) #nearby small {margin:1px;font-size:11px}
+html body:not(.overview) #travel {left:max(12px,env(safe-area-inset-left));top:calc(var(--land-y) + 39px)!important;max-width:32vw;padding:2px 5px 2px 10px;gap:6px;font-size:12px;line-height:1.3}
+html body:not(.overview) #travel:not([hidden]) {display:flex;align-items:center}
+html body:not(.overview) #cancelTravel {min-width:38px;min-height:38px}
+html body:not(.overview) #toast {bottom:calc(var(--walk-bottom) + 14px);max-width:34vw;pointer-events:none}
+html body:not(.overview) .joystick-wrap,html body:not(.overview) #joystick {
+  width:clamp(90px,30dvh,120px)!important;height:clamp(90px,30dvh,120px)!important
+}
+html body:not(.overview) #stick {width:44%;height:44%}
+html body:not(.overview) div.actions {bottom:calc(var(--walk-bottom) + 8px)!important;right:calc(var(--land-x) + 98px)!important}
+html body:not(.overview) .country-quick-items,html body:not(.overview) .walk-audio-toggle {bottom:calc(var(--walk-bottom) + 8px)!important;right:var(--land-x)!important}
+html body.joystick-on-right:not(.overview) div.actions {left:calc(98px + max(10px,env(safe-area-inset-left)))!important;right:auto!important}
+html body.joystick-on-right:not(.overview) :is(.country-quick-items,.walk-audio-toggle) {left:max(10px,env(safe-area-inset-left))!important;right:auto!important}
+html body.editing-joystick :is(.tools,.actions,.walk-hud,.location,.map,.walk-audio-toggle,.country-quick-items,#walkHudToggle,#nearby) {visibility:hidden}
+html body.editing-joystick #joystickEditPanel {
+  display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;gap:6px;
+  position:fixed;top:4px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:max-content;
+  max-width:96vw;font-size:12px;line-height:1.3;padding:5px 10px;box-sizing:border-box
+}
+html body.editing-joystick #joystickEditPanel button {width:auto;margin:0;flex:none;min-height:38px;padding:4px 10px;font-size:13px}
+@media(max-width:610px){
+  html body.editing-joystick #joystickEditPanel {font-size:0;gap:4px}
+  html body:not(.overview) div.tools {gap:2px!important}
+}
+
+/* Reserve a fixed action area and let only the collection own vertical swipes. */
+body #townDialog:is(.destination-guide,.forest-entrance,.places-list,:has(>.quest-close-bar),:has(>#dialogBody:empty))[open] {
+  --pad:clamp(6px,2.5dvh,14px);box-sizing:border-box;
+  width:min(95vw,1030px)!important;max-width:95vw!important;height:94dvh!important;max-height:94dvh!important;
+  padding:var(--pad)!important;overflow:hidden!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr);
+  gap:4px 12px;align-items:stretch
+}
+body #townDialog:is(.destination-guide,.forest-entrance,.places-list,:has(>.quest-close-bar),:has(>#dialogBody:empty)) #dialogType {display:none}
+body #townDialog:is(.places-list,:has(>.quest-close-bar))>small:first-of-type {display:none}
+body #townDialog[open] #dialogTitle {font-size:18px!important;line-height:1.35!important;margin:0!important}
+body #townDialog[open] #dialogText {font-size:13px;line-height:1.45;margin:0!important}
+body #townDialog[open] #closeDialog {min-height:40px!important;height:auto;font-size:14px;padding:5px 16px!important;margin:0}
+body #townDialog:is(.destination-guide,.places-list,:has(>.quest-close-bar),:has(>#dialogBody:empty)) #dialogTitle {grid-area:1/1}
+body #townDialog:is(.destination-guide,.places-list,:has(>.quest-close-bar),:has(>#dialogBody:empty)) #dialogText {grid-area:2/1;margin:0 0 3px!important}
+body #townDialog:is(.destination-guide,.places-list,:has(>.quest-close-bar),:has(>#dialogBody:empty))>#closeDialog {
+  grid-area:1/2/3/3;align-self:center;width:auto!important;min-width:126px
+}
+body #townDialog:has(>.quest-close-bar)>.quest-close-bar {position:absolute;right:8px;top:16px}
+body #townDialog:has(>.quest-close-bar)>#closeDialog {margin-right:40px}
+body #townDialog>#dialogBody:empty {display:none}
+body #townDialog:is(.places-list,:has(>.quest-close-bar),:has(>#dialogBody:empty)) #dialogChoices {
+  grid-area:3/1/4/3;overflow:auto!important;min-height:0;max-height:none!important;height:auto;
+  align-content:start;gap:6px;overscroll-behavior:contain;padding:3px
+}
+body #townDialog:is(.places-list,:has(>.quest-close-bar),:has(>#dialogBody:empty)) #dialogChoices:not(:has(>:not(button))) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr))
+}
+body #townDialog:is(.places-list,:has(>.quest-close-bar),:has(>#dialogBody:empty)) #dialogChoices>button {
+  min-height:44px;padding:6px 10px;font-size:14px;margin:0;line-height:1.4
+}
+body #townDialog.destination-guide #dialogChoices {
+  grid-area:3/1/4/3;min-height:0!important;height:auto;max-height:none;display:grid!important;
+  grid-template-columns:clamp(142px,22vw,210px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:12px
+}
+#townDialog.destination-guide .guide-tabs {
+  display:flex;flex-direction:column;justify-content:start;overflow:auto;gap:6px;
+  border-right:1px solid #ba945456;padding:3px 10px 3px 2px
+}
+#townDialog.destination-guide .guide-tabs .guide-tab {flex:none;min-height:44px;line-height:1.3;padding:7px 5px;font-size:14px;white-space:normal}
+#townDialog.destination-guide .guide-tab[aria-pressed=true] {
+  color:#ffe8a5;border-color:#ecc874;box-shadow:inset 3px 0 #f0c768;
+  outline:2px solid #fac975;outline-offset:-2px;border-radius:12px;
+  background:linear-gradient(110deg,#275558,#102939)
+}
+#townDialog.destination-guide .guide-columns {display:flex;min-width:0;min-height:0}
+#townDialog.destination-guide .guide-column,#townDialog.destination-guide .guide-column h3 {display:none}
+#townDialog.destination-guide #dialogChoices[data-column="0"] .guide-column:nth-child(1),
+#townDialog.destination-guide #dialogChoices[data-column="1"] .guide-column:nth-child(2),
+#townDialog.destination-guide #dialogChoices[data-column="2"] .guide-column:nth-child(3) {
+  display:flex;flex:1;border:0;padding:0;min-width:0
+}
+#townDialog.destination-guide .guide-list {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-content:start;gap:6px;
+  overflow:auto;min-height:0;overscroll-behavior:contain;padding:3px
+}
+#townDialog.destination-guide .guide-list .guide-place {padding:6px 9px;min-height:50px;font-size:14px;line-height:1.35;margin:0}
+#townDialog.destination-guide .guide-place small {font-size:12px;line-height:1.3;margin-top:2px}
+html body #townDialog.forest-entrance[open]:has(#dialogChoices) {
+  --exit:clamp(136px,20vw,206px);
+  --pair:calc((100% - 2 * var(--pad) - var(--exit) - 16px) / 2);
+  padding:var(--pad)!important;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto minmax(0,1fr) 46px;gap:6px 16px
+}
+body #townDialog.forest-entrance #dialogTitle {grid-area:1/2}
+body #townDialog.forest-entrance #dialogText {grid-area:2/2;overflow:auto;min-height:0;white-space:pre-line;line-height:1.5;font-size:14px}
+body #townDialog.forest-entrance #closeDialog {grid-area:3/1/4/3;justify-self:end;width:var(--exit);height:46px}
+body #townDialog.forest-entrance #dialogChoices {
+  grid-area:1/1/3/2;overflow:auto!important;min-height:0;max-height:none!important;
+  height:auto;display:block;overscroll-behavior:contain;padding:2px 6px 4px 2px
+}
+body #townDialog.forest-entrance :is(#dialogChoices,[data-forest-preview]) {
+  position:static!important;transform:none;contain:none
+}
+body #townDialog.forest-entrance :is(#dialogChoices>button,.forest-entry-action) {
+  position:absolute!important;left:var(--pad);bottom:var(--pad);width:var(--pair)!important;
+  height:46px;min-height:0!important;margin:0!important;padding:3px 9px!important;font-size:14px!important;line-height:1.25;z-index:1;text-align:center
+}
+body #townDialog.forest-entrance #dialogChoices .forest-entry-action+.forest-entry-action {left:calc(var(--pad) + var(--pair) + 8px)}
+body #townDialog.forest-entrance:not(:has(.forest-entry-action+.forest-entry-action)) :is(#dialogChoices>button,.forest-entry-action) {width:calc(100% - 2 * var(--pad) - var(--exit) - 8px)!important}
+@media(max-height:339px) {
+  body #townDialog.forest-entrance #dialogText {font-size:13px;line-height:1.42}
+}
+body #townDialog[open]:has(#dialogType):not(.destination-guide,.forest-entrance,.has-npc-speaker,.places-list,:has(>.quest-close-bar)) {
+  width:min(91vw,790px);max-width:94vw;max-height:94dvh!important;overflow:auto;padding:12px 15px!important
+}
+body #townDialog[open]:has(#dialogType):not(.destination-guide,.forest-entrance,.has-npc-speaker,.places-list,:has(>.quest-close-bar)) #dialogChoices:not(:has(>:not(button))) {
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:8px 0
+}
+#townDialog.forest-entrance .forest-picture {max-height:46dvh}
+#townDialog.forest-entrance :is(h3,h4) {margin:8px 0;font-size:15px}
+body #townDialog.has-npc-speaker[open] {height:94dvh;max-height:94dvh;padding:8px 12px!important;gap:5px 12px;overflow:hidden!important;grid-template-rows:auto auto auto minmax(0,1fr)}
+body #townDialog.has-npc-speaker[open] .npc-dialog-footer {grid-row:1/5;align-self:center}
+body #townDialog.has-npc-speaker[open] #dialogChoices {grid-row:4;align-self:stretch;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;gap:7px}
+body #townDialog.has-npc-speaker #dialogChoices:has(>.service-art-choice) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+body #townDialog.has-npc-speaker #dialogChoices>.service-art-choice {min-height:74px!important;height:clamp(74px,22dvh,105px)!important;margin:0;padding:9px 12px!important}
+body #townDialog.has-npc-speaker #dialogChoices>.service-art-choice:only-child {grid-column:1/-1;height:clamp(88px,30dvh,140px)!important}
+body #townDialog #dialogChoices .quest-entry {padding:12px!important;margin:0 0 8px}
+body #townDialog #dialogChoices .quest-event-stack {margin:3px 0 7px}
+body #townDialog #dialogChoices .quest-event {padding:10px;font-size:13px}
+body #townDialog #dialogChoices .quest-event-scene {float:left;width:39%;margin:3px 14px 8px 0}
+body #townDialog #dialogChoices .quest-event-speech {gap:7px;margin:5px 0}
+body #townDialog #dialogChoices .quest-event-result {clear:both}
+body #townDialog #dialogChoices .quest-event-speech img {max-width:46px;height:auto}
+body #townDialog #dialogChoices .quest-event :is(h3,p) {font-size:13px;line-height:1.5;margin-block:4px}
+body #townDialog.has-npc-speaker .service-art-copy strong {font-size:14px;line-height:1.3}
+body #townDialog.has-npc-speaker .service-art-copy small {font-size:11px;line-height:1.3}
+body #townDialog.has-npc-speaker #dialogChoices>.quest-answer {grid-column:1/-1;min-height:42px}
+body #worldAtlas[open] {
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,32vw,330px);
+  grid-template-rows:auto auto minmax(60px,auto) auto;width:97vw;height:96dvh;max-height:96dvh;
+  align-content:start;padding:6px;overflow:auto;gap:4px 7px;overscroll-behavior:contain
+}
+#worldAtlas .atlas-header {grid-area:1/2;padding:3px 5px;gap:3px}
+#worldAtlas .atlas-header h2 {font-size:15px;margin:0}
+#worldAtlas #atlasLocation {font-size:11px;margin:0}
+#worldAtlas #atlasClose {height:38px;min-height:38px;min-width:38px;padding:1px}
+#worldAtlas .atlas-controls {grid-area:2/2;display:grid;grid-template-columns:repeat(2,minmax(38px,20%)) minmax(0,1fr) minmax(0,1fr);padding:2px;gap:4px}
+#worldAtlas .atlas-controls :is(button,select,label) {font-size:12px;padding:3px!important;min-width:0;min-height:34px;margin:0;width:auto;white-space:normal;line-height:1.16}
+#worldAtlas .atlas-controls select {white-space:nowrap;text-overflow:ellipsis}
+#worldAtlas .atlas-controls :is(label,select) {grid-column:span 2}
+#worldAtlas .atlas-legend {grid-area:4/1;padding:2px;font-size:11px;gap:3px 10px;justify-content:center}
+/* setZoom uses the computed max-height to fit the 3:2 map before scaling. */
+#worldAtlas #atlasScroll {grid-area:1/1/4/2;height:calc(96dvh - 84px);max-height:calc(96dvh - 84px);min-height:0;min-width:0}
+#worldAtlas #atlasInfo {grid-area:3/2/5/3;min-height:0;max-height:clamp(65px,calc(96dvh - 215px),280px);height:auto;overflow:auto;font-size:12px;padding:4px 7px}
+#worldAtlas #atlasRegions,#worldAtlas .atlas-forest-list,#worldAtlas #atlasObjectives {grid-column:1/-1;min-width:0;padding:8px 12px}
+#worldAtlas #atlasObjectives h3 {font-size:15px}
+#worldAtlas #atlasInfo p {font-size:12px;line-height:1.35;margin:2px 0}
+
+}</style></head>
 <body data-walk-scene="island">
 <canvas id="world" aria-label="ฉากเดินบนเกาะ"></canvas>
 <section class="location"><span>✦ น่านน้ำสามอาณาจักร ✦</span><h1 id="title">เกาะสามอาณาจักร</h1></section>
@@ -19,8 +192,8 @@
 <div class="bottom-shade"></div>
 <section class="joystick-wrap"><div id="joystick" role="application" aria-label="จอยสติ๊กเดินทาง 8 ทิศทาง"><span class="tick n">⌃</span><span class="tick s">⌄</span><span class="tick e">›</span><span class="tick w">‹</span><div id="stick">✦</div></div><small>ลากน้อยเดิน · ลากไกลวิ่ง · ปล่อยหยุด</small></section>
 <div class="actions"><button id="interact" type="button" disabled><span>◇</span><small>สำรวจ</small></button></div>
-<iframe class="walk-hud hud-top" id="hudTop" title="แถบสถานะผู้ผนึก" src="../town-walk-demo/hud.html?edge=top&v=quest-editorial-2"></iframe>
-<iframe class="walk-hud hud-bottom" id="hudBottom" title="เมนูหลัก" src="../town-walk-demo/hud.html?edge=bottom&v=quest-editorial-2"></iframe>
+<iframe class="walk-hud hud-top" id="hudTop" title="แถบสถานะผู้ผนึก" src="../town-walk-demo/hud.html?layout=2&edge=top&v=quest-editorial-2"></iframe>
+<iframe class="walk-hud hud-bottom" id="hudBottom" title="เมนูหลัก" src="../town-walk-demo/hud.html?layout=2&edge=bottom&v=quest-editorial-2"></iframe>
 <dialog id="townDialog"><h2 id="dialogTitle"></h2><div id="dialogBody"></div><p id="dialogText"></p><div id="dialogChoices"></div></dialog>
 <script src="island-rules.js?v=game-clock-1"></script><script src="../island-demo/island-account.js?v=3"></script>
 <script src="../town-walk-demo/hud-vitals.js"></script>
@@ -41,7 +214,7 @@
 <script src="../town-walk-demo/quest-engine.js?v=quest-tracking-1"></script>
 <script src="../town-walk-demo/world-quests-data.js?v=main-story-20261103"></script>
 <script src="../town-walk-demo/world-quests-ui.js?v=quest-tracking-1"></script>
-<script src="../town-walk-demo/device-controls.js"></script><script src="../town-walk-demo/walk-controls.js?v=world-polish-20261103"></script>
+<script src="../town-walk-demo/device-controls.js"></script><script src="../town-walk-demo/walk-controls.js?layout=2&v=world-polish-20261103"></script>
 <script src="../hemant-walk-demo/fusion-rules.js?v=owned-beasts-20261104"></script>
 <script src="../hemant-walk-demo/fusion-sprites.js"></script>
 <script src="../hemant-walk-demo/fusion.js?v=world-3d-live-1"></script>

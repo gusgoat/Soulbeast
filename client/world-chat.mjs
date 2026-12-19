@@ -1,3 +1,4 @@
+import {blockedChat} from '../tools/colosseum/chat-filter.mjs?v=team-1';
 import {accountRealtimeConfig, connectAccounts, gameSessionId} from './account-client.mjs?v=gacha-recovery-1';
 
 const contextKey = 'soulbeast-online-walk-v1';
@@ -15,7 +16,7 @@ const solarNames = {
 };
 const copy = {
  th: {
-  world:'แชทโลก', guild:'แชทกิลด์', personal:'ข้อความส่วนตัว', open:'เปิดแชทโลก', close:'ปิด', send:'ส่ง',
+  language:'ส่งไม่ได้ กรุณาใช้คำสุภาพ', world:'แชทโลก', guild:'แชทกิลด์', personal:'ข้อความส่วนตัว', open:'เปิดแชทโลก', close:'ปิด', send:'ส่ง',
   guildInput:'พิมพ์ข้อความถึงสมาชิกกิลด์', guildEmpty:'ยังไม่มีข้อความในกิลด์',
   noGuild:'เข้าร่วมกิลด์เพื่อใช้แชทกิลด์', ready:'',
   friends:'แชทเพื่อน', friendBack:'รายชื่อเพื่อน', friendInput:'พิมพ์ข้อความถึง {0}',
@@ -31,7 +32,7 @@ const copy = {
   stats:'คุณมีแต้มค่าสถานะที่ยังไม่ได้อัป {0} แต้ม'
  },
  en: {
-  world:'World Chat', guild:'Guild Chat', personal:'Personal Notices', open:'Open world chat', close:'Close', send:'Send',
+  language:'Please remove inappropriate language before sending.', world:'World Chat', guild:'Guild Chat', personal:'Personal Notices', open:'Open world chat', close:'Close', send:'Send',
   guildInput:'Message your guild', guildEmpty:'No guild messages yet',
   noGuild:'Join a guild to use guild chat.', ready:'',
   friends:'Friends Chat', friendBack:'Friends list', friendInput:'Message {0}',
@@ -46,7 +47,7 @@ const copy = {
   stats:'You have {0} unspent stat points.'
  },
  'zh-CN': {
-  world:'世界聊天', guild:'公会聊天', personal:'个人通知', open:'打开世界聊天', close:'关闭', send:'发送',
+  language:'消息含有不当用语，请修改后再发送。', world:'世界聊天', guild:'公会聊天', personal:'个人通知', open:'打开世界聊天', close:'关闭', send:'发送',
   guildInput:'向公会成员发送消息', guildEmpty:'暂无公会消息',
   noGuild:'加入公会后即可使用公会聊天。', ready:'',
   friends:'好友聊天', friendBack:'好友列表', friendInput:'向 {0} 发送消息',
@@ -474,6 +475,7 @@ export function mountWorldChat(anchor, context = stored(contextKey), account) {
   if (send.disabled || disposed) return;
   const body = input.value.trim().replace(/[\s\x00-\x1F\x7F]+/gu,' ');
   if (!body || [...body].length>240) { messageError = 'invalid'; render(); return; }
+  if (blockedChat(body)) { messageError = 'language'; render(); return; }
   const target = tab;
   const room = target==='guild'?guild?.id:selectedFriend?.id;
   const key = draftKey();

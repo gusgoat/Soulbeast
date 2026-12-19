@@ -11,7 +11,28 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%89%3C/text%3E%3C/svg%3E">
 <!-- ===== ตั้งค่ากระดานคะแนน: วาง Web app URL ของ Google ระบบออนไลน์ ระหว่างเครื่องหมายคำพูด ===== -->
 <script>if(location.hostname==='gusgoat.github.io'&&/^\/Soulbeast\/(?:index\.html)?$/.test(location.pathname))location.replace('./accounts.html'+location.search+location.hash);window.SHEET_URL = 'https://zycmmtvubzyxduxqpuzl.supabase.co/functions/v1/soulbeast-api';</script>
-</head>
+<style id="mobile-landscape">@media (orientation: landscape) and (max-height: 600px) {
+
+body #app:has(.account-page) {width:100%;max-width:960px;margin:auto}
+body #app main.account-page {padding:8px max(12px,env(safe-area-inset-left));overflow-y:auto}
+body #app .account-page>section:has(>#accountForm) {
+  display:grid;grid-template-columns:38% minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto auto;
+  gap:6px 24px;align-items:center;min-height:calc(100dvh - 16px);padding:13px 22px
+}
+#app .account-page .account-logo {max-width:100%;width:clamp(155px,25vw,244px);margin:0 auto;grid-area:1/1/3/2}
+#app .account-page>section:has(>#accountForm)>p.sub {grid-area:3/1;font-size:12px;line-height:1.35;margin:0}
+#app .account-page .account-world {grid-area:4/1;font-size:13px;margin:0}
+#app .account-page>section:has(>#accountForm)>h2 {grid-area:1/2;font-size:20px;margin:0;line-height:1.3}
+#app .account-page #accountForm {grid-area:2/2/5/3;gap:6px;margin:0}
+#app .account-page #accountForm label {font-size:13px;line-height:1.35;gap:3px;margin:0}
+#app .account-page #accountForm input,#app .account-page .language-panel select {font-size:16px;height:39px;min-height:39px;padding:4px 9px;margin:1px 0}
+#app .account-page #accountForm~.row {grid-area:5/2;gap:6px;margin:0}
+#app .account-page #accountForm~small {grid-area:6/2;font-size:12px;line-height:1.35}
+#app .account-page>section:has(>#accountForm) .btn {font-size:14px;min-height:40px;margin:0;padding:4px 13px}
+#app .account-page #accountForm~.language-panel {grid-area:5/1/7/2;padding:4px 8px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;font-size:13px}
+#app .account-page .language-panel small {grid-column:1/-1;font-size:11px;line-height:1.2}
+
+}</style></head>
 <body style="margin:0;height:100%"><p id="account-session-ended" role="alert" style="position:relative;z-index:100;margin:0;padding:10px;text-align:center;background:#562c32;color:white" hidden>เซสชันเกมสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง</p><script>if(new URLSearchParams(location.search).get("session")==="ended")document.getElementById("account-session-ended").hidden=false;</script>
 <title>ตำนานผนึกอสูร</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">

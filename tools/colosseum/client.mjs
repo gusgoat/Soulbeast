@@ -1,3 +1,4 @@
+import {teamPanel} from './team-panel.mjs?v=team-voice-1';
 import {bindMeteorAim} from './meteor-aim.mjs?v=meteor-drag-1';
 import {inSight as withinSight} from './sight.mjs?v=walk-skills-3';
 import {fieldWalk,skillOf} from './abilities.mjs?v=tower-repair-1';
@@ -46,7 +47,7 @@ function showCharacterIcon(loaded){
 }
 characterIcon.onload=()=>showCharacterIcon(true);
 characterIcon.onerror=()=>showCharacterIcon(false);
-const walkModalOpen=()=>mapDialog.open||teamScoresDialog.open||characterDialog.open||stickEditor.active;
+const walkModalOpen=()=>radio.open||mapDialog.open||teamScoresDialog.open||characterDialog.open||stickEditor.active;
 const teamScoresDialog=$('live-team-scores');
 const battleUpdates=[];
 const spectatorPan={x:0,y:0};
@@ -98,11 +99,11 @@ const channel=testArena?'soulbeast-colosseum-test-session':'soulbeast-colosseum-
 const endpoint=(path,base)=>new URL((testArena?'/test':'')+path,base);
 const field=(await import('./connected-field.mjs?v=cap-5')).createConnectedField(
  (turn,skill,target)=>send({type:'combat',turn,skill,target}),
- enabled=>send({type:'combatAuto',enabled}),presentation);
+ enabled=>send({type:'combatAuto',enabled}),{get enabled(){return presentation.enabled},effectsBus:presentation.effectsBus,toggle:toggleSound});
 const practiceType=type=>type==='practice'||type==='survivalPractice';
 const onlineEnabled=!gameWeb||/^https:\/\//i.test(serverURL);
 function practiceSocket(){
- const worker=new Worker(new URL('./practice-worker.mjs?v=tower-repair-1',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./practice-worker.mjs?v=team-1',import.meta.url),{type:'module'});
  const socket={readyState:WebSocket.OPEN,local:true,send:data=>worker.postMessage(JSON.parse(data)),close:()=>worker.terminate()};
  worker.onmessage=({data})=>socket.onmessage?.({data:JSON.stringify(data)});
  worker.onerror=()=>socket.onmessage?.({data:JSON.stringify({type:'error',message:'เปิดสนามทดลองไม่ได้'})});
@@ -123,6 +124,11 @@ async function onlineTicket(base){
 const send=m=>{if(ws?.readyState===WebSocket.OPEN){ws.send(JSON.stringify(m));return true;}return false;};
 const own=()=>state?.players.find(p=>p.id===state.me);
 const clock=ms=>{const t=Math.max(0,Math.ceil(ms/1000));return [Math.floor(t/60),t%60].map(x=>String(x).padStart(2,'0')).join(':');};
+const radio=teamPanel({
+ send, release, voice:announcerVoice, clock:()=>performance.now()+offset,
+ canChat:()=>state?.phase==='match'&&state.mode!=='survival'&&!stickEditor.active,
+ isWarp:()=>warpMap
+});
 function saved(){try{return JSON.parse(sessionStorage.getItem(channel)||'null');}catch{return null;}}
 function store(value){try{if(value)sessionStorage.setItem(channel,JSON.stringify(value));else sessionStorage.removeItem(channel);}catch{}}
 async function waitForHost(base,payload){
@@ -178,6 +184,8 @@ async function connect(payload){
  socket.onmessage=({data})=>{
   if(ws!==socket)return;
   const m=JSON.parse(data);
+  if(m.type==='teamSync'){radio.sync(m);return;}
+  if(m.type==='error'&&(m.action==='teamChat'||m.action==='teamPing')){radio.reject(m.action,m.message);return;}
   if(m.type==='rankQueue'){
    showRankQueue(m);
   }else if(m.type==='welcome'){
@@ -217,6 +225,7 @@ async function connect(payload){
   if(ws!==socket)return;
   presentation.setSiegeAudio(false,false);presentation.setTrapAudio(false);
   release();lastInput='';
+  radio.disconnect();
   if(event.code===4001){reset('เปิดห้องเดิมในอีกแท็บแล้ว');return;}
   if(event.code===1000&&event.reason==='left'){reset('',true);return;}
   if(event.code===1000&&event.reason==='room closed'){reset('ห้องเดิมปิดแล้ว',true);return;}
@@ -282,6 +291,7 @@ function requestRoomExit(){
  leaveTimer=setTimeout(()=>{leaving=false;$('leave').disabled=false;feedback.textContent='ยังไม่ได้รับการยืนยันจากห้อง กรุณาลองอีกครั้ง';feedback.hidden=false;},8000);
 }
 function reset(message='',clearInvite=false){
+ radio.reset();
  meteorAim.cancel();
  backGuard?.close();backGuard=null;
  field?.reset();
@@ -395,6 +405,7 @@ function applyState(next){
  $('lobby').hidden=state.phase!=='lobby';$('arena').hidden=state.phase==='lobby';
  $('entry').hidden=true;$('room').hidden=false;
  const liveTeam=state.phase==='match'&&state.mode!=='survival';
+ radio.state(liveTeam?player:null);
  $('open-team-scores').hidden=!liveTeam;
  if(!liveTeam&&teamScoresDialog.open)teamScoresDialog.close();
  if(teamScoresDialog.open)renderLiveScores();
@@ -807,9 +818,7 @@ function renderBattle(){
  soundButton.setAttribute('aria-label','เสียงฉากต่อสู้');
  soundButton.setAttribute('aria-pressed',String(presentation.enabled));
  soundButton.onclick=()=>{
-  presentation.toggle();
-  if(!presentation.enabled)announcerVoice.clear();
-  syncWalkSound();
+  toggleSound();
   soundButton.textContent=presentation.enabled?'ปิดเสียง':'เปิดเสียง';
   soundButton.setAttribute('aria-pressed',String(presentation.enabled));
  };
@@ -1060,6 +1069,7 @@ function openArenaMap(selectWarp=false){
  $('map-title').textContent=warpMap?'เลือกป้อมเล็กหรือธงที่จะวาร์ปไป':'แผนที่สนาม';
  for(const id of ['warp-map-targets','warp-map-help'])$(id).hidden=!warpMap;
  for(const id of ['map-legend','map-chests'])$(id).hidden=warpMap;
+ radio.showMap();
  mapDialog.showModal();
  if(warpMap)renderWarpTargets();
 }
@@ -1237,7 +1247,7 @@ const stickEditor=bindJoystickPosition($('stick'),{
  canEdit:()=>state?.phase==='match'&&me?.phase==='walk'&&!me.recallEndsAt&&!walkModalOpen(),
  onEdit:editing=>{
   if(editing)release();
-  for(const id of ['scoreboard','objectives','map','walk-tools','base-recall','raid'])$(id).inert=editing;
+  for(const id of ['scoreboard','objectives','map','walk-tools','base-recall','raid','team-chat-open'])$(id).inert=editing;
  }
 });
 function direction(){
@@ -1403,7 +1413,8 @@ function syncWalkSound(){
  button.setAttribute('aria-pressed',String(presentation.enabled));
  button.title=presentation.enabled?'ปิดเสียงโคลอสเซียม':'เปิดเสียงโคลอสเซียม';
 }
-$('walk-sound').onclick=()=>{presentation.toggle();if(!presentation.enabled)announcerVoice.clear();syncWalkSound();};
+function toggleSound(){presentation.toggle();if(!presentation.enabled)announcerVoice.clear();syncWalkSound();}
+$('walk-sound').onclick=toggleSound;
 syncWalkSound();
 window.addEventListener('sb-arena-room-closed',()=>{
  if(!opening&&ws?.readyState!==WebSocket.OPEN&&(state||queued||saved()))reset('ห้องเดิมสิ้นสุดแล้ว',true);

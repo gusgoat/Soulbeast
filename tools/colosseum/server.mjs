@@ -1,3 +1,4 @@
+import {teamCommand,pushTeam,clearTeam} from './team-channel.mjs?v=team-1';
 import {ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {Match} from './match.mjs';
 import {demoProfile,settleCombat} from './combat.mjs?v=field-balance-2';
@@ -11,6 +12,9 @@ const TYPES={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset
  '.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.mp3':'audio/mpeg','.glb':'model/gltf-binary'};
 const STATIC=new Set(['index.html','team-limits.mjs','client.mjs','ranking.mjs','matchmaking.mjs','arena.mjs','survival-arena.mjs','arena-traps.mjs','scene.mjs','siege-male-catalog.mjs','siege-female-catalog.mjs','sight.mjs','style.css','rare-art.mjs','battle-presentation.mjs','battle-effects.generated.mjs','battle-motion-fx.js','pvp-card-art.mjs','walk-joystick.mjs','labyrinth-demo/traps.js','town-walk-demo/sealer-sprite-catalog.js','town-walk-demo/sealer-sprites.js']);
 const ROOT=new URL('../../',import.meta.url);
+STATIC.add('team-panel.mjs');
+STATIC.add('team-channel.mjs');
+STATIC.add('chat-filter.mjs');
 STATIC.add('signature-motion.js');
 STATIC.add('infantry-art.mjs');
 STATIC.add('field-fx.mjs');
@@ -53,6 +57,8 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
   const {room,player}=peer;
   if(peer.ws.bufferedAmount>=96_000)return;
   send(peer,room.snapshot(player,now));
+  if(peer.ws.readyState===WebSocket.OPEN&&peer.ws.bufferedAmount<96_000)
+   pushTeam(peer,now,data=>peer.ws.send(JSON.stringify(data)));
   const b=room.viewedBattle(player);
   const key=b?`${room.spectatorTarget(player)?.id||player.id}:${b.id}:${b.turn}:${b.last?.n||0}:${b.finished}:${b.autoVersion}:${b.fogVersion??0}`:'';
   if(key!==peer.battleKey){peer.battleKey=key;send(peer,{type:'battle',battle:room.battleSnapshot(player)});}
@@ -251,6 +257,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
   }).finally(()=>{room.rankPending=false;});
  }
  function closeRoom(room){
+  clearTeam(room);
   rooms.delete(room.code);
   for(const [alias,target] of rankRoomAliases)if(target===room)rankRoomAliases.delete(alias);
   for(const peer of peers)if(peer.room===room)peer.ws.close(1000,'room closed');
@@ -277,6 +284,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
     console.error('Colosseum simulation failed:',error);
     room.finish(-1,'error',now);
    }
+   if(room.phase==='finished')clearTeam(room);
    evaluateRank(room,now);
    saveRank(room,now);
    if(room.eventSerial!==event||room.battleSerial!==battle||room.phase!==phase)changed.add(room);
@@ -350,6 +358,8 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
       ws.close(1000,'left');
       return;
      }
+     // The team's next push delivers deltas, including the sender's acknowledgement.
+     if(teamCommand(peer.room,peer.player,m,now))return;
      if(m.type==='ping'){if(Number.isFinite(m.echo))send(peer,{type:'pong',echo:m.echo,now});return;}
      if(m.type==='leavePractice'&&peer.room.practice){
       rooms.delete(peer.room.code);
@@ -469,7 +479,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
  }
  async function handle(req,url){
   if(url.pathname==='/healthz'&&['GET','HEAD'].includes(req.method)){
-   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','X-Soulbeast-Pacing':'forecast-15-30','X-Soulbeast-Field-Skills':'nine-v3',...publicHeaders(req)}});
+   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','X-Soulbeast-Pacing':'forecast-15-30','X-Soulbeast-Field-Skills':'nine-v3','X-Soulbeast-Team-Comms':'v1',...publicHeaders(req)}});
   }
   if(['/ranked-health','/ranked-team-health'].includes(url.pathname)&&['GET','HEAD'].includes(req.method)){
    return new Response(null,{status:await rankedReady()?204:503,

@@ -56,7 +56,208 @@
 #field-skill[hidden],#field-aim[hidden]{display:none}
 @media(max-height:510px){#field-skill{bottom:84px;right:172px;scale:.87}#stick-area[data-stick-on-right]~#field-skill{left:172px}}
 </style>
-</head>
+<style id="mobile-landscape">@media (orientation: landscape) and (max-height: 600px) {
+#arena {
+  --lx:max(10px,env(safe-area-inset-left)); --rx:max(10px,env(safe-area-inset-right));
+  --edge:max(10px,env(safe-area-inset-bottom)); --roof:max(6px,env(safe-area-inset-top));
+  --arena-action-size:clamp(56px,17dvh,72px); --map-side:clamp(72px,25dvh,114px);
+}
+#arena #map.map {top:var(--roof);right:var(--rx)!important;min-width:0;width:auto;min-height:0;padding:3px;gap:0}
+#arena #mini {width:var(--map-side);height:auto}
+#arena #map span {display:none}
+#arena #stick-settings-button {top:var(--roof);right:calc(var(--rx) + var(--map-side) + 16px);width:42px;height:42px;min-height:42px}
+#arena #scoreboard, #arena:has(#stick-settings-button:not([hidden])) #scoreboard {
+  left:50%;right:auto;top:var(--roof);translate:-50%;min-width:0;width:clamp(216px,36vw,290px);
+  padding:3px 6px;gap:4px;font-size:12px;border-radius:12px
+}
+#arena #scoreboard strong {font-size:18px}
+#arena #scoreboard time {font-size:14px}
+#arena #open-team-scores {min-height:30px;font-size:12px;padding:2px 10px}
+#arena #objectives {top:var(--roof);left:var(--lx)}
+#arena #objectives-panel {width:clamp(120px,18vw,148px);gap:1px;padding:4px 6px;font-size:clamp(11px,3dvh,13px);line-height:1.2}
+#arena #objectives-toggle {width:38px;min-height:38px}
+#arena .team-vitals {gap:2px;padding-top:2px;margin:0}
+#arena #vitals-label {position:absolute;clip-path:inset(50%)}
+#arena #team-hp {gap:2px}
+#arena #team-hp li {gap:1px 3px;font-size:inherit}
+#arena #team-hp meter {height:3px}
+#arena #own-mp {font-size:inherit}
+#arena :is(#leave-practice,#rank-leave) {position:fixed;bottom:var(--edge);left:50%;translate:-50%;min-height:38px;padding:3px 13px;font-size:12px;pointer-events:auto}
+#arena #stick-area {inset:calc(var(--roof) + 55px) var(--rx) var(--edge) var(--lx);--stick-size:clamp(88px,30dvh,120px)}
+#arena #walk-tools {grid-auto-flow:column;gap:9px;bottom:calc(var(--edge) + 86px);right:calc(var(--rx) + 66px)}
+#arena #walk-tools :is(#walk-sound,#open-walk-character) {width:42px;min-width:0;height:42px;min-height:42px;padding:2px}
+#arena #base-recall {bottom:var(--edge);right:calc(var(--rx) + 88px);z-index:3}
+#arena #field-skill {bottom:var(--edge);right:var(--rx);scale:1;width:76px;height:76px;z-index:3}
+#arena #raid.arena-art-control {right:var(--rx);bottom:calc(var(--edge) + 80px);width:58px;height:58px;min-height:0;z-index:3}
+#arena #stick-area[data-stick-on-right] ~ #base-recall {right:auto;left:calc(var(--lx) + 88px)}
+#arena #stick-area[data-stick-on-right] ~ :is(#raid.arena-art-control,#field-skill){right:auto;left:var(--lx)}
+#arena #stick-area[data-stick-on-right] ~ #walk-tools {right:auto;left:calc(var(--lx) + 66px)}
+#arena:has(#stick-area[data-editing]) #field-skill{pointer-events:none;opacity:.35}
+#arena dialog[open] {max-height:94dvh;overscroll-behavior:contain;padding:12px 16px}
+#arena dialog[open] h2 {font-size:18px;line-height:1.3;margin:5px 0}
+#arena #large-map[open] {display:grid;width:min(94vw,830px);height:94dvh;grid-template-columns:auto 1fr auto;grid-template-rows:auto minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+#arena #large-map form {grid-area:1/3}
+#arena #map-title {grid-area:1/2}
+#arena #full-map-wrap {grid-area:1/1/4/2;margin:0}
+#arena #full-map-wrap #full-map {width:min(83dvh,44vw);height:auto;display:block}
+#arena #map-legend {grid-area:2/2/3/4;overflow:auto;max-height:100%}
+#arena #map-chests {grid-area:3/2/4/4}
+#arena #large-map p {margin:0;line-height:1.5;font-size:14px}
+#arena #live-team-scores[open] {width:min(97vw,1050px);padding:8px 10px}
+#arena #live-score-results {gap:8px}
+#arena #live-team-scores .rank-table {font-size:12px;table-layout:auto}
+#arena #live-team-scores :is(th,td) {padding:3px;line-height:1.3;font-size:12px;word-break:normal;width:auto}
+#arena #live-team-scores thead th {font-size:11px;white-space:nowrap}
+#arena #live-team-scores .result-character {max-width:18vw;gap:4px}
+#arena #live-team-scores .result-character img {width:30px;height:30px}
+#lobby {max-width:1100px;width:96vw;margin:auto;padding:6px 0 20px}
+#lobby>header {display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 5px;padding:0}
+#lobby>header img {width:114px;max-height:40px;object-fit:contain;margin:0}
+#lobby>header h1 {font-size:21px;margin:0}
+#lobby>header p {margin:0;font-size:12px;line-height:1.2}
+#lobby>header .eyebrow {display:none}
+#lobby #entry.panel {padding:6px 10px!important}
+#lobby #entry-form {display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+#lobby #entry-form>* {margin:0;min-width:0}
+#lobby #entry-form :is(button,input:not([type=radio])) {padding:4px;min-height:39px;line-height:1.2;font-size:13px}
+#lobby #entry-form :is(.pair,fieldset,.join) {gap:5px;padding:0}
+#lobby .rank-profile {display:grid;grid-template-columns:63px auto;justify-content:center;padding:4px;gap:4px;align-content:center}
+#lobby #mode-rank-shield {grid-area:1/1/3/2}
+#lobby #rank-entry:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#lobby #rank-entry:not([hidden]) small {grid-column:1/-1}
+#lobby #public-rooms .pair {height:auto;align-items:start}
+#lobby .rank-feature img {height:53px;width:53px;object-fit:contain}
+#lobby .rank-profile p {font-size:13px;margin:0}
+#lobby #entry-form .mode-card {display:grid;grid-template-columns:auto 1fr;padding:4px;gap:1px;min-height:0;line-height:1.3;font-size:13px}
+#lobby #entry-form .mode-card img {height:44px;width:clamp(38px,7vw,72px);grid-area:1/1/3/2;object-fit:cover}
+#lobby #entry-form .mode-card strong {font-size:13px;line-height:1.3}
+#lobby #entry-form .mode-card small {line-height:1.2}
+#lobby #entry-form legend {font-size:13px;margin:0 0 2px}
+#lobby #entry-form small {font-size:11px;line-height:1.25}
+#lobby #entry-form .join {grid-column:1/-1}
+#lobby #open-rules {margin-top:8px;min-height:38px}
+
+}</style><style id="team-comms">
+/* Chat and map signals share the existing teal and brass arena controls. */
+#team-mini{position:relative;display:block;font-style:normal}
+#arena #team-chat-open {
+ position:absolute;z-index:8;right:max(11px,env(safe-area-inset-right));
+ top:calc(max(76px,env(safe-area-inset-top) + 65px) + clamp(80px,21vw,137px) + 38px);
+ width:44px;height:44px;padding:8px;border-radius:50%;border:2px solid #dfb671;
+ display:grid;place-items:center;touch-action:manipulation
+}
+#team-chat-open svg,#team-chat header svg{width:25px;height:25px;color:#ffe2a4}
+#team-chat-open b{
+ position:absolute;top:-4px;right:-5px;min-width:19px;height:19px;line-height:17px;padding:0 3px;
+ border-radius:12px;font-size:11px;color:white;background:#ad3827;border:1px solid #ffe0a1
+}
+#arena:has(#stick-area[data-editing]) #team-chat-open{visibility:hidden}
+#team-preview{
+ position:absolute;z-index:3;pointer-events:none;left:50%;bottom:max(32%,190px);translate:-50%;
+ max-width:min(78vw,400px);background:linear-gradient(95deg,#0b2332f7,#10393bf0);
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid #ceb16b;
+ padding:6px 12px;color:#fff4d4;border-radius:12px;font-size:14px
+}
+#arena #team-chat[open]{
+ position:fixed;top:calc(var(--view-top,0px) + var(--view-height,100dvh) / 2);bottom:auto;
+ translate:0 -50%;margin:0 auto;width:min(94vw,560px);height:min(440px,var(--view-height,100dvh) - 20px);
+ max-height:none;overflow:hidden;padding:12px;display:grid;
+ grid-template-rows:auto minmax(0,1fr) auto auto;gap:8px;border:1px solid #d8ab61;border-radius:15px;
+ background:radial-gradient(ellipse at 38% 0,#19404a,#0c202e 56%,#071722);
+ box-shadow:inset 0 0 0 3px #07131c,inset 0 0 0 4px #aa874448,0 12px 70px #000a
+}
+#team-chat::backdrop{background:#02091197}
+#team-chat header{display:flex;gap:10px;align-items:center;text-align:left;margin:0 1px}
+#team-chat header div{flex:1;min-width:0}
+#team-title{font-size:18px;line-height:1.3;color:#ffe6ae}
+#team-scope{display:block;font-size:12px;color:#c2ddda;line-height:1.4}
+#team-quota{font-size:13px;white-space:nowrap;color:#a7ecd9;font-variant-numeric:tabular-nums}
+#team-chat #team-close{width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;color:#ffe4ae;background:linear-gradient(#285361,#0a2531)}
+#team-log{
+ display:flex;flex-direction:column;gap:7px;padding:10px;overflow:auto;min-height:0;
+ background:#03101aa1;box-shadow:inset 0 0 10px #0004;border:1px solid #ac945053;border-radius:9px;overscroll-behavior:contain
+}
+#team-log:empty:before{content:attr(data-placeholder);margin:auto;color:#99b7b9;font-size:14px}
+#team-log>div{border:1px solid #60859766;border-radius:10px 10px 10px 2px;padding:5px 11px;max-width:89%;text-align:left;align-self:start;line-height:1.45;background:#183647}
+#team-log .team-own{align-self:end;background:#13504f;border-color:#428078;border-radius:10px 10px 2px 10px}
+#team-log bdi{display:block;color:#fff7e4;overflow-wrap:anywhere;white-space:pre-wrap;font-size:15px}
+#team-log bdi:first-child{font-size:12px;font-weight:700;color:#f2cd83}
+#team-log .team-own bdi:first-child{color:#9ff1d7}
+#team-chat #team-compose{display:flex;align-items:stretch;float:none;gap:7px}
+#team-chat #team-draft{flex:1;font-size:16px;background:#071a25;padding:5px 10px;min-height:44px}
+#team-chat #team-draft:focus{outline:1px solid #edcc7e}
+#team-chat #team-submit{min-width:70px}
+#team-status{font-size:13px;color:#ffce9d;line-height:1.35}
+#arena #team-chat:has(#team-draft:focus){max-height:calc(var(--view-height,100dvh) - 8px)}
+#arena #team-chat[open][data-short]{gap:3px;padding:5px 10px}
+#team-chat[data-short] :is(header svg,#team-scope){display:none}
+#team-chat[data-short] #team-close{width:32px;height:32px;min-height:32px}
+#team-signals{display:grid;gap:6px}
+#team-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#team-kinds [data-kind],.team-pin{--ping-color:#ff947b}
+#team-kinds [data-kind=defend],.team-pin[data-kind=defend]{--ping-color:#71d5ff}
+#team-kinds [data-kind=alert],.team-pin[data-kind=alert]{--ping-color:#ffdb58}
+#arena #team-kinds button{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+ min-height:60px;padding:6px 1px;font-size:13px;line-height:1.3;touch-action:manipulation;
+ border:1px solid #a78b5c;color:#ffedcb
+}
+#team-kinds svg{width:26px;height:26px;color:var(--ping-color);filter:drop-shadow(0 1px 3px #0009)}
+#arena #team-kinds button[aria-pressed=true]{
+ border-color:var(--ping-color);background:linear-gradient(#395d68,#14404a);
+ box-shadow:inset 0 0 0 2px var(--ping-color),0 0 8px #83d9f224
+}
+#team-tip{color:#ffd887;font-size:13px;line-height:1.4;min-height:1.4em}
+#arena #large-map[data-team-signals][open] {
+ display:grid;grid-template-columns:1fr auto;align-items:center;gap:9px;width:min(94vw,540px);
+ max-height:95dvh;overflow:auto;padding:12px 16px
+}
+#large-map[data-team-signals] #map-title{grid-area:1/1;margin:0;text-align:left}
+#large-map[data-team-signals] form{grid-area:1/2}
+#large-map[data-team-signals] #full-map-wrap{grid-area:2/1/3/-1}
+#large-map[data-team-signals] #team-signals{grid-area:3/1/4/-1}
+#large-map[data-team-signals] #map-legend{grid-area:4/1/5/-1;margin:0;font-size:12px;line-height:1.5;color:#ccdadc}
+#large-map[data-team-signals] #map-chests{grid-area:5/1/6/-1;margin:0;font-size:13px}
+#large-map[data-team-signals] #full-map{width:min(78vw,47dvh,410px);touch-action:manipulation}
+#full-map.team-aim{cursor:crosshair;outline:2px solid #eaca7d;border-radius:7px}
+.pin-layer{position:absolute;inset:0;pointer-events:none}
+.team-pin{
+ display:grid;place-items:center;position:absolute;pointer-events:none;width:32px;height:32px;
+ translate:-50% -50%;color:var(--ping-color);background:#041323f5;border-radius:50%;
+ border:2px solid currentColor;box-shadow:0 0 0 1px #18111b,0 0 8px currentColor;
+ animation:team-flash .72s ease-in-out infinite alternate
+}
+.team-pin:after{position:absolute;content:"";inset:-2px;border:2px solid currentColor;border-radius:50%;animation:team-wave 1.15s ease-out infinite}
+.team-pin svg{display:block;width:82%;height:82%}
+#team-mini .team-pin{width:20px;height:20px;border-width:1px}
+@keyframes team-flash{from{opacity:1;transform:scale(1.07)}to{opacity:.48;transform:scale(.92)}}
+@keyframes team-wave{from{transform:scale(1);opacity:1}to{transform:scale(1.68);opacity:0}}
+@media(prefers-reduced-motion:reduce){.team-pin:after{display:none}.team-pin{animation-duration:1.25s}}
+@media(max-width:370px){#team-chat header svg{display:none}#team-scope{font-size:11px}}
+@media (orientation:landscape) and (max-height:600px) {
+ #arena #team-chat-open{top:calc(var(--roof) + 49px);right:calc(var(--rx) + var(--map-side) + 15px)}
+ #arena #team-preview{bottom:var(--edge);max-width:40vw}
+ #arena:has(:is(#leave-practice,#rank-leave):not([hidden])) #team-preview{bottom:calc(var(--edge) + 46px)}
+ #arena #large-map[data-team-signals][open]{
+  width:min(94vw,830px);height:94dvh;grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-rows:auto auto minmax(0,1fr) auto;gap:6px 14px
+ }
+ #arena #large-map[data-team-signals] form{grid-area:1/3}
+ #arena #large-map[data-team-signals] #map-title{grid-area:1/2}
+ #arena #large-map[data-team-signals] #full-map-wrap{grid-area:1/1/5/2}
+ #arena #large-map[data-team-signals] #full-map{width:min(80dvh,43vw);height:auto}
+ #arena #large-map[data-team-signals] #team-signals{grid-area:2/2/3/4}
+ #arena #large-map[data-team-signals] #map-legend{grid-area:3/2/4/4;overflow:auto;max-height:100%}
+ #arena #large-map[data-team-signals] #map-chests{grid-area:4/2/5/4}
+ #arena #team-chat[open]{gap:6px;padding:10px 12px}
+}
+@media(max-height:260px){
+ #arena #team-chat[open]{padding:5px 10px;gap:3px}
+ #team-chat header svg,#team-scope{display:none}
+ #team-chat #team-close{height:34px;min-height:34px;width:34px}
+}
+
+</style></head>
 <body>
  <main id="lobby">
   <header><img src="../../assets/ui/soulbeast-logo-transparent-v3.webp" alt="SoulBeast">
@@ -272,6 +473,6 @@
   </div>
   <section id="overlay" hidden aria-live="polite"><h2 id="overlay-title"></h2><p id="overlay-text"></p><div id="match-results" class="team-score-results" hidden></div><button id="dead-team-scores" class="secondary" type="button" aria-haspopup="dialog" hidden>ตารางคะแนน</button><button id="rank-leave-respawn" class="secondary" hidden>ออกจากแมตช์จัดอันดับ</button><button id="back" hidden>กลับห้องโคลอสเซียม</button></section>
  </section>
- <script type="module" src="./client.mjs?v=tower-repair-1"></script>
+ <script type="module" src="./client.mjs?v=team-voice-1"></script>
 <script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script></body>
 </html>

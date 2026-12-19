@@ -1,5 +1,172 @@
 <!doctype html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>สนามทดลองหกเหลี่ยม · Soulbeast</title>
+<html lang="th"><head><meta charset="utf-8"><script>
+// Shared by the walk settings, both hex battle pages and the skill renderer.
+// Keep this preference independent of the 3D overworld's render budget.
+(() => {
+  if (typeof window==='undefined' || typeof document==='undefined' || window.BattleGraphics) return;
+  const key = 'soulbeast-battle-graphics-v1';
+  const profiles = [
+    {idle:20, busy:15, particles:1, board:1, smoothing:'low'},
+    {idle:30, busy:24, particles:0, board:2, smoothing:'low'},
+    {idle:45, busy:30, particles:2, board:2.5, smoothing:'medium'},
+    {idle:60, busy:60, particles:3, board:3, smoothing:'high'}
+  ];
+  const valid = n => Number.isInteger(n) && n >= 1 && n <= profiles.length;
+  function get(k) { try { return localStorage.getItem(k); } catch { return null; } }
+  const read = () => {const n=Number(get(key));return valid(n) ? n : 2;};
+  let level = read();
+  const dpr = () => window.devicePixelRatio || 1;
+  const active = () => profiles[level - 1];
+  function sprite(px, source) {
+    // Never stretch a low resolution sheet into an artificial HD atlas.
+    if (level === 4) return source;
+    const density = level === 1 ? Math.min(1.25, dpr()) :
+      level === 3 ? Math.max(2, dpr() * 1.35) : dpr() * 1.15;
+    return Math.max(1, Math.min(source, Math.ceil(px * density)));
+  }
+  function particles(normalCap, width=1, height=1) {
+    const limit = active().particles || normalCap;
+    const ratio = Math.min(dpr(), limit);
+    // Bound the memory used by a single oversized burst on high-DPI devices.
+    return level <= 2 ? ratio : Math.min(ratio, Math.sqrt(2400000 / Math.max(1,width*height)));
+  }
+  function board(scale, normalCap=2) {
+    const boost = level === 4 ? 1.5 : level === 3 ? 1.25 : 1;
+    return Math.min(level===2 ? normalCap : active().board, Math.max(1, scale * dpr() * boost));
+  }
+  function idleRate(acting,crowded) {
+    if(crowded && level<=2) return level===1 ? (acting?10:15) : (acting?12:18);
+    return acting ? active().busy : active().idle;
+  }
+  const labels = {
+    th:['กราฟิกการต่อสู้','ประหยัด','ปกติ','สูง','สูงสุด',
+      'ลดภาระเครื่องและประหยัดแบตเตอรี่','สมดุลระหว่างความคมชัดและความลื่นไหล',
+      'เพิ่มความละเอียดเอฟเฟกต์และความลื่นไหลของท่ายืน',
+      'ใช้ภาพตัวละครเต็มความละเอียดต้นฉบับและเอฟเฟกต์ละเอียดที่สุด อาจใช้แบตเตอรี่มากขึ้น',
+      'ปิด','ปรับได้ทันทีระหว่างต่อสู้ เวลาในเกมยังเดินอยู่','บันทึกในเครื่องนี้แล้ว','ใช้ได้เฉพาะหน้านี้'],
+    en:['Battle graphics','Low','Normal','High','Ultra',
+      'Use less power and reduce rendering load.','Balance clarity and performance.',
+      'Sharper effects and smoother idle motion.','Full source sprites and the most detailed effects. Uses more power.',
+      'Close','Changes apply immediately. Battle timers keep running.','Saved on this device','Applies to this page only'],
+    'zh-CN':['战斗画质','节能','标准','高','极高',
+      '降低渲染负载，节省电量。','平衡画质与流畅度。','提升特效清晰度和待机动作流畅度。',
+      '使用原始分辨率的角色图像和最高画质的特效，耗电量可能增加。','关闭','立即生效，战斗计时不会暂停。','已保存到此设备','仅在当前页面生效']
+  };
+  const words = () => labels[get('sealbeast_language_v1') || get('soulbeast_supabase_test_language_v1')] || labels.th;
+  function choices() {
+    const t = words();
+    return '<div class="sb-quality" translate="no"><div class="sb-levels" role="group" aria-label="'+t[0]+'">'+
+      profiles.map((p,i)=>'<button type="button" data-sb-level="'+(i+1)+'" aria-pressed="'+(level===i+1)+'">'+t[i+1]+'</button>').join('')+
+      '</div><p class="sb-description" aria-live="polite">'+t[level+4]+'</p><small class="sb-saved" role="status"></small></div>';
+  }
+  function settingsHTML() {
+    return '<section class="card stack" translate="no"><h3>'+words()[0]+'</h3>'+choices()+'</section>';
+  }
+  function refresh(message='') {
+    const t = words();
+    document.documentElement.dataset.battleQuality = String(level);
+    document.querySelectorAll('.sb-quality').forEach(root=>{
+      root.querySelectorAll('[data-sb-level]').forEach(b=>{
+        b.setAttribute('aria-pressed',String(Number(b.dataset.sbLevel)===level));
+      });
+      root.querySelector('.sb-description').textContent=t[level+4];
+      root.querySelector('.sb-saved').textContent=message;
+    });
+    const open=document.getElementById('sb-quality-open');
+    if(open)open.title=t[0]+' · '+t[level];
+  }
+  function select(n) {
+    if (!valid(n)) return;
+    level=n;
+    try { localStorage.setItem(key,String(level)); } catch {}
+    refresh(words()[get(key)===String(n)?11:12]);
+  }
+  window.addEventListener('storage', e=>{
+    if(e.key===key || e.key===null){ level=read();refresh(); }
+  });
+  window.addEventListener('pageshow',e=>{if(e.persisted){level=read();refresh();}});
+  document.addEventListener('click',e=>{
+    const choice=e.target.closest?.('.sb-quality [data-sb-level]');
+    if(choice)select(Number(choice.dataset.sbLevel));
+  });
+  function mount() {
+    const sound=document.getElementById('labSound');
+    const field=document.querySelector('main > .field #board')?.parentElement;
+    if (document.getElementById('combat') && (sound || field) && !document.getElementById('sb-quality-open')) {
+      const t=words();
+      const open=document.createElement('button');
+      open.id='sb-quality-open';
+      open.type='button';
+      open.setAttribute('aria-label',t[0]);
+      open.setAttribute('aria-haspopup','dialog');
+      open.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path stroke-width="3.5" d="M12 1v4m0 14v4M1 12h4m14 0h4M4.2 4.2 7 7m10 10 2.8 2.8M4.2 19.8 7 17M17 7l2.8-2.8"/></svg>';
+      if(sound) {
+        const rotate=document.getElementById('rotateAim');
+        if(rotate) sound.before(rotate);
+        sound.before(open);
+      }
+      else field.append(open);
+      const dialog=document.createElement('dialog');
+      dialog.id='sb-quality-dialog';
+      dialog.setAttribute('aria-labelledby','sb-quality-title');
+      dialog.setAttribute('translate','no');
+      dialog.innerHTML='<div><strong id="sb-quality-title">'+t[0]+'</strong><button type="button" aria-label="'+t[9]+'">×</button></div>'+choices()+'<footer>'+t[10]+'</footer>';
+      document.body.append(dialog);
+      dialog.querySelector('button').onclick=()=>dialog.close();
+      dialog.addEventListener('click',e=>{
+        const r=dialog.getBoundingClientRect();
+        if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
+      });
+      open.onclick=()=>{
+        refresh();
+        dialog.showModal();
+        dialog.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      };
+    }
+    refresh();
+  }
+  window.BattleGraphics=Object.freeze({active,sprite,particles,board,idleRate,settingsHTML,level:()=>level});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
+  else mount();
+})();
+
+</script><style>#labNav>#sb-quality-open,.field>#sb-quality-open,#sb-quality-dialog>div:first-child button {
+  display:grid;place-items:center;flex:0 0 auto;width:34px;height:34px;
+  min-height:0;min-width:0;padding:0;border-radius:50%;box-sizing:border-box;
+  border:1px solid #ac8c54;background:radial-gradient(circle at 40% 20%,#305766,#102534 78%);
+  box-shadow:inset 0 0 0 2px #0b1923;color:#ffe4a6;font:24px/1 system-ui;cursor:pointer
+}
+#labNav>#labTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#labNav>#labSound{flex:none;white-space:nowrap}
+#labNav>#sb-quality-open{margin-left:auto;width:38px;height:38px}
+#sb-quality-open svg{pointer-events:none}
+.field>#sb-quality-open{position:absolute;inset:5px auto auto 6px;z-index:4}
+#sb-quality-dialog {
+  width:min(390px,94vw);box-sizing:border-box;max-height:90dvh;overflow:auto;
+  position:fixed;inset:0;margin:auto;padding:16px;color:#fff0c9;
+  font:15px/1.5 system-ui,sans-serif;
+  background:radial-gradient(ellipse at 50% -50%,#305967,transparent 74%),#0c1f2b;
+  border:1px solid #e1bb72;border-radius:15px;box-shadow:inset 0 0 0 4px #091721,inset 0 0 0 5px #6a583c,0 10px 32px #0007
+}
+#sb-quality-dialog::backdrop{background:#02091394}
+#sb-quality-dialog>div:first-child{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#sb-quality-title{font-size:18px;color:#ffe5a2}
+.sb-quality .sb-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.sb-quality .sb-levels>button[data-sb-level]{
+  position:relative;width:100%;min-width:0;min-height:48px;padding:3px 1px;
+  border-radius:8px;border:1px solid #65818d;color:#d7e6ea;
+  background:linear-gradient(#243f50,#122532);font:600 clamp(11px,3.4vw,14px)/1.4 system-ui,sans-serif;
+  box-shadow:none;text-shadow:none;cursor:pointer
+}
+.sb-quality .sb-levels>button[data-sb-level][aria-pressed=true]{
+  background:linear-gradient(#ffe7ae,#cea05b);border-color:#ffe8b0;color:#2c1b09;
+  box-shadow:inset 0 0 0 2px #956a32
+}
+.sb-quality .sb-levels>button:focus-visible{outline:2px solid #8dfff4;outline-offset:2px}
+.sb-quality .sb-description{color:#e0edf1;font-size:14px;line-height:1.5;margin:12px 0 4px;min-height:3em}
+.sb-quality .sb-saved:not(:empty){display:block;color:#99e6cb;font-size:12px}
+#sb-quality-dialog footer{border-top:1px solid #93754380;margin-top:10px;padding-top:9px;font-size:12px;color:#b7cbd3}
+</style><meta name="viewport" content="width=device-width, initial-scale=1"><title>สนามทดลองหกเหลี่ยม · Soulbeast</title>
 <style>
 .tile.taunt-zone{stroke:#ffbd76;stroke-width:2.5;stroke-dasharray:6 3}
 :root{color-scheme:dark;font-family:Tahoma,"Leelawadee UI",sans-serif;color:#f9efdc;background:#0c1419}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#263c3c,transparent 75%),#0c1419}main{max-width:930px;margin:auto;padding:clamp(10px,2.4vw,26px)}header,.controls,.actor,.head,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:12px}h1{font:700 clamp(20px,3.4vw,33px) Georgia,serif;margin:0;color:#ffe2a0}h2{font-size:18px;margin:0}button,select,summary{font:inherit;cursor:pointer}button,select{color:inherit;border:1px solid #5d6d6a;background:#1e3036;border-radius:7px;padding:9px 13px;font-weight:600}button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #ffcf73;outline-offset:2px}button[aria-pressed=true]{background:#285457;border-color:#85e5cf;color:#e0fff5}button:disabled{opacity:.48;cursor:default}.field{position:relative;background-size:cover;background-position:center;border:1px solid #937b4d;border-radius:14px 14px 0 0;overflow:hidden}.head{justify-content:space-between;padding:9px 14px;background:#101c23e6;color:#f0d6a0;font-size:13px}.head strong{color:white}.board{display:block;width:100%;max-height:54vh;min-height:195px;touch-action:manipulation}.tile{cursor:pointer;stroke:#eedaa887;stroke-width:1.3;fill:#131a2370}.tile.walk{fill:#189c8c6b;stroke:#bfefde}.tile.ally{fill:#2a648394;stroke:#97d9ff}.tile.foe{fill:#8b4b438f;stroke:#ffb7a5}.tile.active{stroke:#ffd36b;stroke-width:2.8}.tile.target{fill:#c86d30a6;stroke:#ffe3a3;stroke-width:3}.tile.heal{fill:#448342ba;stroke:#b6ffac}.tile.preview,.tile:focus-visible{stroke:white;stroke-width:3.4;outline:none}.sprite{pointer-events:none;transition:transform var(--battle-step-duration,200ms) ease-out}.sprite image{filter:drop-shadow(2px 4px 2px #0008)}.sprite text{font-weight:bold;paint-order:stroke;stroke:#0c1419;stroke-width:3;fill:white;text-anchor:middle;font-size:11px}.hit{animation:hit .34s ease-out}@keyframes hit{50%{opacity:.45}}.panel{border:1px solid #485555;border-top:0;background:linear-gradient(135deg,#203037,#142129);border-radius:0 0 14px 14px;padding:13px 16px}.actor{justify-content:space-between}.stats,.hint,.small{font-size:13px;color:#bad1ce}.hint{min-height:21px;margin:9px 0;color:#ffe2ac}.controls{gap:6px}.controls button small{display:block;font-weight:normal;font-size:11px;color:#dbdac8}.skills{display:contents}.tools{justify-content:space-between;margin:12px 0}.tools button,select{font-size:13px}.queue{display:flex;align-items:center;gap:5px}.queue .turn-portrait{background:#20303f;border:1px solid #778281;object-fit:contain;height:29px;width:29px;border-radius:5px}.queue .turn-portrait:first-child{border-color:#f5ca7c}.log{min-height:20px;color:#d3decf;margin:7px 0;font-size:13px}details{padding:10px 0;border-top:1px solid #465354;color:#cbdad3;font-size:13px}summary{color:#eddaa9}.guide{line-height:1.75;margin:8px 0 0}.legend{font-size:12px;color:#bad1ce}.legend b{color:#a3efd4}.legend i{color:#ffd58d;font-style:normal}
@@ -386,7 +553,421 @@ function readLabOptions(query){
 .sprite.world-fallen{opacity:.08;transition:opacity .45s}.sprite.world-reborn{animation:raid-return .8s ease-out}
 @keyframes raid-return{0%{opacity:.12}55%{filter:brightness(2)}100%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.world-aura-wisp,.world-aura-stream,.world-aura-spark,.world-aura-coil,.sprite.world-reborn{animation:none}.world-aura-coil{opacity:.35}.world-aura-spark{opacity:0}.world-aura-stream{opacity:.55}}
-</style><script src="../hex-ground.js?v=1"></script></head><body><audio id="battleMusic" preload="none" loop></audio><nav id="labNav"><a id="labBack" href="index.html">‹ เลือกโหมด</a><b id="labTitle"></b><button type="button" id="labSound"></button><button id="labRepeat" type="button" hidden>เริ่มจังหวะเดิม</button><button id="labNext" type="button" hidden>ให้ฝ่ายตรงข้ามเล่น</button></nav><main>
+</style><script src="../hex-ground.js?v=1"></script><style>/* Overlay only while fighting. Leave the setup screen and the board input layer alone. */
+body.in-battle #labNav {
+  position:absolute;inset:0 0 auto;z-index:5;width:min(100%,480px);
+  padding:5px 10px 11px;gap:8px;pointer-events:none;
+  background:linear-gradient(#03101cca, #06132454 62%, transparent);
+}
+body.in-battle #labNav :is(button,a){pointer-events:auto;touch-action:manipulation}
+body.in-battle #labTitle {
+  padding-left:4px;color:#fff7dc;font-size:clamp(12px,3.6vw,15px);
+  text-shadow:0 1px 2px #000,0 0 5px #000;
+}
+body.in-battle #labSound {
+  min-height:38px;padding:4px 10px;border-radius:9px;
+  color:#ffebbd;background:linear-gradient(#254755f2,#0b1a25f5);
+  border:1px solid #e8c481;box-shadow:inset 0 0 0 2px #071a22,0 2px 4px #0007;
+}
+body.in-battle #labNav~main {
+  /* The previous rows used (height - 46px). Transfer the header to commands. */
+  height:100dvh;
+  --old-controls:calc(40% - 18.4px);
+  grid-template-rows:minmax(0,1fr) calc(46px + clamp(min(208px,var(--old-controls)),var(--old-controls) - min(7.5vw,36px),var(--old-controls)));
+}
+#labNav #rotateAim{position:static;flex:none;min-height:38px;padding:4px 6px}
+body.in-battle #labNav~main #raidScore{top:46px;right:auto;left:9px;max-width:calc(100% - 18px)}
+
+/* Round the two edges facing the cards without resizing the hex grid. */
+.in-battle main {
+  --battle-corner:min(8vw,38px);
+  --field-curve:min(5.4vw,26px);
+}
+.in-battle #board {
+  overflow:hidden;
+  border-radius:0 0 var(--battle-corner) var(--battle-corner) / 0 0 var(--field-curve) var(--field-curve);
+}
+.in-battle #battleCards {position:relative}
+.in-battle #battleCards::before {
+  content:"";position:absolute;pointer-events:none;bottom:100%;left:-12px;right:-12px;
+  box-sizing:border-box;height:var(--field-curve);
+  border:1px solid #dbb571;border-top:0;
+  border-radius:0 0 var(--battle-corner) var(--battle-corner) / 0 0 var(--field-curve) var(--field-curve);
+  box-shadow:inset 0 -1px #2e1d0aae;
+}
+.in-battle #combat {
+  background:radial-gradient(ellipse at 50% 0%,#29414b99,transparent 72%),linear-gradient(#0f202d,#08131f);
+  border-radius:var(--battle-corner) var(--battle-corner) 0 0;
+  border-top:1px solid #dbb571;
+  box-shadow:inset 0 0 0 1px #dbb57170,inset 0 2px #070e17,inset 0 3px #996a324d;
+}
+/* Hammered gold rims over the original six command illustrations. */
+#combat #homeActions {
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 8px;
+  padding:3px 3px 5px;
+}
+#combat #homeActions button {
+  height:clamp(43px, min(6.35dvh,14vw),62px);
+  border:1px solid #dbb977;border-radius:9px;
+  box-shadow:0 2px 0 #050b12,0 3px 3px #02070ccc,inset 0 0 0 2px #160f12,
+    inset 0 3px 4px #ffe9ac55,inset 0 -5px 8px #010510c9;
+}
+#combat #homeActions button::before,#combat .tools button::after {
+  content:"";position:absolute;pointer-events:none;inset:2px;
+  border:1px solid #deb26963;border-radius:6px;
+  background:linear-gradient(165deg,#fff1b526,transparent 34%,transparent 78%,#9e733220);
+}
+#combat #homeActions button::after {
+  content:"";position:absolute;pointer-events:none;inset:-1px;border-radius:inherit;
+  background:linear-gradient(135deg,#fff3bf 2%,#bf8b46 5%,transparent 6%) top left,
+    linear-gradient(-45deg,#fff3bf 2%,#bf8b46 5%,transparent 6%) bottom right,
+    linear-gradient(90deg,transparent,#fff2b8,transparent) center top / 58% 1px;
+  background-repeat:no-repeat;
+}
+#combat .tools {
+  position:relative;gap:6px;padding-top:7px;margin-top:4px;
+  border-image:linear-gradient(90deg,transparent,#987344 16%,#f7d893 50%,#987344 84%,transparent) 1;
+}
+#combat .tools::before {
+  content:"";position:absolute;left:50%;top:-4px;width:6px;height:6px;
+  transform:translateX(-50%) rotate(45deg);background:linear-gradient(135deg,#ffefb6,#a3692b);
+  border:1px solid #372616;box-shadow:0 0 7px #f6bc574d;pointer-events:none;
+}
+#combat .tools::after {
+  content:"";position:absolute;pointer-events:none;top:-3px;left:calc(50% - 31px);
+  width:62px;height:5px;background:linear-gradient(90deg,#7d5833,#e8c281 35%,transparent 35% 65%,#e8c281 65%,#7d5833);
+  clip-path:polygon(0 50%,30% 0,50% 50%,70% 0,100% 50%,70% 100%,50% 50%,30% 100%);
+}
+#combat .tools>span:last-child {flex:1;min-width:0;gap:7px}
+#combat .tools .legend {font-size:11px;flex:none;max-width:18%;line-height:1.35}
+#combat .tools:has(#rangeLegend:not([hidden])) {flex-wrap:wrap;gap:3px}
+#combat .tools #rangeLegend {max-width:100%;flex-basis:100%}
+#combat .tools button,#combat #menuBack,#combat #skills button,#combat #subActions button {
+  border:1px solid #c49a5c;border-radius:9px;color:#ffe7b8;
+  background:linear-gradient(#375265,#1a3244 47%,#112535 53%,#102333);
+  box-shadow:inset 0 1px 1px #fff5d861,inset 0 -3px 3px #030b14,0 2px 2px #020b12;
+  text-shadow:0 1px 2px #020b12;
+}
+#combat .tools button {
+  position:relative;min-height:40px;font-size:clamp(11px,3.35vw,14px);
+  line-height:1.35;padding:5px 3px;touch-action:manipulation;
+}
+#combat .tools #battleSpeed{flex:.6;font-size:16px}
+#combat .tools :is(#auto,#petAuto)::before {
+  content:"";display:inline-block;margin-right:6px;width:6px;height:6px;
+  border:1px solid #b0a88b;border-radius:50%;background:#07111b;vertical-align:middle;
+}
+#combat .tools button[aria-pressed=true],#combat #skills button[aria-pressed=true] {
+  color:#e6fff9;border-color:#f6d997;
+  background:linear-gradient(#338b85,#156066 47%,#0b444a 53%,#0b393d);
+  box-shadow:inset 0 1px #a5f6e2,inset 0 -3px 4px #041c29,0 0 6px #35d7bd45;
+}
+#combat .tools :is(#auto,#petAuto)[aria-pressed=true]::before {
+  border-color:#ecffed;background:#75ffcb;box-shadow:0 0 6px #69ffd2;
+}
+#combat .tools button:disabled {opacity:.74;filter:saturate(.2)}
+#combat #homeActions button:disabled {opacity:.56;filter:saturate(.58)}
+#combat :is(.tools,#homeActions,#skills,#subActions) button:enabled:active,
+#labNav button:enabled:active {transform:translateY(1px);filter:brightness(1.25)}
+@media(max-width:365px),(max-height:695px){
+  #combat .tools :is(#auto,#petAuto)::before{display:none}
+  #combat .tools button{min-height:34px}
+  #combat #homeActions{gap:5px;padding-block:2px 4px}
+  #combat #homeActions button{height:43px}
+  #combat .tools{padding-top:5px}
+}
+
+/* The orientation listener activates these rules only in an active mobile battle. */
+#sb-fold,#sb-help {display:none}
+body.sb-wide {
+  --safe-l:env(safe-area-inset-left,0px);
+  --safe-r:env(safe-area-inset-right,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --usable:calc(100dvh - var(--safe-b) - env(safe-area-inset-top,0px));
+  --wing:min(48vw,clamp(248px,37.1vw,410px));
+  --side:calc(var(--wing) + var(--safe-r));
+  --dock:clamp(34px,calc(var(--usable)*.1),48px);
+  --inset:clamp(7px,1.36vw,14px);
+  --hint-height:clamp(30px,9dvh,48px);
+  --tab:clamp(28px,3.85vw,40px);
+}
+body.in-battle.sb-wide main,body.in-battle.sb-wide #labNav~main {
+  position:relative;grid-template-columns:minmax(0,1fr) var(--side);grid-template-rows:minmax(0,1fr);
+  width:100%;height:100dvh;max-width:none;max-height:none;min-height:0;margin:0;border:0;
+}
+.sb-wide main>.field {position:relative;grid-column:1;grid-row:1;min-width:0;overflow:hidden}
+.sb-wide #board {
+  border-radius:0;overflow:visible;
+  margin:env(safe-area-inset-top,0px) var(--tab) 0 calc(5px + var(--safe-l));
+  width:calc(100% - 5px - var(--tab) - var(--safe-l));
+}
+/* Keep the map under the tab and dock. Do not move the hit regions separately from the art. */
+.sb-wide #labBackdrop {transform-origin:50% 50%;transform:scaleX(1.18);pointer-events:none}
+.sb-wide #hexFloor {transform-origin:0 62px;transform:scaleY(1.35)}
+.sb-wide main>.field::after {
+  content:"";position:absolute;inset:auto 0 0;pointer-events:none;height:calc(var(--hint-height) + 22px + var(--safe-b));
+  background:linear-gradient(transparent,#06101bec)
+}
+body.in-battle.sb-wide #labNav {
+  margin:0;max-width:none;width:calc(100% - var(--side));
+  padding:calc(6px + env(safe-area-inset-top,0px)) 12px 10px calc(13px + var(--safe-l));
+}
+body.in-battle.sb-wide #labTitle {display:flex;align-items:center;gap:7px;font-size:clamp(11px,3.6dvh,15px)}
+body.in-battle.sb-wide #labTitle::before {
+  content:"";flex:none;width:21px;height:21px;background:center/contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffdf9a' stroke-width='1.6'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 2 14 10 22 12 14 14 12 22 10 14 2 12 10 10Z' fill='%23182532'/%3E%3C/svg%3E");
+}
+body.in-battle.sb-wide #labSound,body.in-battle.sb-wide #sb-quality-open {
+  display:grid;place-items:center;width:38px;height:38px;min-height:0;padding:0;border:1px solid #d8ad67;
+  border-radius:50%;background:linear-gradient(#2c4859,#0c1e2c);
+  box-shadow:inset 0 0 0 2px #08121b,0 2px 4px #000a;
+}
+body.in-battle.sb-wide #labSound {font-size:0;line-height:0;position:relative}
+.sb-wide #labSound::after {
+  content:"";position:absolute;inset:8px;background:center/contain no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffe4a6'%3E%3Cpath d='M2 8h5l6-5v18l-6-5H2Z'/%3E%3Cpath d='M16 8q4 4 0 8m3-11q7 7 0 14' stroke='%23ffe4a6' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")
+}
+.sb-wide #labSound[aria-pressed=false]::after {
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffe4a6'%3E%3Cpath d='M2 8h5l6-5v18l-6-5H2Z'/%3E%3Cpath d='m16 9 6 6m0-6-6 6' stroke='%23ffe4a6' stroke-width='2'/%3E%3C/svg%3E")
+}
+.sb-wide #sb-fold {
+  position:absolute;display:grid;place-items:center;right:0;top:50%;transform:translateY(-50%);z-index:6;
+  padding:0;width:var(--tab);height:clamp(60px,17dvh,82px);border-radius:17px 0 0 17px;
+  border:1px solid #e6bd72;border-right:0;color:#ffe3a7;cursor:pointer;touch-action:manipulation;
+  background:linear-gradient(90deg,#223b4d,#0c1b2bef);box-shadow:inset 1px 0 0 2px #0b1620,0 2px 9px #0008;
+}
+#sb-fold svg {pointer-events:none}
+#sb-fold:active {filter:brightness(1.5)}
+.sb-wide #sb-help {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  z-index:2;height:calc(var(--hint-height) + var(--safe-b));flex:none;
+  padding:0 8px var(--safe-b) calc(8px + var(--safe-l));color:#ffedc3;text-shadow:0 1px 3px #000;
+}
+#sb-help>div {min-width:0;text-align:center;max-height:100%;overflow:auto;scrollbar-width:none}
+#sb-help #hint,#sb-help #rangeLegend {min-height:0;font-size:clamp(11px,2.9dvh,14px);font-weight:600;line-height:1.3;margin:0;color:inherit}
+#sb-help #hint:not(:empty)::before {content:"⬡";color:#6bffdf;margin-right:5px}
+#sb-help #rangeLegend {display:block;color:#b0ede6}
+#sb-help button {
+  flex:none;min-height:calc(var(--hint-height) - 2px);padding:2px 9px;
+  color:#ffedc1;font-size:12px;background:linear-gradient(#234051,#0c1c2a);border:1px solid #dfb87a;border-radius:7px
+}
+/* Command wing. On small heights scale the rows together, not the entire interface. */
+.sb-wide #combat {
+  position:relative;grid-column:2;grid-row:1;min-width:0;gap:0;margin:0;
+  padding:env(safe-area-inset-top,0px) calc(var(--inset) + var(--safe-r)) calc(var(--safe-b) + 2.1dvh) var(--inset);
+  border:0;border-left:1px solid #e6c580;border-radius:0;
+  background:radial-gradient(ellipse at 12% 7%,#1b3543,transparent 72%),linear-gradient(135deg,#0f2430,#06101c 92%);
+  box-shadow:inset 2px 0 #0b1118,inset 3px 0 #ffcf7a91,-3px 0 12px #0007;
+}
+.sb-wide #combat::before {
+  content:"";position:absolute;inset:3px 0 3px 2px;width:54px;
+  border:1px solid #e2b96e;border-right:0;pointer-events:none;border-radius:14px 0 0 14px;
+  mask-image:linear-gradient(90deg,black,transparent),linear-gradient(0deg,black,transparent 6% 94%,black);
+  mask-composite:intersect;
+}
+.sb-wide #combat>.head {
+  flex:none;gap:9px;padding:0 1px;margin:0;border:0;height:min(58px,calc(var(--usable)*.115));
+}
+.sb-wide #combat #turn {display:flex;align-items:center;color:#ffebbe;font-size:12px;gap:5px}
+.sb-wide #combat:not([data-battle-ended]) #turn[data-round] {font-size:0;gap:0}
+.sb-wide #combat #turn::before {content:"⚔";font:20px/1 system-ui;color:#eebc65;margin-right:5px}
+.sb-wide #combat:not([data-battle-ended]) #turn[data-round]::after {
+  content:attr(data-prefix) " " attr(data-round);font:bold clamp(11px,3.3dvh,14px)/1.3 Tahoma,system-ui,sans-serif;
+}
+.sb-wide #combat .queue {gap:clamp(4px,.78vw,8px);scrollbar-width:none;padding:4px}
+.sb-wide #queue .turn-portrait {
+  width:clamp(20px,min(calc((100% - 5 * clamp(4px,.78vw,8px))/6),7.5dvh),36px);height:auto;aspect-ratio:1;min-width:0;
+  border-radius:50%;border:1px solid #bd975c;box-shadow:0 1px 3px #000a;
+}
+.sb-wide #queue .turn-portrait:first-child {border-color:#ffe3a2;box-shadow:0 0 0 1px #dba34d,0 0 6px #ffbb4aaf}
+.sb-wide #battleCards {
+  flex:none;gap:5px;width:min(100%,calc(var(--usable)*.78));margin:0 auto;
+}
+.sb-wide #battleCards::before {display:none}
+.sb-wide #battleCards .hex-unit {min-height:0;height:auto;max-height:none;aspect-ratio:5/3}
+.sb-wide #battleCards .hex-card-data {left:45%;right:7%;top:9%;bottom:9%;gap:0;justify-content:space-between}
+.sb-wide #battleCards .card-elements {min-height:0;height:19%;margin:0}
+.sb-wide #battleCards .element-icon {height:100%;width:auto;aspect-ratio:1;padding:0}
+.sb-wide #battleCards .card-level {
+  position:absolute;right:0;top:0;font-size:clamp(7px,min(1.08vw,2.32dvh),11px);
+}
+.sb-wide #battleCards .hex-card-data .unit-top {min-height:0;margin:0}
+.sb-wide #battleCards .hex-card-data .unit-top b {font-size:clamp(8px,min(1.15vw,2.54dvh),12px);line-height:1.34}
+.sb-wide #battleCards .card-meter-label {margin:0;line-height:1.3;font-size:clamp(7px,min(1.03vw,2.32dvh),11px)}
+.sb-wide #battleCards .hex-card-data .health {height:5%;min-height:2px}
+.sb-wide #battleCards .card-status {position:absolute;bottom:0;right:100%;width:83%;padding:0;border:0;min-height:0}
+.sb-wide #battleCards .card-status :is(.status-icon,img) {height:clamp(11px,3.2dvh,15px);width:clamp(11px,3.2dvh,15px)}
+.sb-wide #battleCards .card-actor {width:48%;left:0}
+.sb-wide #combat .actor {
+  flex:none;height:min(54px,calc(var(--usable)*.105));gap:8px;margin:0;padding:2px 3px 0;
+  border-image:linear-gradient(90deg,transparent,#92754c,transparent) 1;border-top:1px solid;
+}
+.sb-wide #actor {color:#ffebbe;font-size:clamp(12px,3.65dvh,16px);margin:0;flex:1}
+.sb-wide #actor::before {content:"◆";color:#ffd579;font-size:10px;margin-right:6px;vertical-align:2px;text-shadow:0 0 6px #ffab36ad}
+.sb-wide #combat[data-our-turn] #actor {font-size:0}
+.sb-wide #combat[data-our-turn] #actor::after {content:attr(data-manual);font-size:clamp(12px,3.65dvh,16px)}
+.sb-wide #stepsLeft,.sb-wide #commandSeconds {
+  font:600 clamp(11px,3.15dvh,14px)/1.35 Tahoma,system-ui,sans-serif;color:#ffeab6;white-space:nowrap;flex:none;
+}
+.sb-wide #stepsLeft {padding:3px 7px;background:#071627;border-color:#aa7e43}
+.sb-wide #stepsLeft::before {
+  content:"";display:inline-block;vertical-align:-2px;width:14px;height:14px;margin-right:4px;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23edc882'%3E%3Cpath transform='rotate(22 12 12)' d='M3.5 15c-1-3.7-.1-8.4 3-8.4 3.2 0 3.9 4 3.3 6.8l-.5 2.5-5.6.2Zm.4 2.8 5.1-.1c.3 3.6-.7 4.8-2.4 4.8-1.8 0-2.6-1.4-2.7-4.7ZM14 10c-1.3-5.2.6-9 3.1-9 2.7 0 4.1 4.7 3 8.6l-.4 1.1-5.5-.1Zm.4 2.4h5.1c-.1 3.5-1 4.5-2.8 4.5-1.7 0-2.6-1.3-2.3-4.5Z'/%3E%3C/svg%3E");
+}
+.sb-wide #commandSeconds::before {content:"◷";color:#ffd580;font-size:16px;margin-right:5px;vertical-align:-1px}
+.sb-wide #commandSeconds {flex:0 1 auto;min-width:0;white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+.sb-wide #controlsScroll {display:flex;flex-direction:column}
+.sb-wide #combat #homeActions {
+  flex:1;min-height:min(100%,104px);gap:clamp(5px,1.7dvh,10px);grid-template-rows:repeat(2,minmax(0,96px));
+  align-content:center;
+  padding:2px 2px 4px;
+}
+.sb-wide #combat #homeActions button {
+  height:100%;min-height:0;max-height:96px;overflow:hidden;background-size:0 0;
+  border-color:#dbaf60;background-color:#091727;touch-action:manipulation;
+}
+.sb-wide #combat #homeActions button::before {
+  inset:2px 2px 29%;border:0;border-radius:6px 6px 0 0;
+  background-image:inherit;background-size:200% 300%;background-position:var(--x,0%) var(--y,0%);
+}
+.sb-wide #combat #homeActions button::after {
+  content:attr(data-caption);display:flex;align-items:end;justify-content:center;inset:2px;
+  border:1px solid #e2c28b50;border-radius:6px;line-height:1.4;font-size:clamp(10px,3dvh,14px);
+  font-weight:bold;color:#fff0c6;text-shadow:0 1px 3px #000;
+  background:linear-gradient(transparent 54%,#0c1e30 74%,#112135 83%,#06111f);
+}
+.sb-wide #combat #skills,.sb-wide #combat #subActions {padding:2px 1px 5px}
+.sb-wide #combat #skills button,.sb-wide #combat #subActions .supply-choice {
+  --icon-size:clamp(35px,min(5.7vw,13dvh),60px);
+  padding:4px;gap:1px 5px;font-size:clamp(11px,3.15dvh,14px);line-height:1.25;
+}
+.sb-wide #combat #skills button {min-height:clamp(49px,16dvh,76px)}
+.sb-wide #combat #skills small {font-size:clamp(9px,2.6dvh,12px);line-height:1.3}
+.sb-wide #combat .tools {
+  margin:calc(var(--usable)*.026) 2px 0;padding-top:calc(var(--usable)*.031);gap:0;
+}
+.sb-wide #combat .tools .legend {display:none}
+.sb-wide #combat .tools>span:last-child {gap:6px}
+.sb-wide #combat .tools button {
+  flex:1;min-height:var(--dock);padding:2px;font-size:clamp(10px,min(1.47vw,3.25dvh),14px);white-space:nowrap;
+}
+.sb-wide #combat .tools #battleSpeed {flex:.55;font-size:clamp(14px,4dvh,18px)}
+.sb-wide #combat .tools :is(#auto,#petAuto)::before {display:inline-block;margin-right:4px}
+@media(max-width:730px),(max-height:345px){
+  .sb-wide #combat .tools :is(#auto,#petAuto)::before {display:none}
+  .sb-wide #combat .tools {margin-top:5px;padding-top:6px}
+  .sb-wide #combat #homeActions {gap:4px}
+  .sb-wide #combat .actor {gap:4px;padding-inline:0}
+  .sb-wide #stepsLeft::before {display:none}
+  .sb-wide #combat #skills button,.sb-wide #combat #subActions .supply-choice {--icon-size:32px}
+}
+/* Hide the panel, never the controls that drive playback. */
+body.in-battle.sb-wide.sb-folded #labNav,
+.sb-folded #combat>:not(.tools),.sb-folded #combat::before,.sb-folded #combat .tools::before,
+.sb-folded #combat .tools::after,.sb-folded #sb-help,.sb-folded #raidScore,.sb-folded .field>#sb-quality-open,
+.sb-folded #rotateAim {display:none!important}
+.sb-wide.sb-folded {--side:0px}
+.sb-folded #sb-fold {right:var(--safe-r)}
+.sb-folded #sb-fold svg {transform:rotate(180deg)}
+.sb-folded #board {
+  margin:env(safe-area-inset-top,0px) auto calc(var(--dock) + 16px + var(--safe-b));
+  width:calc(100% - 2 * (var(--tab) + max(var(--safe-r),var(--safe-l))));
+}
+/* Spread the floor across wide phones, keeping sprites upright. WebKit's companion
+   layers use these same screen matrices. Keep room for the right-hand tab. */
+@media(min-aspect-ratio:19/10) {
+  .sb-folded #board {transform:scaleX(1.2);transform-origin:center}
+  .sb-folded #board #sprites>g.sprite>g:first-child {scale:calc(1 / 1.2) 1;transform-origin:0 0}
+  .sb-folded #labBackdrop {transform:none}
+}
+@media(min-aspect-ratio:9/5) {
+  .sb-folded #hexHorizon {transform-origin:0 62px;transform:scaleY(.5)}
+}
+.sb-wide.sb-folded #combat {
+  grid-area:auto;position:absolute;bottom:calc(8px + var(--safe-b));left:50%;transform:translateX(-50%);z-index:4;
+  width:var(--wing);padding:0 4px 2px;background:none;border:0;box-shadow:none;
+}
+.sb-wide.sb-folded #combat .tools {padding:0;border:0;margin:0}
+.sb-folded main>.field::after {height:calc(var(--dock) + 35px + var(--safe-b))}
+.sb-wide #combat:has(#raidResult:not([hidden])):not(.show-result) #controlsScroll {display:none}
+.sb-wide #combat #raidResult {min-height:0;max-height:none;flex:1;overflow:auto}
+.sb-wide #combat.forest-ended {padding-block:5px;overflow:auto}
+.sb-wide #combat.forest-ended #forest-outcome:not(.forest-full) {
+  display:grid;align-content:center;min-height:calc(100% - 4px);padding-inline:10px;
+}
+.sb-wide main:has(#combat.forest-ended,#raidResult:not([hidden])) #sb-help>div {display:none}
+</style><script>
+// Layout only. Use the battle's own controls, event handlers and live state.
+document.addEventListener('DOMContentLoaded', () => {
+  const id = key => document.getElementById(key);
+  const body = document.body, panel = id('combat'), field = id('board').parentElement;
+  const media = matchMedia('(orientation:landscape) and (max-height:640px), (orientation:landscape) and (any-pointer:coarse)');
+  const words = {
+    th:['ซ่อนการ์ดและคำสั่ง','แสดงการ์ดและคำสั่ง','รอบ','ตาของคุณ','โจมตี','สกิล','ไอเท็ม','ผนึก','สลับอสูร','จบตา'],
+    en:['Hide cards and commands','Show cards and commands','Round','Your turn','Attack','Skills','Items','Seal','Switch','End turn'],
+    'zh-CN':['隐藏卡牌和指令','显示卡牌和指令','回合','你的回合','攻击','技能','物品','封印','切换','结束回合']
+  };
+  let lang;
+  try { lang = localStorage.getItem('sealbeast_language_v1') || localStorage.getItem('soulbeast_supabase_test_language_v1'); } catch {}
+  const t = words[lang] || words.th;
+  ['basic','skillMenu','itemMenu','sealMenu','switchMenu','pass'].forEach((key,i) => id(key).dataset.caption=t[4+i]);
+  id('turn').dataset.prefix = t[2];
+  id('actor').dataset.manual = t[3];
+
+  const fold = document.createElement('button');
+  fold.id = 'sb-fold';
+  fold.type = 'button';
+  fold.setAttribute('aria-controls','battleCards controlsScroll');
+  fold.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 6 6 6-6 6m8-12 6 6-6 6"/></svg>';
+  const help = document.createElement('div');
+  help.id = 'sb-help';
+  const tips = document.createElement('div');
+  help.append(tips);
+  field.append(help,fold);
+
+  // Leave exact insertion points for portrait, also when leaving a battle for setup.
+  const placed = ['battleCards','hint','rangeLegend','menuBack','reset'].map(key => {
+    const node = id(key), mark = document.createComment(key);
+    node.before(mark);
+    return {node,mark};
+  });
+  let wide=false;
+  function setFolded(value) {
+    body.classList.toggle('sb-folded', value);
+    fold.setAttribute('aria-expanded', String(!value));
+    fold.setAttribute('aria-label', t[value ? 1 : 0]);
+  }
+  function refresh() {
+    const active = media.matches && body.classList.contains('in-battle') && !panel.hidden;
+    const ended = panel.hasAttribute('data-battle-ended') || panel.classList.contains('forest-ended') ||
+      panel.classList.contains('show-result') || !id('raidResult').hidden;
+    if (wide !== active) {
+      wide = active;
+      body.classList.toggle('sb-wide',wide);
+      if (wide) {
+        panel.querySelector('.head').after(id('battleCards'));
+        tips.append(id('hint'),id('rangeLegend'));
+        help.append(id('menuBack'),id('reset'));
+      } else {
+        for (const {node,mark} of placed) mark.after(node);
+      }
+    }
+    fold.hidden = !wide || ended;
+    if (fold.hidden || !fold.hasAttribute('aria-expanded')) setFolded(false);
+  }
+  fold.addEventListener('click', () => {
+    if (wide && !fold.hidden) setFolded(!body.classList.contains('sb-folded'));
+  });
+  const changes = new MutationObserver(refresh);
+  changes.observe(body,{attributeFilter:['class']});
+  changes.observe(panel,{attributeFilter:['hidden','class','data-battle-ended']});
+  changes.observe(id('raidResult'),{attributeFilter:['hidden']});
+  if (media.addEventListener) media.addEventListener('change',refresh);
+  else media.addListener(refresh);
+  refresh();
+},{once:true});
+
+</script></head><body><audio id="battleMusic" preload="none" loop></audio><nav id="labNav"><a id="labBack" href="index.html">‹ เลือกโหมด</a><b id="labTitle"></b><button type="button" id="labSound"></button><button id="labRepeat" type="button" hidden>เริ่มจังหวะเดิม</button><button id="labNext" type="button" hidden>ให้ฝ่ายตรงข้ามเล่น</button></nav><main>
 <header><h1>สนามทดลองหกเหลี่ยม</h1><label id="modeLabel">สนาม <select id="mode"><option value="normal">ปะทะ 3 ต่อ 3</option><option value="party">ปาร์ตี้ทดลอง · 2–3 คนต่อฝั่ง</option><option value="custom">จัดทีมเอง · 1–8 ต่อฝั่ง</option><option value="worldBoss">บอสโลก · ร่วมสู้ 1–3 คน</option><optgroup label="บอสดันเจี้ยน"><option value="dungeon-1">ชั้น 1 · วินเทอร์ฟาง เวนดิโกหิวโหย</option><option value="dungeon-2">ชั้น 2 · เคอร์เบอรัส</option><option value="dungeon-3">ชั้น 3 · เรดวิง มังกรตะวันตก</option><option value="dungeon-4">ชั้น 4 · เนวารอส ลิชน้ำแข็งนิรันดร์</option><option value="dungeon-5">ชั้น 5 · วาลดริเซีย ราชินีแวมไพร์</option><option value="dungeon-6">ชั้น 6 · ไตรเซฟาลอส มังกรสามเศียร</option><option value="dungeon-7">ชั้น 7 · เพนทาไพโรส มังกรห้าเศียรสุริยัน</option></optgroup><option value="boss">ท้าบอสจอมมาร</option></select></label></header>
 <section class="panel" id="pushReview" hidden><h2>เอฟเฟกต์สกิลผลัก</h2><div class="controls"><select id="pushFighter" aria-label="ตัวละครและสกิลผลัก"></select><button id="pushReplay">เล่นซ้ำ</button></div><p class="hint" id="pushDetail"></p><a href="?teams=8&amp;preset=tactics">กลับสนามทดลอง 8 ต่อ 8</a></section><section id="teamSetup" hidden><div id="teams"></div><a href="?preview=push" style="color:#eed6a6">ดูเอฟเฟกต์สกิลผลัก</a><details id="beast-specialties"><summary>รายชื่ออสูรและสกิลพิเศษ</summary><div id="specialtyList"></div></details></section><section class="field"><output id="raidScore" hidden></output><button type="button" id="rotateAim" hidden>↻ หมุนทิศ</button><svg class="board" id="board" viewBox="0 0 610 365" preserveAspectRatio="xMidYMax meet" role="group" aria-label="สนามรบหกเหลี่ยม"><defs><radialGradient id="binding-glass" cx="46%" cy="42%" r="60%"><stop stop-color="#ff7697" stop-opacity=".035"/><stop offset=".70" stop-color="#f34271" stop-opacity=".10"/><stop offset=".90" stop-color="#ff6087" stop-opacity=".30"/><stop offset="1" stop-color="#ffb4c7" stop-opacity=".48"/></radialGradient><linearGradient id="portalPillar" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#d5fffb" stop-opacity=".9"/><stop offset=".22" stop-color="#74dfff" stop-opacity=".72"/><stop offset=".63" stop-color="#a685ff" stop-opacity=".44"/><stop offset="1" stop-color="#9d83ff" stop-opacity="0"/></linearGradient><linearGradient id="portalThread" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#fff"/><stop offset="1" stop-color="#afffff" stop-opacity="0"/></linearGradient></defs><g id="labBackdrop" pointer-events="none" aria-hidden="true">
 <defs><image id="labScenery" width="100" height="100" preserveAspectRatio="none"/></defs>
@@ -3934,7 +4515,7 @@ function puff(ctx,x,y,r,color,alpha){ctx.globalCompositeOperation='source-over';
 function addSkillParticles(owner,v,phase,duration,rate,{delay=0,beam=false,angle=0,distance=0,size=60}={}){
  if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return null;
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)return null;
- const family=particleFamily(v),mobile=globalThis.innerWidth<620,dpr=Math.min(mobile?1:1.5,globalThis.devicePixelRatio||1),width=beam?Math.max(size,distance):size*1.65,height=size*1.65;
+ const family=particleFamily(v),mobile=globalThis.innerWidth<620,width=beam?Math.max(size,distance):size*1.65,height=size*1.65,dpr=BattleGraphics.particles(mobile?1:1.5,width,height);
  canvas.className='battle-skill-particles';canvas.dataset.particleFamily=family;canvas.dataset.phase=phase;canvas.dataset.visualKind=beam?'beam':'bolt';canvas.setAttribute('aria-hidden','true');canvas.width=Math.ceil(width*dpr);canvas.height=Math.ceil(height*dpr);
  Object.assign(canvas.style,{position:'absolute',pointerEvents:'none',left:'50%',top:'50%',width:width+'px',height:height+'px',transform:beam?`translate(0,-50%) rotate(${angle}deg) scaleY(${Math.cos(angle*Math.PI/180)<-1e-6?-1:1})`:'translate(-50%,-50%)',transformOrigin:beam?'0 50%':'50% 50%'});
  softenVfxEdges(canvas,{horizontal:6,top:6,bottom:8});owner.root.append(canvas);let disposed=false;
@@ -4012,7 +4593,7 @@ function sourceMirrored(source,target){
  return sign<0;
 }
 function addCombatOutcome(owner,kind,at,visual,rate){
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,size=parseFloat(owner.root.style.width),duration=kind==='critical'?620:680,dpr=Math.min(1.5,devicePixelRatio||1),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)return;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,size=parseFloat(owner.root.style.width),duration=kind==='critical'?620:680,dpr=BattleGraphics.particles(1.5,size,size*1.35),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)return;
  canvas.className='battle-combat-outcome';canvas.dataset.outcome=kind;if(kind==='critical'){canvas.dataset.palette='red';canvas.dataset.bloodCount='7';}canvas.width=Math.ceil(size*dpr);canvas.height=Math.ceil(size*1.35*dpr);canvas.setAttribute('aria-hidden','true');Object.assign(canvas.style,{position:'absolute',left:'50%',top:'50%',width:size+'px',height:size*1.35+'px',transform:'translate(-50%,-50%)',pointerEvents:'none'});owner.root.append(canvas);owner.root.dataset.outcome=kind;owner.root.style.zIndex='9';
  const direction=visual.caster?.facing==='left'?-1:1,source=at.node?.querySelector?.('.battle-animation-canvas')||at.node?.querySelector?.('.card-picture'),seed=visual.identity?.seed||1;
  const mirror=kind==='dodge'&&source?sourceMirrored(source,at.node):false;canvas.dataset.sourceMirrored=String(mirror);
@@ -4314,7 +4895,7 @@ function addGroundAttackEffects(owner,v,at,presentation,rate){
 }
 function renderGroundAttack(owner,v,at,presentation,rate){
  const rank=v.spectacle.rank;if(rank<6||v.role!=='damage'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const size=parseFloat(owner.root.style.width),offset=0,mobile=innerWidth<620,dpr=Math.min(mobile?1:1.5,devicePixelRatio||1),width=size*1.7,height=size*.9,seed=v.identity.seed;
+ const size=parseFloat(owner.root.style.width),offset=0,mobile=innerWidth<620,width=size*1.7,height=size*.9,dpr=BattleGraphics.particles(mobile?1:1.5,width,height),seed=v.identity.seed;
  owner.root.dataset.groundTier=String(rank);owner.root.dataset.groundEffect=rank===8?'fracture':rank===7?'rocks':'dust';
  if(rank===8){const image=document.createElement('img');image.src=tierEightAssets.fracture;image.alt='';image.draggable=false;Object.assign(image.dataset,{fractureRenderer:'png',assetRole:'ground-fracture',relief:'raised-slabs'});image.className='battle-ground-fracture';Object.assign(image.style,{position:'absolute',left:'50%',top:`calc(50% + ${size*.08}px)`,width:size+'px',height:size*.5+'px',objectFit:'contain',transform:'translate(-50%,-50%)',transformOrigin:'50% 80%',pointerEvents:'none',zIndex:'1'});softenVfxEdges(image,{horizontal:4,top:4,bottom:9,contentBounds:false});owner.root.append(image);owner.animate(image,[{transform:'translate(-50%,-50%) scale(.62,.18)',opacity:0},{transform:'translate(-50%,-50%) scale(1,1)',opacity:.96,offset:.14},{transform:'translate(-50%,-50%) scale(1.02,1)',opacity:.9,offset:.78},{transform:'translate(-50%,-50%) scale(1.04,1.02)',opacity:0}],presentation.duration+90);}
  const canvas=document.createElement('canvas');canvas.className='battle-ground-particles';canvas.dataset.groundTier=String(rank);canvas.width=Math.ceil(width*dpr);canvas.height=Math.ceil(height*dpr);canvas.setAttribute('aria-hidden','true');Object.assign(canvas.style,{position:'absolute',left:'50%',top:`calc(50% + ${offset}px)`,width:width+'px',height:height+'px',transform:'translate(-50%,-50%)',pointerEvents:'none',zIndex:'1'});const ctx=canvas.getContext('2d');if(!ctx)return;owner.root.append(canvas);
@@ -4338,7 +4919,7 @@ const recipientAuraColors={6:'#8edf9d',7:'#f6fff9',8:'#ffd16c'};
 function addRecipientAura(owner,v,at,presentation,rate){
  const rank=v.spectacle.rank;if(rank<6||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const color=recipientAuraColors[rank],target=at.node,initial=target?.getBoundingClientRect?.(),bodyWidth=initial?.width||at.width||at.size||60,bodyHeight=initial?.height||at.height||(at.size||60)*1.8;
- const width=Math.min(400,Math.max(80,bodyWidth*(rank===8?1.95:rank===7?1.7:1.45))),height=Math.min(420,Math.max(110,bodyHeight*1.45)),dpr=Math.min(innerWidth<620?1:1.5,devicePixelRatio||1),canvas=document.createElement('canvas');canvas.className='battle-recipient-aura';canvas.dataset.auraTier=String(rank);canvas.dataset.auraColor=color;canvas.dataset.recipient=target?.dataset?.actor||target?.id||'';canvas.setAttribute('aria-hidden','true');canvas.width=Math.ceil(width*dpr);canvas.height=Math.ceil(height*dpr);Object.assign(canvas.style,{position:'absolute',left:'50%',top:'50%',width:width+'px',height:height+'px',transform:'translate(-50%,-50%)',pointerEvents:'none',zIndex:'2'});const ctx=canvas.getContext('2d');if(!ctx)return;owner.root.append(canvas);owner.root.dataset.recipientAura=String(rank);
+ const width=Math.min(400,Math.max(80,bodyWidth*(rank===8?1.95:rank===7?1.7:1.45))),height=Math.min(420,Math.max(110,bodyHeight*1.45)),dpr=BattleGraphics.particles(innerWidth<620?1:1.5,width,height),canvas=document.createElement('canvas');canvas.className='battle-recipient-aura';canvas.dataset.auraTier=String(rank);canvas.dataset.auraColor=color;canvas.dataset.recipient=target?.dataset?.actor||target?.id||'';canvas.setAttribute('aria-hidden','true');canvas.width=Math.ceil(width*dpr);canvas.height=Math.ceil(height*dpr);Object.assign(canvas.style,{position:'absolute',left:'50%',top:'50%',width:width+'px',height:height+'px',transform:'translate(-50%,-50%)',pointerEvents:'none',zIndex:'2'});const ctx=canvas.getContext('2d');if(!ctx)return;owner.root.append(canvas);owner.root.dataset.recipientAura=String(rank);
  const count=rank===6?10:rank===7?18:28,duration=presentation.duration+100;
  const glow=(x,y,r,opacity)=>{ctx.globalAlpha=opacity;const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(.3,color+'99');g.addColorStop(1,color+'00');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)};
  registerOwnedCanvas(owner,canvas,duration,rate,t=>{
@@ -5160,7 +5741,7 @@ function installBattleSprites(getSpeed,repaintFlightShadows){
  function tick(now){
   let hasFlight=false;
   const acting=Array.from(players.values()).some(p=>!p.actor.sprite.hidden&&p.actor.hp>0&&p.phase!=='idle');
-  const idleStep=1000/(acting?24:30);
+  const profile=BattleGraphics.active(),idleStep=1000/BattleGraphics.idleRate(acting,false);
   for(const [actor,p] of players){
    if(!actor.sprite.isConnected){players.delete(actor);continue}
    if(actor.sprite.hidden||actor.hp<=0){actor.flightLift=0;continue}
@@ -5171,19 +5752,6 @@ function installBattleSprites(getSpeed,repaintFlightShadows){
    if(renderScale!==p.renderScale){
     const data=p.data;p.renderScale=renderScale;
     Object.assign(p.canvas.style,{width:data.cell/data.body*renderScale*100+'%',height:data.cell/data.body*renderScale*100+'%',left:(.5-data.anchor[0]/data.body*renderScale)*100+'%',top:(.97-data.anchor[1]/data.body*renderScale)*100+'%'});
-   }
-   // The texture only needs the pixels this formation can display. Keep a little
-   // headroom for the short action zoom, up to the source art's full resolution.
-   const bodySize=actor.sprite.style?.height;
-   let resized=false;
-   if(bodySize?.endsWith('px')){
-    const cell=p.data.cell;
-    const target=Math.max(1,Math.min(p.data.actions[p.phase].sourceCell??cell,Math.ceil(parseFloat(bodySize)*cell/p.data.body*renderScale*(globalThis.devicePixelRatio||1)*1.15)));
-    if(target!==p.canvas.width){
-     p.canvas.width=p.canvas.height=target;
-     p.ctx.setTransform(target/cell,0,0,target/cell,0,0);
-     resized=true;
-    }
    }
    const idleMotion=p.data.idleProcedural;
    p.visualOffsetY=idleMotion?-(idleMotion.constantLiftPx||0)+(p.phase==='idle'?Math.sin(now/(idleMotion.periodMs||3600)*Math.PI*2)*(idleMotion.hoverAmplitude||0):0):0;
@@ -5209,6 +5777,22 @@ function installBattleSprites(getSpeed,repaintFlightShadows){
    if(requested!==p.requested){p.requested=requested;if(requested!=='idle'||p.phase==='idle'||finished)change(p,requested,now)}
    else if(p.phase!=='idle'&&finished)change(p,'idle',now);
    if(!p.image)continue;
+   const bodySize=actor.sprite.style?.height;
+   let resized=false;
+   if(bodySize?.endsWith('px')){
+    const cell=p.data.cell;
+    const target=BattleGraphics.sprite(parseFloat(bodySize)*cell/p.data.body*renderScale,p.data.actions[p.phase].sourceCell??cell);
+    if(target!==p.canvas.width){
+     p.canvas.width=p.canvas.height=target;
+     p.ctx.setTransform(target/cell,0,0,target/cell,0,0);
+     resized=true;
+    }
+    if(resized||p.quality!==profile){
+     p.ctx.imageSmoothingQuality=profile.smoothing;
+     p.quality=profile;
+     resized=true;
+    }
+   }
    const targetFrame=p.phase==='idle'?0:spriteFrame(actor,p.phase,(now-p.started)*p.speed);
    // A short four-image reaction must not disappear between slow render ticks.
    let f=p.phase==='hit'&&p.data.actions.hit.count===4?Math.min(targetFrame,p.frame+1):targetFrame;
@@ -5806,7 +6390,7 @@ async function flightContact(ms,approach){
  // Paint in the SVG board's own units, using the exact cells committed by areaPreview.
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='../skill-fx/stage.html?v=hex-beam-light-2';
+skillStage.src='../skill-fx/stage.html?v=hex-quality-1';
 const skillStageReady=new Promise(resolve=>skillStage.addEventListener('load',resolve,{once:true}));
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;
@@ -5847,7 +6431,7 @@ function playSkillFx(id,actor,at,targets=[],points=[at],charge=false,passive=fal
  }
  const board=$('board'),{width,height}=board.viewBox.baseVal;
  const surface=svg('foreignObject',{x:0,y:0,width,height,'pointer-events':'none','aria-hidden':'true','data-skill-fx':id});
- const frame=document.createElement('canvas'),scale=Math.min(2,Math.max(1,board.getBoundingClientRect().width/width*devicePixelRatio));
+ const frame=document.createElement('canvas'),scale=BattleGraphics.board(board.getBoundingClientRect().width/width,2);
  frame.width=Math.round(width*scale);frame.height=Math.round(height*scale);
  frame.style.cssText='width:100%;height:100%;display:block;pointer-events:none';
  surface.append(frame);
@@ -5953,7 +6537,7 @@ const areaEffects = (() => {
     await Promise.race([Promise.all(stamps.map(load)),waitReal(600)]);
     if(version!==epoch)return;
 
-    const ratio=Math.min(2,Math.max(1,$('board').getBoundingClientRect().width/boardWidth*(window.devicePixelRatio||1)));
+    const ratio=BattleGraphics.board($('board').getBoundingClientRect().width/boardWidth,2);
     canvas.width=Math.round(boardWidth*ratio);canvas.height=Math.round(boardHeight*ratio);
     ctx.setTransform(canvas.width/boardWidth,0,0,canvas.height/boardHeight,0,0);
     const coords=H.cells.filter(v=>impact.area.has(H.key(v)));
@@ -7320,6 +7904,9 @@ const SealVFX=(()=>{
  function render(){
    trainingResult?.();
    const u=H.current(s),ended=s.winner!==null,manual=!ended&&!busy&&!lessonPaused&&!automatic(u);
+   $('combat').toggleAttribute('data-battle-ended',ended);
+   $('turn').dataset.round=s.round;
+   $('combat').toggleAttribute('data-our-turn',!!manual&&!opponent(u));
    const chestLayer=$('merchant-chests')||svg('g',{id:'merchant-chests','pointer-events':'none','aria-hidden':'true'});
    if(!chestLayer.parentNode)$('tiles').after(chestLayer);
    chestLayer.replaceChildren(...(s.chests||[]).filter(ch=>ch.team===fieldViewerTeam).map(ch=>{
@@ -7416,7 +8003,7 @@ const SealVFX=(()=>{
    $('turn').textContent='รอบ '+s.round+' · '+(ended?'จบการต่อสู้':opponent(u)?'ตาศัตรู':'ตาฝ่ายเรา');
    $('actor').textContent=ended?(s.raid?'จบการท้าทายบอสโลก':s.winner===fieldViewerTeam?'ฝ่ายเราชนะ':'ฝ่ายศัตรูชนะ'):u.name;
    $('stats').textContent=ended?'':('HP '+(u.hp+'/'+u.max)+' · MP '+u.mp+'/'+u.maxMp+(u.tier?' · อสูรขั้น '+u.tier+'/9':'')+' · ความเร็ว '+H.effectiveSpeed(u)+(u.haste?' (บัฟเหลือ '+u.haste.turns+' ตา)':'')+(u.command?' · บัญชาทัพ '+u.command+' ตา':'')+(u.guard?' · คุ้มกันเพื่อนช่องติดกัน':'')+(u.charged?' · ชาร์จ ×'+u.charged:'')+' · ขนาด '+u.size+' ช่อง');
-   $('hint').textContent=ended?'กดเริ่มใหม่เพื่อเล่นอีกครั้ง':busy?'':!manual?'กำลังเลือกคำสั่ง':s.afterSkill?'เดินหลังใช้สกิล หรือกดจบตาเพื่ออยู่ที่เดิม':mode==='walk'?(H.movementBudget(s)>s.spent?'แตะช่องเพื่อเดิน หรือเลือกสกิลด้านล่าง':'เดินครบแล้ว เลือกสกิลหรือจบตา'):valid.length?'แตะช่องของเป้าหมายที่สว่างเพื่อใช้ '+H.presentation(u,mode).name:'ยังไม่มีเป้าหมายที่ใช้ท่านี้ได้ ลองเดินหรือเลือกท่าอื่น';
+   $('hint').textContent=ended?'กดเริ่มใหม่เพื่อเล่นอีกครั้ง':busy?'':!manual?'กำลังเลือกคำสั่ง':s.afterSkill?'เดินหลังใช้สกิล หรือกดจบตาเพื่ออยู่ที่เดิม':mode==='walk'?(H.movementBudget(s)>s.spent?'แตะช่องเพื่อเดิน หรือเลือกสกิล':'เดินครบแล้ว เลือกสกิลหรือจบตา'):valid.length?'แตะช่องของเป้าหมายที่สว่างเพื่อใช้ '+H.presentation(u,mode).name:'ยังไม่มีเป้าหมายที่ใช้ท่านี้ได้ ลองเดินหรือเลือกท่าอื่น';
    if(manual&&sk?.leapReach)$('hint').textContent=sk.name+' · '+deliveryText(sk)+' · '+(valid.length?'แตะเป้าหมาย เส้นประสีเขียวแสดงจุดลง':'ยังไม่มีเป้าหมายที่เข้าประชิดได้');
    $('rotateAim').hidden=!aiming||!['arc','triangle'].includes(sk.shape)||!aim;
    $('rotateAim').disabled=!manual;
@@ -8250,7 +8837,7 @@ const SealVFX=(()=>{
    document.addEventListener('visibilitychange',()=>{if(document.hidden)raidAudio?.stop();});
    window.addEventListener('pagehide',clearRaidPresentation);
    document.addEventListener('click',e=>{
-     if(!e.target.closest('#reset,#labSound,#battleSpeed,#raidResult,#detail,[data-unit],.battle-card')){e.preventDefault();e.stopImmediatePropagation();}
+     if(!e.target.closest('#sb-fold,#battle-team-chat,#sb-quality-open,#sb-quality-dialog,#reset,#labSound,#battleSpeed,#raidResult,#detail,[data-unit],.battle-card')){e.preventDefault();e.stopImmediatePropagation();}
    },true);
    window.addEventListener('message',e=>{
      if(!livePacket?.stream||e.source!==parent||e.origin!==location.origin||e.data?.type!=='hex-arena-update'||e.data.id!==livePacket.id)return;
