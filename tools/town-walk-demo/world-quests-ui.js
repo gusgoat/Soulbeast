@@ -106,6 +106,7 @@ function journal(selected,category){
   for(const quest of list){
    const row=node('div'),button=node('button',(quest.mainQuest?'✦ เควสหลัก · ':'')+quest.title);
    row.className='quest-log-row';
+   row.dataset.questInfo='Lv '+quest.level+' · '+placeName(quest.place);
    button.className='quest-answer'+(quest.mainQuest?' quest-main-link':'');
    button.onclick=()=>journal(quest.id,category);
    row.append(button);
@@ -130,6 +131,12 @@ function journal(selected,category){
   if(done)card.append(node('p',outcome?.ending||q.ending));
   body.append(card);
   if(done&&!q.pilotVisuals&&!q.eventVisuals)window.WalkQuestEvents?.present(body,[window.WalkQuestEvents.model(p,q,'completed')]);
+ }
+ const view=body.firstElementChild;
+ if(view){
+  view.dataset.logView=q?'detail':category?'list':'home';
+  view.dataset.logCategory=category||'';
+  view.dataset.logId=q?.id||'';
  }
  if(!dialog.open)dialog.showModal();
 }

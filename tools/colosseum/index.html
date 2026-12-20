@@ -58,14 +58,16 @@
 </style>
 <style id="mobile-landscape">@media (orientation: landscape) and (max-height: 600px) {
 #arena {
-  --lx:max(10px,env(safe-area-inset-left)); --rx:max(10px,env(safe-area-inset-right));
-  --edge:max(10px,env(safe-area-inset-bottom)); --roof:max(6px,env(safe-area-inset-top));
+  --lx:calc(max(10px,env(safe-area-inset-left,0px)) / 2);
+  --rx:calc(max(10px,env(safe-area-inset-right,0px)) / 2);
+  --edge:max(10px,env(safe-area-inset-bottom)); --roof:calc(max(6px,env(safe-area-inset-top,0px)) / 2);
   --arena-action-size:clamp(56px,17dvh,72px); --map-side:clamp(72px,25dvh,114px);
 }
 #arena #map.map {top:var(--roof);right:var(--rx)!important;min-width:0;width:auto;min-height:0;padding:3px;gap:0}
 #arena #mini {width:var(--map-side);height:auto}
 #arena #map span {display:none}
 #arena #stick-settings-button {top:var(--roof);right:calc(var(--rx) + var(--map-side) + 16px);width:42px;height:42px;min-height:42px}
+#arena #arena-notices {bottom:calc(var(--edge) + 46px)}
 #arena #scoreboard, #arena:has(#stick-settings-button:not([hidden])) #scoreboard {
   left:50%;right:auto;top:var(--roof);translate:-50%;min-width:0;width:clamp(216px,36vw,290px);
   padding:3px 6px;gap:4px;font-size:12px;border-radius:12px
@@ -473,6 +475,6 @@
   </div>
   <section id="overlay" hidden aria-live="polite"><h2 id="overlay-title"></h2><p id="overlay-text"></p><div id="match-results" class="team-score-results" hidden></div><button id="dead-team-scores" class="secondary" type="button" aria-haspopup="dialog" hidden>ตารางคะแนน</button><button id="rank-leave-respawn" class="secondary" hidden>ออกจากแมตช์จัดอันดับ</button><button id="back" hidden>กลับห้องโคลอสเซียม</button></section>
  </section>
- <script type="module" src="./client.mjs?v=team-voice-1"></script>
-<script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script></body>
+ <script type="module" src="./client.mjs?v=wide-walk-2"></script>
+<script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/menu-pages.css?v=11"><script src="/Soulbeast/tools/town-walk-demo/menu-pages.js?v=11"></script></body>
 </html>

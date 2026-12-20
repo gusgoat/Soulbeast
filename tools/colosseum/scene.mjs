@@ -439,7 +439,12 @@ export class Scene{
  render(me,entities,now,chests=[],bases=BASES,traps=[],serverTime=0,zone=null,pan=null,baseEffects=[],warpArrivals=[]){
   const canvas=this.canvas,c=this.c,w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h||!me)return;
-  const dpr=Math.min(2,devicePixelRatio||1), normalZoom=Math.min(1.3,Math.max(.84,w/590))*1.08;
+  const dpr=Math.min(2,devicePixelRatio||1), baseZoom=Math.min(1.3,Math.max(.84,w/590))*1.08;
+  // Give short landscape displays headroom under the scoreboard. Keep the
+  // camera in world units so touch targeting uses the same projection.
+  const landscape=w>h&&h<=600;
+  this.mobileLandscape=landscape;
+  const normalZoom=landscape?Math.min(baseZoom*.64,h/438):baseZoom;
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
@@ -450,7 +455,8 @@ export class Scene{
   const fieldX=me.x+(me.x<width/2?-edgeLook:edgeLook);
   const courtyardX=home?home.x+(me.side?-102:102):fieldX;
   const lookX=fieldX+(courtyardX-fieldX)*framing+(pan?.x||0);
-  const lookY=(me.y+(home?home.y-me.y:0)*framing)*FLAT-146*framing+(pan?.y||0);
+  const headroom=landscape?Math.max(h*.11,90+142*normalZoom-h/2)*(1-framing)/normalZoom:0;
+  const lookY=(me.y+(home?home.y-me.y:0)*framing)*FLAT-146*framing-headroom+(pan?.y||0);
   const homeZoom=Math.min(normalZoom,.94,w/610,h/555);
   const targetZoom=(normalZoom+(homeZoom-normalZoom)*framing)/(me.flying?1.5:1);
   if(!this.camera||this.camera.warp!==me.warp)this.camera={x:lookX,y:lookY,zoom:targetZoom,warp:me.warp};
@@ -1055,8 +1061,11 @@ export class Scene{
     if(ready(image))c.drawImage(image,x-width/2,y-width,width,width);
     else{c.fillStyle=color;c.fillRect(x-12,y-48,24,44);}
    }
-   const spriteTop=y-(atlas?size*ay:55)-(cast&&rendered3d?43*Math.sin(Math.PI*cast.progress):0);
-   this.label(`${p.name}${p.phase==='battle'?' ⚔':''}`,x,spriteTop-16,isMe?'#fff2af':color,p.rating??0,now);
+   const labelHeight=this.mobileLandscape&&rendered3d?110:(atlas?size*ay:55);
+   const inlinePoints=this.mobileLandscape&&isMe&&this.arena!==SURVIVAL_ARENA&&Number.isFinite(p.points);
+   const name=inlinePoints?[p.name,p.streakTitle,p.points].filter(v=>v!=null).join(' · '):p.name;
+   const spriteTop=y-labelHeight-(cast&&rendered3d?43*Math.sin(Math.PI*cast.progress):0);
+   this.label(`${name}${p.phase==='battle'?' ⚔':''}`,x,spriteTop-16,isMe?'#fff2af':color,p.rating??0,now);
    if(p.phase==='walk'&&Number.isFinite(p.hp)&&p.maxHp>0){
     const width=64,height=7,barY=spriteTop-9;
     const ratio=Math.max(0,Math.min(1,p.hp/p.maxHp));
@@ -1064,7 +1073,7 @@ export class Scene{
     c.fillStyle=ratio<=.25?'#ff7474':ratio<=.5?'#ffc55e':'#75e3a2';
     c.fillRect(x-width/2+1,barY+1,(width-2)*ratio,height-2);
    }
-   if(this.arena!==SURVIVAL_ARENA&&Number.isFinite(p.points))this.label([p.streakTitle,p.points].filter(value=>value!=null).join(' · '),x,spriteTop-39,'#ffe19a');
+   if(!inlinePoints&&this.arena!==SURVIVAL_ARENA&&Number.isFinite(p.points))this.label([p.streakTitle,p.points].filter(value=>value!=null).join(' · '),x,spriteTop-39,'#ffe19a');
   }
   c.restore();
  }

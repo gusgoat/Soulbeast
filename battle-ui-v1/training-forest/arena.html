@@ -893,7 +893,13 @@ body.in-battle.sb-wide.sb-folded #labNav,
 .sb-wide #combat #raidResult {min-height:0;max-height:none;flex:1;overflow:auto}
 .sb-wide #combat.forest-ended {padding-block:5px;overflow:auto}
 .sb-wide #combat.forest-ended #forest-outcome:not(.forest-full) {
-  display:grid;align-content:center;min-height:calc(100% - 4px);padding-inline:10px;
+  display:grid;grid-template-columns:minmax(0,1fr);align-content:center;min-height:calc(100% - 4px);padding-inline:10px;
+}
+.sb-wide #combat.forest-ended #forest-outcome > h2 {min-width:0;gap:5%}
+.sb-wide #combat.forest-ended #forest-outcome > h2::before,
+.sb-wide #combat.forest-ended #forest-outcome > h2::after {width:21%}
+.sb-wide #combat.forest-ended #forest-outcome > button {
+  box-sizing:border-box;min-width:0;width:100%;padding-inline:10px;white-space:normal;overflow-wrap:anywhere;
 }
 .sb-wide main:has(#combat.forest-ended,#raidResult:not([hidden])) #sb-help>div {display:none}
 </style><script>

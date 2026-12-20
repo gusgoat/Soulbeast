@@ -381,7 +381,14 @@ sceneryButton.onclick=()=>{
 };
 function hint(msg,seconds=3){document.querySelector('#hint').textContent=msg;hintUntil=performance.now()+seconds*1000}
 function resetInput(){keys.clear();dx=dy=0;stick=null;pad.firstElementChild.style.transform=''}
-function resize(){viewW=innerWidth;viewH=innerHeight;const d=Math.min(devicePixelRatio||1,2);world.width=Math.round(viewW*d);world.height=Math.round(viewH*d);ctx.setTransform(d,0,0,d,0,0)}
+function resize(){
+ const w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio||1,2);
+ // Only scale the world pass. Gameplay coordinates, the editor and DOM controls stay native.
+ const framing=regionalPlan&&w>h&&h<=600&&previewOptions.get('edit')!=='1' ? .76 : 1;
+ viewW=w/framing;viewH=h/framing;
+ world.width=Math.round(w*d);world.height=Math.round(h*d);
+ ctx.setTransform(d*framing,0,0,d*framing,0,0);
+}
 const regionalCountry=regionalPlan===regionalDungeonPlans.hemant?'blue':'green';
 let regionalDefeated=false;
 function defeatRegionalDungeon(){
@@ -426,6 +433,7 @@ function openQuestJournal(giver=null){
   for(const source of sources){
    const quest=regionalQuests[source],progress=regionalQuestRun.step(source),total=quest.steps.length;
    const section=document.createElement('section');details.append(section);
+   section.dataset.source=source;
    add(section,'h2',quest.name);
    add(section,'p',quest.story);
    const objective=progress&&progress<=total?quest.steps[progress-1]:null;
@@ -447,7 +455,7 @@ function openQuestJournal(giver=null){
   }
   if(!giver){
    const wallet=regionalQuestRun.wallet();
-   const bag=document.createElement('section');details.append(bag);
+   const bag=document.createElement('section');details.append(bag);bag.className='quest-wallet';
    add(bag,'p','รางวัลรอบนี้ '+wallet.coins+' เหรียญ · ยาฟื้น HP '+wallet.tonics+' ขวด');
    const use=button(bag,'ใช้ยา · ฟื้น 30 HP',()=>{
     const hp=regionalQuestRun.useTonic(hero.hp,heroMaxHp());
@@ -457,6 +465,7 @@ function openQuestJournal(giver=null){
    });
    use.disabled=!wallet.tonics||hero.hp>=heroMaxHp();
   }
+  dungeonQuestPages(details,!!giver);
  }
  render();if(!questJournal.open)questJournal.showModal();
 }
@@ -825,6 +834,7 @@ function overview(){
  document.querySelector('#mapTitle').textContent=room?room.name:'เหมืองสายแร่ · ชั้น 1';
  document.querySelector('#tour').hidden=!!room;
  showAtlasTour(room);
+ panel.classList.toggle('has-warp-grid',!!room?.regional);
  if(room?.regional){
   mapCanvas.width=Math.round(room.width);mapCanvas.height=Math.ceil(room.height);
   c.drawImage(room.preview,0,0,room.width,room.height);
@@ -839,9 +849,7 @@ function overview(){
   }
   regionalParty?.draw(c,(x,y)=>[x,y]);
   c.fillStyle='#fff';c.strokeStyle='#17292d';c.lineWidth=2;c.beginPath();c.arc(hero.x,hero.y,5,0,Math.PI*2);c.fill();c.stroke();
-  document.querySelector('#mapKey').textContent='ขาว · ตำแหน่งของคุณ | แดง · ค่ายโจร | เทา · ค่ายที่ชนะแล้ว | ส้ม · หีบ | ทอง · ห้องบอส'+
-   (room.secretSite?' | ม่วง · ห้องลับ | เขียว · จุดเควส':'')+(room.previous?' | ฟ้า · กลับชั้นก่อน':'')+
-   ' · แท่นวาร์ปที่เปิดในรอบนี้ '+room.travel.available().length+'/6 · เหยียบแท่นเพื่อเปิดใช้งาน';
+  dungeonMapKey(room,atlasTour);
   return;
  }
  if(room?.jungleSample||room?.jungleTerrain||room?.snowSample||room?.castleSample||room?.deepMineSample||room?.volcanoSample){
@@ -1192,3 +1200,90 @@ Promise.all([loadSceneArt(),Promise.race([actorReady,new Promise(resolve=>setTim
  retry.hidden=false;
  retry.onclick=()=>location.reload();
 });
+
+// These views keep the buttons created by showAtlasTour and openQuestJournal.
+// Only discovered pads and discovered quests are provided by those renderers.
+function dungeonLabel(th,en,zh){
+ return ({en,zh,cn:zh}[window.SoulbeastLocale?.get?.()||document.documentElement.lang]||th);
+}
+function dungeonNode(tag,cls,name){
+ const element=document.createElement(tag);
+ element.className=cls;
+ if(name!=null)element.textContent=name;
+ return element;
+}
+function dungeonMapKey(map,tour){
+ const t=dungeonLabel,key=document.getElementById('mapKey');
+ key.replaceChildren();
+ const mark=(color,label)=>{
+  const item=dungeonNode('span','legend-mark',label);
+  item.style.setProperty('--mark',color);
+  key.append(item);
+ };
+ mark('#fff',t('คุณ','You','自己'));
+ mark('#dc775d',t('ค่ายโจร','Bandits','山贼'));
+ mark('#a9b8ad',t('ชนะแล้ว','Defeated','已击败'));
+ mark('#efa44d',t('หีบ','Chest','宝箱'));
+ mark('#f6d789',t('บอส','Boss','首领'));
+ if(map.secretSite){
+  mark('#ca9ef8',t('ห้องลับ','Secret','密室'));
+  mark('#a6f069',t('เควส','Quest','任务'));
+ }
+ if(map.previous)mark('#83c9df',t('ชั้นก่อน','Previous floor','上一层'));
+ if(map.waterExits?.length)mark('#63dfdc',t('ขึ้นฝั่ง','Shore','上岸'));
+ tour.classList.add('warp-grid');
+ const n=tour.childElementCount;
+ const heading=dungeonNode('div','warp-heading');
+ heading.append(dungeonNode('b','',t('แท่นวาร์ป','Warp pads','传送台')),dungeonNode('strong','',n+' / 6'));
+ tour.prepend(heading);
+ if(n<6)tour.append(dungeonNode('small','warp-tip',t('เดินผ่านแท่นเพื่อเปิดจุดวาร์ปในรอบนี้','Walk over a pad to unlock it for this run.','踩过传送台即可在本轮解锁。')));
+}
+
+function dungeonQuestPages(details,giver){
+ const t=dungeonLabel,panels=Array.from(details.querySelectorAll('section[data-source]'));
+ const wallet=details.querySelector('.quest-wallet');
+ const journal=details.closest('#questJournal');
+ journal.classList.toggle('quest-speaker',giver);
+ journal.classList.toggle('quest-list-empty',!panels.length);
+ if(wallet)details.prepend(wallet);
+ if(!panels.length){
+  details.querySelector(':scope > p').classList.add('no-dungeon-quest');
+  return;
+ }
+ for(const panel of panels){
+  panel.className='dungeon-objective';
+  const action=panel.querySelector('button'),reward=panel.querySelector('p:last-of-type');
+  reward.classList.add('quest-prize');
+  const title=panel.querySelector('h2');
+  const top=dungeonNode('div','objective-head');
+  top.append(title);
+  if(action)top.append(action);
+  panel.prepend(top);
+ }
+ if(giver)return;
+ const nav=dungeonNode('nav','journal-pages');
+ nav.setAttribute('aria-label',t('เลือกเควส','Select quest','选择任务'));
+ const back=dungeonNode('button','','‹'),forward=dungeonNode('button','','›');
+ back.setAttribute('aria-label',t('เควสก่อนหน้า','Previous quest','上一个任务'));
+ forward.setAttribute('aria-label',t('เควสถัดไป','Next quest','下一个任务'));
+ const counter=dungeonNode('span','');
+ counter.setAttribute('aria-live','polite');
+ let index=0;
+ function show(i){
+  index=Math.max(0,Math.min(i,panels.length-1));
+  panels.forEach((p,j)=>{p.hidden=index!==j});
+  const current=panels[index];
+  details.dataset.selectedQuest=current.dataset.source;
+  counter.textContent=t('หน้า ','Page ','第 ')+(index+1)+' / '+panels.length;
+  back.disabled=!index;
+  forward.disabled=index===panels.length-1;
+  current.scrollTop=0;
+ }
+ back.onclick=()=>show(index-1);
+ forward.onclick=()=>show(index+1);
+ if(panels.length>1){
+  nav.append(back,counter,forward);
+  details.append(nav);
+ }
+ show(panels.findIndex(p=>p.dataset.source===details.dataset.selectedQuest));
+}

@@ -1,0 +1,111 @@
+/* Walking map and journal only. The battle dialog and terrain editor have separate layouts. */
+body #panel.has-warp-grid[open],body #questJournal[open]{
+ --border:1px solid #bb995db0;
+ --panel:linear-gradient(125deg,#19394a,#0c2030 82%);
+ --gold:#ffe2a5;
+ display:grid;box-sizing:border-box;max-height:94dvh;margin:auto;gap:12px;overflow:hidden;
+ padding:16px;color:#e2eff1;border:1px solid #cca964;border-radius:16px;
+ background:radial-gradient(ellipse at 10% -15%,#23576380,transparent 65%),linear-gradient(130deg,#0d2631,#071623);
+ box-shadow:inset 0 0 0 3px #09151d,inset 0 0 0 4px #c69a5a5c,0 14px 42px #0009;
+}
+body #panel.has-warp-grid[open]{width:min(94vw,590px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto}
+body #panel.has-warp-grid .bar,body #questJournal>.bar{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;position:static;grid-area:1/1/2/-1;
+ padding:0 0 8px;background:transparent;border-bottom:var(--border);margin:0;color:var(--gold);font-size:16px;line-height:1.42
+}
+body #panel.has-warp-grid button,body #questJournal button{
+ display:flex;align-items:center;justify-content:center;min-width:0;line-height:1.3;
+ min-height:40px;padding:6px 12px;font-size:14px;cursor:pointer;color:var(--gold);font-weight:700;
+ border:1px solid #bd9c5c;background:linear-gradient(#294e5c,#122d3a 47%,#091d2b 53%,#173442);
+ box-shadow:inset 0 0 0 2px #091929,inset 0 0 0 3px #d3ab602e,0 2px 5px #0006;
+ border-radius:9px;text-shadow:0 1px 3px #0008;margin:0
+}
+body #panel.has-warp-grid #closeMap,body #questJournal #closeQuest{flex:none;padding-inline:13px}
+body #panel.has-warp-grid button:active,body #questJournal button:enabled:active{filter:brightness(1.35)}
+body #panel.has-warp-grid #overview{
+ grid-area:2/1;width:auto;height:auto;max-width:100%;max-height:38dvh;object-fit:contain;
+ border-radius:8px;place-self:center;box-shadow:0 0 0 1px #bd9c5c99,0 2px 6px #0009
+}
+body #panel.has-warp-grid #mapKey{
+ grid-area:3/1;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;
+ color:#d0e2ea;line-height:1.35;font-size:13px;margin:0;align-self:start
+}
+.legend-mark{display:inline-flex;align-items:center;gap:5px}
+.legend-mark::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:var(--mark);box-shadow:0 0 5px #000}
+body #panel.has-warp-grid .warp-grid{
+ grid-area:4/1;align-self:center;align-content:start;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ min-width:0;gap:8px;padding:10px;border:var(--border);background:#09192599;border-radius:11px
+}
+.warp-grid .warp-heading{grid-column:1/-1;display:flex;align-items:center;gap:9px;padding-right:2px;color:var(--gold)}
+.warp-grid .warp-heading::before{content:"";width:34px;height:28px;background:url("mine-scene/warp-pad-active.webp") no-repeat center/contain}
+.warp-grid .warp-heading strong{margin-left:auto;font-variant-numeric:tabular-nums;color:#89f1de}
+body #panel.has-warp-grid .warp-grid button{min-height:52px;padding:4px 5px;font-size:14px}
+.warp-grid .warp-tip{grid-column:1/-1;line-height:1.4;font-size:13px;text-align:center;color:#accdd8;margin-block:4px}
+.warp-grid:has(.warp-heading+.warp-tip) .warp-tip{padding:15px 8px;border-top:1px solid #b7965659}
+body #questJournal[open]{width:min(94vw,580px);grid-template-rows:auto minmax(0,1fr)}
+#questJournal #questDetails{display:flex;min-height:0;min-width:0;flex-flow:column;gap:10px}
+#questJournal #questDetails .quest-wallet{
+ border:0;padding:0;display:flex;align-items:center;justify-content:space-between;
+ gap:8px;color:#afdadc;flex-shrink:0
+}
+#questJournal #questDetails .quest-wallet p{margin:0;font-size:13px;line-height:1.45}
+#questJournal #questDetails :is(.quest-wallet,.objective-head) button{flex-shrink:0;font-size:13px;min-height:40px;padding:6px 10px}
+#questJournal #questDetails button:disabled{color:#a3b7bc;border-color:#53696d;opacity:.72;cursor:default}
+#questJournal #questDetails .dungeon-objective,#questJournal #questDetails .no-dungeon-quest{
+ padding:16px;min-height:0;margin:0;overflow:auto;overscroll-behavior:contain;
+ border:var(--border);border-radius:11px;background:var(--panel);box-shadow:inset 0 1px 2px #eed9a333
+}
+#questJournal #questDetails .no-dungeon-quest{font-size:15px;text-align:center;color:#c2dae5;padding-block:30px}
+#questJournal #questDetails .dungeon-objective[hidden]{display:none}
+.objective-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#questJournal #questDetails h2{margin:0;line-height:1.35;color:var(--gold);font-size:19px}
+#questJournal #questDetails .dungeon-objective p{font-size:15px;line-height:1.6;margin:10px 0 0}
+#questJournal #questDetails p.quest-status{
+ background:#123d40;color:#adf5d7;border-left:3px solid #67c9a5;padding:10px 12px;
+ font-weight:700;border-radius:4px 9px 9px 4px
+}
+#questJournal #questDetails p.quest-prize{font-size:14px;color:var(--gold)}
+#questJournal .journal-pages{display:flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0}
+#questJournal .journal-pages span{
+ display:grid;place-items:center;width:min(45%,230px);height:40px;border:var(--border);color:var(--gold);
+ border-radius:9px;background:radial-gradient(ellipse at 50% 100%,#15555c,#082332 82%);font-variant-numeric:tabular-nums
+}
+#questJournal #questDetails .journal-pages button{width:48px;padding:0;font:700 25px/1 Georgia,serif}
+@media(orientation:landscape){
+ body #panel.has-warp-grid[open]{
+  width:min(96vw,1090px);height:min(94dvh,490px);max-width:96vw;
+  grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+  gap:9px 14px;padding:12px 15px
+ }
+ body #panel.has-warp-grid #overview{max-height:100%;width:100%;height:100%;box-shadow:none}
+ body #panel.has-warp-grid .warp-grid{grid-area:2/2/4/3;align-self:center;gap:7px;padding:8px}
+ body #panel.has-warp-grid .warp-grid button{min-height:clamp(40px,13dvh,58px);font-size:13px}
+ body #panel.has-warp-grid #mapKey{font-size:12px;gap:4px 10px;align-self:center}
+ body #questJournal[open]{width:min(95vw,850px);padding:12px 16px;gap:8px}
+ #questJournal #questDetails{gap:7px}
+ #questJournal #questDetails .dungeon-objective{padding:10px 14px}
+ #questJournal #questDetails .dungeon-objective p{font-size:14px;margin:6px 0 0;line-height:1.4}
+ #questJournal #questDetails h2{font-size:17px}
+ #questJournal #questDetails p.quest-status{padding:6px 10px}
+}
+@media(max-height:380px),(orientation:portrait) and (max-height:660px){
+ body #panel.has-warp-grid[open],body #questJournal[open]{gap:6px 10px;padding:10px 12px}
+ body #panel.has-warp-grid .bar,body #questJournal>.bar{padding-bottom:5px;font-size:15px}
+ body #panel.has-warp-grid #closeMap,body #questJournal #closeQuest{min-height:35px;font-size:13px}
+ body #panel.has-warp-grid .warp-grid{padding:6px;gap:5px}
+ body #panel.has-warp-grid .warp-grid button{min-height:42px;font-size:13px}
+ body #panel.has-warp-grid #mapKey{font-size:12px;gap:3px 8px}
+ #questJournal #questDetails .journal-pages button,#questJournal .journal-pages span,
+ #questJournal #questDetails :is(.quest-wallet,.objective-head) button{height:35px;min-height:35px}
+}
+@media(orientation:landscape) and (max-height:340px){
+ #questJournal #questDetails .dungeon-objective{padding:7px 12px}
+ #questJournal #questDetails .dungeon-objective p{font-size:13px;margin-top:4px}
+ #questJournal #questDetails{gap:5px}
+}
+@media(orientation:portrait) and (max-height:660px){
+ body #panel.has-warp-grid #overview{max-height:31dvh}
+}
+@media(max-height:290px),(orientation:portrait) and (max-height:492px){
+ body #panel.has-warp-grid[open],body #questJournal[open]{overflow:auto}
+}

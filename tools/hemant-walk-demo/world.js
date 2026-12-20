@@ -319,7 +319,8 @@ addEventListener('message',e=>{if(e.origin!==location.origin||![$('hudTop')?.con
 addEventListener('country-quick-teleport',()=>{if(menu||$('townDialog').open||overview)return;openCountryMenu('bag','teleportScroll')});
 function openEncounter(entry){interruptedGuide=travel?.target;activeEncounter=entry;reset();stopTravel();menu=true;const f=document.createElement('iframe');f.id='regionMenu';f.title=entry.kind==='bandit'?'ต่อสู้กับโจรป่า':entry.kind==='water'?'ต่อสู้กับอสูรน้ำ':'ต่อสู้กับอสูร';f.allow='autoplay';f.src='../town-walk-demo/menu.html?v=country-hex-1&encounter='+(entry.kind==='water'?'shadow':entry.kind)+(entry.kind==='water'?'&habitat=water':'')+'&beastPlan='+encodeURIComponent(['shadow','water'].includes(entry.kind)?LivingBeasts.remember(entry.actor,{scene:'country',country:data.countryId}):'')+'&banditPlan='+encodeURIComponent(entry.kind==='bandit'?CountryBanditActors.remember(entry.actor,{country:data.countryId}):'')+'&encounterAt='+Date.now()+'&country='+data.countryId+'&city='+data.countryId+'-capital';f.style='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:#122b40';document.body.append(f)}
 function openWar(s){if(nav.distance(p,s)>=190)return;const visit=window.walkWar.beginVisit('country-approach',s.id);$('townDialog').close();reset();stopTravel();menu=true;const f=document.createElement('iframe');f.id='regionMenu';f.allow='autoplay';f.title='สงครามอาณาจักร';f.src='../town-walk-demo/menu.html?v=beasts-3d-six-20261121&screen=countrywar&city='+data.countryId+'-capital&target='+encodeURIComponent(s.id)+'&visit='+encodeURIComponent(visit);f.style='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:#122b40';const audio=WalkAudio.settings();const enter=()=>{f.src+='&warIntroPlayed=1';document.body.append(f)};if(window.SoulbeastCinematics?.playCountryWar({muted:!audio.enabled,volume:audio.volume,onFinish:enter}))return;document.body.append(f)}
-function openForest(s){if(forestLocked(s))return;$('townDialog').close();reset();stopTravel();menu=true;const f=document.createElement('iframe');f.id='regionMenu';f.allow='autoplay';f.title='ด่าน '+s.name;f.src='../town-walk-demo/menu.html?v='+([1,2,3,4,5,6,7,8].includes(Number(s.zoneId))?'forest-mist-walk-1':'beasts-3d-six-20261121')+'&screen=wild&zone='+s.zoneId+'&city='+data.countryId+'-capital';f.style='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:#122b40';document.body.append(f)}
+function atForestGate(s){return s.type==='forest'&&nav.distance(p,s)<190&&!forestLocked(s)}
+function openForest(s){if(!atForestGate(s))return;$('townDialog').close();reset();stopTravel();menu=true;const f=document.createElement('iframe');f.id='regionMenu';f.allow='autoplay';f.title='ด่าน '+s.name;f.dataset.forestZone=String(s.zoneId);f.src='../town-walk-demo/menu.html?v='+([1,2,3,4,5,6,7,8].includes(Number(s.zoneId))?'forest-walk-gate-1':'beasts-3d-six-20261121')+'&screen=wild&zone='+s.zoneId+'&city='+data.countryId+'-capital';f.style='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:#122b40';document.body.append(f)}
 let ferryCatalog;
 function showFerryPreview(country,name){
  const panel=document.createElement('div'),image=document.createElement('img'),details=document.createElement('details');
@@ -396,7 +397,7 @@ function showPlace(s){
  }
  if(s.type==='colosseum'){
   dialog(s.name,s.description);
-  if(nav.distance(p,s)<190)button('เข้าโคลอสเซียม',()=>location.assign('../colosseum/?country='+data.countryId));
+  if(nav.distance(p,s)<190)button('เข้าโคลอสเซียม',()=>location.assign('../colosseum/?country='+data.countryId)).classList.add('colosseum-enter');
   else button('นำทางไปโคลอสเซียม',()=>navigate(s));
   return;
  }
@@ -404,8 +405,18 @@ function showPlace(s){
  const entry=close?(forestLocked(s)?button('ชนะบอสในดินแดนก่อนหน้าเพื่อปลดล็อก',null):button('เข้าสู่ด่าน '+s.name,()=>openForest(s))):null;
  if(entry&&!entry.onclick)entry.disabled=true;
  window.ForestEntrance.show($('townDialog'),s.zoneId,window.townQuests.read(),entry);
+ // Recheck the original gate for both solo and party actions on tap.
+ for(const action of $('dialogChoices').querySelectorAll('.forest-entry-action')){
+  action.addEventListener('click',event=>{
+   if(atForestGate(s))return;
+   event.preventDefault();event.stopImmediatePropagation();showPlace(s);
+  },true);
+ }
  $('dialogText').textContent+='\nคำเตือน: เมื่อเข้าป่าแล้วจะออกไม่ได้จนกว่าจะชนะบอสหรือพ่ายแพ้';
- if(!close)button('นำทางไปที่นี่ · เดินตามถนน',()=>navigate(s));
+ if(!close)button('นำทางไปที่นี่ · เดินตามถนน',()=>{
+  const target=guide?.lookup([data.countryId,data.regionId,s.id].join('/'));
+  if(target)guideTo(target);else navigate(s);
+ });
  return;
 }if(!close)button('นำทางไปที่นี่ · เดินตามถนน',()=>navigate(s));else if(s.type==='questNpc')button('สนทนาและรับเควส',()=>{near=s;interact()});else if(s.type==='capital'||s.type==='city'||s.type==='village'){if(!window.walkWar.owner(s.id)){window.walkWar.refreshOwners();$('dialogText').textContent+='\nกำลังตรวจธงผู้ครองฐาน';button('ตรวจอีกครั้ง',()=>showPlace(s));return}if(!window.walkWar.canEnter(s.id)){const nation=window.walkWar.playerCountry(),req=window.walkWar.requirement(s.id);$('dialogText').textContent+='\nยังเข้าไม่ได้: ต้องเป็นฐานของประเทศคุณก่อน'+(req.connected===false?'\nยังไม่ติดแนวเขตที่ประเทศเราครอบครอง':'')+(req.required?'\nต้องยึด'+(s.type==='capital'?'เมือง':'หมู่บ้าน')+'ที่เชื่อมอยู่ '+req.held+'/4 (ต้องอย่างน้อย 2/4)':'');button(nation?'โจมตี'+s.name:'เลือกประเทศและดูสงครามอาณาจักร',()=>openWar(s));return}const a=document.createElement('a');a.href=window.townProfiles.entryURL(s.id);a.textContent=s.type==='capital'?'เข้าเมืองหลวง':s.type==='village'?'เข้าหมู่บ้าน'+s.name:'เข้าเมือง'+s.name;$('dialogChoices').append(a)}else if(s.type==='border')button('ผ่านประตูไปประเทศ'+s.targetName,()=>crossBorder(s));else button('เดินทางต่อ · ดูจุดหมายอื่น',showPlaces)}
 const guide=data.regionLayout?CountryDestinationGuide.create(CountryRegionMaps.countries):null;

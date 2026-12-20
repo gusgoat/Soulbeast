@@ -53,13 +53,14 @@ const joystick=bindWalkJoystick(stick,knob,{
  canStart:()=>ready&&!contactPending&&!DungeonFeedback.isOpen&&!menus.open&&$('battle').hidden&&$('mapPanel').hidden&&!window.WalkControls?.editing
 });
 function clearMovement(){keys.clear();joystick.reset();}
+const walkFraming=()=>innerWidth>innerHeight&&innerHeight<=600 ? .76 : 1;
 const showShadowLesson=WalkTutorial.watchShadowSight({
  actors:()=>localWorld.enemies.values(),
  visible:enemy=>{
   if(enemy.kind!=='shadow'||!enemy.position||!position||!maze)return false;
   const focus=camera||position;
-  return Math.abs((enemy.position.x-focus.x)*.9)<innerWidth/2&&
-   Math.abs((enemy.position.y-focus.y)*.9*maze.flatten)<innerHeight/2;
+  return Math.abs((enemy.position.x-focus.x)*.9)<innerWidth/2/walkFraming()&&
+   Math.abs((enemy.position.y-focus.y)*.9*maze.flatten)<innerHeight/2/walkFraming();
  },
  read:()=>window.townQuests.read()||me,
  stop:clearMovement,
@@ -432,7 +433,7 @@ try{
     if(nav.clear(position,point)&&controller.move(point,position)){position=point;travel?.step(position);}
    }
    controller.broadcast({...position,dir:selfDir,spriteDir:selfSpriteDir},selfMoving,selfRunning);
-   localWorld.reconcile(world,connection.code,position,nav,{...(camera||position),width:innerWidth,height:innerHeight,flatten:maze.flatten});
+   localWorld.reconcile(world,connection.code,position,nav,{...(camera||position),width:innerWidth/walkFraming(),height:innerHeight/walkFraming(),flatten:maze.flatten});
    localWorld.update(dt,position,nav,world,maze.boss,now);
    if(controller.state.proximityHex||personal.available)localWorld.trigger(trapPlacements,position,nav,now);
    traps=[...localWorld.effects.values()];
@@ -477,7 +478,11 @@ addEventListener('blur',clearMovement);document.addEventListener('visibilitychan
 addEventListener('pagehide',()=>{freeze();personal?.close();clearInterval(heartbeatTimer);cancelAnimationFrame(frameId);sceneAudio.dispose();void controller?.close();});
 const daylight=CountryDaylight.create('dungeon');
 function render(){
- const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,1.5);if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#07131c';ctx.fillRect(0,0,w,h);
+ const k=walkFraming(),w=innerWidth/k,h=innerHeight/k,dpr=Math.min(devicePixelRatio||1,1.5);
+ const pw=Math.round(innerWidth*dpr),ph=Math.round(innerHeight*dpr);
+ if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
+ ctx.setTransform(dpr*k,0,0,dpr*k,0,0);
+ ctx.fillStyle='#07131c';ctx.fillRect(0,0,w,h);
  if(!maze||!position)return;
  const focus=camera||position;
  const screen=p=>({x:w/2+(p.x-focus.x)*scale,y:h/2+(p.y-focus.y)*scale*F});
