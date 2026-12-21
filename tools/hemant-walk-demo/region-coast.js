@@ -54,13 +54,24 @@
   ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();for(const e of edges){ctx.moveTo(sx(e.a.x),sy(e.a.y));ctx.lineTo(sx(e.b.x),sy(e.b.y));}
   for(let i=steps;i>=1;i--){const t=i/steps,k=colors.findIndex(c=>c[0]>=t),a=colors[Math.max(0,k-1)],b=colors[k],f=(t-a[0])/(b[0]-a[0]||1);ctx.strokeStyle='rgb('+a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*f)).join(',')+')';ctx.lineWidth=1700*t*zoom;ctx.stroke();}
  }
+ const artCache=new WeakMap();
+ function art(data){
+  if(!g.ShoreEffects||!data.regionLayout)return null;
+  if(!artCache.has(data)){
+   const chains=g.ShoreEffects.mainland(contextSegments(data),F);
+   artCache.set(data,g.ShoreEffects.create(data.countryId,chains,F,false));
+  }
+  return artCache.get(data);
+ }
  function paintOcean(ctx,data){
   const edges=contextSegments(data);if(!edges.length)return;
   ctx.save();ctx.clip(outsidePath(data,x=>x,y=>y*F,data.width,data.height*F),'evenodd');ctx.lineCap='round';
-  oceanBands(ctx,edges,x=>x,y=>y*F,1,64);
+  const shore=art(data);if(shore)shore.ocean(ctx);else oceanBands(ctx,edges,x=>x,y=>y*F,1,64);
   ctx.restore();
  }
  function paintBeach(ctx,data){
+  const shore=art(data);
+  if(shore){ctx.save();landClip(ctx,data);shore.beach(ctx,data.width,data.height*F);ctx.restore();return;}
   const edges=contextSegments(data);ctx.save();landClip(ctx,data);ctx.lineCap=ctx.lineJoin='round';shorePath(ctx,edges);
   ctx.strokeStyle={blue:'#eadbb6',green:'#e7c995',red:'#d5ad7c'}[data.countryId]||'#ead7a4';
   for(const [radius,alpha]of [[240,.015],[225,.025],[210,.035],[195,.05],[180,.08],[165,.12],[150,.18],[135,.26],[120,.36],[105,.45],[90,.50]]){ctx.lineWidth=radius*2;ctx.globalAlpha=alpha;ctx.stroke();}
@@ -69,14 +80,28 @@
  }
  function create(data){
   const edges=contextSegments(data);
+  const extend=g.ShoreEffects?.extension(data.width,data.height*F,(c,x,y,size)=>{
+   const shore=art(data);
+   c.save();c.translate(x,y);
+   c.clip(outsidePath(data,a=>a-x,b=>b*F-y,size,size),'evenodd');
+   c.translate(-x,-y);c.fillStyle=SEA;c.fillRect(x,y,size,size);
+   shore.ocean(c);c.restore();
+   landClip(c,data);shore.beach(c,data.width,data.height*F);
+  });
   function paintExtension(ctx,sx,sy,zoom,width,height){
    if(!data.regionLayout||!edges.length)return 0;const left=sx(0),top=sy(0),right=sx(data.width),bottom=sy(data.height);
    if(left<=0&&top<=0&&right>=width&&bottom>=height)return 0;
    const visible=edges.filter(e=>Math.max(sx(e.a.x),sx(e.b.x))+850*zoom>0&&Math.min(sx(e.a.x),sx(e.b.x))-850*zoom<width&&Math.max(sy(e.a.y),sy(e.b.y))+850*zoom>0&&Math.min(sy(e.a.y),sy(e.b.y))-850*zoom<height);if(!visible.length)return 0;
-   ctx.save();ctx.beginPath();ctx.rect(0,0,width,height);ctx.rect(left,top,right-left,bottom-top);ctx.clip('evenodd');ctx.clip(outsidePath(data,sx,sy,width,height),'evenodd');oceanBands(ctx,visible,sx,sy,zoom,32);ctx.restore();return 32;
+   ctx.save();ctx.beginPath();ctx.rect(0,0,width,height);ctx.rect(left,top,right-left,bottom-top);ctx.clip('evenodd');
+   const shore=art(data);
+   if(shore&&zoom>=.35)extend(ctx,left,top,zoom,width,height);
+   else {ctx.clip(outsidePath(data,sx,sy,width,height),'evenodd');oceanBands(ctx,visible,sx,sy,zoom,32);}
+   ctx.restore();return 32;
   }
   function draw(ctx,sx,sy,zoom,time,viewport){
    if(!edges.length||viewport.overview||!viewport.effects||zoom<.15)return 0;
+   const shore=art(data);
+   if(shore)return shore.draw(ctx,sx,sy,zoom,time,viewport.width,viewport.height,viewport.effects,viewport.reducedMotion);
    const visible=edges.filter(e=>{const x1=sx(e.a.x),x2=sx(e.b.x),y1=sy(e.a.y),y2=sy(e.b.y),pad=800*zoom;return Math.max(x1,x2)+pad>0&&Math.min(x1,x2)-pad<viewport.width&&Math.max(y1,y2)+pad>0&&Math.min(y1,y2)-pad<viewport.height;});
    if(!visible.length)return 0;
    ctx.save();ctx.clip(outsidePath(data,sx,sy,viewport.width,viewport.height),'evenodd');ctx.lineCap=ctx.lineJoin='round';

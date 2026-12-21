@@ -124,9 +124,10 @@ const peers=document.createElement('button');
 peers.className='peer-list-button';peers.setAttribute('aria-label','ผู้เล่นในพื้นที่');peers.textContent='♟';
 peers.onclick=()=>{reset();show('ผู้เล่นในพื้นที่เดียวกัน','โหมดทดสอบเกาะเล่นคนเดียว',[['กลับไปเดินต่อ',close]]);};
 document.querySelector('.tools').append(peers);
-const cooldown=new Map(),ground=document.createElement('canvas'),gc=ground.getContext('2d');
+const cooldown=new Map(),ground=document.createElement('canvas'),gc=ground.getContext('2d',{willReadFrequently:true});
 const groundScale=matchMedia('(pointer: coarse)').matches?.31:.38,zoom=.82;
 ground.width=Math.ceil(data.width*groundScale);ground.height=Math.ceil(data.height*F*groundScale);
+const relief=WalkRelief.create({data,F,country,lava,island:true});
 function renderGround(){
  gc.setTransform(groundScale,0,0,groundScale,0,0);
  gc.clearRect(0,0,data.width,data.height*F);
@@ -155,6 +156,7 @@ Promise.all([atlasReady,...[asset.floor,...Object.values(landscapeArt)].map(wait
  LivingEnvironment.ready(Array.from({length:5},(_,i)=>'country-tree:'+country+'-tree-'+(i+1)))
 ]).then(()=>{
  renderGround();
+ relief.bake(ground,groundScale);
  canvas.dataset.scenery='ready';
 });
 const touchDisplay=matchMedia('(pointer: coarse)').matches;
@@ -179,6 +181,7 @@ addEventListener('storage',event=>{if(event.key===WalkGraphics.KEY||event.key===
 addEventListener(WalkGraphics.CHANGE,applyGraphics);
 applyGraphics();
 const sx=x=>width/2+(x-cam.x)*zoom,sy=y=>height*.54+(y-cam.y)*F*zoom;
+const surfaceY=(x,y)=>sy(y)-relief.height(x,y)*zoom;
 function stamp(img,x,y,size,anchor=1){
  if(!img?.naturalWidth)return false;
  const h=size*img.naturalHeight/img.naturalWidth;
@@ -188,6 +191,7 @@ function stamp(img,x,y,size,anchor=1){
 function stampProp(o,x,y){
  const variant=o.variant||1;
  const size=o.size*zoom;
+ if(o.art==='palm'&&country==='blue')return stamp(LivingEnvironment.load('country-tree:blue-tree-'+(1+Math.floor(o.x)%5)),x,y,size*.79,.89);
  if(o.art==='tree')return stamp(LivingEnvironment.load('country-tree:'+country+'-tree-'+variant),x,y,size,.89);
  if(o.art==='rock')return stamp(landscapeArt['edgeRock'+variant],x,y,size,.5);
  if(o.art==='shrub')return stamp(landscapeArt['shrub'+variant],x,y,size,.84);
@@ -237,12 +241,13 @@ const daylight=CountryDaylight.create(country);
 function draw(){
  const light=CountryDaylight.at(Date.now()),lit=light.night>.005;
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=colors.deep;ctx.fillRect(0,0,width,height);
+ beach.paintExtension(ctx,sx,sy,zoom,width,height,colors);
  ctx.drawImage(ground,sx(0),sy(0),data.width*zoom,data.height*F*zoom);
  drawFish();
- beach.waves(ctx,sx,sy,zoom,width,height,clock,reduceMotion.matches);
+ beach.waves(ctx,sx,sy,zoom,width,height,clock,reduceMotion.matches,graphics.effects);
  lava.drawGroundHeat(ctx,sx,sy,zoom,clock,reduceMotion.matches,width,height,landscapeArt);
- const visibleLamps=lamps.poles.filter(o=>sx(o.x)>-210&&sx(o.x)<width+210&&sy(o.y)>-100&&sy(o.y)<height+195);
- if(lit)for(const o of visibleLamps)lamps.drawGround(ctx,o,sx,sy,zoom,clock,1,light.night);
+ const visibleLamps=lamps.poles.filter(o=>sx(o.x)>-210&&sx(o.x)<width+210&&surfaceY(o.x,o.y)>-100&&surfaceY(o.x,o.y)<height+195);
+ if(lit)for(const o of visibleLamps)lamps.drawGround(ctx,o,sx,y=>surfaceY(o.x,y),zoom,clock,1,light.night);
  staticScenery.query({left:cam.x-width/(2*zoom),right:cam.x+width/(2*zoom),
   top:cam.y*F-height*.54/zoom,bottom:cam.y*F+height*.46/zoom},visibleScenery);
  const objects=[
@@ -253,16 +258,16 @@ function draw(){
   ...(companion.key&&companion.body?[{...companion.body,art:'companion'}]:[]),
   {...p,art:'player'},
  ].sort((a,b)=>(a.depthY??a.y)-(b.depthY??b.y));
- ctx=shadowLayer.begin(F,light.night,visibleLamps,sx,sy,zoom);
+ ctx=shadowLayer.begin(F,light.night,light.night>.15?relief.lamps(visibleLamps):visibleLamps,sx,sy,zoom);
  for(const o of objects){
-  const x=sx(o.x),y=sy(o.y);
+  const x=sx(o.x),y=surfaceY(o.x,o.y);
   if(x<-200||x>width+200||y<-25||y>height+250)continue;
   if(o.art==='lamp'){lamps.draw(ctx,o,x,y,zoom,clock,lit?1:0,light.night,shadowLayer);continue;}
   if(o.art==='grass'){
    CountryGrassClumps.draw(ctx,landscapeArt[o.key],o,x,y,zoom,p,grassDisplacement,clock,F,shadowLayer,width,height);
    continue;
   }
-  if(o.art==='companion'){companion.draw(ctx,sx,sy,zoom,shadowLayer,134);continue;}
+  if(o.art==='companion'){companion.draw(ctx,sx,y=>surfaceY(o.x,y),zoom,shadowLayer,134);continue;}
   if(o.art==='player'){
    const sprite=shadowLayer.sprite(ctx,x,y);
    if(!fusion.draw(sprite,x,y,1,p.dir,clock,moving,p.spriteDir??p.dir))avatar.draw(sprite,x,y,134,p.spriteDir??p.dir,phase,moving,running);
@@ -290,9 +295,9 @@ function draw(){
  }
  ctx=surface;
  shadowLayer.finish(ctx);
- traps.draw(ctx,o=>({x:sx(o.x),y:sy(o.y)}),F);
+ traps.draw(ctx,o=>({x:sx(o.x),y:surfaceY(o.x,o.y)}),F);
  daylight.draw(ctx,width,height,light,lit?veil=>{
-  for(const o of visibleLamps)lamps.openLight(veil,o,sx,sy,zoom,clock);
+  for(const o of visibleLamps)lamps.openLight(veil,o,sx,y=>surfaceY(o.x,y),zoom,clock);
   for(const {x,y,rx,ry,power} of lava.nightLights([],sx,sy,zoom,width,height,landscapeArt,1)){
    veil.save();
    veil.translate(x,y);

@@ -15,7 +15,7 @@ const ordinary={entrance:'gate',exit:'gate',footprints:'wolves',bandit:'camp',st
 export async function moonlightScenery(map,scene,baseProps){
   const tiles={},props=[];
   const kit=map==='boss'?'woodland':scene?.kit||ordinary[map]||'woodland';
-  const ids=[...new Set(['woodland','blender-oak','blender-birch','blender-rock','blender-post',kit])];
+  const ids=[...new Set(['woodland',kit])];
   await Promise.all(ids.map(async id=>{tiles['moon-'+id]=await image(id);}));
   function cut(id,cell,x,z,width,extra={}){
     const source=MOON_FRAMES[id][cell];
@@ -25,14 +25,18 @@ export async function moonlightScenery(map,scene,baseProps){
   }
   // Keep the existing positions and collision envelopes; only replace their art.
   for(const old of baseProps){
-    let id='woodland',cell=3;
-    if(old.kind==='tree')id=old.art.endsWith('-2')||old.art.endsWith('-4')?'blender-birch':'blender-oak';
-    else if(old.kind==='rock')id='blender-rock';
-    else if(old.kind==='direction-sign'){id='blender-post';cell=0;}
-    else if(old.kind==='shrub')cell=2;
-    else if(old.kind==='gate')continue;
-    const p=cut(id,id.startsWith('blender-')?0:cell,old.x,old.z,old.width,{...old,source:MOON_FRAMES[id][id.startsWith('blender-')?0:cell],art:'moon-'+id,pivot:1,layered:true});
-    if(old.kind==='tree'){p.height=old.width*1.45;p.width=p.height*p.source[2]/p.source[3];}
+    if(old.kind==='gate')continue;
+    const birch=old.art.endsWith('-2')||old.art.endsWith('-4');
+    const cell=old.kind==='tree'?(birch?1:0):old.kind==='rock'?4:
+      old.kind==='direction-sign'?5:old.kind==='shrub'?2:3;
+    const p=cut('woodland',cell,old.x,old.z,old.width,{kind:old.kind,radius:old.radius});
+    if(old.kind==='tree'){
+      // Keep the original footprint used by the route and building clearances.
+      const box=MOON_FRAMES[birch?'blender-birch':'blender-oak'][0];
+      p.width=old.width*1.45*box[2]/box[3];
+      p.displayWidth=old.width*1.21*p.source[2]/p.source[3];
+      p.pivot=.966;
+    }
     props.push(p);
   }
   const x=1.05,z=-11.9;
@@ -82,7 +86,7 @@ export async function moonlightScenery(map,scene,baseProps){
     floor(18);add(1,0,5,4);add(2,-7,0,6);add(3,7,0,6);add(4,0,6,10);add(5,0,-4,7,{ground:true,pivot:.5});
   }
   function assembleGate(){
-    const list=[];for(const [cell,dx,dz,w,e]of [[0,0,0,20,0],[1,0,4,16,0],[2,-6,0,2.8,0],[3,6,0,2.8,0],[4,0,0,15,7.5],[5,8,-3,5,0]])list.push(cut('gate',cell,x+dx,z+dz,w,{elevation:e,height:cell===2||cell===3?8:undefined,ground:cell===0||cell===5,pivot:cell===0?.5:1}));return list;
+    const list=[];for(const [cell,dx,dz,w,e]of [[0,0,0,20,0],[1,0,4,16,0],[2,-6,0,2.8,0],[3,6,0,2.8,0],[4,0,0,15,5.95],[5,8,-3,5,0]])list.push(cut('gate',cell,x+dx,z+dz,w,{elevation:e,height:cell===2||cell===3?8:undefined,ground:cell===0||cell===5,pivot:cell===0?.5:1}));return list;
   }
   return {tiles,props,kit};
 }

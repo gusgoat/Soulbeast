@@ -75,6 +75,28 @@ export function firePixel(r,g,b,a){return a>10&&r>160&&g>65&&((r-b>65&&g-b>20)||
 export function waterPixel(r,g,b,a){return a>20&&b-r>7&&g-r>2&&b>=g*.95;}
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
 
+// Follow the contours of each painted fall. The existing water mask clips
+// these highlights around rocks, before the frame is cached for reuse.
+function cascadeGlints(ctx, rows, seconds, slope) {
+  if (rows.length < 2) return;
+  ctx.save();
+  ctx.lineCap='round';
+  ctx.strokeStyle='#edffff';
+  for(let i=0;i<14;i++){
+    const t=(seconds*(.76+.082*(i%5))+i*.38197)%1;
+    const row=rows[Math.floor((rows.length-1)*t*(.56+.44*t))];
+    const x=row.left+(row.right-row.left)*(.5+.39*Math.sin(13.83*i));
+    const length=(.018+.059*t)*rows.length;
+    ctx.globalAlpha=.48*Math.sin(t*Math.PI);
+    ctx.lineWidth=1+(i%3)*.67;
+    ctx.beginPath();
+    ctx.moveTo(x,row.y);
+    ctx.lineTo(x+slope*length,row.y+length);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function createPropEffects(art,source,specs){
   if(!specs.length||!art)return null;
   const rect=source||[0,0,art.width,art.height];
@@ -88,6 +110,7 @@ export function createPropEffects(art,source,specs){
   const baseCtx=base.getContext('2d'),basePixels=new ImageData(new Uint8ClampedArray(pixels.data),w,h);
   const layers=specs.map((spec,index)=>{
     const mask=canvas(w,h),m=mask.getContext('2d'),data=m.createImageData(w,h);let count=0;
+    const rows=[];
     if(spec.kind!=='light')for(let y=0;y<h;y++)for(let x=0;x<w;x++){
       const i=(y*w+x)*4,r=pixels.data[i],g=pixels.data[i+1],b=pixels.data[i+2],a=pixels.data[i+3],u=x/w,v=y/h;
       const inArea=spec.area&&u>=spec.area[0]&&u<=spec.area[2]&&v>=spec.area[1]&&v<=spec.area[3];
@@ -95,11 +118,16 @@ export function createPropEffects(art,source,specs){
       const waterColor=spec.cascade?waterPixel(r,g,b,a)||foam:spec.foam?foam:waterPixel(r,g,b,a);
       const selected=spec.kind==='fire'?inArea&&firePixel(r,g,b,a):inPolygon(u,v,spec.polygon)&&waterColor;
       if(!selected)continue;
+      if(spec.cascade){
+        const row=rows[rows.length-1];
+        if(row?.y===y)row.right=x;
+        else rows.push({y,left:x,right:x});
+      }
       data.data[i]=r;data.data[i+1]=g;data.data[i+2]=b;data.data[i+3]=a;count++;
       if(spec.kind==='fire')basePixels.data[i+3]=Math.round(a*.10);
     }
     m.putImageData(data,0,0);const scratch=spec.kind==='water'?canvas(w,h):null;
-    return {...spec,mask,index,count,scratch,scratchCtx:scratch?.getContext('2d')};
+    return {...spec,mask,index,count,rows,scratch,scratchCtx:scratch?.getContext('2d')};
   });
   baseCtx.putImageData(basePixels,0,0);
   const f=frame.getContext('2d');let last=-Infinity;
@@ -128,6 +156,8 @@ export function createPropEffects(art,source,specs){
               mc.globalAlpha=1-fall/span;mc.drawImage(layer.mask,fall*layer.flow[0],fall);
               mc.globalAlpha=fall/span;mc.drawImage(layer.mask,(fall-span)*layer.flow[0],fall-span);
               mc.globalAlpha=1;
+              // The shallow spring well has its own art-aligned glints.
+              if(layer.rows.length>h*.2)cascadeGlints(mc,layer.rows,seconds,layer.flow[0]);
             }else for(let sy=0;sy<h;sy+=4){const sh=Math.min(4,h-sy),drift=Math.sin(phase+sy*.09)*1.7;
               mc.drawImage(layer.mask,0,sy,w,sh,drift*layer.flow[0],sy+Math.sin(phase*.8+sy*.12)*layer.flow[1],w,sh+1);
             }

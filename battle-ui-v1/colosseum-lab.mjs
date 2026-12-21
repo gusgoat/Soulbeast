@@ -1,15 +1,17 @@
 // The match server and each viewer replay the same sequence of arena decisions.
 export function openColosseumLab(input,H,applyFighterProfile,commonBeastScale){
  if(input.version!==1)throw Error('Unknown colosseum replay');
+ if(!H.setBoardRows&&input.boardRows===8)throw Error('Board update required');
+ H.setBoardRows?.(input.boardRows===8?8:6);
  let seed=input.seed>>>0;
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const teams=input.sides.map(side=>{
-  const rows=H.rows/side.length;
+  const rows=(H.startRows??6)/side.length, first=H.startRow??H.firstRow;
   let offset=0;
   return side.flatMap(({units,spots},seat)=>{
    const leader=offset;offset+=units.length;
-   return units.map((raw,slot)=>({id:raw.art,level:raw.level,start:[spots[slot].depth,H.firstRow+seat*rows+spots[slot].row],
-    owner:slot&&units[0].hero?leader:-1,reserve:[],raw,partySlot:{seat,slot,first:H.firstRow+seat*rows,last:H.firstRow+(seat+1)*rows-1}}));
+   return units.map((raw,slot)=>({id:raw.art,level:raw.level,start:[spots[slot].depth,first+seat*rows+spots[slot].row],
+    owner:slot&&units[0].hero?leader:-1,reserve:[],raw,partySlot:{seat,slot,first:first+seat*rows,last:first+(seat+1)*rows-1}}));
   });
  });
  const state=H.withRandom(random,()=>H.create('custom',false,teams,u=>{
@@ -58,7 +60,7 @@ export function openColosseumLab(input,H,applyFighterProfile,commonBeastScale){
   }
   return {actor,before,path,action};
  }
- return {H,state,step:()=>H.withRandom(random,step)};
+ return {H,state,step:()=>{H.setBoardRows?.(input.boardRows===8?8:6);return H.withRandom(random,step)}};
 }
 export function vital(value,from,to){
  if(value<=0||from<=0)return 0;

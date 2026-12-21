@@ -1,12 +1,13 @@
 // Both the server and the field construct the same board from this immutable encounter input.
-import {makeRaidRules,raidActors} from './world-raid-v1.mjs?v=rescue-1';
+import {makeRaidRules,raidActors} from './world-raid-v1.mjs?v=r125-1';
 
 export function openEncounter(input){
   const H=makeRaidRules(input.seed,input.version||2),sides=input.sides;
+  H.setBoardRows(input.boardRows===8?8:6);
   if(!Array.isArray(sides)||sides.length!==2)throw Error('invalid encounter');
   const entries=sides.map(members=>{
     if(!Array.isArray(members)||!members.length||members.length>3)throw Error('party size');
-    const rows=H.rows/members.length;
+    const rows=H.startRows/members.length;
     return members.flatMap((m,seat)=>{
       const used=new Set();
       return m.units.map((unit,slot)=>{
@@ -14,7 +15,7 @@ export function openEncounter(input){
         if(!Number.isInteger(depth)||depth<0||depth>2||!Number.isInteger(row)||row<0||row>=rows||used.has(row*3+depth))throw Error('invalid formation');
         if(!raidActors[unit.art])throw Error('unknown encounter actor '+unit.art);
         used.add(row*3+depth);
-        return {id:unit.art,level:unit.level,start:[depth,H.firstRow+seat*rows+row],seat,slot,unit};
+        return {id:unit.art,level:unit.level,start:[depth,H.startRow+seat*rows+row],seat,slot,unit};
       });
     });
   });
@@ -23,7 +24,7 @@ export function openEncounter(input){
   for(const [team,side] of entries.entries()){
     const units=state.units.filter(u=>u.team===team),owners=new Map();
     for(const [i,entry] of side.entries()){
-      const {seat,slot,unit}=entry,u=units[i],rows=H.rows/sides[team].length,first=H.firstRow+seat*rows;
+      const {seat,slot,unit}=entry,u=units[i],rows=H.startRows/sides[team].length,first=H.startRow+seat*rows;
       Object.assign(u,{name:unit.name,nativeId:unit.id,partySlot:{seat,slot,first,last:first+rows-1},level:unit.level,
         types:unit.types,max:unit.maxHp,hp:unit.hp,maxMp:unit.maxMp,mp:unit.mp,speed:unit.speed,
         criticalRate:unit.crit,deadly:unit.deadly,noCritical:unit.noCritical,
@@ -34,6 +35,7 @@ export function openEncounter(input){
   state.order=state.units.filter(u=>u.hp>0).sort((a,b)=>b.speed-a.speed).map(u=>u.id);
   if(!state.order.length)throw Error('empty battle');
   state.cursor=0;
+  if(input.boardRows===8&&input.version===3)H.placeObstacles(state);
   function step(){
     if(state.winner!==null)return null;
     const actor=H.current(state),before=actor.pos;

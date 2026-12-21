@@ -50,7 +50,19 @@ function create(data,country,flatten,random,distance,coastProps,port,landmarks){
   const point=shift(o,-(6+random()*169));
   return {...point,x:point.x+(random()-.5)*16,r:random()*2+.7,tone:random()<.53};
  }));
+ const shore=scope.ShoreEffects?.create(country,scope.ShoreEffects.island(samples),flatten,true);
+ const extend=scope.ShoreEffects?.extension(data.width,data.height*flatten,(c,x,y,size,palette)=>{
+  const cx=data.center.x,cy=data.center.y*flatten;
+  const sea=c.createRadialGradient(cx,cy,data.rx*.45,cx,cy,data.rx*1.4);
+  sea.addColorStop(0,palette.sea);sea.addColorStop(1,palette.deep);
+  c.fillStyle=sea;c.fillRect(x,y,size,size);
+  shore.ocean(c);
+ });
+ function paintExtension(c,sx,sy,zoom,w,h,palette){
+  extend?.(c,sx(0),sy(0),zoom,w,h,palette);
+ }
  function paintWater(c){
+  if(shore)return shore.ocean(c);
   c.save();c.lineJoin='round';
   c.strokeStyle='#61c5c7';
   for(let width=184;width>=56;width-=12){
@@ -60,6 +72,7 @@ function create(data,country,flatten,random,distance,coastProps,port,landmarks){
   c.restore();
  }
  function paintSand(c){
+  if(shore)return shore.beach(c,data.width,data.height*flatten);
   c.save();c.lineJoin='round';
   for(const [path,width,color,alpha] of [
    [innerSand,133,colors[0],.24],[innerSand,112,colors[0],.44],[drySand,201,colors[0],.72],
@@ -78,7 +91,8 @@ function create(data,country,flatten,random,distance,coastProps,port,landmarks){
   }
   c.restore();
  }
- function waves(c,sx,sy,zoom,w,h,time,reduced){
+ function waves(c,sx,sy,zoom,w,h,time,reduced,effects=2){
+  if(shore)return shore.draw(c,sx,sy,zoom,time,w,h,effects,reduced);
   if(reduced)time=0;
   const visible=samples.map(o=>{
    const x=sx(o.x),y=sy(o.y/flatten);
@@ -127,7 +141,7 @@ function create(data,country,flatten,random,distance,coastProps,port,landmarks){
   }
   c.restore();
  }
- return {width:WIDTH,palms,waterline,paintWater,paintSand,waves};
+ return {width:WIDTH,palms,waterline,paintWater,paintSand,paintExtension,waves};
 }
 scope.IslandBeach={create};
 })(window);

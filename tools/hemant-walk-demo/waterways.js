@@ -76,70 +76,259 @@ function create(data,nav){
  }
  function hit(x,y){return raw(x,y,14)&&!onBridge(x,y)}
  function path(ctx,points,close=false){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y*F):ctx.moveTo(p.x,p.y*F));if(close)ctx.closePath()}
- function lakeFill(g,l){const xs=l.points.map(p=>p.x),ys=l.points.map(p=>p.y*F),fill=g.createLinearGradient(Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys));fill.addColorStop(0,'#6bb8ca');fill.addColorStop(.35,'#377e9b');fill.addColorStop(.65,'#255b78');fill.addColorStop(1,'#71bfd1');return fill}
- function drawLayeredBanks(g,pattern){
-  // Translucent banks leave the underlying terrain and paving visible.
-  const bankColors={
-   blue:['#a7c5d510','#a7c5d523','#abc8d73b','#d7ebf260','#e5f3f58c'],
-   green:['#51483012','#64563a24','#63543738','#534a3450','#3f4f4380'],
-   red:['#392a2716','#4930292a','#56382f45','#70463a62','#82584984']
-  };
-  const shallowColors={
-   blue:['#9bbdce44','#c5e5ef56','#9ed2e344'],
-   green:['#52564155','#60644856','#536b5444'],
-   red:['#5c403960','#82594563','#61604748']
-  };
-  const colors=bankColors[data.countryId]||bankColors.blue;
-  const shallows=shallowColors[data.countryId]||shallowColors.blue;
-  for(const [index,width] of [70,55,41,28,16].entries()){
-   const color=colors[index];
-   g.strokeStyle=color;
-   for(const lake of lakes){path(g,lake.points,true);g.lineWidth=width;g.stroke();}
-   for(const river of rivers){path(g,river.points);g.lineWidth=river.width+width;g.stroke();}
+ // Render the bed once into the existing ground cache. A union mask keeps the
+ // river mouth open where a channel meets a lake. Nothing here changes navigation.
+ const palette=({
+  blue: {earth:[141,158,172],lip:[230,241,248],gravel:[123,151,162],shelf:[69,161,181],pool:[25,68,102]},
+  green:{earth:[112,82,54],lip:[164,152,86],gravel:[123,137,101],shelf:[30,156,137],pool:[7,75,79]},
+  red:  {earth:[128,67,44],lip:[168,102,68],gravel:[150,118,86],shelf:[58,133,139],pool:[15,61,79]}
+ })[data.countryId]||{earth:[114,88,57],lip:[169,150,95],gravel:[123,137,101],shelf:[43,143,149],pool:[11,59,85]};
+ const clamp=x=>x<0?0:x>1?1:x;
+ function ramp(x){x=clamp(x);return x*x*(3-2*x)}
+ function randomAt(x,y){
+  let h=Math.imul(x,1597334677)^Math.imul(y,3812015801);
+  h=Math.imul(h^(h>>>16),2246822519);
+  return ((h^(h>>>13))>>>0)/4294967296;
+ }
+ function noise(x,y){
+  const X=Math.floor(x),Y=Math.floor(y),u=ramp(x-X),v=ramp(y-Y);
+  return ((1-u)*randomAt(X,Y)+u*randomAt(X+1,Y))*(1-v)+((1-u)*randomAt(X,Y+1)+u*randomAt(X+1,Y+1))*v;
+ }
+ function waterMask(g){
+  g.fillStyle=g.strokeStyle='#fff';g.lineJoin=g.lineCap='round';
+  for(const l of lakes){path(g,l.points,true);g.fill()}
+  for(const r of rivers){path(g,r.points);g.lineWidth=r.width;g.stroke()}
+ }
+ // Two chamfer sweeps give the distance to the nearest wet/dry boundary.
+ // One cell is two projected units. Padding includes the whole transition.
+ function shoreField(bytes,w,h){
+  const d=new Uint8Array(w*h);d.fill(240);
+  for(let y=1;y<h-1;y++)for(let i=y*w+1;i<(y+1)*w-1;i++){
+   const k=4*i+3,wet=bytes[k]>=128;
+   if((bytes[k-4]>=128)!==wet||(bytes[k+4]>=128)!==wet||
+      (bytes[k-w*4]>=128)!==wet||(bytes[k+w*4]>=128)!==wet)d[i]=0;
+   else d[i]=Math.min(d[i],d[i-1]+3,d[i-w]+3,d[i-w-1]+4,d[i-w+1]+4);
   }
-  for(const lake of lakes){
-   path(g,lake.points,true);
-   g.fillStyle=pattern||lakeFill(g,lake);
-   g.fill();
-   const xs=lake.points.map(p=>p.x),ys=lake.points.map(p=>p.y*F),rx=(Math.max(...xs)-Math.min(...xs))/2,ry=(Math.max(...ys)-Math.min(...ys))/2;
-   g.save();g.translate(lake.center.x,lake.center.y*F);g.scale(rx,ry);const depthFill=g.createRadialGradient(0,0,0,0,0,1);depthFill.addColorStop(0,'#123e59');depthFill.addColorStop(.5,'#2d7b97');depthFill.addColorStop(1,'#8bc9d1');g.restore();g.globalAlpha=.56;g.fillStyle=depthFill;g.fill();g.globalAlpha=1;
-   for(const [index,width] of [17,10,5].entries()){
-    g.strokeStyle=shallows[index];g.lineWidth=width;g.stroke();
+  for(let y=h-2;y>0;y--)for(let i=(y+1)*w-2;i>y*w;i--){
+   d[i]=Math.min(d[i],d[i+1]+3,d[i+w]+3,d[i+w+1]+4,d[i+w-1]+4);
+  }
+  return d;
+ }
+ function paintBed(tile,left,top,w,h,pad,reach){
+  const tw=w+pad*2,th=h+pad*2;
+  tile.setTransform(1,0,0,1,0,0);tile.clearRect(0,0,tw,th);
+  tile.setTransform(.5,0,0,.5,pad-left/2,pad-top/2);
+  waterMask(tile);
+  const pixels=tile.getImageData(0,0,tw,th),b=pixels.data,d=shoreField(b,tw,th);
+  const {earth,lip,gravel,shelf,pool}=palette,stones=[];
+  for(let j=pad;j<h+pad;j++)for(let i=pad;i<w+pad;i++){
+   const n=j*tw+i,k=n*4,wet=b[k+3]>=128,dist=d[n]*(2/3)+1;
+   if(!wet&&dist>=35){b[k+3]=0;continue}
+   const x=left+(i-pad)*2,y=top+(j-pad)*2;
+   const patch=noise(x*.009,y*.013),grit=randomAt(x+71,y+43)-.5;
+   const crag=noise(x*.046,y*.082)-.5,detail=noise(x*.143,y*.21)-.5;
+   const local=crag*8+detail*4+grit*2;
+   if(wet){
+    if(dist>=6&&dist<43&&(i-pad)%4===2&&(j-pad)%4===2&&randomAt(x,y)<.48*noise(x*.02,y*.022))stones.push({x,y,dist});
+    // Deep shadow on the far bank; warmer gravel shows through the thin edge.
+    const far=dist<62?clamp((d[n]-d[n-6*tw])/18):0;
+    const reachHere=reach*(.82+.38*patch);
+    const depth=dist+local;
+    const hue=ramp((depth-2)/(reachHere*.44)),deep=ramp((depth-12)/(reachHere*.83));
+    const shade=(.60+.40*ramp(dist/19))*(1-.5*far*ramp((61-dist)/51))*(.78+.41*patch);
+    const grain=(grit*25+detail*29+crag*40)*(1-deep*.85);
+    for(let c=0;c<3;c++)b[k+c]=((gravel[c]*(1-hue)+shelf[c]*hue)*(1-deep)+pool[c]*deep+grain)*shade;
+    b[k+3]=255;
+   }else{
+    // North-facing cuts expose vertical soil. Break up the lip into strata,
+    // leave the old paving visible at crossing approaches.
+    const face=clamp((d[n]-d[n+5*tw])/15);
+    const height=7+face*(9+patch*16),v=dist+local*.58;
+    const crest=ramp((v-height+5)/7),base=ramp(dist/10);
+    const grain=(crag*27+detail*28+grit*22)+face*32*(noise(x*.026,y*.24)-.5);
+    const light=(.44+.56*base)*(.83+.34*patch)*(.94+detail*.29);
+    for(let c=0;c<3;c++)b[k+c]=(earth[c]*(1-crest)+lip[c]*crest+grain)*light;
+    b[k+3]=255*ramp((height+9-v)/10)*ramp((35-dist)/5);
    }
   }
-  for(const river of rivers){
-   path(g,river.points);
-   g.fillStyle=g.strokeStyle=pattern||'#347b9e';
-   for(const [trim,alpha] of [[-7,.23],[0,.5],[7,.72],[14,1]]){
-    g.globalAlpha=alpha;g.lineWidth=Math.max(1,river.width-trim);g.stroke();
-   }
-   g.globalAlpha=1;g.strokeStyle='#174b6548';g.lineWidth=river.width*.45;g.stroke();
+  tile.putImageData(pixels,0,0);
+  // Sparse, flattened pebbles under the water, grouped in patches rather
+  // than tracing a uniform row round the lake.
+  for(const {x,y,dist} of stones){
+   const s=randomAt(x+11,y),r=Math.min(2+6*s*s,dist*.53);
+   const X=x+randomAt(x,y+7)*4-1,Y=y+randomAt(x+9,y)*4-1;
+   tile.globalAlpha=(.31+.43*s)*ramp((47-dist)/34);
+   tile.beginPath();tile.ellipse(X+1,Y+1,r*1.1,r*.76,0,0,6.29);tile.fillStyle='#082c32';tile.fill();
+   tile.beginPath();tile.ellipse(X,Y-1,r,r*.70,s-.5,0,6.29);tile.fillStyle=s>.55?'#8e9983':'#688885';tile.fill();
+   tile.beginPath();tile.ellipse(X-r*.24,Y-r*.36-1,r*.61,r*.29,s-.5,0,6.29);tile.fillStyle='#b3ba9f';tile.fill();
   }
-  g.globalAlpha=1;
+  tile.globalAlpha=1;
  }
  function drawGround(g,texture){
-  g.save();
-  g.lineJoin=g.lineCap='round';
-  let pattern;
-  if(texture){
-   pattern=g.createPattern(texture,'repeat');
-   pattern.setTransform(new DOMMatrix().scale(.38));
+  if(!rivers.length&&!lakes.length)return;
+  // Bound the temporary allocation even on a full legacy map. Only work
+  // over tiles touched by a river segment or a lake.
+  const fields=[];
+  function cover(points,edge){
+   const x=points.map(p=>p.x),y=points.map(p=>p.y*F);
+   fields.push({l:Math.min(...x)-edge,t:Math.min(...y)-edge,r:Math.max(...x)+edge,b:Math.max(...y)+edge});
   }
-  drawLayeredBanks(g,pattern);
+  for(const lake of lakes)cover(lake.points,36);
+  for(const r of rivers)for(let i=1;i<r.points.length;i++)cover([r.points[i-1],r.points[i]],r.width/2+36);
+  const left=Math.floor(Math.min(...fields.map(f=>f.l))/2)*2,top=Math.floor(Math.min(...fields.map(f=>f.t))/2)*2;
+  const right=Math.max(...fields.map(f=>f.r)),bottom=Math.max(...fields.map(f=>f.b));
+  const side=600,pad=60,canvas=document.createElement('canvas');
+  canvas.width=canvas.height=side+pad*2;
+  const tile=canvas.getContext('2d',{willReadFrequently:true});
+  const reach=Math.min(94,...rivers.map(r=>r.width*.47));
+  g.save();
+  for(let y=top;y<bottom;y+=side*2)for(let x=left;x<right;x+=side*2){
+   const w=Math.min(side,Math.ceil((right-x)/2)),h=Math.min(side,Math.ceil((bottom-y)/2));
+   if(!fields.some(f=>x<f.r&&y<f.b&&x+2*w>f.l&&y+2*h>f.t))continue;
+   paintBed(tile,x,y,w,h,pad,reach);
+   g.drawImage(canvas,pad,pad,w,h,x,y,w*2,h*2);
+  }
+  canvas.width=canvas.height=1;
+  if(texture){
+   const pattern=g.createPattern(texture,'repeat');
+   pattern.setTransform(new DOMMatrix().scale(.39,.27));
+   g.fillStyle=g.strokeStyle=pattern;g.lineJoin=g.lineCap='round';g.globalAlpha=.20;
+   for(const l of lakes){path(g,l.points,true);g.fill()}
+   for(const r of rivers){path(g,r.points);g.lineWidth=r.width;g.stroke()}
+  }
   g.restore();
  }
  function drawDeck(g,images={},hasModel=()=>false,include=()=>true){g.save();for(const [i,b] of bridges.entries()){if(hasModel(b)||!include(b))continue;const angle=Math.atan2((b.b.y-b.a.y)*F,b.b.x-b.a.x);g.save();g.translate(b.a.x,b.a.y*F);g.rotate(angle);g.fillStyle='#263c4b55';g.fillRect(-9,-b.width/2+10,b.length+18,b.width);const art=images['bridge'+i]?.naturalWidth?images['bridge'+i]:images['bridge'+i%3];if(art?.naturalWidth){if(Math.cos(angle)<0){g.translate(b.length,0);g.rotate(Math.PI);}g.drawImage(art,-12,-b.width/2,b.length+24,b.width);g.restore();continue;}g.fillStyle='#706557';g.fillRect(-12,-b.width/2,b.length+24,b.width);g.fillStyle='#a9916c';g.fillRect(0,-b.width/2+8,b.length,b.width-16);for(let x=0;x<b.length;x+=19){g.fillStyle=(Math.floor(x/19)%2)?'#bca582':'#aa9271';g.fillRect(x,-b.width/2+10,17,b.width-20);g.fillStyle=data.countryId&&data.countryId!=='blue'?'#c1a176':'#e8f3f5';g.fillRect(x,-b.width/2+9,17,7)}g.fillStyle=data.countryId&&data.countryId!=='blue'?'#bca27b':'#ecf8ff';g.fillRect(-13,-b.width/2,22,b.width);g.fillRect(b.length-9,-b.width/2,22,b.width);g.restore()}g.restore()}
- // Cache current distances and shoreline polygons, rather than rebuilding world geometry per frame.
- const currents=rivers.map(r=>{let length=0;const segments=r.points.slice(1).map((b,i)=>{const a=r.points[i],len=dist(a,b),start=length;length+=len;return {a,b,len,start}});const banks=[-1,1].map(side=>r.points.map((p,i)=>{const a=r.points[Math.max(0,i-1)],b=r.points[Math.min(r.points.length-1,i+1)],len=dist(a,b);return {x:p.x-(b.y-a.y)*F/len*(r.width/2-5)*side,y:p.y+(b.x-a.x)/len*(r.width/2-5)*side/F}}));return {...r,segments,length,outline:[...banks[0],...banks[1].reverse()]}});
- let flowPattern=null,flowTexture=null;
+ // Precompute distances and the projected silhouettes for the animated layer.
+ // Keep all bank data private to the renderer. Players and monsters still
+ // use sampleAt and the original world-space coordinates.
+ const currents=rivers.map(r=>{
+  let length=0;
+  const segments=r.points.slice(1).map((b,i)=>{
+   const a=r.points[i],len=dist(a,b),start=length;
+   length+=len;
+   return {a,b,len,start,dx:(b.x-a.x)/(len||1),dy:(b.y-a.y)*F/(len||1)};
+  }).filter(s=>s.len>0);
+  const radius=r.width*.5-4;
+  const banks=[-1,1].map(side=>r.points.map((p,i)=>{
+   const a=r.points[Math.max(0,i-1)],b=r.points[Math.min(r.points.length-1,i+1)],len=dist(a,b)||1;
+   return {x:p.x-(b.y-a.y)*F/len*radius*side,y:p.y+(b.x-a.x)/len*radius*side/F};
+  }));
+  const cap=(p,a)=>Array.from({length:11},(_,i)=>{
+   const angle=a+Math.PI*(i+1)/12;
+   return {x:p.x+Math.cos(angle)*radius,y:p.y+Math.sin(angle)*radius/F};
+  });
+  const start=segments[0],last=segments.at(-1);
+  if(!start)return null;
+  const heading=Math.atan2((last.b.y-start.a.y)*F,last.b.x-start.a.x);
+  const outline=[...banks[0],...cap(last.b,Math.atan2(last.dy,last.dx)-Math.PI/2),
+                 ...banks[1].reverse(),...cap(start.a,Math.atan2(start.dy,start.dx)+Math.PI/2)];
+  return {...r,segments,length,outline,heading};
+ }).filter(Boolean);
+ const pools=lakes.map(l=>{
+  const points=l.points;
+  const rx=Math.max(...points.map(p=>Math.abs(p.x-l.center.x)));
+  const ry=Math.max(...points.map(p=>Math.abs(p.y-l.center.y)));
+  const sparks=[];
+  for(let i=0;i<178;i++){
+   const x=l.center.x+rx*(randomAt(i,76)*2-1),y=l.center.y+ry*(randomAt(i,87)*2-1);
+   if(inside({x,y},points))sparks.push({x,y});
+  }
+  return {...l,sparks};
+ });
+ let flowTexture=null,flowPattern=null,brightPattern=null,trees=null,nearBank=[];
+ // Extract just the bright crests from the existing water map, once. The
+ // moving wavelets then tint the underlying gravel without hiding it.
+ function buildPatterns(c,texture){
+  flowTexture=texture;
+  flowPattern=c.createPattern(texture,'repeat');
+  brightPattern=null;
+  try{
+   const canvas=document.createElement('canvas');
+   canvas.width=canvas.height=384;
+   const tex=canvas.getContext('2d',{willReadFrequently:true});
+   tex.drawImage(texture,0,0,384,384);
+   const pixels=tex.getImageData(0,0,384,384),b=pixels.data;
+   for(let i=0;i<b.length;i+=4){
+    const light=clamp((b[i+1]-118)/60);
+    b[i]=219;b[i+1]=253;b[i+2]=255;b[i+3]=255*light**3;
+   }
+   tex.putImageData(pixels,0,0);
+   brightPattern=c.createPattern(canvas,'repeat');
+  }catch{/* A non-readable image still supports the regular flow pattern. */}
+ }
+ // Short, broken crests in little shoals of reflected light. Bake the
+ // individual flecks and their glow once and advect the shoals with the flow.
+ let wavelets;
+ function buildWavelets(){
+  wavelets=document.createElement('canvas');wavelets.width=128;wavelets.height=144;
+  const g=wavelets.getContext('2d');g.lineCap='round';
+  for(let row=0;row<4;row++){
+   g.save();g.translate(64,row*36+18);
+   g.save();g.scale(1,.26);
+   const bloom=g.createRadialGradient(0,0,0,0,0,60);
+   bloom.addColorStop(0,'#abffff54');bloom.addColorStop(1,'#abffff00');
+   g.fillStyle=bloom;g.fillRect(-60,-60,120,120);g.restore();
+   for(let i=0;i<77;i++){
+    const s=i+row*100,x=(randomAt(s,81)-.5)*102;
+    const depth=(randomAt(s,61)-.5)*(i%3?10:26);
+    const y=depth+Math.sin(x*.09+row)*2,light=(1-Math.abs(depth)/17)*(1-Math.abs(x)/62);
+    const w=1+randomAt(s,28)**2*10;
+    g.globalAlpha=Math.min(1,.12+light*1.55);g.lineWidth=.9+randomAt(s,2)*1.46;
+    g.strokeStyle=i%3?'#f6ffff':'#97edff';
+    g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+w*.45,y-1.4,x+w,y+randomAt(s,3)*2-1);g.stroke();
+   }
+   g.restore();
+  }
+ }
+ function crest(c,i,x,y,scale,angle,alpha){
+  if(alpha<.042)return;
+  if(!wavelets)buildWavelets();
+  c.save();c.translate(x,y);c.rotate(angle);c.globalAlpha=alpha;
+  c.drawImage(wavelets,0,i%4*36,128,36,-64*scale,-18*scale,128*scale,36*scale);
+  c.restore();
+ }
+ function reflections(c,viewport,sx,sy,z,t,vw,vh){
+  if(!viewport?.bankTrees||!viewport.treeArt)return;
+  if(trees!==viewport.bankTrees){
+   trees=viewport.bankTrees;
+   nearBank=trees.filter(tree=>{
+    if(tree.shrub||tree.beachPalm||!tree.w)return false;
+    const {x,y,w}=tree;
+    const near=(p)=>Math.abs(p.x-x)<w*1.4&&Math.abs(p.y-y)*F<w*2;
+    if(!currents.some(r=>r.outline.some(near))&&!pools.some(l=>l.points.some(near)))return false;
+    return raw(x,y+w*.65/F,w*.36);
+   });
+  }
+  c.save();
+  for(const tree of nearBank){
+   const x=sx(tree.x),y=sy(tree.y),w=tree.w*z;
+   if(x+w/2<0||x-w/2>vw||y>vh||y+w*1.6<0)continue;
+   const img=viewport.treeArt(tree);
+   if(!img?.naturalWidth)continue;
+   const iw=img.naturalWidth,ih=img.naturalHeight,h=w*ih/iw*.98,phase=tree.x*.07+t*2;
+   c.save();c.translate(x-w/2,y+h*.89);c.scale(1,-1);
+   for(let i=0;i<10;i++){
+    const dx=z*(2.3*Math.sin(phase+i*2.1)+2*Math.sin(1.32*phase+i*.8));
+    c.globalAlpha=.15+.10*i/10;
+    c.drawImage(img,0,ih*i/10,iw,ih/10,dx,h*i/10,w,h/10+.25);
+   }
+   c.restore();
+  }
+  c.restore();
+ }
  function drawFlow(c,sx,sy,z,time,texture,viewport,compact=false,hasModel=()=>false){
-  // The overview uses the cached terrain; detail animation is only needed close up.
   if(z<.15)return;
+  if(viewport?.reducedMotion)time=0;
   const night=viewport?.nightEffects===true;
-    const pixelRatio=c.getTransform?.()?.a||1,vw=viewport?.width||c.canvas.width/pixelRatio,vh=viewport?.height||c.canvas.height/pixelRatio;
-    const intersects=points=>{let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;for(const p of points){left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y)}return sx(right)>-40&&sx(left)<vw+40&&sy(bottom)>-40&&sy(top)<vh+40};
-    const visibleCurrents=currents.filter(r=>intersects(r.outline)),visibleLakes=lakes.filter(l=>intersects(l.points));
-    if(!visibleCurrents.length&&!visibleLakes.length)return;
+  const pixelRatio=c.getTransform?.()?.a||1,vw=viewport?.width||c.canvas.width/pixelRatio,vh=viewport?.height||c.canvas.height/pixelRatio;
+  function intersects(points){
+   let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+   for(const p of points){left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y)}
+   return sx(right)>-40&&sx(left)<vw+40&&sy(bottom)>-40&&sy(top)<vh+40;
+  }
+  const visibleCurrents=currents.filter(r=>intersects(r.outline)),visibleLakes=pools.filter(l=>intersects(l.points));
+  if(!visibleCurrents.length&&!visibleLakes.length)return;
   c.save();c.lineCap='round';
   const outline=new Path2D();
   for(const points of [...visibleCurrents.map(r=>r.outline),...visibleLakes.map(l=>l.points)]){
@@ -148,37 +337,61 @@ function create(data,nav){
    ordered.forEach((p,i)=>i?outline.lineTo(sx(p.x),sy(p.y)):outline.moveTo(sx(p.x),sy(p.y)));outline.closePath();
   }
   c.clip(outline);
-  // Leave bridge decks completely untouched, including their rails and snowy ends.
+  // Keep the existing crossing and underpass layers intact.
   const openings=new Path2D();openings.rect(0,0,c.canvas.width,c.canvas.height);
   for(const b of bridges){if(hasModel(b))continue;const dx=(b.b.x-b.a.x)/b.length,dy=(b.b.y-b.a.y)*F/b.length,w=b.width/2+10;
    const points=[[-20,-w],[b.length+20,-w],[b.length+20,w],[-20,w]].map(([u,v])=>({x:b.a.x+dx*u-dy*v,y:b.a.y+(dy*u+dx*v)/F}));
    points.forEach((p,i)=>i?openings.lineTo(sx(p.x),sy(p.y)):openings.moveTo(sx(p.x),sy(p.y)));openings.closePath();
   }c.clip(openings,'evenodd');
+  if(!compact&&!night)reflections(c,viewport,sx,sy,z,time,vw,vh);
   if(texture){
-   if(texture!==flowTexture){flowTexture=texture;flowPattern=c.createPattern(texture,'repeat')}
+   if(texture!==flowTexture)buildPatterns(c,texture);
    c.save();c.translate(sx(0),sy(0));c.scale(z,z);
-   // Two differently paced layers keep the surface from looking like a sliding photograph.
-   for(const layer of (compact||night?[{scale:.38,x:-11,y:8,alpha:.29}]:[{scale:.38,x:-11,y:8,alpha:.36},{scale:.52,x:-5,y:13,alpha:.14}])){
-    flowPattern.setTransform(new DOMMatrix().translate(time*layer.x,time*layer.y).scale(layer.scale));
-    c.globalAlpha=layer.alpha;c.fillStyle=flowPattern;c.fillRect(-sx(0)/z,-sy(0)/z,vw/z,vh/z);
-   }c.restore();
+   // Anchor both layers in the world so camera motion does not slide the
+   // highlights across shore. Keep the heading stable when panning to a lake.
+   const heading=currents[0]?.heading??0;
+   const layer=(pattern,speed,angle,x,y,alpha)=>{
+    const dx=Math.cos(heading+angle)*speed*time,dy=Math.sin(heading+angle)*speed*time;
+    pattern.setTransform(new DOMMatrix().translate(dx,dy).rotate(7*Math.sin(heading)+angle*180/Math.PI).scale(x,y));
+    c.globalAlpha=alpha;c.fillStyle=pattern;c.fillRect(-sx(0)/z,-sy(0)/z,vw/z,vh/z);
+   };
+   layer(flowPattern,15,.08,.37,.21,night?.22:.24);
+   if(brightPattern)layer(brightPattern,24,-.21,1.06,.67,night?.16:.55);
+   c.restore();
   }
+  c.strokeStyle='#defbff';
   for(const r of visibleCurrents){
-   const count=Math.ceil(r.length/(night?(compact?172:128):(compact?86:32)));
+   const count=Math.ceil(r.length/(night?(compact?52:34):(compact?24:16)));
    for(let i=0;i<count;i++){
-    const travel=(i*(night?(compact?179.4:150.92):(compact?89.7:37.73))+time*(25+i%5*2))%r.length,seg=r.segments.find(s=>travel<=s.start+s.len)||r.segments.at(-1),t=(travel-seg.start)/seg.len;
-    const dx=(seg.b.x-seg.a.x)/seg.len,dy=(seg.b.y-seg.a.y)*F/seg.len,offset=Math.sin(i*12.9898)*r.width*.37;
-    const x=seg.a.x+(seg.b.x-seg.a.x)*t-dy*offset,y=seg.a.y+(seg.b.y-seg.a.y)*t+dx*offset/F;
+    const travel=(randomAt(i,34)*r.length+time*(21+i%5*2.2))%r.length;
+    const seg=r.segments.find(s=>travel<=s.start+s.len)||r.segments.at(-1);
+    const {dx,dy}=seg,progress=(travel-seg.start)/seg.len;
+    const offset=(randomAt(i,19)-.5)*r.width*.83+3*Math.sin(i+time*1.4);
+    const x=seg.a.x+(seg.b.x-seg.a.x)*progress-dy*offset,y=seg.a.y+(seg.b.y-seg.a.y)*progress+dx*offset/F;
     const X=sx(x),Y=sy(y);if(X<-30||Y<-30||X>vw+30||Y>vh+30)continue;
-    const pulse=.5+.5*Math.sin(time*1.5+i*2.4),len=7+i%4*3;
-    c.strokeStyle=`rgba(195,235,240,${.11+pulse*.25})`;c.lineWidth=(.7+pulse*.65)*z;
-    c.beginPath();c.moveTo(X-dx*len*z,Y-dy*len*z);c.quadraticCurveTo(X-dy*3*z,Y+dx*3*z,X+dx*len*z,Y+dy*len*z);c.stroke();
+    const pulse=.5+.5*Math.sin(time*(1.7+i%6*.18)+i*2.4);
+    const angle=Math.atan2(dy*(Math.cos(r.heading)<0?-1:1)*.45,Math.abs(dx)+.62)+.07*Math.sin(time+i);
+    crest(c,i,X,Y,z*(.31+.57*randomAt(i,52)),angle,(night?.23:.94)*pulse**2*ramp(Math.min(travel,r.length-travel)/36));
    }
   }
-  for(let j=0;j<visibleLakes.length;j++){const l=visibleLakes[j],center=l.points.reduce((a,p)=>({x:a.x+p.x/l.points.length,y:a.y+p.y/l.points.length}),{x:0,y:0});
-   const rings=night?(compact?2:3):(compact?5:9);
-   for(let i=0;i<rings;i++){const phase=(time*.15+i/rings)%1,x=center.x+Math.sin(i*7.4)*160,y=center.y+Math.cos(i*5.9)*150;c.beginPath();c.ellipse(sx(x),sy(y),(12+phase*38)*z,(4+phase*13)*z,.15,0,Math.PI*2);c.strokeStyle=`rgba(194,230,235,${Math.sin(phase*Math.PI)*.14})`;c.lineWidth=z;c.stroke()}
-  }c.restore();
+  for(const lake of visibleLakes){
+   for(let i=0;i<lake.sparks.length;i+=compact?4:1){
+    const p=lake.sparks[i],x=sx(p.x)+z*4*Math.sin(i+time*.65),y=sy(p.y);
+    if(x<-20||x>vw+20||y<-20||y>vh+20)continue;
+    const pulse=.5+.5*Math.sin(i*6.74+time*(.94+(i%6)*.25));
+    if(i%3===0)crest(c,i,x,y,z*(.36+.4*randomAt(i,22)),.13*Math.sin(i+time*.35),(night?.22:.82)*pulse**4);
+    c.globalAlpha=(night?.18:.60)*pulse**5;c.lineWidth=1.4*z;
+    const len=(1+5*randomAt(i,71))*z;
+    c.beginPath();c.moveTo(x-len,y);c.quadraticCurveTo(x,y-2*z,x+len,y);c.stroke();
+   }
+   for(let i=0;i<(compact?3:7);i++){
+    const p=lake.sparks[i*3];if(!p)continue;
+    const phase=(time*.27+i*.23)%1;
+    c.beginPath();c.ellipse(sx(p.x),sy(p.y),(7+phase*31)*z,(3+phase*11)*z,.03,.24,5.78);
+    c.globalAlpha=Math.sin(phase*Math.PI)*(night?.08:.16);c.lineWidth=z;c.stroke();
+   }
+  }
+  c.restore();
  }
  const rails=[];for(const b of bridges){const dx=(b.b.x-b.a.x)/b.length,dy=(b.b.y-b.a.y)*F/b.length,nx=-dy*b.width/2,ny=dx*b.width/2,count=Math.ceil(b.length/80);for(const side of [-1,1])for(let i=0;i<count;i++){const a={x:b.a.x+(b.b.x-b.a.x)*i/count+nx*side,y:b.a.y+(b.b.y-b.a.y)*i/count+ny*side/F},end={x:b.a.x+(b.b.x-b.a.x)*(i+1)/count+nx*side,y:b.a.y+(b.b.y-b.a.y)*(i+1)/count+ny*side/F};rails.push({kind:'bridgeRail',crossing:b,x:(a.x+end.x)/2,y:(a.y+end.y)/2,a,b:end})}}
  function drawRail(c,o,sx,sy,z){const x=sx(o.a.x),y=sy(o.a.y),X=sx(o.b.x),Y=sy(o.b.y);c.save();c.lineCap='round';c.strokeStyle=data.countryId==='red'?'#522b24':data.countryId==='green'?'#53412e':'#647d92';c.lineWidth=5*z;c.beginPath();c.moveTo(x,y-22*z);c.lineTo(X,Y-22*z);c.stroke();c.strokeStyle=data.countryId==='red'?'#b47142':data.countryId==='green'?'#ae9366':'#f1fbff';c.lineWidth=3*z;c.beginPath();c.moveTo(x,y-25*z);c.lineTo(X,Y-25*z);c.stroke();for(const [a,b]of [[x,y],[X,Y]]){c.fillStyle='#635e56';c.fillRect(a-3*z,b-34*z,6*z,36*z);c.fillStyle=data.countryId==='red'?'#ce9453':data.countryId==='green'?'#b19a66':'#f0faff';c.fillRect(a-5*z,b-37*z,10*z,5*z)}c.restore()}

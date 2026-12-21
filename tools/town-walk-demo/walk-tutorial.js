@@ -743,8 +743,18 @@
  capture.number=fieldCapture.number=hexCapture.number;
  autoBattle.number=fieldAuto.number=hexTeamAuto.number=hexAuto.number;
  fieldBattle.number=hexBattle.number;
+ const pavilion={id:'pavilion',level:6,number:lessons.length+1,
+  title:'ของขวัญจากท่านปู่เคราขาว',art:'pavilion/nebiros.webp',
+  body:'ทุกคนรับเหรียญวันละ 150 × เลเวลฟรีที่ศาลากลางบ่อน้ำในเมืองหลวง ซื้อ Family หรือ Ultimate เพื่อรับคูปองรายวัน หรือเลือก Evolution เพื่อรับเนบิวรอสและคูปองตามเลเวล ซื้อได้ที่ร้านคูปองหรือที่ศาลา แล้วรับของกับท่านปู่เคราขาว'};
+ const addPavilion=()=>{if(g.SBPavilionSales&&!lessons.includes(pavilion))lessons.push(pavilion);};
+ addPavilion();
+ g.addEventListener?.('sb-sales-enabled',addPavilion);
+ let pavilionActive=false;
  const progressLessons=[...lessons,capture,autoBattle,fieldBattle,fieldCapture,fieldAuto,hexTeamAuto];
  const translations={
+  pavilion:['Gifts from the White-Bearded Elder',
+   'Visit the pavilion in the capital pond for 150 × your level in free coins each day. Family and Ultimate offer daily coupons. Evolution unlocks Nebiros and level rewards. Buy optional packs at the coupon shop or pavilion and claim all rewards from the elder.',
+   '白胡子爷爷的礼物','每天到首都池心亭免费领取等级 × 150 金币。Family 和 Ultimate 每日提供礼券，Evolution 可解锁星龙和等级奖励。礼包可在礼券商店或亭中自愿购买，所有奖励均向白胡子爷爷领取。'],
   board:['Accepting quests','Go to the quest board in the capital and tap Inspect to see available quests.','领取任务','走到首都的任务公告板前，点击「调查」查看可领取的任务。'],
   trackMenu:['Quest menu and tracking','Tap the Quests icon in the bottom bar.','任务菜单与追踪','点击底栏中的「任务」图标。'],
   stats:['Leveling up and allocating character and beast points','Open Character and select Stats to allocate points.','角色和异兽升级与加点','打开「角色」，选择「属性」来分配点数。'],
@@ -831,13 +841,13 @@
    stats:(starter&&hasQuest)||(!starter&&(p.free>0||p.pets?.some(beast=>beast.free>0))),
    shop:seen.stats&&(starter||p.lv<=8),
   };
-  return lessons.find(l=>l!==hexAuto&&!seen[l.id]&&(l.level?p.lv>=l.level:allow[l.id]))||null;
+  return lessons.find(l=>l!==pavilion&&l!==hexAuto&&!seen[l.id]&&(l.level?p.lv>=l.level:allow[l.id]))||null;
  }
  function node(tag,cls,content){
   const el=g.document.createElement(tag);if(cls)el.className=cls;if(content)el.textContent=content;return el;
  }
  function show(lesson,{review=false,presented=()=>{},done=()=>{},dismiss=()=>{}}={}){
-  const doc=g.document;if(doc.querySelector('.walk-lesson'))return;
+  const doc=g.document;if(pavilionActive||doc.querySelector('.walk-lesson'))return;
   if(!doc.getElementById('walk-lesson-style')){
    const sheet=node('link');sheet.id='walk-lesson-style';sheet.rel='stylesheet';sheet.href='/Soulbeast/tools/town-walk-demo/walk-tutorial.css?v=5';doc.head.append(sheet);
   }
@@ -935,20 +945,43 @@
   const frame=()=>{
    const doc=g.document,now=Date.now();
    if(doc.visibilityState==='hidden')return;
-   const p=read();if(!characterKey(p)||p.tutorial?.enabled===false)return;
+   const p=read();
+   const busyForPack=()=>doc.visibilityState==='hidden'||pavilionActive||Date.now()<after||blocked()||!!doc.querySelector('dialog[open]')||doc.documentElement.hasAttribute('data-event-announcement-open')||!!g.walkSocial?.isOpen;
+   if(characterKey(p)&&!busyForPack())g.SBTimed?.check({player:p,read,blocked:busyForPack,stop,onClose:()=>{after=Date.now()+3500}});
+   if(!characterKey(p)||p.tutorial?.enabled===false)return;
    let seen=seenFor(p);
    if(seen.startLevel==null){
     seen={...seen,startLevel:Number(p.lv)||1};
     // Lessons below the current level stay in the guide for existing characters.
-    for(const l of lessons)if(l!==hexAuto&&l.level&&l.level<seen.startLevel)seen[l.id]=true;
+    for(const l of lessons)if(l!==pavilion&&l!==hexAuto&&l.level&&l.level<seen.startLevel)seen[l.id]=true;
     store(p,seen);
    }
    if(observesNight&&!seen.nightPending&&!seen.night&&g.SoulBeastClock?.at(now).phase==='night'){
     seen={...seen,nightPending:true};store(p,seen);
    }
-   if(now<after||blocked()||doc.querySelector('dialog[open]')||doc.documentElement.hasAttribute('data-event-announcement-open'))return;
+   if(pavilionActive||now<after||blocked()||doc.querySelector('dialog[open]')||doc.documentElement.hasAttribute('data-event-announcement-open'))return;
    const lesson=choose(p,seen,{capital,town,capitalDeparture,night:seen.nightPending});
-   if(!lesson)return;
+   if(!lesson){
+    // This is a non-transactional notice. Wait for a clear walking scene and
+    // leave the flag untouched if the host is missing, late or declined.
+    if(!g.SBPavilionSales||!(Number(p.lv)>=pavilion.level)||seen[pavilion.id]||g.walkSocial?.isOpen||
+       typeof g.SBPavilion?.open!=='function')return;
+    const onClose=()=>{
+     if(!pavilionActive)return;
+     pavilionActive=false;
+     after=Date.now()+15_000;
+     if(typeof g.Event==='function')doc.dispatchEvent(new g.Event('walk-lesson-closed'));
+    };
+    pavilionActive=true;
+    let opened=false;
+    try{
+     opened=g.SBPavilion.open({view:'lesson',onClose})===true;
+    }catch(error){g.console?.warn('Pavilion lesson unavailable',error);}
+    if(!opened){pavilionActive=false;after=now+5_000;return;}
+    stop();
+    store(p,{...seenFor(p),[pavilion.id]:true});
+    return;
+   }
    stop();
    show(lesson,{
     presented:()=>store(p,{...seenFor(p),[lesson.id]:true}),
@@ -1014,7 +1047,7 @@
   onTowerDefeat:player=>towerDefeated(player)?showOnce(player,gacha):undefined,
   onAutoBattleEnter:player=>Number(player?.lv)>=autoBattle.level?showOnce(player,autoBattle):undefined,
   battleLessonActive:()=>['capture','auto','fieldBattle','fieldCapture','fieldAuto','hexBattle','hexCapture','hexAuto','hexTeamAuto'].includes(g.document.querySelector('.walk-lesson[open]')?.dataset.lesson),
-  active:()=>!!g.document.querySelector('.walk-lesson[open]'),
+  active:()=>pavilionActive||g.SBTimed?.isOpen()||!!g.document.querySelector('.walk-lesson[open]'),
   review:()=>show(lessons[0],{review:true}),
  };
  g.WalkTutorial=api;if(typeof module!=='undefined')module.exports=api;

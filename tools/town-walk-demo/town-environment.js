@@ -37,7 +37,7 @@ function makeGround(g,sites,size,F,width=size,landscaping){
   g.fillStyle=lawn;g.fillRect(0,0,width,size*F);
   LivingEnvironment.patches(g,width,size,landscaping.country,landscaping.seed,village?18:28);
   CountryPathArt.paintSettlement(g,landscaping.layout,F,landscaping.art,landscaping.country);
-  if(!village)window.townDecor.drawPond(g,F);
+
   return;
  }
  if(window.townTheme.profile?.village){window.villageLayout.makeGround(g,sites,size,F,width,images);return}

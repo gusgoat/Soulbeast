@@ -198,7 +198,8 @@ const HexBattle = (() => {
     try{return run();}finally{Math.random=previous;}
   }
   // Keep saved formations in their original axial coordinates. The added top row is r = -1.
-  const cols = 8, rows = 6, firstRow = -1;
+  const cols=8,startRows=6,firstRow=-1;
+  let rows=8,startRow=0;
   const dirs = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
   const ranges = {self:0, near:1, medium:3, far:5, extreme:7};
   const rangeNames = {self:'ตนเอง', near:'ใกล้', medium:'กลาง', far:'ไกล', extreme:'ไกลมาก'};
@@ -450,10 +451,105 @@ const HexBattle = (() => {
   const key = p => p.q+','+p.r;
   const rowWidth=row=>cols-Math.abs(row%2);
   const edgeColumn=(depth,row,right)=>right?rowWidth(row)-1-depth:depth;
-  const cells=Array.from({length:rows},(_,i)=>{
+  const makeCells=()=>Array.from({length:rows},(_,i)=>{
     const row=firstRow+i;
     return Array.from({length:rowWidth(row)},(_,col)=>cell(col,row));
   }).flat();
+  // Keep positions in axial coordinates. Only the six inner rows are deployment slots.
+  const cells=makeCells();
+  function setBoardRows(n) {
+    if(n!==6&&n!==8)throw new RangeError('Unsupported battle height');
+    if(n===rows)return;
+    rows=n;startRow=n===8?0:-1;
+    cells.splice(0,cells.length,...makeCells());
+  }
+  const hillIndex=new WeakMap();
+  function indexHills(list){
+    if(hillIndex.has(list))return hillIndex.get(list);
+    const high=new Map(),gates=new Set(),edges=new Set();
+    for(const hill of list){
+      for(const p of hill.cells)high.set(key(p),hill);
+      for(const {top,bottom} of hill.ramps){
+        const a=key(top),b=key(bottom);
+        gates.add(a);gates.add(b);edges.add(a+'|'+b);edges.add(b+'|'+a);
+      }
+    }
+    const value={high,gates,edges};hillIndex.set(list,value);return value;
+  }
+  function hillAt(s,p){
+    return !!(s?.hills?.length&&p&&indexHills(s.hills).high.has(key(p)));
+  }
+  function hillGate(s,p){
+    return !!(s?.hills?.length&&p&&indexHills(s.hills).gates.has(key(p)));
+  }
+  function hillStep(s,from,to){
+    if(!s.hills?.length)return true;
+    const {high,edges}=indexHills(s.hills),a=key(from),b=key(to);
+    return high.get(a)===high.get(b)||edges.has(a+'|'+b);
+  }
+  function hillAccuracy(s,source,target,skill){
+    if(!s.hills?.length||source.team===target.team||!skill?.power||skill.heal||
+       !hillAt(s,target.pos)||hillAt(s,source.pos)||separation(source,target)<=1)return 1;
+    return .75;
+  }
+  function rollHills(s,rng){
+    const wanted=Math.floor(rng()*3);
+    s.hills=[];
+    if(!wanted)return;
+    const occupied=new Set([...s.blocked.keys(),...s.units.flatMap(u=>footprint(u).map(key))]);
+    const open=cells.filter(p=>!s.blocked.has(key(p)));
+    const mobile=s.units.filter(u=>u.hp&&routes(s,1,u).size>1);
+    const neighbors=p=>dirs.map(([dq,dr])=>({q:p.q+dq,r:p.r+dr})).filter(inside);
+    const connected=()=>{
+      const queue=[open[0]],seen=new Set([key(open[0])]);
+      for(let i=0;i<queue.length;i++)for(const p of neighbors(queue[i])){
+        const k=key(p);
+        if(seen.has(k)||s.blocked.has(k)||!hillStep(s,queue[i],p))continue;
+        seen.add(k);queue.push(p);
+      }
+      return seen.size===open.length;
+    };
+    let budget=9;
+    for(let n=0;n<wanted;n++){
+      const limit=Math.min(7,budget-3*(wanted-n-1)),size=3+Math.floor(rng()*(limit-2));
+      const free=p=>!occupied.has(key(p))&&!hillGate(s,p)&&!hillAt(s,p)&&!neighbors(p).some(q=>hillAt(s,q));
+      const pool=cells.filter(free),allowed=new Set(pool.map(key));
+      if(pool.length<3)break;
+      const previous=s.hills;
+      for(let attempt=0;attempt<20;attempt++){
+        const top=[pool[Math.floor(rng()*pool.length)]],used=new Set(top.map(key));
+        while(top.length<size){
+          const candidates=top.flatMap(neighbors).filter(p=>allowed.has(key(p))&&!used.has(key(p)));
+          if(!candidates.length)break;
+          // Favour compact shelves, maintaining seed stability across server and client.
+          const near=p=>neighbors(p).filter(t=>used.has(key(t))).length;
+          const p=shuffle(candidates,rng).sort((a,b)=>near(b)-near(a))[0];
+          top.push(p);used.add(key(p));
+        }
+        if(top.length<3)continue;
+        const ramps=[],ends=new Set(),count=rng()<.5?1:2;
+        const options=top.flatMap(a=>neighbors(a).filter(b=>b.r>a.r&&!used.has(key(b))&&!occupied.has(key(b))&&
+          !hillAt(s,b)&&!hillGate(s,b)).map(b=>({top:a,bottom:b})));
+        for(const pair of shuffle(options,rng)){
+          if(ends.has(key(pair.top))||ends.has(key(pair.bottom)))continue;
+          ramps.push(pair);ends.add(key(pair.top));ends.add(key(pair.bottom));
+          if(ramps.length>=count)break;
+        }
+        if(!ramps.length)continue;
+        s.hills=[...previous,{cells:top,ramps}];
+        if(connected()&&mobile.every(u=>routes(s,1,u).size>1)&&s.units.filter(u=>u.size>1&&u.hp).every(u=>{
+          const reach=routes(s,Infinity,u,true);
+          return s.units.filter(v=>v.team!==u.team&&v.hp).every(v=>[...reach.values()].some(path=>separation(u,v,path.at(-1)||u.pos)<=1));
+        })){budget-=top.length;break}
+        s.hills=previous;
+      }
+    }
+  }
+  function placeObstacles(s,rng=Math.random){
+    if(s.terrainRolled)return;
+    placeScenery(s,rng);
+    if(rows===8)rollHills(s,rng);
+  }
   const inside = p => p.r>=firstRow&&p.r<firstRow+rows&&column(p)>=0&&column(p)<rowWidth(p.r);
   const distance = (a,b) => (Math.abs(a.q-b.q)+Math.abs(a.r-b.r)+Math.abs(a.q+a.r-b.q-b.r))/2;
   function footprint(u,p=u.pos) {
@@ -546,11 +642,11 @@ const HexBattle = (() => {
   }
   function partyLineup(members,minimum=2){
     if(!Array.isArray(members)||members.length<minimum||members.length>3)throw new RangeError('ปาร์ตี้ต้องมีผู้เล่น '+minimum+'–3 คน');
-    const entries=[],span=rows/members.length;
+    const entries=[],span=startRows/members.length;
     members.forEach(({leader,beasts},seat)=>{
       const limit=legacy.actors[leader]?.companionLimit;
       if(!limit||!Array.isArray(beasts)||beasts.length>limit||beasts.some(id=>!isCompanion(id)))throw new RangeError('ทีมของผู้ผนึกไม่ถูกต้อง');
-      const owner=entries.length,first=firstRow+span*seat;
+      const owner=entries.length,first=startRow+span*seat;
       [leader,...beasts].forEach((id,slot)=>{
         const depth=[0,1,2,1,0][slot];
         const lane=members.length===1?[2,1,3,4,0][slot]:[0,span-1,0,0,span-1][slot];
@@ -677,7 +773,22 @@ const HexBattle = (() => {
       u.darkForestEnemy=true;
       if(u.forestBoss)u.kit.push(...darkForestKit(u));
     }
-    const state={units,darkForestDuo:!!bossEncounter?.partner,raid,teamLimit:party?rows*3:8,scene:mode==='boss'||worldBoss?'throne':'forest',props:[],terrainRolled:false,blocked:new Map(),order:[...units].sort(openingPriority).map(u=>u.id),cursor:0,round:1,actorTurns:1,spent:0,afterSkill:false,winner:null};
+    // Legacy absolute starts were -1..4. Relative party spots already use startRow.
+    if(rows===8)for(const team of [0,1]){
+      const side=units.filter(u=>u.team===team);
+      if(side.some(u=>u.pos.r===-1)&&side.every(u=>u.pos.r<5&&!u.partySlot)){
+        for(const u of side){
+          const depth=edgeColumn(column(u.pos),u.pos.r,team),r=u.pos.r+1;
+          u.pos=cell(edgeColumn(depth,r,team),r);
+        }
+      }
+      for(const u of side){
+        if(footprint(u).every(p=>p.r>=startRow&&p.r<startRow+startRows))continue;
+        const spot=cells.filter(p=>canDeploy(units,u,p)).sort((a,b)=>distance(a,u.pos)-distance(b,u.pos))[0];
+        if(spot)u.pos=spot;
+      }
+    }
+    const state={units,darkForestDuo:!!bossEncounter?.partner,raid,...(rows===8?{boardRows:8,hills:[]}:{}),teamLimit:party?startRows*3:8,scene:mode==='boss'||worldBoss?'throne':'forest',props:[],terrainRolled:false,blocked:new Map(),order:[...units].sort(openingPriority).map(u=>u.id),cursor:0,round:1,actorTurns:1,spent:0,afterSkill:false,winner:null};
     // Count passive holders before either team receives the matching debuff.
     const intimidators=units.filter(u=>elementalPassive(u,'intimidate'));
     for(const team of [0,1]){
@@ -697,7 +808,7 @@ const HexBattle = (() => {
     if(!Number.isInteger(pos.q)||!Number.isInteger(pos.r))return false;
     if(unit.partySlot&&footprint(unit,pos).some(p=>p.r<unit.partySlot.first||p.r>unit.partySlot.last))return false;
     const occupied=new Set(units.filter(v=>v!==unit).flatMap(v=>footprint(v).map(key)));
-    return footprint(unit,pos).every(p=>inside(p)&&(unit.team?column(p)>=rowWidth(p.r)-3:column(p)<3)&&!occupied.has(key(p)));
+    return footprint(unit,pos).every(p=>inside(p)&&p.r>=startRow&&p.r<startRow+startRows&&(unit.team?column(p)>=rowWidth(p.r)-3:column(p)<3)&&!occupied.has(key(p)));
   }
   function loadFormation(units,saved) {
     if(!saved)return;
@@ -758,7 +869,7 @@ const HexBattle = (() => {
       const step=queue[i];if(step.path.length>=budget||(!ignoreUnits&&taunter(s,u,step.pos)))continue;
       for(const [dq,dr] of dirs){
         const pos={q:step.pos.q+dq,r:step.pos.r+dr},k=key(pos);
-        if(seen.has(k)||!footprint(u,pos).every(p=>inside(p)&&!occupied.has(key(p))))continue;
+        if(seen.has(k)||!hillStep(s,step.pos,pos)||!footprint(u,pos).every(p=>inside(p)&&!occupied.has(key(p))))continue;
         const path=[...step.path,pos];seen.set(k,path);queue.push({pos,path});
       }
     }
@@ -772,7 +883,7 @@ const HexBattle = (() => {
     }
     return result;
   }
-  function placeObstacles(s,rng=Math.random){
+  function placeScenery(s,rng=Math.random){
     if(s.terrainRolled)return;
     s.terrainRolled=true;
     if(s.raid){
@@ -1235,10 +1346,10 @@ const classicStatus={
       if(!canReachCell(sk,origin,p,blockers,u))return false;
       if(merchantWall(u,id)||treeWall(u,id)){
         const parts=wallParts(at,p);
-        return parts.length===3&&parts.every(c=>inside(c)&&!origin.some(t=>key(t)===key(c))&&replaceableWall(s.blocked.get(key(c)),u)&&
+        return parts.length===3&&parts.every(c=>inside(c)&&!hillGate(s,c)&&!origin.some(t=>key(t)===key(c))&&replaceableWall(s.blocked.get(key(c)),u)&&
           !s.units.some(v=>v!==u&&occupies(v)&&footprint(v).some(t=>key(t)===key(c))));
       }
-      if(sk.terrain==='build')return replaceableWall(prop,u)&&!origin.some(t=>key(t)===key(p))&&
+      if(sk.terrain==='build')return !hillGate(s,p)&&replaceableWall(prop,u)&&!origin.some(t=>key(t)===key(p))&&
         !s.units.some(v=>v!==u&&occupies(v)&&footprint(v).some(t=>key(t)===key(p)));
       return sk.terrain==='remove'?!!prop:!!prop?.wall;
     });
@@ -1843,6 +1954,7 @@ const classicStatus={
     if(dodgingGunner||hunterInstinct)chance*=1-Math.max(0,evade);
     if(dodgingGunner)chance=Math.max(0,chance-15);
     if(hunterInstinct)chance=Math.max(25,chance-15);
+    chance*=hillAccuracy(s,source,target,skill);
     if(chance<100&&Math.random()*100>=chance)return false;
     if(isBossUnit(source)&&elementalPassive(target,'archer_boss_evasion')&&Math.random()<.3)return false;
     if(target.assassinDodge?.ready&&skill.power>0&&!skill.heal){
@@ -3333,7 +3445,7 @@ const classicStatus={
     return teamBuffPlan(s,actor,enemies,best)||defensiveWallPlan(s,actor,enemies,best);
   }
   function breaksStealth(sk){return !!sk.taunt||sk.tactic==='scatter'||!!sk.debuff||!!sk.power&&!sk.heal;}
-  return {scaleOwnedBeast,worldPair,worldSkillElement,worldScore,worldFormReward,withRandom,wallFactor,merchantWall,merchantWallHp,skillReach,wallParts,leapLanding,wallet,coinCost,canPayCoins,armorPierce,keepsTurn,freeSkillGroup,observeAilments,observeForestBossVoice,charmTarget,elementResult,defenseElements,revivePlan,isCompanion,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,treeWall,wallDirection,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,rows,firstRow,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
+  return {scaleOwnedBeast,worldPair,worldSkillElement,worldScore,worldFormReward,withRandom,wallFactor,merchantWall,merchantWallHp,skillReach,wallParts,leapLanding,wallet,coinCost,canPayCoins,armorPierce,keepsTurn,freeSkillGroup,observeAilments,observeForestBossVoice,charmTarget,elementResult,defenseElements,revivePlan,isCompanion,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,treeWall,wallDirection,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,get rows(){return rows},firstRow,get startRow(){return startRow},startRows,setBoardRows,hillAt,hillGate,hillStep,hillAccuracy,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
 })();
 if(typeof module!=='undefined')module.exports=HexBattle;
 

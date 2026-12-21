@@ -9,7 +9,7 @@ import {paintActionControl} from './control-art.mjs?v=ornate-controls-20261124';
 const assets = new URL('../../assets/',import.meta.url).pathname;
 import {BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_RANGE, CHEST_COUNT, CLASSES, COLORS, FLAT, HEAL_TARGET, RAID_TARGET, REPAIR_TARGET, TEAM_ARENA, TEAMS, WIDTH, HEIGHT, WARP_ACCESS, WARP_TARGET, canRaidBase, distance, personalCombatBonus, siegeProfile} from './arena.mjs?v=tower-repair-1';
 import {SURVIVAL_ARENA, insideFogSafe, walkInArena} from './survival-arena.mjs';
-import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=wide-walk-2';
+import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=ridges-2';
 import {teamResults} from './ranking.mjs?v=team-balance-2';
 import {SHIELDS,shieldFor,shieldUrl} from './ranking.mjs?v=shields-2';
 import {premadeRankTotal} from './matchmaking.mjs?v=rank-team-1';
@@ -103,7 +103,7 @@ const field=(await import('./connected-field.mjs?v=cap-5')).createConnectedField
 const practiceType=type=>type==='practice'||type==='survivalPractice';
 const onlineEnabled=!gameWeb||/^https:\/\//i.test(serverURL);
 function practiceSocket(){
- const worker=new Worker(new URL('./practice-worker.mjs?v=team-1',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./practice-worker.mjs?v=r125-1',import.meta.url),{type:'module'});
  const socket={readyState:WebSocket.OPEN,local:true,send:data=>worker.postMessage(JSON.parse(data)),close:()=>worker.terminate()};
  worker.onmessage=({data})=>socket.onmessage?.({data:JSON.stringify(data)});
  worker.onerror=()=>socket.onmessage?.({data:JSON.stringify({type:'error',message:'เปิดสนามทดลองไม่ได้'})});
@@ -928,6 +928,7 @@ $('entry-form').onsubmit=event=>{
  if(gameWeb&&!selectedCharacter){location.assign('../../accounts.html');return;}
  if(type==='join'&&!/^[A-F0-9]{8}$/.test(code)){$('notice').textContent='กรอกรหัสห้อง 8 ตัวก่อน';return;}
  if(ws){const old=ws;ws=null;old.close();}
+ scene.prepareGround(mode==='survival');
  connect({type,code,mode,name:$('name').value,cls:$('cls').value,lv:$('level').value});
 };
 $('ready').onclick=()=>{if(!leaving)send({type:'ready',ready:!own()?.ready});};
@@ -1304,7 +1305,8 @@ function frame(t){
   const all=[...actors.values(),...(local.phase==='dead'||!solo&&local.phase==='battle'?[]:[local])];
   const watch=watchedPlayer(),focus=watch?(actors.get(watch.id)||watch):local;
   scene.mines=state.mines;scene.fieldFx=state.fieldFx;fieldButton(now);
-  if(!field.showsBattle)scene.render(focus,all,t,state.chests,state.bases,state.traps,now,zone,watch?spectatorPan:null,state.baseEffects,state.warpArrivals);
+  if(!field.showsBattle)scene.render(focus,all,t,state.chests,state.bases,state.traps,now,zone,watch?spectatorPan:null,state.baseEffects,state.warpArrivals,
+    !watch&&state.phase==='match'&&local.phase==='walk'&&local.id===state.me&&!me.bot?local:null);
   const walking=state.phase==='match'&&me.phase==='walk';
   presentation.walk(walking,stepped&&!me.flying?(scene.arena.bushAt(local)!==null?'leaves':'stone'):null);
   // Input and camera updates run every frame. Timers and map labels use a separate cadence.

@@ -1,3 +1,4 @@
+import {forestTerrain,forestFloor,drawLandscape} from './forest-relief.mjs?v=slopes-1';
 import '../../tools/town-walk-demo/walk-climate.js?v=forest-party-1';
 import {demonScenery,demonThicket} from './demon-scenery.js?v=demon-castle-release-1';
 import {bindingScenery,bindingThicket} from './binding-scenery.js?v=binding-release-1';
@@ -6,8 +7,8 @@ import {forestAssetURL} from "./storage-assets.js";
 import '../../tools/town-walk-demo/ground-shadows.js?v=cast-bridge-1';
 import {trainingScenery} from "./training-scenery.js?v=desert-release-1";
 import {layerOpacity} from "./training-layers.js?v=layers-v1";
-import {moonlightScenery,moonlightThicket} from './moonlight-scenery.js?v=boss-room-1';
-import {createPropEffects,propEffectSpec} from './prop-effects.js?v=binding-release-1';
+import {moonlightScenery,moonlightThicket} from './moonlight-scenery.js?v=slopes-1';
+import {createPropEffects,propEffectSpec} from './prop-effects.js?v=slopes-1';
 import {bossRoomScenery} from './boss-rooms.js?v=binding-release-1';
 import {desertScenery,desertThicket} from './desert-scenery.js?v=desert-release-1';
 import {heavenScenery,heavenThicket} from './heaven-scenery.js?v=heaven-waterfall-release-1';
@@ -232,10 +233,10 @@ function paintFootprints(ctx, x, y, scale) {
   for (let i = 9; i < trail.length - 5; i += 2) {
     const [px, pz] = trail[i];
     const [nx, nz] = trail[i + 1];
-    const heading = Math.atan2(y(nz) - y(pz), x(nx) - x(px)) + Math.PI / 2;
+    const heading = Math.atan2(y(nz,nx) - y(pz,px), x(nx) - x(px)) + Math.PI / 2;
     const side = i % 4 < 2 ? 1 : -1;
     ctx.save();
-    ctx.translate(x(px) + side * scale * .85, y(pz));
+    ctx.translate(x(px) + side * scale * .85, y(pz,px));
     ctx.rotate(heading + side * .14);
     ctx.scale(scale, scale);
     ctx.fillStyle = "#51432dc2";
@@ -344,6 +345,11 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     }
     return actors;
   }
+  // Start the local relief in parallel with the sprites. A missing texture
+  // falls back to the original plane for both the floor and every actor.
+  const landscape = castleInterior ? null :
+    forestTerrain(zoneTheme || 'training', bossRoom, Boolean(onTownExit || centerRoute),tracks)
+      .catch(err => {console.warn('Forest relief unavailable',err);return null});
   const firstPack = onContact && !humanPursuit && !resume.completed ? spawnPack() : [];
   const packReady = footprintPack ? beastRenderer.preload(firstPack) : null;
   const images = Object.fromEntries(await Promise.all(Object.entries(files).map(([id, file]) =>
@@ -367,7 +373,7 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     canvas.dataset.castleInterior=String(Boolean(themed.interior));
     if(themed.interior){canvas.dataset.castleDoors=String(props.filter(p=>p.exitDoor).length);canvas.dataset.castleTreeProps=String(props.filter(p=>p.kind==='tree'&&!p.renderHidden).length);canvas.dataset.redCarpet=String(props.some(p=>p.redCarpet));}
     if(themed.interior){canvas.dataset.castleRoom=themed.room;canvas.dataset.castleRoomName=themed.roomName;canvas.dataset.castleArchitecture='png-open-sides';canvas.dataset.castleMeshParts=String(props.filter(p=>p.blenderArchitecture).length);}
-    canvas.dataset.treeRenderer=castleInterior?'castle-interior-png':binding?'ironwood-png':demon?'deadwood-png':heaven?'celestial-png':dragon?'mountain-pine-png':desert?'sparse-cactus-png':'blender-png';
+    canvas.dataset.treeRenderer=castleInterior?'castle-interior-png':binding?'ironwood-png':demon?'deadwood-png':heaven?'celestial-png':dragon?'mountain-pine-png':desert?'sparse-cactus-png':'woodland-png';
   }
   if(bossRoom){
     const room=await bossRoomScenery(binding?'binding':demon?'demon':heaven?'heaven':dragon?'dragon':desert?'desert':mistValley?'mist':moonlight?'moonlight':'training');
@@ -484,6 +490,14 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
   const gladeChest = ruins ? RUINS_CHEST : GLADE_CHEST;
   const searchPoint = ruins ? RUINS_ENTRY : GLADE_CENTER;
   const ground = makeGround(images, props, paths, openAreas, Boolean(onContact && !humanPursuit),moonlight,desert,dragon,heaven,demon||binding,castleInterior,centerRoute);
+  const terrain = await landscape;
+  const floor = terrain ? forestFloor(terrain,props,images) : ground;
+  const heightAt = terrain ? terrain.heightAt : () => 0;
+  canvas.dataset.terrain = terrain ? terrain.theme : castleInterior ? 'castle' : 'plane';
+  if (terrain && onContact && !humanPursuit) {
+    const pen=floor.getContext('2d'),scale=floor.width/WIDTH;
+    paintFootprints(pen,x=>(x+WIDTH/2)*scale,(z,x)=>((NORTH-z)*FLATTEN-heightAt(x,z))*scale,scale);
+  }
   const surface = canvas.getContext("2d", { alpha: false }), groundShadows = window.WalkGroundShadows.create();
   let ctx = surface, shadowCasts = 0;
   canvas.dataset.groundShadows = 'country-upper-right';
@@ -493,7 +507,7 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     : Array.isArray(resume.position) && resume.position.length === 2 && resume.position.every(Number.isFinite) ? resume.position : SPAWN;
   const player = { x: start[0], z: start[1], direction: 4, phase: 0, moving: false, running: false, depth: 0, rim: 0 };
   const mistPuff = mist || mistValley ? makeMistPuff() : null;
-  let mistStrength = mistValley && !mist ? .4 : 1;
+  let mistStrength = mistValley && !mist ? .31 : 1;
   const camera = { x: player.x, z: player.z };
   let pursuers = resume.completed ? [] : banditCamp ? [{x: BANDIT_CAMP.x, z: BANDIT_CAMP.z - 1.5, flank: 0, wait: 0, phase: 0, facing: 1}]
     : onContact ? (travelerActor ? [travelerActor] : firstPack) : [];
@@ -669,7 +683,8 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     low + before <= high - after ? clamp(center, low + before, high - after) : (low + high) / 2;
   let centerX, centerZ;
   const screenX = x => width * .5 + (x - centerX) * zoom;
-  const screenY = z => height * .56 - (z - centerZ) * zoom * FLATTEN;
+  const screenYFlat = z => height * .56 - (z - centerZ) * zoom * FLATTEN;
+  const screenY = (z,x) => screenYFlat(z) - heightAt(x,z) * zoom;
   const sceneryMotion = reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // Use Country Walk's exact silhouette projection and one shared ground mask.
@@ -686,8 +701,8 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
 
   function paintProp(prop) {
     if(prop.renderHidden)return;
-    const x = screenX(prop.x), y = screenY(prop.z) - (prop.elevation || 0) * zoom;
-    const art = images[prop.art], w = prop.width * zoom;
+    const x = screenX(prop.x), y = screenY(prop.z,prop.x) - (prop.elevation || 0) * zoom;
+    const art = images[prop.art], w = (prop.displayWidth ?? prop.width) * zoom;
     const {canopy} = prop;
     const source = prop.source || [0, 0, art.width, art.height];
     const h = canopy ? COUNTRY_PLAYER_SIZE * canopy.scale : w * source[3] / source[2];
@@ -696,7 +711,7 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     if (left + w + h*.56 < 0 || left > width || top + h < 0 || top > height) return;
     const targetAlpha = layerOpacity(prop, player, {left,top,right:left+w,bottom:top+h}, {
       left:screenX(player.x)-COUNTRY_PLAYER_SIZE*.23, right:screenX(player.x)+COUNTRY_PLAYER_SIZE*.23,
-      top:screenY(player.z)-COUNTRY_PLAYER_SIZE*.92, bottom:screenY(player.z)-8
+      top:screenY(player.z,player.x)-COUNTRY_PLAYER_SIZE*.92, bottom:screenY(player.z,player.x)-8
     });
     const now = performance.now(), elapsed = Math.min(.1,(now-(prop.paintedAt ?? now))/1000);
     prop.paintedAt = now;
@@ -705,7 +720,7 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     ctx.save();
     ctx.globalAlpha *= prop.opacity;
     const caster = !prop.ground && prop.kind!=='well' && prop.castShadow!==false
-      ? shadowSprite(x,screenY(prop.z)) : ctx;
+      ? shadowSprite(x,screenY(prop.z,prop.x)) : ctx;
     if (canopy) {
       ctx.save();
       ctx.translate(x + (prop.swayX * .12 + prop.revealX * .5) * w, y + prop.swayY * w * .16);
@@ -733,7 +748,7 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     }
     if (prop.kind === "well") {
       const bather = player.depth > 0 ? {
-        x: screenX(player.x), y: screenY(player.z), depth: player.depth, moving: player.moving
+        x: screenX(player.x), y: screenY(player.z,player.x), depth: player.depth, moving: player.moving
       } : null;
       wellEffects.paint(ctx, left, top, w, h, prior, bather);
     }
@@ -764,10 +779,10 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
   const climate=bossRoom||castleInterior?(demon||binding?'embers':''):window.WalkClimate.forests[zoneTheme];
   function paintPlayer() {
     const lift = rim ? player.rim * rim.height * zoom : 0;
-    const x = screenX(player.x), y = screenY(player.z) - lift, cell = 160;
+    const x = screenX(player.x), y = screenY(player.z,player.x) - lift, cell = 160;
     const size = COUNTRY_PLAYER_SIZE;
     const {depth} = player;
-    const sprite = shadowSprite(x,screenY(player.z),Math.max(0,1-depth/.14));
+    const sprite = shadowSprite(x,screenY(player.z,player.x),Math.max(0,1-depth/.14));
     if (playerAvatar) {
       canvas.dataset.avatarRenderer = playerAvatar.renderer;
       canvas.dataset.avatarIdentity = playerAvatar.current?.key || "";
@@ -795,7 +810,7 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
   function paintLotus() {
     const art = images.well, w = WELL_WIDTH * zoom, h = w * art.height / art.width;
     const left = screenX(GLADE_CENTER[0]) - w / 2;
-    const top = screenY(GLADE_CENTER[1]) - h * WELL_PIVOT;
+    const top = screenY(GLADE_CENTER[1],GLADE_CENTER[0]) - h * WELL_PIVOT;
     if (left + w < 0 || left > width || top + h < 0 || top > height) return;
     wellEffects.paintLotus(ctx, art, left, top, w, h);
   }
@@ -806,13 +821,13 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     if (actor.beastModelId) {
       actor.position.x = x;
       actor.position.y = -z;
-      beastRenderer.draw(shadowSprite(screenX(x),screenY(z)), actor, screenX(x), screenY(z), COUNTRY_PLAYER_SIZE, prior/1000, {
+      beastRenderer.draw(shadowSprite(screenX(x),screenY(z,x)), actor, screenX(x), screenY(z,x), COUNTRY_PLAYER_SIZE, prior/1000, {
         flatten: FLATTEN, heading: actor.beastHeading ?? 0, moving: !!actor.beastMoving
       });
       return;
     }
     if (encounterAvatar) {
-      encounterAvatar.draw(shadowSprite(screenX(x),screenY(z)), screenX(x), screenY(z), size, actor.heading ?? 0, phase, walking, walking);
+      encounterAvatar.draw(shadowSprite(screenX(x),screenY(z,x)), screenX(x), screenY(z,x), size, actor.heading ?? 0, phase, walking, walking);
       return;
     }
     const cell = traveler ? 192 : 256;
@@ -820,10 +835,10 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
       ? (walking ? TRAVELER_WALK_FRAMES[Math.floor(phase * .57) % TRAVELER_WALK_FRAMES.length] : 0)
       : Math.floor(phase) % 8;
     ctx.save();
-    ctx.translate(screenX(x), screenY(z));
+    ctx.translate(screenX(x), screenY(z,x));
     ctx.scale(facing, 1);
     const art = traveler ? images.traveler : banditCamp ? images.bandit : images.shadow;
-    shadowSprite(screenX(x),screenY(z)).drawImage(art, frame % 4 * cell, Math.floor(frame / 4) * cell, cell, cell,
+    shadowSprite(screenX(x),screenY(z,x)).drawImage(art, frame % 4 * cell, Math.floor(frame / 4) * cell, cell, cell,
       -size / 2, -size * (traveler ? 185 / 192 : .923), size, size);
     ctx.restore();
   }
@@ -836,13 +851,13 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
       const drift = Math.sin(time * .54 + index * 1.8) * 1.4;
       const w = spanX * zoom, h = spanZ * zoom * FLATTEN;
       ctx.globalAlpha = opacity * mistStrength;
-      ctx.drawImage(mistPuff, screenX(centerX + dx + drift) - w / 2, screenY(centerZ + dz + drift * .3) - h / 2, w, h);
+      ctx.drawImage(mistPuff, screenX(centerX + dx + drift) - w / 2, screenYFlat(centerZ + dz + drift * .3) - h / 2, w, h);
     }
     ctx.globalAlpha = 1;
     const gap = distance(player.x, player.z, GLADE_CENTER);
     const approach = clamp((MIST_APPROACH - gap) / (MIST_APPROACH - GLADE_SEARCH_RADIUS), 0, 1);
     const density = (.23 + .77 * smoothstep(approach)) * mistStrength;
-    const x = screenX(player.x), y = screenY(player.z) - 40;
+    const x = screenX(player.x), y = screenY(player.z,player.x) - 40;
     const haze = ctx.createRadialGradient(x, y, 12, x, y, 185 - density * 130);
     const dust=binding?'136,154,145':demon?'146,135,152':heaven?'224,220,238':desert?'209,177,120':'205,222,215';
     haze.addColorStop(0, `rgba(${dust},0)`);
@@ -859,22 +874,27 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     centerX = viewCenter(camera.x, -WIDTH / 2, WIDTH / 2, horizontal, horizontal);
     // The new north-facing doors need headroom above the original map boundary.
     // This changes framing only; playable bounds and event contacts stay fixed.
-    centerZ = viewCenter(camera.z, SOUTH, centerRoute?NORTH+14:NORTH, vertical * .44, vertical * .56);
+    const forkFocus = bossRoom ? 0 : smoothstep(clamp(1 - distance(camera.x,camera.z,FORK)/13,0,1));
+    const bossFocus = bossRoom ? smoothstep(clamp(1 - distance(camera.x,camera.z,GLADE_CENTER)/21,0,1)) : 0;
+    const short = clamp((450-height)/150,0,1);
+    const headroom = height * short * ((.146+.066*clamp((375-height)/68,0,1))*forkFocus+.17*bossFocus);
+    const lookZ = camera.z + (heightAt(camera.x,camera.z) + headroom/zoom) / FLATTEN;
+    centerZ = viewCenter(lookZ, SOUTH, centerRoute?NORTH+14:NORTH, vertical * .44, vertical * .56);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = binding ? '#37433f' : demon ? '#41414a' : heaven ? '#aaa6ba' : dragon ? '#68717a' : desert ? '#c9a771' : "#2b5034";
     ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(ground, screenX(-WIDTH / 2), screenY(NORTH), WIDTH * zoom, LENGTH * FLATTEN * zoom);
-    const north = centerZ + (height * .56 + 34) / (zoom * FLATTEN);
-    const south = centerZ - (height * .44 + 245) / (zoom * FLATTEN);
+    drawLandscape(ctx,floor,screenX(-WIDTH/2),screenYFlat(NORTH),WIDTH*zoom,LENGTH*FLATTEN*zoom,width,height,zoom,centerRoute);
+    const north = centerZ + (terrain ? 10 : 0) + (height * .56 + 34) / (zoom * FLATTEN);
+    const south = centerZ - (terrain ? 18 : 0) - (height * .44 + 245) / (zoom * FLATTEN);
     // Draw the player above the well artwork while on the rim or in the water.
     const wellSupportsPlayer = player.depth > 0 || player.rim > 0;
     // Mud, puddles and pit openings are ground art beneath standing actors.
     for (const prop of props) if (prop.ground) paintProp(prop);
-    ctx = groundShadows.begin(FLATTEN,0,[],screenX,screenY,zoom);
+    ctx = groundShadows.begin(FLATTEN,0,[],screenX,screenYFlat,zoom);
     const actors = [{z: wellSupportsPlayer ? GLADE_CENTER[1] : player.z, paint: paintPlayer}];
     if(party)for(const friend of party.nearby()){
       actors.push({z:friend.z,paint:()=>{
-        const x=screenX(friend.x),y=screenY(friend.z);
+        const x=screenX(friend.x),y=screenY(friend.z,friend.x);
         friend.avatar.draw(shadowSprite(x,y),x,y,COUNTRY_PLAYER_SIZE,friend.dir,player.phase,friend.moving,friend.running);
         ctx.save();ctx.font='bold 13px Tahoma';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#071825';ctx.fillStyle='#91f9ff';
         ctx.strokeText(friend.name,x,y-103);ctx.fillText(friend.name,x,y-103);ctx.restore();

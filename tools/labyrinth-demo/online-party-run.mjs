@@ -3,7 +3,7 @@ import {personalParty} from './online-party-personal.mjs?v=party-hex-1';
 import {partyAudio} from './online-party-audio.mjs?v=forest-party-1';
 import {partyMenu} from './online-party-menu.mjs?v=expedition-1';
 import {expeditionTravel} from './expedition-travel.mjs';
-import {partyArt} from './online-party-art.mjs?v=expedition-1';
+import {partyArt} from './online-party-art.mjs?v=arches-1';
 import {connectDungeonParty,partyMotion} from '../../client/dungeon-party.mjs?v=party-transition-1';
 import {partyScene} from './online-party-scene.mjs?v=instant-party-3';
 import {localPartyWorld} from './online-party-local.mjs?v=instant-party-3';
@@ -485,7 +485,7 @@ function render(){
  ctx.fillStyle='#07131c';ctx.fillRect(0,0,w,h);
  if(!maze||!position)return;
  const focus=camera||position;
- const screen=p=>({x:w/2+(p.x-focus.x)*scale,y:h/2+(p.y-focus.y)*scale*F});
+
  if(!partyRankPending&&performance.now()>=partyRankPoll&&connection?.walkRanks&&me?.code){
   partyRankPending=true;partyRankPoll=performance.now()+120_000;
   const roomId=new URLSearchParams(location.search).get('room');
@@ -507,21 +507,25 @@ function renderMinimap(){
 }
 function drawMinimap(target){
  const c=target.getContext('2d'),sx=target.width/maze.width,sy=target.height/maze.height;
+ const atlas=DungeonGround.inset(maze,DungeonGround.forMap(maze,config.theme),sx,sy);
  const key=JSON.stringify([world.doorOpen,world.boss==='defeated']);
  let cached=miniLayers.get(target);
  if(cached?.maze!==maze||cached.key!==key){
   const canvas=document.createElement('canvas');canvas.width=target.width;canvas.height=target.height;
-  const layer=canvas.getContext('2d');layer.fillStyle=config.theme==='jungle'?'#102d1c':config.theme==='desert'?'#332218':'#071018';layer.fillRect(0,0,canvas.width,canvas.height);
-  layer.fillStyle=config.theme==='jungle'?'#a3aa6b':config.theme==='desert'?'#c19a60':'#526771';
-  for(let y=0;y<maze.rows;y++)for(let x=0;x<maze.cols;x++){
-   if(world.boss!=='defeated'&&maze.rooms.some(r=>r.lockedByBoss&&x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1))continue;
-   if(maze.grid[y][x]===1||maze.grid[y][x]===2&&maze.rooms.some(r=>r.door[0]===x&&r.door[1]===y&&(r.secret||r.bossEntrance&&world.doorOpen||r.lockedByBoss&&world.boss==='defeated')))layer.fillRect(x*maze.cell*sx,y*maze.cell*sy,maze.cell*sx+.2,maze.cell*sy+.2);
-  }
-  layer.strokeStyle='#2592a3';layer.lineWidth=Math.max(1,canvas.width/300);layer.beginPath();maze.river.forEach((p,i)=>i?layer.lineTo(p.x*sx,p.y*sy):layer.moveTo(p.x*sx,p.y*sy));layer.stroke();
+  atlas.paint(canvas.getContext('2d'),(x,y)=>{
+   if(world.boss!=='defeated'&&maze.rooms.some(r=>r.lockedByBoss&&x>=r.x0&&x<=r.x1&&y>=r.y0&&y<=r.y1))return false;
+   return maze.grid[y][x]===1||maze.grid[y][x]===2&&maze.rooms.some(r=>r.door[0]===x&&r.door[1]===y&&(r.secret||r.bossEntrance&&world.doorOpen||r.lockedByBoss&&world.boss==='defeated'));
+  });
+
+
+
+
+
+
   cached={maze,key,canvas};miniLayers.set(target,cached);
  }
  c.drawImage(cached.canvas,0,0);
- const mark=(p,kind,color,size)=>WalkMapSymbols.draw(c,kind,p.x*sx,p.y*sy,size,color);
+ const mark=(p,kind,color,size)=>WalkMapSymbols.draw(c,kind,atlas.point(p).x,atlas.point(p).y,size,color);
  mark(maze.exit,'gate','#82d6b6',10);mark(maze.stairs,'gate',world.boss==='defeated'?'#88ffdf':'#bf9d65',10);
  if(world.boss!=='defeated')mark(maze.boss,'boss','#e99d6a',12);
  if(config.rest)mark(maze.mini,'well','#72ffe7',10);

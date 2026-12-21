@@ -1,7 +1,9 @@
 // Run independent server, playback and preload simulations from the same room seed.
 export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
   if(![1,2,3,4,5,6,7,8].includes(input.version))throw Error('Unknown world raid version');
-  let seed=input.seed>>>0;
+  if(!H.setBoardRows&&input.boardRows===8)throw Error('Board update required');
+ H.setBoardRows?.(input.boardRows===8?8:6);
+ let seed=input.seed>>>0;
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
   const members=input.members.map(m=>({leader:m.units[0].art,beasts:m.units.slice(1).map(u=>u.art),
     levels:m.units.map(u=>u.level),spots:m.spots}));
@@ -61,5 +63,5 @@ export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
     }
     return action||path.length?{...action,before,path}:null;
   }
-  return {state,H,seatDamage,step:()=>H.withRandom(random,play)};
+  return {state,H,seatDamage,step:()=>{H.setBoardRows?.(input.boardRows===8?8:6);return H.withRandom(random,play)}};
 }

@@ -259,7 +259,34 @@
  #team-chat #team-close{height:34px;min-height:34px;width:34px}
 }
 
-</style></head>
+</style><style id="walk-objective-slot">
+/* A text objective uses the same row as the warp control, never the skill row.
+   Reserve room even during opening/repair so the voice and profile targets stay put. */
+@media (orientation:landscape) and (max-height:600px) {
+ #arena { --action-slot:clamp(114px,19vw,150px); }
+ #arena #raid:not(.arena-art-control) {
+  right:var(--rx);bottom:calc(var(--edge) + 86px);z-index:3;
+  width:var(--action-slot);max-width:none;min-height:46px;box-sizing:border-box;
+  padding:4px 6px;font-size:13px;line-height:1.27;white-space:normal;
+  overflow-wrap:anywhere;text-align:center;touch-action:manipulation
+ }
+ #arena #raid[data-action="chest"] {
+  color:#ffedbe;font-weight:bold;border:1px solid #f2c66c;border-radius:12px;
+  background:linear-gradient(#38565d,#132c39 55%,#091d29);
+  box-shadow:inset 0 0 0 2px #0d2330,inset 0 0 0 3px #997642,0 2px 5px #05091390
+ }
+ #arena #raid[data-action="chest"]:active:enabled {background:#305459}
+ #arena #walk-tools {right:calc(var(--rx) + var(--action-slot) + 10px)}
+ #arena #stick-area[data-stick-on-right] ~ #raid:not(.arena-art-control){right:auto;left:var(--lx)}
+ #arena #stick-area[data-stick-on-right] ~ #walk-tools {right:auto;left:calc(var(--lx) + var(--action-slot) + 10px)}
+ #arena #raid.arena-art-control {right:calc(var(--rx) + 2px)}
+ #arena #stick-area[data-stick-on-right] ~ #raid.arena-art-control {right:auto}
+}
+@media (orientation:portrait) {
+ #arena #raid:not(.arena-art-control) {max-width:min(57vw,calc(100vw - 154px));overflow-wrap:anywhere}
+}
+</style>
+</head>
 <body>
  <main id="lobby">
   <header><img src="../../assets/ui/soulbeast-logo-transparent-v3.webp" alt="SoulBeast">
@@ -475,6 +502,6 @@
   </div>
   <section id="overlay" hidden aria-live="polite"><h2 id="overlay-title"></h2><p id="overlay-text"></p><div id="match-results" class="team-score-results" hidden></div><button id="dead-team-scores" class="secondary" type="button" aria-haspopup="dialog" hidden>ตารางคะแนน</button><button id="rank-leave-respawn" class="secondary" hidden>ออกจากแมตช์จัดอันดับ</button><button id="back" hidden>กลับห้องโคลอสเซียม</button></section>
  </section>
- <script type="module" src="./client.mjs?v=wide-walk-2"></script>
+ <script type="module" src="./client.mjs?v=ridges-2"></script>
 <script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/menu-pages.css?v=11"><script src="/Soulbeast/tools/town-walk-demo/menu-pages.js?v=11"></script></body>
 </html>

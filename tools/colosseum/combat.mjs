@@ -1,4 +1,4 @@
-import {openArenaBoard,TURN_LIMIT,beatMs,MAX_PLAYBACK_SPEED} from './hex-combat.mjs?v=colosseum-pace-1';
+import {openArenaBoard,TURN_LIMIT,beatMs,MAX_PLAYBACK_SPEED} from './hex-combat.mjs?v=r125-1';
 import '../../content/beast-names.js';
 import '../hemant-walk-demo/war-engine.generated.js?v=colosseum-lab-1';
 import rareArt from './rare-art.mjs';

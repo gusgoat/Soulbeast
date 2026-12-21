@@ -36,6 +36,68 @@ const lotusOutline = `
   Q 295.5 159.7 300.5 166
   Q 303.7 158.7 309.5 154 Z`;
 
+// A single, soft-edged caustic texture shared by all three wells. Two
+// drifting copies cross each other over the existing painted highlights.
+let caustics;
+function poolLight() {
+  if (caustics) return caustics;
+  const tile = document.createElement("canvas");
+  tile.width = 256;
+  tile.height = 96;
+  const g = tile.getContext("2d");
+  const image = g.createImageData(tile.width, tile.height);
+  for (let y = 0, i = 0; y < 96; y++) {
+    for (let x = 0; x < 256; x++, i += 4) {
+      const fade = 1 - ((x - 128) / 128) ** 2 - ((y - 48) / 48) ** 2;
+      if (fade <= 0) continue;
+      const u = x + 6 * Math.sin(.08 * y + .06 * x) + 4 * Math.cos(.17 * y);
+      const v = y + 3 * Math.sin(.1 * x + .061 * y) + 1.7 * Math.cos(.19 * x);
+      const a = Math.sin(.079 * u + .116 * v);
+      const b = Math.cos(.067 * u - .128 * v);
+      const light = 1 / (1 + 53 * a * a) + 1 / (1 + 35 * b * b);
+      image.data[i] = image.data[i + 1] = image.data[i + 2] = 255;
+      image.data[i + 3] = Math.min(255, 175 * fade * light);
+    }
+  }
+  g.putImageData(image, 0, 0);
+  caustics = tile;
+  return tile;
+}
+
+// Coordinates below are relative to the existing water ellipse, not the art bounds.
+function paintReflections(ctx, style, x, y, rx, ry, seconds) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(rx, ry);
+  const spring = style === effects.spring, gold = style === effects.revival;
+  const drift = .12 * Math.sin(.8 * seconds);
+  const lift = .065 * Math.cos(1.2 * seconds);
+  const light = poolLight();
+  ctx.globalAlpha = spring ? .25 : .16;
+  ctx.drawImage(light, -1.05 + drift, -.58 + lift, 1.68, 1.52);
+  ctx.globalAlpha = spring ? .17 : .12;
+  ctx.drawImage(light, -.76 - drift, -.9 - lift, 1.79, 1.63);
+  // Small broken reflections below the cascade, flame or lotus.
+  ctx.lineCap = "round";
+  ctx.strokeStyle = gold ? "#fff7c9" : "#eaffff";
+  ctx.lineWidth = .013;
+  for (let i = 0; i < 19; i++) {
+    const phase = seconds * (1.43 + .22 * (i % 5)) + 5.43 * i;
+    const glint = (.5 + .5 * Math.sin(phase)) ** 3;
+    if (glint < .04) continue;
+    const py = -.71 + i * .077 + .028 * Math.sin(.78 * phase);
+    const axis = spring ? .2 - i * .025 : 0;
+    const px = axis + Math.cos(8.84 * i) * (i % 3 ? .17 : .49) + .04 * Math.cos(phase);
+    const span = .012 + .028 * (1 + Math.cos(1.17 * i));
+    ctx.globalAlpha = .71 * glint;
+    ctx.beginPath();
+    ctx.moveTo(px - span, py);
+    ctx.quadraticCurveTo(px, py + .018, px + span, py - .007);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function createWellEffects(kind) {
   const style = effects[kind];
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -64,11 +126,12 @@ export function createWellEffects(kind) {
       ctx.beginPath();
       ctx.ellipse(left + cx * width, top + cy * height, rx * width, ry * height, 0, 0, 2 * Math.PI);
       ctx.clip();
+      paintReflections(ctx, style, left + cx * width, top + cy * height, rx * width, ry * height, now / 1000);
       ctx.lineWidth = Math.max(.7, width * .003);
 
       for (let index = 0; index < style.rings; index++) {
         const progress = (now / (1000 * style.period) + index / style.rings) % 1;
-        ring(progress, .52);
+        ring(progress, .21);
       }
       if (activation && now - activation.now < 1080) {
         const x = left + (cx + activation.x * rx) * width;
@@ -105,10 +168,18 @@ export function createWellEffects(kind) {
 
       function ring(progress, opacity) {
         const radius = .072 + progress * style.spread;
-        ctx.strokeStyle = `rgba(${style.color},${Math.sin(progress * Math.PI) * opacity})`;
+        const x = left + sx * width;
+        const y = top + sy * height;
+        const wave = Math.sin(progress * Math.PI);
+        ctx.strokeStyle = `rgba(${style.color},${wave * opacity})`;
         ctx.beginPath();
-        ctx.ellipse(left + sx * width, top + sy * height, radius * width, radius * height * .49,
+        ctx.ellipse(x, y, radius * width, radius * height * .49,
           0, kind === "spring" ? .09 : 0, kind === "spring" ? Math.PI - .09 : 2 * Math.PI);
+        ctx.stroke();
+        const arc = 1.6 + .91 * Math.sin(now * .0014 + 7 * progress);
+        ctx.strokeStyle = `rgba(${style.color},${wave * .44})`;
+        ctx.beginPath();
+        ctx.ellipse(x, y, radius * width, radius * height * .49, 0, arc - .26, arc + .26);
         ctx.stroke();
       }
     }

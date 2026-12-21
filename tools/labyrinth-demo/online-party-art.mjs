@@ -10,11 +10,11 @@ export function partyArt(){
  const trapArt=globalThis.DungeonTrapArt;
  trapArt.preloadEffects();
  const living=globalThis.LivingBeasts.create(),banditActors=new Map();let banditVisual=globalThis.CountryBanditActors.create([]);
- let map,cfg,props=[],environment=[],art={},avatars=new Map(),boss=MineBossSprites.create(),generation=0,waterImage=null,waterPattern=null,shadeCache=null;
- let groundTiles=null;
+ let map,cfg,props=[],environment=[],art={},avatars=new Map(),boss=MineBossSprites.create(),generation=0,shadeCache=null;
+ let groundTiles=null,propIndex=null;const visibleProps=[];
  const url=p=>p.startsWith(root.pathname)&&root.pathname!=='/'?new URL(p,root).href:new URL(p.replace(/^\//,''),root).href;
  function load(name,path,ticket){const im=new Image();im.onload=()=>{if(ticket===generation)art[name]=im;};im.src=url(path);}
- function setFloor(m,c){banditVisual.release();banditActors.clear();banditVisual=globalThis.CountryBanditActors.create([]);map=m;cfg=c;art={};props=[];groundTiles?.release();groundTiles=null;shadeCache=null;const ticket=++generation;
+ function setFloor(m,c){banditVisual.release();banditActors.clear();banditVisual=globalThis.CountryBanditActors.create([]);map=m;cfg=c;art={};props=[];groundTiles?.release();groundTiles=null;propIndex=null;shadeCache=null;const ticket=++generation;
  // The solo scenery planner carves decorative niches. Keep those edits on a visual copy.
  environment=LivingEnvironment.dungeonMap({...m,grid:m.grid.map(row=>row.slice())}).environmentPlan;
  void LivingEnvironment.ready(environment.filter(o=>!o.key.startsWith('native:')).map(o=>o.key));
@@ -35,7 +35,8 @@ for(let i=props.length-1;i>=0;i--){const o=props[i];if(c.theme==='castle'&&['lib
  if(c.theme!=='lava')for(const fraction of [.2,.55,.83]){const p=m.river[Math.floor(m.river.length*fraction)];if(p)props.push({...p,name:'waterfall',size:235});}
  }
  function draw(ctx,w,h,focus,position,me,peers,world,local,chests,traps,time,ranks,travel){
- if(!map)return;const s=.9,F=map.flatten,C=map.cell,screen=p=>({x:w/2+(p.x-focus.x)*s,y:h/2+(p.y-focus.y)*s*F});
+ if(!map)return;
+ const s=.9,F=map.flatten,C=map.cell,surface=DungeonGround.forMap(map,cfg.theme),cam=DungeonGround.camera(surface,focus,w/2,CavernGate.anchor(map,focus,h,h/2,s),s),screen=cam.screen;
  const visible=p=>{const q=screen(p);return q.x>-190&&q.x<w+190&&q.y>-80&&q.y<h+230;};
  ctx.fillStyle='#111b20';ctx.fillRect(0,0,w,h);
  if(!groundTiles&&art.floor&&art.water){
@@ -43,16 +44,20 @@ for(let i=props.length-1;i>=0;i--){const o=props[i];if(c.theme==='castle'&&['lib
   groundTiles=CountryRenderBudget.groundTiles(ground,()=>document.createElement('canvas'));
   ground.width=ground.height=1;
  }
- groundTiles?.draw(ctx,{left:focus.x-w/(2*s),right:focus.x+w/(2*s),top:focus.y*F-h/(2*s),bottom:focus.y*F+h/(2*s)},x=>screen({x,y:0}).x,y=>screen({x:0,y}).y,s,F);
- for(const room of map.rooms)if(room.secret||(room.id==='boss'&&world.doorOpen)||(room.id==='treasure'&&world.boss==='defeated')){
-  const q=screen(room.gate);if(art.floor)ctx.drawImage(art.floor,q.x-C*s/2,q.y-C*s*F/2,C*s,C*s*F);
- }
- ctx.save();ctx.lineWidth=64*s;ctx.lineJoin='round';ctx.strokeStyle=cfg.theme==='lava'?'#bc4719':'#248a9b';if(art.water){if(waterImage!==art.water){waterImage=art.water;waterPattern=ctx.createPattern(waterImage,'repeat');}waterPattern.setTransform(new DOMMatrix().translate(time*7,time*9).scale(.4));ctx.strokeStyle=waterPattern;}ctx.beginPath();map.river.forEach((p,i)=>{const q=screen(p);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.stroke();ctx.restore();
+ if(!propIndex)propIndex=CountryRenderBudget.index(surface.dress(props),p=>{
+  const q=surface.project(p),z=p.size||240;
+  return {left:q.x-z*.7-60,right:q.x+z*.7+60,top:q.y-z-65,bottom:q.y+95};
+ });
+ const view=groundTiles&&DungeonGround.draw(ctx,groundTiles,surface,w,h,cam,s,F,time,r=>r.secret||r.id==='boss'&&world.doorOpen||r.id==='treasure'&&world.boss==='defeated');
+
+
+
+
  travel?.draw(ctx,screen,s);
  const draws=[];
  const label=(p,text)=>{const q=screen(p);ctx.font='12px Tahoma';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#05121e';ctx.strokeText(text,q.x,q.y+15);ctx.fillStyle='#ffe7af';ctx.fillText(text,q.x,q.y+15);};
- function sprite(name,p,size,alpha=1){const im=art[name];if(!im)return;const q=screen(p);ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(im,q.x-size*s/2,q.y-size*s*.94,size*s,size*s);ctx.restore();}
- for(const p of props)if(visible(p))draws.push({y:p.y,run:()=>{
+ function sprite(name,p,size,alpha=1){const im=art[name];if(!im)return;const q=screen(p);ctx.save();ctx.globalAlpha=alpha;if(p.shelf)DungeonGround.scenery(ctx,im,p,q,size*s);else ctx.drawImage(im,q.x-size*s/2,q.y-size*s*.94,size*s,size*s);ctx.restore();}
+ for(const p of view?propIndex.query(view,visibleProps):[])draws.push({y:p.name==='waterfall'?-1:p.y,run:()=>{
   const q=screen(p),size=p.size*s;
   if(p.name.startsWith('ore')||/lantern|lamp|candles/.test(p.name)){
    const glow=ctx.createRadialGradient(q.x,q.y-size*.35,0,q.x,q.y-size*.35,size*.55);
@@ -61,8 +66,8 @@ for(let i=props.length-1;i>=0;i--){const o=props[i];if(c.theme==='castle'&&['lib
   }
   if(p.name==='lava-pool'&&art.water)LiquidEffects.lavaPool(ctx,q.x,q.y,size,time,art.water);
   else if(p.name==='vines'&&cfg.theme==='jungle')JungleTheme.vines(ctx,q.x,q.y,size,time);
-  else sprite(p.name,p,p.size,p.y>position.y&&Math.abs(p.x-position.x)<100&&p.y-position.y<230?.4:1);
-  if(p.name==='waterfall'&&art.waterfall)LiquidEffects.waterfall(ctx,q.x,q.y,size,time);
+  else sprite(p.name,p,p.size,p.name==='waterfall'?1:p.y>position.y&&Math.abs(p.x-position.x)<100&&p.y-position.y<230?.4:1);
+  if(p.name==='waterfall'&&art.waterfall)CavernStream.waterfall(ctx,q.x,q.y,size,time);
   if(p.name==='castle-well')LiquidEffects.well(ctx,q.x,q.y,size,time,cfg.theme);
  }});
  for(const prop of environment)if(visible(prop))draws.push({y:prop.y,run:()=>{
@@ -96,8 +101,12 @@ for(let i=props.length-1;i>=0;i--){const o=props[i];if(c.theme==='castle'&&['lib
   label(bp,cfg.bossName);
  }});
  const gate=map.rooms.find(r=>r.id==='boss').gate;
- if(!world.doorOpen)draws.push({y:gate.y,run:()=>{sprite('door',gate,290);label(gate,'ประตูห้องบอส');}});
- for(const [p,n,z,text]of [[map.exit,'entrance',230,'ทางออก'],[map.stairs,'stairs',300,'ชั้นถัดไป'],[map.mini,'well',cfg.wellSize||330,'บ่อน้ำศักดิ์สิทธิ์']])if(visible(p))draws.push({y:p.y-(n==='well'?z*.11/F:0),run:()=>{const anchor=n==='well'?LiquidEffects.wellAnchor(p,z,F):p;sprite(n,anchor,z,n==='stairs'&&world.boss!=='defeated'?.58:1);if(n==='well'&&art.well){const q=screen(anchor);LiquidEffects.well(ctx,q.x,q.y,z*s,time,cfg.theme);}label(p,text);}});
+ const g=screen(gate);
+ if(g.x>-490&&g.x<w+490&&g.y>-200&&g.y<h+340)draws.push({y:world.doorOpen?gate.y-520:gate.y,run:()=>{
+  CavernGate.draw(ctx,g,s,map,surface,art,!!world.doorOpen,time,position);
+  if(!world.doorOpen&&g.y>255*s)label({...gate,wellOffset:-254},'ประตูห้องบอส');
+ }});
+ for(const [p,n,z,text]of [[map.exit,'entrance',230,'ทางออก'],[map.stairs,'stairs',300,'ชั้นถัดไป'],[map.mini,'well',cfg.wellSize||330,'บ่อน้ำศักดิ์สิทธิ์']])if(visible(p))draws.push({y:p.y-(n==='well'?z*.11/F:0),run:()=>{const anchor=n==='well'?DungeonGround.wellAnchor(p,z,F):p;sprite(n,anchor,z,n==='stairs'&&world.boss!=='defeated'?.58:1);if(n==='well'&&art.well){const q=screen(anchor);LiquidEffects.well(ctx,q.x,q.y,z*s,time,cfg.theme);}label(p,text);}});
  for(const c of map.chests)if(visible(c))draws.push({y:c.y,run:()=>{sprite(c.big?'grand-chest':'chest',c,c.big?200:88,chests?.[c.id]?.4:1);if(chests?.[c.id])label(c,'เปิดแล้ว');}});
  function person(p,m){
   if(m?.exploring===false||!visible(p))return;
@@ -108,11 +117,14 @@ for(let i=props.length-1;i>=0;i--){const o=props[i];if(c.theme==='castle'&&['lib
   draws.push({y:p.y,run:()=>{
    const q=screen(p),size=145*s;
    const water=LiquidEffects.wellWater(p,map.mini,cfg.wellSize||330,F);
+   if(!water){
+    ctx.save();ctx.fillStyle='#030c1961';ctx.beginPath();ctx.ellipse(q.x,q.y-3*s,25*s,9*s,0,0,Math.PI*2);ctx.fill();ctx.restore();
+   }
    const sink=LiquidEffects.wader(ctx,water,q.x,q.y,size,s,time,!!p.moving,y=>a.draw(ctx,q.x,y,size,Math.round(p.spriteDir??p.dir??0)%8,p.phase||0,!!p.moving,!!p.running));
    const {cls,gender}=sealerSprites.identity(player);
    const entry=a.current??sealerSpriteCatalog[cls]?.[gender];
    // Idle breathing can stretch the rendered sprite by up to 0.9%.
-   const top=q.y+sink-size*(entry?.renderScale||1)*(entry?.anchor?.[1]??.962)*1.009;
+   const top=Math.max(36,q.y+sink-size*(entry?.renderScale||1)*(entry?.anchor?.[1]??.962)*1.009);
    const name=m?.name||'ผู้ผนึก',badge=27;
    ctx.font='12px Tahoma';ctx.textAlign='center';
    const width=ctx.measureText(name).width,left=q.x-(width+badge+5)/2;

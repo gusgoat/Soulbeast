@@ -543,6 +543,10 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
    }
   }
   water(c,v,time);
+  if(regionalMap){
+   globalThis.RegionalWater?.draw(c,v,regionalMap,time,hero);
+   globalThis.RegionalAtmosphere?.approach(c,v,regionalMap,time,hero,art);
+  }
   regionalMap?.travel.drawPads(c,v,(x,y)=>!deckAt(x,y));
   lightFloor(c,mainLights,v,time);
   c.drawImage(groundShadow,0,0,mapWidth,mapHeight);
@@ -773,6 +777,10 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
    if(room.snowSample||room.castleSample||room.deepMineSample||room.volcanoSample){
     const time=ms/1000;
     room.drawWater?.(c,v,time);
+    if(room.regional){
+     globalThis.RegionalWater?.draw(c,v,room,time,hero);
+     globalThis.RegionalAtmosphere?.approach(c,v,room,time,hero,art);
+    }
     room.travel?.drawPads(c,v);
     for(const p of room.passages||[]){
      if(Math.hypot(hero.x-p.x,hero.y-p.y)>22)continue;
@@ -800,6 +808,10 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
    if(room.jungleTerrain){
     const time=ms/1000;
     room.drawWater(c,v,time);
+    if(room.regional){
+     globalThis.RegionalWater?.draw(c,v,room,time,hero);
+     globalThis.RegionalAtmosphere?.approach(c,v,room,time,hero,art);
+    }
     room.travel?.drawPads(c,v);
     if(!roomLights.has(room))roomLights.set(room,lighting(room.props));
     const springRim=drawAtlasSpring(c,room.well,v,time);
@@ -826,6 +838,7 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
     });
     room.drawWaterGuide(c,hero);c.restore();return;
    }
+   if(room.regional)globalThis.RegionalAtmosphere?.approach(c,v,room,ms/1000,hero,art);
    room.drawBridge(c,hero);
    if(room.dressed&&!roomLights.has(room))roomLights.set(room,lighting(room.props));
    const lamps=roomLights.get(room);
@@ -858,6 +871,7 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
     if(!visible(p.x,p.y,p.w,h,v))continue;
     if(p.surface){
      c.drawImage(art[p.key],p.x-p.w/2,p.y-h,p.w,h);
+     if(room.regional&&p.key==='dressedOasis')globalThis.RegionalWater?.draw(c,v,room,ms/1000,hero,art.dressedOasis);
      continue;
     }
     if(p.castsShadow!==false){
@@ -907,30 +921,44 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
    c.restore();return;
   }
   if(room.desertMap){drawDesert(c,v,room,ms,drawHero);c.restore();return}
+  const atmosphere=room.regionalInterior&&globalThis.RegionalAtmosphere;
+  const pad=atmosphere?46:0;
   if(!roomGround.has(room)){
-   const density=3,image=document.createElement('canvas');image.width=room.width*density;image.height=room.height*density;
+   const density=atmosphere?5:3,image=document.createElement('canvas');
+   image.width=(room.width+pad*2)*density;image.height=(room.height+pad*2)*density;
    const g=image.getContext('2d');g.scale(density,density);
-   g.fillStyle=texture(g,'ground',55);g.fillRect(0,0,room.width,room.height);
-   g.fillStyle='#121610b0';g.fillRect(0,0,room.width,room.height);
-   if(room.secretTemple){g.fillStyle=texture(g,'roadPaving',52);g.fill(room.floor)}
-   else if(room.jungle){
-    g.fillStyle=texture(g,'trail',46);g.fill(room.floor);
-    if(room.secretGrove){g.fillStyle='#2b3b2552';g.fill(room.floor)}
+   if(atmosphere){
+    g.translate(pad,pad);
+    atmosphere.floor(g,room,art,texture,pad);
+   }else{
+    g.fillStyle=texture(g,'ground',55);g.fillRect(0,0,room.width,room.height);
+    g.fillStyle='#121610b0';g.fillRect(0,0,room.width,room.height);
+    if(room.secretTemple){g.fillStyle=texture(g,'roadPaving',52);g.fill(room.floor)}
+    else if(room.jungle){
+     g.fillStyle=texture(g,'trail',46);g.fill(room.floor);
+     if(room.secretGrove){g.fillStyle='#2b3b2552';g.fill(room.floor)}
+    }
+    else if(room.desert&&room.boss){g.fillStyle=texture(g,'dune',48);g.fill(room.floor)}
+    else trailSurface(g,room.field,0,0,room.width,room.height);
+    const light=g.createRadialGradient(room.width*.43,room.height*.57,4,room.width*.48,room.height*.5,room.width*.6);
+    light.addColorStop(0,room.secretGrove?'#85d5ac35':'#dfbc7321');
+    light.addColorStop(.6,'#332f3510');light.addColorStop(1,room.secretGrove?'#091d1dbb':'#191926aa');
+    g.fillStyle=light;g.fillRect(0,0,room.width,room.height);
+    if(room.secretGrove)g.drawImage(art.groveRoots,0,0,room.width,81);
    }
-   else if(room.desert&&room.boss){g.fillStyle=texture(g,'dune',48);g.fill(room.floor)}
-   else trailSurface(g,room.field,0,0,room.width,room.height);
-   const light=g.createRadialGradient(room.width*.43,room.height*.57,4,room.width*.48,room.height*.5,room.width*.6);
-   light.addColorStop(0,room.secretGrove?'#85d5ac35':'#dfbc7321');
-   light.addColorStop(.6,'#332f3510');light.addColorStop(1,room.secretGrove?'#091d1dbb':'#191926aa');
-   g.fillStyle=light;g.fillRect(0,0,room.width,room.height);
-   if(room.secretGrove)g.drawImage(art.groveRoots,0,0,room.width,81);
    roomGround.set(room,image);
   }
-  c.drawImage(roomGround.get(room),0,0,room.width,room.height);
+  if(atmosphere){
+   c.fillStyle='#050e15';
+   c.fillRect(-v.offsetX/roomZoom,-v.offsetY/roomZoom,room.width+2*v.offsetX/roomZoom,room.height+2*v.offsetY/roomZoom);
+  }
+  c.drawImage(roomGround.get(room),-pad,-pad,room.width+2*pad,room.height+2*pad);
+  if(room.regionalInterior)globalThis.RegionalAtmosphere?.light(c,room,ms/1000,art);
   const e=room.exit;c.strokeStyle='#eac889';c.lineWidth=.55;c.beginPath();c.ellipse(e.x,e.y,5,2.1,0,0,TAU);c.stroke();
   if(!roomShadows.has(room)){
    const lamps=lighting(room.props);roomLights.set(room,lamps);
-   roomShadows.set(room,bakeShadows(room.props,room.width,room.height,lamps));
+   const props=atmosphere?room.props.filter(p=>!atmosphere.rim(p)):room.props;
+   roomShadows.set(room,bakeShadows(props,room.width,room.height,lamps));
   }
   lightFloor(c,roomLights.get(room),v,ms/1000);c.drawImage(roomShadows.get(room),0,0,room.width,room.height);
   if(room.trap&&room.trap.remaining!==null&&!room.progress.trapSpent){
@@ -940,6 +968,7 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
   }
   drawHero(true);
   const entries=[];for(const p of room.props){
+   if(atmosphere&&atmosphere.rim(p))continue;
    if(!visible(p.x,p.y,p.w,p.h||p.w*art[p.key].height/art[p.key].width,v))continue;
    if(p.modelId){
      const heading=p.heading??-Math.atan2(hero.x-p.x,hero.y-p.y)/(Math.PI/4);
@@ -954,6 +983,7 @@ function createMineScene({art,depthTint,well,trailFloor,bankMask,bridges,falls,r
    }
   }
   entries.push({y:hero.y,paint:()=>drawHero(false)});entries.sort((a,b)=>a.y-b.y);for(const e of entries)e.paint();
+  if(room.regionalInterior)globalThis.RegionalAtmosphere?.air(c,room,ms/1000,art);
   c.restore();
  }
  return {lampAt:(room,x,y)=>nearestLamp(room?(roomLights.get(room)||[]):mainLights,x,y),prepare,draw,drawRoom,move,stepLayer,shoals,props,bridges,at};
