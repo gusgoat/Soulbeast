@@ -1063,14 +1063,16 @@ const audioWaterDirections=Array.from({length:12},(_,i)=>{
  const angle=i*Math.PI/6;
  return [Math.cos(angle),Math.sin(angle)/dungeonAudioSurfaceY];
 });
-let audioRoom,nextWaterProbe=0,audioWaterDistance=Infinity;
+let audioRoom,nextWaterProbe=0,audioWaterDistance=Infinity,audioFallDistance=Infinity;
 function probeWaterDistance(scale){
+ audioFallDistance=Infinity;
  if(room?.regionalInterior)return Infinity;
  const spring=room?.well||(!room?well:null);
  let near=spring?WalkAudio.distance(hero,[{...spring,radius:spring.rx||12}])*scale:Infinity;
  for(const fall of (room&&!room.mineField?room.falls:falls)||[]){
-  near=Math.min(near,WalkAudio.distance(hero,[{...fall,radius:fall.w*.35}])*scale);
+  audioFallDistance=Math.min(audioFallDistance,WalkAudio.distance(hero,[{...fall,radius:fall.w*.35}])*scale);
  }
+ near=Math.min(near,audioFallDistance);
  // Reuse the movement water geometry, including the level of bridges and landings.
  for(let dist=64;dist<440&&dist<near;dist+=64){
   if(audioWaterDirections.some(([x,y])=>depthAt(hero.x+x*dist/scale,hero.y+y*dist/scale,hero.under)>0))return dist;
@@ -1089,7 +1091,7 @@ function tickDungeonAudio(dt,t,blocked){
  dungeonAudio.tick(dt,{music,climate,position:{x:hero.x*scale,y:hero.y*scale},
   moving:hero.moving,running:hero.running,blocked,
   surface:wet?'water':room?.regionalInterior?'stone':dungeonAudioSurfaces[music]||'stone',
-  waterDistance:wet?0:audioWaterDistance});
+  waterfallDistance:audioFallDistance,waterDistance:wet?0:audioWaterDistance});
 }
 function dungeonAudioBlocked(){return regionalDefeated||panel.open||questJournal.open||!!activeFight||!!regionalParty?.fighting||!!dungeonHud?.paused||!!terrainEditor?.active;}
 function frame(t){const dt=Math.min((t-last)/1000,.05);last=t;if(terrainEditor?.active)terrainEditor.paint(t);else if(!dungeonAudioBlocked()){update(dt);draw(t)}else if(!regionalDefeated&&!activeFight&&!regionalParty?.fighting)stepFieldTraps(false);tickDungeonAudio(dt,t,dungeonAudioBlocked());if(t>hintUntil&&document.querySelector('#hint').textContent)document.querySelector('#hint').textContent='';requestAnimationFrame(frame)}

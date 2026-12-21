@@ -92,6 +92,7 @@ window.SoulBattleHills=(()=>{
  const pt=(p,i,h=p.top?ht:0)=>[p.x+R*Math.cos((i-.5)*Math.PI/3),p.y+R*K*Math.sin((i-.5)*Math.PI/3)-h];
  const terrain=()=>active;
  let c,active,ramps,img,crop,stamp=0;
+ let rims=[];
  const groundCrop=()=>crop;
  const horizons={"training":[0.4,0.178,0.33,1],"forest":[0.505,0.22,0.03,0.97],"battlesnow":[0.406,0.205,0.025,0.975],"desert":[0.509,0.21,0.21,0.8],"volcano":[0.47,0.25,0,1],"ruins":[0.49,0.24,0.015,0.985],"coast":[0.441,0.231,0.01,0.99],"throne":[0.54,0.28,0,1]};
 const terrainSet=[["training","ลานฝึกผู้ผนึก","ทุ่งหญ้า",[34,97,48,89],"rock","a69b45 6b702a 45471f fff6c1 603c0f b59c6a d4bd87 bca574 5b4634 2c2015 ffe7ab","training-v2"],["forest","ป่าแสงจันทร์","ป่าลึก",[12,88,58,85],"mossrock","a2cd7f 537336 1e4028 9ee5d8 042529 879976 9aa68e 94a07d 445446 182822 e0f1c2","forest-v2"],["battlesnow","ทุ่งหิมะเหมันตคีรี","ทุ่งหิมะ",[12,88,45,88],"frostrock","f3ffff b0d6eb 6390ae f4fdff 335788 abc5db cbe5ed a0bdd5 5e7890 283d5a f9ffff","battle-snow-v1"],["desert","ทะเลทรายสุสานทอง","ทะเลทราย",[22,78,56,93],"sandrock","ffdd91 d59654 9e603a fff1ad 9c4d0e d59456 ecaf6e e4a461 8b512e 512e20 ffe1a0","desert-v2"],["volcano","ภูเขาไฟ","ภูเขาไฟ",[16,84,53,82],"lavarock","ffc567 fd5919 8c2010 f69250 350f18 65514d 7b6056 655755 381d20 180d12 ffa35a","volcano-v2"],["ruins","ซากปราสาท","ซากปราสาท",[9,91,59,94],"mossrock","9da460 677541 37411c f9ebbc 30352f 988c71 b3a488 a0967d 564c40 2a2622 e9d7aa","ruins-v2"],["coast","ชายฝั่งเกาะ","ชายฝั่ง",[8,92,47,91],"sandrock","fff2c9 dec392 95866c fff7dc 797161 d4c49a e6cf9d cbb38f 8f7959 50463a fff8d8","battle-coast-v1"],["throne","ท้องพระโรง","ท้องพระโรง",[0,100,57,89],"rock","f9d78c cfa965 725034 ffe6b7 39253b 9c938a b4aa9d 938d88 564e50 241c23 f2d392","throne-v2"]].map(([id,title,label,crop,rock,colors,file])=>{
@@ -230,10 +231,15 @@ function contour(hill){
 function hillLand(hill){
  seed=190+hill.core.id*79+hill.tiles.length*91;
  const {edges,outline}=contour(hill);
+ for(const edge of edges)if(edge.k===4||edge.k===5)rims.push(edge);
  const t=terrain();
  const x=hill.core.x,y=hill.core.y-ht;
  c.save();
- c.shadowColor='#120d03f0';c.shadowBlur=29;c.shadowOffsetX=9;c.shadowOffsetY=17;
+ // Cast the top footprint away from the lower-left light, then ground the base.
+ // Canvas shadow offsets use backing pixels, unlike the board-space path.
+ c.shadowColor='#100c17aa';c.shadowBlur=12;c.shadowOffsetX=ht*.68*2;c.shadowOffsetY=-ht*.43*2;
+ shape(outline.map(([x,y])=>[x,y+ht]),'#181420');
+ c.shadowColor='#130f17bb';c.shadowBlur=9;c.shadowOffsetX=2;c.shadowOffsetY=-1;
  shape(outline.map(([x,y])=>[x,y+ht+2]),'#21190eef','#14120eb0',6);
  c.restore();
  for(const e of edges)if(e.k===1||e.k===2){
@@ -247,7 +253,7 @@ function hillLand(hill){
    const count=t.id==='training'?4:2;
    for(let i=0;i<=count;i++){
     const [X,Y]=blend(e.a,e.b,i/count);
-    fade(X+1,Y+ht,21,8,'#100c09b0');
+    fade(X+3,Y+ht-2,21,8,'#100c09b0');
     const rw=(count===4?20:35)+rand()*15,rh=29+rand()*11;
     rock(X,Y+ht+4,rw,rh,i);
     if(i%2)rock(X+4,Y+ht+6,12+rand()*7,6+rand()*5);
@@ -293,7 +299,7 @@ function stair(r){
   const [x,y]=blend(lip,foot,t),[w,h]=across(t);
   return [x+w*d,y+h*d+dy];
  }
- fade(foot[0]+2,foot[1],33,10,'#1a0d05ab');
+ fade(foot[0]+4,foot[1]-2,33,10,'#1a0d05ab');
  shape([v(0,-.55),v(0,.55),v(1,.55),v(1,-.55)],'#332719');
  for(let i=0;i<6;i++){
   const t=i/6;
@@ -333,6 +339,7 @@ function stair(r){
  };
  function paint(layer,list,cells,source){
    const run=++stamp;
+   rims=[];
    layer.removeAttribute('href');
    if(!list?.length||!source)return;
    const lookup=p=>cells.find(q=>p.q===q.q&&p.r===q.r);
@@ -356,6 +363,7 @@ function stair(r){
    function draw(){
      if(run!==stamp)return;
      c=canvas.getContext('2d');c.setTransform(2,0,0,2,0,0);
+     rims=[];
      c.clearRect(0,0,W,H);c.lineCap=c.lineJoin='round';
      for(const hill of hills.slice().sort((a,b)=>a.core.y-b.core.y))hillLand(hill);
      layer.setAttribute('href',canvas.toDataURL('image/png'));
@@ -374,5 +382,246 @@ function stair(r){
    tasks.push(load(active.id,source.src));
    Promise.all(tasks).then(draw).catch(()=>{});
  }
- return {paint};
+ return {paint,rims:()=>rims};
 })();
+
+
+// All distances below are in board units. +X, -Y is the same light direction
+// in either view. The render layer never participates in hit tests or turns.
+window.SoulBattleDepth = function(board,svg,webKit) {
+ const plane=svg('g',{id:'battle-shadows','aria-hidden':'true','pointer-events':'none'});
+ const terrain=svg('g',{}),units=svg('g',{});
+ const spot=svg('radialGradient',{id:'contact-shade'});
+ for(const [offset,opacity] of [[0,.56],[.52,.32],[1,0]]){
+   spot.append(svg('stop',{offset,'stop-color':'#130e18','stop-opacity':opacity}));
+ }
+ plane.append(spot,terrain,units);
+ board.insertBefore(plane,board.querySelector('#sprites'));
+ const tracked=new Map(), moving=new Set();
+ const cuts=svg('defs',{});
+ plane.prepend(cuts);
+ let serial=0;
+ // A nested SVG uses its own reference box for CSS basic shapes. Native
+ // clip paths keep the atlas crop and the prop in board coordinates.
+ function vectorClip(path,parent){
+   const id='battle-crest-'+(++serial);
+   const clip=svg('clipPath',{id,clipPathUnits:'userSpaceOnUse'});
+   clip.append(svg('path',{d:path,'clip-rule':'evenodd','fill-rule':'evenodd'}));
+   parent.append(clip);
+   return 'url(#'+id+')';
+ }
+ const contact=(cx,cy,rx,ry)=>svg('ellipse',{cx,cy,rx,ry,fill:'url(#contact-shade)'});
+ const cast=(y=0)=>'matrix(1 0 -.68 .43 '+(.68*y)+' '+(.57*y)+')';
+ function projection(node,y,opacity=.35){
+   const surface=svg('g',{transform:cast(y)});
+   surface.append(node);
+   const shadow=svg('g',{opacity,style:'filter:brightness(0) blur(1.45px)'});
+   shadow.append(surface);
+   return shadow;
+ }
+ // Use the very same irregular rear edges as the painted terrain. Only
+ // subtract the part of a nearer ledge in front of the object's feet.
+ // Adjacent half-hexes share endpoints, even on a concave two-hill map.
+ const num=n=>Math.round(n*100)/100;
+ function mask(x,y,reach,toLocal,parts){
+   const rims=window.SoulBattleHills.rims();
+   let holes='';
+   for(const e of rims){
+     if(e.b[0]<x-reach||e.a[0]>x+reach)continue;
+     let depth=y;
+     if(parts?.length){
+       const u=(e.a[0]+e.b[0])/2;
+       const closest=parts.reduce((a,b)=>Math.abs(a.x-u)<Math.abs(b.x-u)?a:b);
+       if(closest.high)continue;
+       depth=closest.y;
+     }
+     if(e.p.y<=depth+1 || e.p.y-depth>82)continue;
+     const line=e.points;
+     const first=toLocal(...line[0]);
+     holes+='M'+first;
+     for(let i=1;i<line.length;i++)holes+='L'+toLocal(...line[i]);
+     // Follow the projected footprint back along its front, without
+     // cutting below the base of the rock or across a gap in the ridge.
+     for(let i=line.length-1;i>=0;i--){
+       const [u,v]=line[i];
+       holes+='L'+toLocal(u,2*e.p.y-v-30);
+     }
+     holes+='Z';
+   }
+   return holes?'M-900 -900H1500V1500H-900Z'+holes:'';
+ }
+ function prop(node,points,x,y,w){
+   const shade=svg('g',{'pointer-events':'none'});
+   const reach=points.length===1?w*.5:Math.max(w*.5,55);
+   shade.append(contact(x,y,reach*.88,Math.min(17,reach*.29)),projection(node.cloneNode(true),y,.44));
+   terrain.append(shade);
+   const path=mask(x,y,Math.max(80,w), (u,v)=>[num(u),num(v)],points);
+   if(!path)return node;
+   const shell=svg('g',{'pointer-events':'none'});
+   shell.style.clipPath=shade.style.clipPath=vectorClip(path,cuts);
+   shell.append(node);
+   return shell;
+ }
+ function create(unit){
+   const wrap=svg('g',{});
+   const shade=svg('g',{'data-shade-for':unit.dataset.unitId});
+   const local=svg('g',{});
+   shade.append(local);wrap.append(shade);units.append(wrap);
+   const state={unit,shade,local,wrap};
+   tracked.set(unit,state);
+   return state;
+ }
+ function silhouette(d,actor,width,art,castle){
+   const {local}=d;
+   const w=width;
+   local.replaceChildren(contact(1,-2,w*.34,w*.094));
+   const still=castle||(!actor&&d.unit.firstChild.querySelector('image'));
+   const image=still?still.cloneNode(true):svg('image',{x:-w/2,y:-w*.98,width:w,height:w,href:art.poster});
+   if(actor&&webKit){
+     // Most posters are trimmed to 192 square. A few use the atlas coordinates.
+     const poster=actor.sprite.querySelector('.um-body');
+     const fit=()=>{
+       if(!poster?.naturalWidth||poster.naturalWidth===192||poster.naturalWidth!==art.cell)return;
+       const scale=w*(art.renderScale??1)/art.body;
+       image.setAttribute('x',-art.anchor[0]*scale);
+       image.setAttribute('y',-art.anchor[1]*scale);
+       image.setAttribute('width',art.cell*scale);
+       image.setAttribute('height',art.cell*scale);
+     };
+     if(poster?.complete)fit();else poster?.addEventListener('load',fit,{once:true});
+   }
+   const source=svg('g',{});
+   source.append(image);
+   const canvas=!webKit&&actor?.sprite.querySelector('.battle-animation-canvas');
+   if(canvas?.paintShadowFrame){
+     const box=svg('foreignObject',{x:-w,y:-w*1.6,width:2*w,height:2*w});
+     const out=document.createElement('canvas');
+     out.width=out.height=Math.ceil(2*w);
+     out.style.cssText='display:block;width:100%;height:100%';
+     box.append(out);source.append(box);
+     d.project=()=>{
+       const el=actor.sprite;
+       if(!el.dataset.animationReady)return;
+       const key=el.dataset.spriteClip+'-'+el.dataset.spriteFrame+'-'+Math.round(actor.flightLift||0);
+       if(d.frame===key)return;
+       d.frame=key;
+       const c=out.getContext('2d'),scale=w/100;
+       c.clearRect(0,0,out.width,out.height);
+       const size=parseFloat(canvas.style.width)*scale;
+       canvas.paintShadowFrame(c,w*.5+parseFloat(canvas.style.left)*scale,w*.6+parseFloat(canvas.style.top)*scale-(actor.flightLift||0),size,size);
+       if(image.parentNode)image.remove();
+     };
+   }
+   d.source=source;
+   local.append(projection(source,0,.42));
+ }
+ const wide=matchMedia('(min-aspect-ratio:19/10)');
+ function applyClip(d,movingNow=false){
+   const {unit,actor,x,y,w,sign,dx,dy,high}=d;
+   const live=actor?.sprite, subject=live||unit.firstElementChild;
+   if(!subject)return;
+   let path='';
+   const edges=window.SoulBattleHills.rims();
+   const narrow=wide.matches&&document.body.classList.contains('sb-folded');
+   const key=[x,y,sign,dx,dy,narrow,high].join(',');
+   if(!movingNow&&d.clipKey===key&&d.edges===edges&&d.subject===subject)return;
+   d.clipKey=movingNow?null:key;d.edges=edges;
+   if(!high&&edges.length){
+     let u=x,v=y;
+     if(movingNow){
+       const style=getComputedStyle(unit).transform;
+       if(style&&style!=='none'){
+         const m=new DOMMatrixReadOnly(style);
+         u=m.e;v=m.f;
+       }
+     }
+     const sx=sign*(narrow?1/1.2:1);
+     // The native sprite and the WebKit companion layer have the same host
+     // origin. Never clip the HP meter, targeting controls or status text.
+     path=mask(u,v-(d.lift||0),w*1.45,(a,b)=>[
+       num((a-u)/sx-dx+(live?w/2:0)),num(b-v-dy+(live?w:0))
+     ]);
+   }
+   if(d.path!==path||d.subject!==subject){
+     if(live)subject.style.clipPath=path?'path(evenodd, "'+path+'")':'';
+     else if(path){
+       if(!d.cut){
+         d.cut=svg('defs',{});
+         d.wrap.append(d.cut);
+         subject.style.clipPath=vectorClip(path,d.cut);
+       }else{
+         d.cut.querySelector('path').setAttribute('d',path);
+         subject.style.clipPath='url(#'+d.cut.firstChild.id+')';
+       }
+     }else subject.style.clipPath='';
+     d.path=path;d.subject=subject;
+   }
+ }
+ let raf=0;
+ function frame(){
+   raf=0;
+   for(const d of moving)applyClip(d,true);
+   if(moving.size)raf=requestAnimationFrame(frame);
+ }
+ const sprites=board.querySelector('#sprites');
+ function transition(e){
+   if(e.propertyName!=='transform')return;
+   const d=tracked.get(e.target);
+   if(!d||!window.SoulBattleHills.rims().length)return;
+   if(e.type==='transitionrun'){
+     moving.add(d);
+     if(!raf)raf=requestAnimationFrame(frame);
+   }else{moving.delete(d);applyClip(d)}
+ }
+ for(const type of ['transitionrun','transitionend','transitioncancel'])sprites.addEventListener(type,transition);
+ let folded;
+ function correctAspect(){
+   const next=wide.matches&&document.body.classList.contains('sb-folded');
+   if(folded===next)return;
+   folded=next;
+   for(const d of tracked.values())if(!d.castle)applyClip(d);
+ }
+ new MutationObserver(correctAspect).observe(document.body,{attributes:true,attributeFilter:['class']});
+ wide.addEventListener?.('change',correctAspect);
+ function unit(group,actor,{x,y,w,sign=1,dx=0,dy=0,lift=0,high=false,visible,art,castle}){
+   let d=tracked.get(group);
+   if(d&&(!visible||actor!==d.actor||w!==d.w)){
+     d.wrap.remove();moving.delete(d);tracked.delete(group);d=null;
+   }
+   if(!visible)return;
+   if(!d){d=create(group);silhouette(d,actor,w,art,castle)}
+   d.keep=true;
+   Object.assign(d,{x,y,w,sign,dx,dy,lift,high,actor,castle});
+   if(!castle&&(d.shadowEdges!==window.SoulBattleHills.rims()||d.row!==y||d.raised!==high)){
+     d.shadowEdges=window.SoulBattleHills.rims();d.row=y;d.raised=high;
+     d.shadowCut?.remove();
+     const path=high?'':mask(305,y-lift,400,(a,b)=>[num(a),num(b)]);
+     d.wrap.style.clipPath='';
+     if(path){
+       d.shadowCut=svg('defs',{});
+       d.wrap.append(d.shadowCut);
+       d.wrap.style.clipPath=vectorClip(path,d.shadowCut);
+     }
+   }
+   d.shade.style.transform=castle?'translate('+x+'px,'+y+'px)':group.style.transform;
+   d.shade.style.opacity=group.firstChild.style.opacity||'1';
+   if(!castle){
+     d.source.setAttribute('transform','scale('+sign+' 1) translate('+dx+' '+dy+')');
+     d.project?.();
+     applyClip(d,moving.has(d));
+   }
+ }
+ function finish(){
+   for(const [g,d] of tracked){
+     if(!d.keep){d.wrap.remove();tracked.delete(g);moving.delete(d)}
+     else d.keep=false;
+   }
+ }
+ return {
+   prop,unit,finish,
+   animate(){for(const d of tracked.values())d.project?.()},
+   move(g){const d=tracked.get(g);if(d){d.shade.style.transform=g.style.transform;d.shade.style.opacity=g.style.opacity}},
+   clearProps(){terrain.replaceChildren();cuts.replaceChildren()},
+   reset(){terrain.replaceChildren();cuts.replaceChildren();units.replaceChildren();tracked.clear();moving.clear()}
+ };
+};

@@ -1,4 +1,4 @@
-import {openForest} from '../../assets/forest-walk/forest-25d.js?v=slopes-1';
+import {openForest} from '../../assets/forest-walk/forest-25d.js?v=forest-falls-126';
 import {connectDungeonParty,partyMotion,partySessionKey} from '../../client/dungeon-party.mjs?v=party-vitals-1';
 import {regionalPartyCommand} from '../../client/regional-dungeon-party.mjs';
 import {regionalFight} from '../../outputs/dungeon-layout-design-20261125/mine-scene/regional-fight.mjs?v=forest-party-1';
@@ -141,7 +141,7 @@ async function mount(data,reset){
   minimap:$('map'),playerAvatar:hero,encounterAvatar:foe,party:{move,nearby},zoneTheme:themes[zone],
   placeMap:map,training:zone===7,entrance:kind==='entrance',bindingDepth:depth,castleStep:Math.max(1,depth),
   footprintPack:pack,beastRenderer:renderer,traveler:kind==='stranger'?{}:null,
-  soundMix:()=>({enabled:document.documentElement.dataset.walkAudio==='enabled'}),
+  soundMix:()=>({enabled:document.documentElement.dataset.walkAudio==='enabled',effectsBus:WalkAudio.effectsBus}),
   landmark:kind==='boss'?'gate':null,onLandmark:kind==='boss'?contact:null,
   onContact:active&&kind!=='boss'?contact:null,onBanditLoot:kind==='camp'?()=>false:null,
   resume:{position:previous,completed:cleared,banditOutcome:cleared?'claimed':'',travelerOutcome:cleared?'clear':''},

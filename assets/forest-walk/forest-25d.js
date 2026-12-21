@@ -2,7 +2,7 @@ import {forestTerrain,forestFloor,drawLandscape} from './forest-relief.mjs?v=slo
 import '../../tools/town-walk-demo/walk-climate.js?v=forest-party-1';
 import {demonScenery,demonThicket} from './demon-scenery.js?v=demon-castle-release-1';
 import {bindingScenery,bindingThicket} from './binding-scenery.js?v=binding-release-1';
-import {startWaterfallAudio} from './waterfall-audio.js?v=heaven-waterfall-release-1';
+import {startWaterfallAudio} from './waterfall-audio.js?v=forest-falls-126';
 import {forestAssetURL} from "./storage-assets.js";
 import '../../tools/town-walk-demo/ground-shadows.js?v=cast-bridge-1';
 import {trainingScenery} from "./training-scenery.js?v=desert-release-1";

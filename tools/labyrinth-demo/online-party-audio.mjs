@@ -1,21 +1,22 @@
 // Presentation only: reuse the solo dungeon mixer without network requests.
 export function partyAudio(create=options=>window.WalkAudio.create(options)){
- let floor=null,map=null,previousDoor,wasChasing=false;const soundedTraps=new Set();
+ let floor=null,map=null,falls=[],previousDoor,wasChasing=false;const soundedTraps=new Set();
  const water=globalThis.walkAudioCatalog?.countryWater;
  const voices=globalThis.WalkClimate?.voiceActors();let beasts=[];
  const options={kind:'dungeon',beastSources:()=>beasts,iosAudio:true,music:'mine',surface:'stone',
-  waterSrc:water?.ambience,steps:water&&{water:water.steps},waterSources:()=>{
+  waterSrc:water?.ambience,steps:water&&{water:water.steps},waterfallSources:()=>falls,waterSources:()=>{
   if(!floor||!map)return [];
   const sources=floor.theme==='lava'?[]:[{points:map.river,width:64}];
   if(floor.rest)sources.push({...map.mini,radius:150});
-  if(floor.theme!=='lava')for(const fraction of [.2,.55,.83]){
-   const point=map.river[Math.floor(map.river.length*fraction)];if(point)sources.push({...point,radius:70});
-  }
-  return sources;
+  return sources.concat(falls);
  }};
  const mixer=create(options);
  function setFloor(config,maze){
   soundedTraps.clear();floor=config;map=maze;previousDoor=undefined;wasChasing=false;
+  falls=[];
+  if(floor.theme!=='lava')for(const fraction of [.2,.55,.83]){
+   const point=map.river[Math.floor(map.river.length*fraction)];if(point)falls.push({...point,radius:70});
+  }
   options.music=config.floor===6?'deepMine':config.theme;
   options.surface=config.theme==='castle'?'hall':config.theme==='jungle'?'leaves':['snow','desert'].includes(config.theme)?'forest':'stone';
  }
