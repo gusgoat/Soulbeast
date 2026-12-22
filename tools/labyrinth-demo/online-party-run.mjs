@@ -164,7 +164,7 @@ function warmBattleFrame(force=false){
  if(connection?.environment==='live'||(connection?.environment==='test'&&(new URLSearchParams(location.search).get('battleUi')==='new'||sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))){
   $('retryPartyField').onclick=()=>warmBattleFrame(true);
   $('oldPartyField').onclick=legacy;
-  import('./online-party-field.mjs?v=party-auto-toggle-1').then(({partyField})=>{
+  import('./online-party-field.mjs?v=field-128').then(({partyField})=>{
    if(warmFloor!==floor)return;
    field=partyField({frame:battleFrame,floor:config.floor,regional:true,receive:receiveBattle,fallback:failed});
    field.start();if(shownBattle)field.waitForRenderer();
@@ -532,6 +532,7 @@ function drawMinimap(target){
  for(const chest of maze.chests)if((!chest.room||world.boss==='defeated')&&!(personal?.grant?.actionsVersion===3?(personal.state.chests?.[chest.id]||chest.big&&personal.state.player.labyrinthBossChests?.[chest.id]):controller.state?.chestClaims?.[chest.id])&&nav.distance(chest,position)<650)mark(chest,'chest','#eac779',target.id==='mini'?7:12);
  for(const peer of peers.values())if(peer.member.exploring!==false)mark(peer,'person','#78deed',12);
  mark(position,'person','#fff3a0',14);
+ window.townQuests?.dungeonRoute(c,atlas,maze,position,config.floor,world.doorOpen,world.boss==='defeated',localWorld.boss?.position||world.bossPosition||maze.boss);
 }
 function showMap(open){$('mapPanel').hidden=!open;clearMovement();miniAt=0;renderMinimap();}
 $('mapButton').onclick=()=>showMap(true);

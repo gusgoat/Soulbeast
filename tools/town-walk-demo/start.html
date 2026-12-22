@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="th" data-skip-web-intro>
-<head><link rel="stylesheet" href="/Soulbeast/client/evolution-result.css?v=pet-evolution-1"><script src="/Soulbeast/client/evolution-result.js?v=pet-evolution-1"></script><link rel="stylesheet" href="/Soulbeast/client/game-cinematics.css?v=1"><script src="/Soulbeast/client/game-cinematics.js?v=3"></script><script src="/Soulbeast/content/beast-names.js?v=1"></script><script src="/Soulbeast/client/game-locale-extra.js?v=three-languages-1"></script><script src="/Soulbeast/client/game-locale.js?v=map-locales-20261121"></script><link rel="preload" as="image" href="/Soulbeast/assets/ui/online-hourglass.webp"><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/loading-screen.css?v=loading-art-20261103"><script src="/Soulbeast/tools/town-walk-demo/loading-screen.js?v=loading-art-20261103"></script><script src="/Soulbeast/tools/town-walk-demo/music-channel.js?v=single-music-20261103"></script><base href="/Soulbeast/"><script src="tools/colosseum/battle-motion-fx.js?v=3"></script><script src="assets/vfx/signature-portraits-v9/available.js?v=1"></script><script src="tools/colosseum/signature-motion.js?v=10"></script><script>window.CW_PREVIEW_MODE=true;</script>
+<head><link rel="stylesheet" href="/Soulbeast/client/evolution-result.css?v=pet-evolution-1"><script src="/Soulbeast/client/evolution-result.js?v=pet-evolution-1"></script><link rel="stylesheet" href="/Soulbeast/client/game-cinematics.css?v=1"><script src="/Soulbeast/client/game-cinematics.js?v=3"></script><script src="/Soulbeast/content/beast-names.js?v=1"></script><script src="/Soulbeast/client/game-locale-extra.js?v=three-languages-1"></script><script src="/Soulbeast/client/game-locale.js?v=map-locales-20261121"></script><link rel="preload" as="image" href="/Soulbeast/assets/ui/online-hourglass.webp"><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/loading-screen.css?v=loading-art-20261103"><script src="/Soulbeast/tools/town-walk-demo/loading-screen.js?v=loading-art-20261103"></script><script src="/Soulbeast/tools/town-walk-demo/music-channel.js?v=single-music-20261103"></script><base href="/Soulbeast/"><script src="tools/town-walk-demo/beast-voice-catalog.generated.js?v=beast-cries-128"></script><script src="tools/colosseum/battle-motion-fx.js?v=3"></script><script src="assets/vfx/signature-portraits-v9/available.js?v=1"></script><script src="tools/colosseum/signature-motion.js?v=10"></script><script>window.CW_PREVIEW_MODE=true;</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10121b">
@@ -2763,11 +2763,14 @@ function battlePlaceUnit(u,n){
  (b.queue??=[]).push(n.id);return true;
 }
 function spiritCorpse(u){return [...foesOf(u),...(B()?.retiredUnits||[]).filter(x=>x.side!==u.side)].find(x=>x.hp<=0&&x.sp&&SP[x.sp]&&!x.boss&&!x.temporary&&!x.spiritClaimed&&!x.bossHelper);}
+function mercenaryHireCost(u,gold){
+ return Math.min(Math.floor(Math.max(0,gold)*.10),u.lv*10);
+}
 function addTemporary(u,sk){if(!battleHasRoom(u))return false;let n;
  if(sk.summon==='clone'){n=JSON.parse(JSON.stringify(u));n.st=Object.fromEntries(Object.entries(u.st).map(([k,v])=>[k,Math.max(k==='hp'?1:0,Math.round(v*(k==='hp'?(u.cls&&baseOf(u.cls)==='thief'?.25:.5):.8)))]));n.hp=n.st.hp;n.mp=n.st.mp;n.skills=n.skills.slice();n.name='ร่างแยก '+u.name;n.shadowOwner=u.id;}
  else if(sk.summon==='enemySpirit'){const corpse=spiritCorpse(u);if(!corpse)return false;n=JSON.parse(JSON.stringify(corpse));n.name='วิญญาณ '+corpse.name;n.hp=Math.max(1,Math.round(n.st.hp*.5));n.mp=Math.round(n.st.mp*.5);n.skills=n.skills.filter(id=>!SK[id]?.summon);n.spiritSource=corpse.id;}
  else if(sk.summon==='golem'){n=wildUnit('bastion_golem',u.lv,0);n.name='โกเลมอัญเชิญ';n.taunt=3;n.skills=['attack','guard_taunt'];}
- else{const P=u.kind==='player'||u.owner!=null?S.P:u;if(!Number.isFinite(P.gold))P.gold=u.lv*30;const cost=Math.floor(Math.max(0,P.gold)*.10);if(cost<1)return false;P.gold-=cost;const jobs=Object.keys(CLS).filter(c=>baseOf(c)!=='merchant'&&tierOf(c)<=Math.max(0,tierOf(u.cls)-1));const lv=Math.max(1,Math.floor(u.lv*.85));const eligible=jobs.filter(c=>tierOf(c)===0||lv>=(tierOf(c)===1?25:40));n=humanUnit('ทหารรับจ้าง',pick(eligible),lv,0);n.skills=n.skills.filter(id=>!SK[id].summon);}
+ else{const P=u.kind==='player'||u.owner!=null?S.P:u;if(!Number.isFinite(P.gold))P.gold=u.lv*30;const cost=mercenaryHireCost(u,P.gold);if(cost<1)return false;P.gold-=cost;const jobs=Object.keys(CLS).filter(c=>baseOf(c)!=='merchant'&&tierOf(c)<=Math.max(0,tierOf(u.cls)-1));const lv=Math.max(1,Math.floor(u.lv*.85));const eligible=jobs.filter(c=>tierOf(c)===0||lv>=(tierOf(c)===1?25:40));n=humanUnit('ทหารรับจ้าง',pick(eligible),lv,0);n.skills=n.skills.filter(id=>!SK[id].summon);}
  n.id=u.id+'_summon_'+(B().summonSerial=(B().summonSerial||0)+1);n.side=u.side;n.owner=u.owner;n.kind='summon';n.temporary=true;n.summonLife=sk.life+1;n.cooldowns={};n.buffs=[];n.status={};n.dots=[];n.immune=null;n.enchant=null;delete n.uid;const placed=battlePlaceUnit(u,n);if(placed&&n.spiritSource){const corpse=[...foesOf(u),...(B().retiredUnits||[])].find(x=>x.id===n.spiritSource);if(corpse)corpse.spiritClaimed=true;}return placed;
 }
 function scoreValue(e){return Math.round(Math.max(1,e.lv||1)*(['human','player'].includes(e.kind)?15:e.boss?30:e.rare?20:8))}
@@ -2919,7 +2922,9 @@ const Sound={ctx:null,master:null,noise:null,enabled:false,volume:.35,voices:new
   else if(kind==='lose'){tone(300,100,.5,.055,'triangle');tone(220,65,.55,.04,'sine',.12)}
  })},
  skill(id,u){if(ExtraAudio.skill(id,u))return;if(id==='rest'){this.fx('blessing');return}if(id==='attack'){if(u?.kind==='player'||u?.kind==='human'){const wt=u.cls?clsWeapon(u.cls):'sword';this.fx(wt==='gun'?'shot':wt==='bow'?'arrow':['sword','axe','dagger','mace'].includes(wt)?'blade':'rune')}else this.fx('claw');return}this.fx(skillLook(id)[0])},
- cry(sp,death=false,delay=0){if(ExtraAudio.cry(sp,death))return;if(!sp||!SP[sp])return;this.run(()=>{let hash=0;for(const ch of sp)hash=(hash*31+ch.charCodeAt(0))>>>0;const el=SP[sp].t[0],bird=['pixie','kinnaree','garuda','griffin','thunderbird','roc','harpy','tengu'].includes(sp),deep=['dragon','naga','hydra','demonlord','behemoth','golem','nidhogg','jormungandr','kraken'].includes(sp),ghost=['ghost','psychic','fairy'].includes(el);const base=(bird?650:deep?65:ghost?350:130)+(hash%90);this.tone(base,base*(death?.42:1.35),death?.5:.32,deep?.085:.055,bird||ghost?'sine':'sawtooth',delay);if(!death)this.tone(base*1.1,base*.85,.22,.04,bird?'sine':'triangle',delay+.22);if(!bird)this.hiss(death?.35:.45,.05,deep?220:ghost?900:550,delay,'lowpass')})},
+ cry(sp,death=false,delay=0,form=0){
+   if(!death&&window.BeastVoiceCatalog?.play?.(sp,form,MUSIC_ASSETS,ExtraAudio,delay))return;
+   if(ExtraAudio.cry(sp,death))return;if(!sp||!SP[sp])return;this.run(()=>{let hash=0;for(const ch of sp)hash=(hash*31+ch.charCodeAt(0))>>>0;const el=SP[sp].t[0],bird=['pixie','kinnaree','garuda','griffin','thunderbird','roc','harpy','tengu'].includes(sp),deep=['dragon','naga','hydra','demonlord','behemoth','golem','nidhogg','jormungandr','kraken'].includes(sp),ghost=['ghost','psychic','fairy'].includes(el);const base=(bird?650:deep?65:ghost?350:130)+(hash%90);this.tone(base,base*(death?.42:1.35),death?.5:.32,deep?.085:.055,bird||ghost?'sine':'sawtooth',delay);if(!death)this.tone(base*1.1,base*.85,.22,.04,bird?'sine':'triangle',delay+.22);if(!bird)this.hiss(death?.35:.45,.05,deep?220:ghost?900:550,delay,'lowpass')})},
  stopAmb(){if(this.amb){try{this.amb.source.stop()}catch(e){}this.amb.source.disconnect();this.amb.filter.disconnect();this.amb.gain.disconnect();this.amb=null}this.ambType=''},
  sync(){this.stopAmb();Music.sync();ExtraAudio.syncWarning()},
  mute(){ExtraAudio.stop();Music.stop();this.pending=[];this.stopAmb();for(const s of this.voices){try{s.stop()}catch(e){}}},
@@ -3034,7 +3039,7 @@ const bar=(v,m,cls='')=>`<div class="bar ${cls} ${!cls&&v/m<.3?'low':''}"><i sty
 const multTxt=m=>m===1?'':`<span class="eff ${m>1?'up':m===0?'zero':'down'}">×${m===.5?'½':m===.25?'¼':m}</span>`;
 function skTagBase(s){if(s.ct)return s.all?'2 ตา หมู่':'2 ตา';if(['heal','buff'].includes(s.t))return s.tg==='team'?'ทั้งทีม':s.tg==='ally'?'เลือกฝ่ายเรา':'ตัวเอง';if(s.t==='form')return 'แปลงร่าง';if(s.all)return 'หมู่';if(s.hits)return `${s.hits} ครั้ง`;return 'เดี่ยว'}
 function skTag(s){return (s.t==='p'?'กายภาพ · ':s.t==='m'?'เวท · ':s.t==='h'?'ผสม · ':s.t==='auto'?'ตามอาวุธ · ':s.summon?'อัญเชิญ · ':'')+skTagBase(s)}
-function skillDesc(id){const s=SK[id],a=[];if(s.el)a.push(elementIcon(s.el));if(s.cd)a.push('คูลดาวน์ '+s.cd+' เทิร์น');if(s.trueD)a.push('ทะลุพลังป้องกัน');if(s.immune)a.push('ป้องกัน'+(s.immune==='p'?'กายภาพ':'เวท')+' 100% จนจบเทิร์นถัดไป');if(s.summon)a.push('เรียกผู้ช่วย '+s.life+' เทิร์น'+(s.pctGold?' จ่ายเงิน 10% คลาสก่อนหน้า/เลเวล 85% · ออโต้จ้างไม่เกิน 1 ครั้งต่อการต่อสู้':''));if(s.dot)a.push('จบเทิร์นเสีย HP '+Math.round(s.dot.rate*100)+'% นาน '+s.dot.turns+' เทิร์น');if(s.enchant)a.push(`เพิ่มธาตุ${EL[s.enchant]?.n||s.enchant} ผสมกับการโจมตีปกติและสกิลโจมตี 3 เทิร์น · ธาตุซ้ำนับครั้งเดียว`);
+function skillDesc(id){const s=SK[id],a=[];if(s.el)a.push(elementIcon(s.el));if(s.cd)a.push('คูลดาวน์ '+s.cd+' เทิร์น');if(s.trueD)a.push('ทะลุพลังป้องกัน');if(s.immune)a.push('ป้องกัน'+(s.immune==='p'?'กายภาพ':'เวท')+' 100% จนจบเทิร์นถัดไป');if(s.summon)a.push('เรียกผู้ช่วย '+s.life+' เทิร์น'+(s.pctGold?weaponText(' · จ่าย 10% ของเหรียญที่มี ไม่เกินเลเวลผู้จ้าง × 10 เหรียญต่อครั้ง',' · Pay 10% of current coins, capped at 10 × your level per hire',' · 每次雇佣支付当前金币的10%，上限为角色等级 × 10 枚金币'):''));if(s.dot)a.push('จบเทิร์นเสีย HP '+Math.round(s.dot.rate*100)+'% นาน '+s.dot.turns+' เทิร์น');if(s.enchant)a.push(`เพิ่มธาตุ${EL[s.enchant]?.n||s.enchant} ผสมกับการโจมตีปกติและสกิลโจมตี 3 เทิร์น · ธาตุซ้ำนับครั้งเดียว`);
  if(['p','m','h','auto'].includes(s.t))a.push(`${s.t==='p'?'กายภาพ':s.t==='m'?'เวทย์':s.t==='h'?'ผสม':'ตามอาวุธ'} พลัง ${s.pw}${s.hits?` × ${s.hits} ครั้ง${s.rt?' สุ่มเป้า':''}`:''}`);
  if(s.t==='heal')a.push(`ฟื้น HP ${s.pw}% ของ HP สูงสุดเป้าหมาย + 50% ของพลังเวทผู้ใช้ ก่อนตัวคูณฟื้นฟู${s.rev||s.revAll?' ชุบชีวิตได้':''}${s.cure?' ล้างสถานะ':''}`);
  if(s.t==='form')a.push(`เปลี่ยนเป็น${FORMS[s.form].n} ได้สกิลประจำร่าง และสายดรูอิดยังใช้สกิลร่างคนได้ทุกท่า`);
@@ -3168,8 +3173,8 @@ function flushVfx(){if(!VQ.length)return;const q=VQ.splice(0).slice(-64),L=docum
 
 function unit(o){return {buffs:[],status:{},pas:[],stab:[],types:[],taunt:0,...o}}
 function playerUnit(){const P=S.P,s=pStats(),w=EQ[P.eq.weapon];
- return unit({id:'P',side:'ally',kind:'player',name:P.name,lv:P.lv,st:s,hp:Math.min(P.hp,s.hp),mp:Math.min(P.mp,s.mp),skills:humanSkills(P.cls,P.lv,P.eq),pas:humanPas(P.cls,P.eq,P.lv),stab:w&&w.el?[w.el]:[],atkType:w?w.t:'p',img:'player',cls:P.cls,gender:P.gender})}
-function petUnit(p){const s=calcPet(p);return unit({id:'pet'+p.uid,uid:p.uid,side:'ally',kind:'pet',sp:p.sp,evo:p.form||0,name:petName(p),types:SP[p.sp].t.slice(),stab:SP[p.sp].t,lv:p.lv,st:s,hp:Math.min(p.hp,s.hp),mp:Math.min(p.mp,s.mp),skills:petSkills(p),pas:[SP[p.sp].pas],atkType:s.patk>=s.matk?'p':'m',img:p.sp})}
+ return unit({id:'P',side:'ally',kind:'player',...(P.autoSkills?{autoSkills:{...P.autoSkills}}:{}),name:P.name,lv:P.lv,st:s,hp:Math.min(P.hp,s.hp),mp:Math.min(P.mp,s.mp),skills:humanSkills(P.cls,P.lv,P.eq),pas:humanPas(P.cls,P.eq,P.lv),stab:w&&w.el?[w.el]:[],atkType:w?w.t:'p',img:'player',cls:P.cls,gender:P.gender})}
+function petUnit(p){const s=calcPet(p);return unit({id:'pet'+p.uid,uid:p.uid,side:'ally',kind:'pet',...(p.autoSkills?{autoSkills:{...p.autoSkills}}:{}),sp:p.sp,evo:p.form||0,name:petName(p),types:SP[p.sp].t.slice(),stab:SP[p.sp].t,lv:p.lv,st:s,hp:Math.min(p.hp,s.hp),mp:Math.min(p.mp,s.mp),skills:petSkills(p),pas:[SP[p.sp].pas],atkType:s.patk>=s.matk?'p':'m',img:p.sp})}
 function wildUnit(sp,lv,i,boss){const t={sp,lv,form:formFor(sp,lv),pts:{}},s=calcPet(t,1.1);
  if(boss){s.hp=Math.round(s.hp*2);['patk','matk','pdef','mdef'].forEach(k=>s[k]=Math.round(s[k]*1.15))}
  return unit({id:'e'+i,side:'enemy',kind:'beast',sp,evo:t.form,name:boss||petName(t),types:SP[sp].t.slice(),stab:SP[sp].t,lv,st:s,hp:s.hp,mp:s.mp,skills:petSkills(t),pas:[SP[sp].pas],atkType:s.patk>=s.matk?'p':'m',boss:!!boss,r:SP[sp].r*(boss?2.5:1),img:sp})}
@@ -3183,7 +3188,7 @@ function startBattle(enemies,kind,meta,pre){VQ.length=0;enemies=enemies.slice(0,
  const P=S.P,allies=[playerUnit()],used=[];
  party().filter(p=>p.hp>0).slice(0,clsSum(P.cls)).forEach(p=>{allies.push(petUnit(p));used.push(p.uid)});
  enemies.forEach(e=>{if(e.sp)markFormSeen(e.sp,e.evo||0)});
- if(kind!=='npc')enemies.filter(e=>e.sp).slice(0,3).forEach((e,i)=>Sound.cry(e.sp,false,i*.18));
+ if(kind!=='npc')enemies.filter(e=>e.sp).slice(0,3).forEach((e,i)=>Sound.cry(e.sp,false,i*.18,e.evo??e.form??0));
  S.battle={v:4,kind,meta,enemies,allies,round:0,queue:[],cur:null,log:[],target:0,atarget:allies.length>1&&baseOf(P.cls)==='summoner'?1:0,menu:'wait',over:null,used,fx:[]};
  S.screen='battle';if(pre)blog(pre);
  blog(kind==='npc'?`${enemies[0].name} ท้าประลองกับคุณ!`:kind==='traveler'?`นักเดินทางถอดผ้าคลุมออก... ${enemies[0].name} Lv ${enemies[0].lv} พุ่งเข้าโจมตี!`:kind==='bandit'?`${enemies[0].name} ตะโกนว่า "ทิ้งเงินไว้แล้วไปซะ!"`:kind==='boss'?`${enemies[0].name} ปรากฏตัว! บรรยากาศหนักอึ้ง`:enemies[0].rare?`★ ${enemies[0].name} ปรากฏตัวจากหมอก! อสูรหายาก`:enemies.length>1?`ฝูงอสูร ${enemies.length} ตัวพุ่งเข้าใส่!`:`${enemies[0].name} Lv ${enemies[0].lv} โผล่ออกมา!`);
@@ -5463,7 +5468,7 @@ function chooseAutoSummon(u){
   const prefix=u.id+'_summon_';if(alive.some(x=>x.temporary&&String(x.id).startsWith(prefix)))continue;
   if(id==='hire_merc'){
    const wallet=u.kind==='player'||u.owner!=null?S.P:u;
-   if(!Number.isFinite(wallet?.gold)||Math.floor(wallet.gold*.1)<1||b.autoMercHires?.[u.id])continue;
+   if(!Number.isFinite(wallet?.gold)||mercenaryHireCost(u,wallet.gold)<1||b.autoMercHires?.[u.id])continue;
   }
   return id;
  }
@@ -5599,6 +5604,48 @@ function chooseAutoReflect(u){
  if(u.hp/u.st.hp<.4&&u.skills.some(id=>SK[id]?.t==='heal'&&!cooldownOf(u,id)&&costOf(u,SK[id])<=u.mp))return null;
  const enemies=foesOf(u).filter(x=>x.hp>0);return enemies.some(x=>x.skills.some(id=>{const sk=SK[id];return sk&&(['p','h'].includes(sk.t)||sk.t==='auto'&&x.atkType!=='m');}))?'ms_gladiator10':null;
 }
+// Constrain only a synchronous auto decision, never validation of a manual command.
+function withAutoSkillChoices(u,decide){
+ if(!u?.autoSkills||u.charge||u.temporary)return decide();
+ const learned=u.skills;
+ try{
+  u.skills=learned.filter(id=>u.autoSkills[id]!=='off');
+  const wanted=u.skills.filter(id=>u.autoSkills[id]==='prefer');
+  if(!wanted.length)return decide();
+  const foes=foesOf(u).filter(x=>x.hp>0),mates=sideOf(u).filter(x=>x.hp>0);
+  const target=foes.find(v=>v.taunt>0)||foes[0];
+  const wounded=mates.slice().sort((a,b)=>a.hp/a.st.hp-b.hp/b.st.hp)[0]||u;
+  for(const id of wanted){
+   const sk=SK[id];
+   if(!sk||sk.seal||sk.t==='revert'||cooldownOf(u,id)||costOf(u,sk)>u.mp||
+      (sk.gc&&(!Number.isFinite(S.P?.gold)||S.P.gold<sk.gc*u.lv)))continue;
+   let friend=sk.tg==='self'?u:wounded;
+   if(sk.summon){
+    if(chooseAutoSummon(u)!==id)continue;
+    friend=u;
+   }else if(sk.t==='form'){
+    if(u.form||!FORMS[sk.form])continue;
+    friend=u;
+   }else if(sk.t==='heal'){
+    const fallen=(sk.rev||sk.revAll)&&sideOf(u).find(v=>v.hp<=0&&v.kind==='pet');
+    if(fallen)friend=fallen;
+    else if(!sk.pw||friend.hp>=friend.st.hp)continue;
+   }else if(sk.t==='buff'){
+    if(sk.pas&&hasPas(u,sk.pas)||sk.taunt&&u.taunt)continue;
+    if(sk.bf&&Object.keys(sk.bf).every(st=>friend.buffs.some(b=>b.st===st&&b.amt>0&&b.tn>0)))continue;
+   }else if(!class10Offensive(sk)||!target)continue;
+   const move=class10AutoMove(u,{id,target,friend});
+   if(move.id===id)return move;
+  }
+  return decide();
+ }finally{u.skills=learned;}
+}
+const defaultAutoChoice=aiChoose;
+aiChoose=function(u){
+ if(!u?.autoSkills)return defaultAutoChoice(u);
+ const move=withAutoSkillChoices(u,()=>defaultAutoChoice(u));
+ return Array.isArray(move)?move:[move.id,move.target,move.friend];
+};
 const defenseFollowupAuto=class10AutoDefense;class10AutoDefense=function(u){return chooseAutoReflect(u)||defenseFollowupAuto(u);};
 // A consumed parry remains in this action's context so each blocked hit heals its actual rolled damage.
 class10BlockHit=function(u,sk,t,damaging){
@@ -5620,7 +5667,7 @@ const defenseFollowupReplayApply=applyClass10Replay;applyClass10Replay=function(
 
 const defenseFollowupEffects=battleSpecialEffects;battleSpecialEffects=function(u){const out=defenseFollowupEffects(u);if(u.archerVeil>0)out.push('<span class="battle-effect-icon special-effect good" data-effect="class10_stealth" title="ล่องหน · ลดดาเมจท่าเดี่ยวแรก 50% ได้อีก 1 ครั้ง"><span class="battle-special-image" style="background-position:40% 66.6667%"></span></span>');return out;};
 const defenseFollowupCareer=careerPanel;careerPanel=function(cls){return defenseFollowupCareer(cls)+(baseOf(cls)==='archer'?'<p class="sub">Lv10: ล่องหนแบบพาสซีฟ ลดดาเมจท่าเดี่ยวแรก 50% รวมทุกฮิต 1 ครั้งต่อการต่อสู้ ยังรับสถานะตามปกติ</p>':'');};
-const defenseFollowupDesc=skillDesc;skillDesc=function(id){return defenseFollowupDesc(id)+(id==='hire_merc'?' · สายพ่อค้าเรียกทหารรับจ้างไม่เสียเทิร์น ยังใช้ MP และเงินตามเดิม':'');};
+const defenseFollowupDesc=skillDesc;skillDesc=function(id){return defenseFollowupDesc(id)+(id==='hire_merc'?weaponText(' · ไม่เสียเทิร์น',' · No turn used',' · 不消耗回合'):'');};
 
 // Requested revision: free parry, reflective shield without defense-stat buffs.
 delete SK.ms_gladiator10.bf;

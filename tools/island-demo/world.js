@@ -321,6 +321,8 @@ function drawMap(c){
  dot(c,px(boss.x),py(boss.y),4,'#ff756f');
  dot(c,px(data.spawn.x),py(data.spawn.y),4,'#81e5ad');
  dot(c,px(p.x),py(p.y),4,'#fff');
+ const guide=window.townQuests;
+ if(guide?.destination())guide.drawRoute(c,px(data.spawn.x),py(data.spawn.y),px(p.x),py(p.y),{via:true,scale:w<=180 ? .84 : 1.1});
 }
 function reset(){keys.clear();joy.x=joy.y=0;joy.id=null;$('stick').style.transform='';moving=running=false;}
 let publishedPlayer=sessionStorage.getItem(I.key);

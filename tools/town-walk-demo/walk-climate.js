@@ -104,16 +104,22 @@ function create(){
 }
 // Preserve actor identity for the voice cooldown even as positions change.
 function voiceActors(){
- const cache=new WeakMap(),species=new Map((scope.LivingBeastCatalog?.models||[]).map(m=>[m.id,m.sp]));
+ const cache=new WeakMap(),models=new Map((scope.LivingBeastCatalog?.models||[]).map(m=>[m.id,m]));
  return (actors,scale=1)=>{
   const out=[];
   for(const e of actors){
    if(!e||e.state&&e.state!=='roaming'||e.dead||e.cooldown>0||e.hp===0)continue;
-   const sp=e.appearance?.sp||e.beastSpecies||e.sp||species.get(e.modelId||e.beastModelId)||e.modelId;
+   // Party enemies carry appearance, solo enemies carry beastForm, regional patrols only a model ID.
+   const model=models.get(e.modelId||e.beastModelId);
+   const sp=e.appearance?.sp||e.beastSpecies||e.sp||model?.sp||e.modelId;
    if(!sp)continue;
+   const beastForm=e.appearance?.form??e.appearance?.evo??e.beastForm??e.evo??e.form??model?.form??0;
    const p=e.position||e;let point=cache.get(e);
-   if(!point){point={};cache.set(e,point)}
-   point.sp=sp;point.x=p.x*scale;point.y=p.y*scale;out.push(point);
+   if(!point||point.sp!==sp||point.beastForm!==beastForm){
+    point={sp,beastForm};cache.set(e,point);
+   }
+   point.beastModelId=model?.sp===sp&&model.form===beastForm?model.id:undefined;
+   point.x=p.x*scale;point.y=p.y*scale;out.push(point);
   }
   return out;
  };

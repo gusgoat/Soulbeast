@@ -114,6 +114,46 @@ export function mountAnnouncements() {
  .boss-portrait{display:block;width:min(164px,48vw);aspect-ratio:1;overflow:hidden;margin:0 auto 10px;border:1px solid #a8844d;border-radius:12px;background:#091d2a}.boss-portrait img{display:block;width:100%;height:100%;object-fit:contain}
  .boss-portrait img.atlas{width:400%;height:400%;object-fit:fill}
  .compact .boss-portrait{width:44px;flex:none;margin:0;border-radius:8px}.logo{width:190px;max-width:70%;height:auto}.card h2{font-size:25px;margin:16px 0}.card p{line-height:1.7}.flag{width:48px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px}.card .close{position:absolute;right:8px;top:8px}.continue{width:100%;margin-top:12px}
+ @media (orientation:landscape) and (max-height:640px){
+  .shade{
+   grid-template: minmax(0,1fr) / minmax(0,1fr);
+   padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  }
+  .card{
+   --gap:clamp(6px,2.6dvh,12px);
+   width:min(630px,100%);max-height:100%;padding:clamp(10px,4dvh,22px) clamp(12px,3vw,24px);
+   display:grid;grid-template-columns:minmax(0,34fr) minmax(0,66fr);grid-template-rows:repeat(5,auto);
+   gap:var(--gap) clamp(20px,5vw,40px);align-items:center;
+   font-size:clamp(14px,2.5vw,17px);line-height:1.35;
+   background:radial-gradient(ellipse at 18% 14%,#215564,transparent 55%),linear-gradient(135deg,#0c303b,#061923 88%);
+  }
+  .card:focus{outline:1px solid #ffe3a4;outline-offset:-3px}
+  .card::before{content:"";position:absolute;left:calc(34% + 10px);top:7%;bottom:7%;width:1px;background:linear-gradient(transparent,#ecbd6d99 25% 75%,transparent)}
+  .card .close{top:5px;right:5px;width:44px;min-height:44px;padding:0;z-index:1}
+  .card .logo{grid-area:1/1;justify-self:center;width:100%;max-width:190px;max-height:clamp(36px,14dvh,58px);object-fit:contain}
+  .card .boss-portrait{
+   grid-area:2/1/-1;place-self:center;width:min(94%,46dvh,174px);margin:0;
+   box-shadow:0 0 0 3px #071f2a,0 0 0 4px #d6b77680,0 5px 14px #0006;
+  }
+  .card:has(.boss-portrait[hidden]) .logo{grid-row:1/-1}
+  .card h2,.card p,.card .continue{grid-column:2;margin:0;min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+  .card h2{grid-row:1;font-size:clamp(18px,3.3vw,24px);line-height:1.3;margin-right:38px;text-align:left;color:#ffdf95;text-shadow:0 2px 4px #0009}
+  .card p{line-height:1.35;text-align:left}
+  .card .country{grid-row:2;margin-right:38px;display:flex;align-items:center;font-size:.94em;color:#f8dca1}
+  .card .flag{width:clamp(32px,12dvh,44px);height:clamp(22px,8dvh,31px)}
+  .card .description{grid-row:3;font-weight:bold;color:#fff2cf;font-size:1.12em}
+  .card .location{grid-row:4;color:#bad8dc;font-size:.93em}
+  .card:has(.location:empty) h2{font-size:clamp(17px,3vw,21px)}
+  .card:has(.location:empty) .description{font-size:1em}
+  .card p:empty{display:none}
+  .card .continue{grid-row:5;font-weight:bold;min-height:44px;padding:7px 12px;box-shadow:inset 0 1px #fff2,0 3px 7px #0004}
+ }
+ @media (orientation:landscape) and (max-height:267px){
+  .card{--gap:4px;font-size:14px;padding-block:8px}
+  .card h2{font-size:17px}
+  .card .logo{max-height:32px}
+  .card .boss-portrait{width:min(90%,43dvh)}
+ }
  @media(prefers-reduced-motion:no-preference){.card{animation:appear .15s ease-out}@keyframes appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}}
  </style><aside class="compact" hidden aria-label="ประกาศกิจกรรม"><span class="boss-portrait" hidden></span><button class="details"></button><button class="close" aria-label="อ่านแล้วและปิดประกาศ">×</button></aside>
  <div class="shade" hidden><section class="card" role="dialog" aria-modal="true" aria-labelledby="eventTitle" tabindex="-1"><button class="close" aria-label="ปิดประกาศ">×</button><img class="logo" alt="SoulBeast"><h2 id="eventTitle"></h2><span class="boss-portrait" hidden></span><p class="country"></p><p class="description"></p><p class="location"></p><button class="continue">รับทราบ</button></section></div>`;

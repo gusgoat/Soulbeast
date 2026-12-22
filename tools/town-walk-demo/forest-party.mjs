@@ -1,4 +1,4 @@
-import {openForest} from '../../assets/forest-walk/forest-25d.js?v=forest-hud-127';
+import {openForest} from '../../assets/forest-walk/forest-25d.js?v=quest-route-128';
 import {connectDungeonParty,partyMotion,partySessionKey} from '../../client/dungeon-party.mjs?v=party-vitals-1';
 import {regionalPartyCommand} from '../../client/regional-dungeon-party.mjs';
 import {regionalFight} from '../../outputs/dungeon-layout-design-20261125/mine-scene/regional-fight.mjs?v=forest-party-1';
@@ -18,6 +18,22 @@ function say(text){
  hintTimer=setTimeout(()=>{if(!done&&$('retry').hidden)$('hint').textContent=''},3500);
 }
 const read=()=>JSON.parse(sessionStorage.getItem('soulbeast-walk-preview-player-v1'));
+let route=null;
+function partyQuestRoute(player,plan,cleared){
+ const id=player?.worldQuests?.tracked;
+ if(!id||!window.WalkQuestEngine?.drawRoute)return null;
+ const quest=window.WorldQuestData.quests.find(q=>q.id===id);
+ const d=window.WalkQuestEngine.trackedDestination(player,quest);
+ if(!d)return null;
+ if(!plan)return {kind:'return',via:true};
+ // Party rooms have no search scenery. Only the two trails lead out, after the encounter.
+ if(plan.kind==='boss'){
+  const target=d.type==='boss'&&d.zone===zone&&(zone!==7||d.country===player.country);
+  return {kind:'boss',via:!target};
+ }
+ if(!cleared&&plan.kind!=='entrance')return {kind:'foe',via:true};
+ return {kind:'trail',via:true};
+}
 const peers=new Map(),avatars=new Map();
 let session,rpc,state,scene,plan,motion,fight,guard,timer,hero,foe,renderer,mixer;
 let loading=false,fetching=false,closed=false,done=false,cleared=false,last=0,retryAt=0;
@@ -138,7 +154,7 @@ async function mount(data,reset){
  $('progress').textContent=(kind==='boss'?'หน้าประตูบอส':'ก้าว '+depth+'/10')+' · '+labels[kind];
  say('กำลังเปิดเส้นทาง…');
  const next=await openForest($('field'),()=>{},()=>{},{
-  minimap:$('map'),playerAvatar:hero,encounterAvatar:foe,party:{move,nearby},zoneTheme:themes[zone],
+  minimap:$('map'),questRoute:()=>route,playerAvatar:hero,encounterAvatar:foe,party:{move,nearby},zoneTheme:themes[zone],
   placeMap:map,training:zone===7,entrance:kind==='entrance',bindingDepth:depth,castleStep:Math.max(1,depth),
   footprintPack:pack,beastRenderer:renderer,traveler:kind==='stranger'?{}:null,
   soundMix:()=>({enabled:document.documentElement.dataset.walkAudio==='enabled',effectsBus:WalkAudio.effectsBus}),
@@ -175,7 +191,19 @@ async function sync(side,reset=false,follow=false){
   if(id!==requestId||closed||leaving||exitResult||fight.busy)return;
   if(data.defeated){await leave(true);return}
   if(data.zone!==zone)throw Error('wrong_regional_dungeon');
-  if(data.complete){done=true;pause();say('พิชิตบอสแล้ว · ออกจากป่าเพื่อกลับแผนที่');$('exit').textContent='กลับแผนที่';return}
+  if(data.complete){
+   done=true;pause();say('พิชิตบอสแล้ว · ออกจากป่าเพื่อกลับแผนที่');
+   // The completed room has no walkable portal. The return button is now the only exit.
+   const button=$('exit');
+   button.textContent='กลับแผนที่';
+   route=null;scene?.refreshRoute();
+   if(partyQuestRoute(read(),null,true)){
+    const mark=document.createElement('span');mark.textContent='✕ ';mark.style.color='#ffdb32';
+    mark.setAttribute('aria-hidden','true');button.prepend(mark);
+   }
+   return;
+  }
+  route=partyQuestRoute(read(),data.plan,data.cleared);
   if(!scene||plan.scene!==data.plan.scene||data.cleared!==cleared||reset){
    loading=true;pause();
    if(data.advanced)motion?.encounter({kind:'forestAdvance',scene:data.plan.scene});

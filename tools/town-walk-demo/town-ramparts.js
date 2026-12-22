@@ -436,14 +436,56 @@ window.TownRamparts=(()=>{
    g.fillStyle=hole;g.fillRect(-1,-1,2,2);g.restore();
    sprite.drawImage(g.canvas,-424,-360,848,448);
   }
+  // Cache a padded world rectangle, not a frame. Camera, hero cut-outs, lamps,
+  // waving flags and the ordering of the foreground trees still update every draw.
+  const groves=[{},{}];
+  function release(){
+   for(const layer of groves){
+    if(layer.tile)layer.tile.width=layer.tile.height=1;
+    layer.tile=null;
+   }
+  }
+  function border(c,front,dx,dy,w,h,density){
+   const floor=height*F;
+   if(front){
+    // The same north limit used to trim crowns in drawGrove.
+    const line=south*F-(village?42:80)-2;
+    if(dy+h<=line)return;
+    const cut=Math.max(0,line-dy);dy+=cut;h-=cut;
+   }else if(dx>190&&dy>190&&dx+w<width-190&&dy+h<floor-190)return;
+   const layer=groves[+front],ready=trees.every(im=>im?.naturalWidth);
+   const fresh=layer.tile&&layer.ready===ready&&dx>=layer.x&&dy>=layer.y&&
+    dx+w<=layer.right&&dy+h<=layer.bottom&&density<=layer.maxDensity;
+   if(!fresh){
+    // Reuse the same two surfaces. Cap allocation on tablets and while zooming out.
+    const pad=160,x=Math.floor(dx-pad),y=Math.floor(dy-pad);
+    const ww=Math.ceil(w+pad*2+2),hh=Math.ceil(h+pad*2+2);
+    const scale=Math.min(Math.ceil(density*4)/4,2304/ww,2048/hh,Math.sqrt(2200000/(ww*hh)));
+    const tile=layer.tile??document.createElement('canvas');
+    const pw=Math.ceil(ww*scale),ph=Math.ceil(hh*scale);
+    if(tile.width!==pw)tile.width=pw;
+    if(tile.height!==ph)tile.height=ph;
+    const g=tile.getContext('2d');
+    if(!g){
+     if(front)drawGrove(c,dx,dy,w,h,true);else edgeForest(c,dx,dy,w,h,false);
+     return;
+    }
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);
+    g.setTransform(scale,0,0,scale,-x*scale,-y*scale);
+    if(front)drawGrove(g,x,y,ww,hh,true);else edgeForest(g,x,y,ww,hh,false);
+    Object.assign(layer,{tile,x,y,right:x+ww,bottom:y+hh,scale,ready,maxDensity:Math.ceil(density*4)/4});
+   }
+   c.drawImage(layer.tile,layer.x,layer.y,layer.tile.width/layer.scale,layer.tile.height/layer.scale);
+  }
   function draw(c,o,x,y,z,shadows,t,hero,overview){
    const tr=c.getTransform(),W=c.canvas.width/tr.a,H=c.canvas.height/tr.d;
    if(o.type!=='exterior'&&o.type!=='southForest'&&(x+420*z<0||x-420*z>W||y+250*z<0||y-420*z>H))return;
    c.save();c.translate(x,y);c.scale(z,z);
    const sprite=shadows?.sprite(c,x,y)??c;
    const time=overview?null:t;
-   if(o.type==='exterior')edgeForest(c,-x/z,-y/z,W/z,H/z,overview);
-   else if(o.type==='southForest'){if(!overview)drawGrove(c,-x/z,-y/z,W/z,H/z,true);}
+   if(o.type==='exterior'||o.type==='southForest'){
+    if(!overview)border(c,o.type==='southForest',-x/z,-y/z,W/z,H/z,z*tr.a);
+   }
    else if(o.type==='ramp'){
     const tile=cache('ramp-'+(o.lateral?o.west:'south'),()=>bake(310,204,g=>{
      g.translate(155,102);threshold(g,o);
@@ -460,7 +502,7 @@ window.TownRamparts=(()=>{
    }
    c.restore();
   }
-  return {items,draw};
+  return {items,draw,release};
  }
  return {create};
 })();

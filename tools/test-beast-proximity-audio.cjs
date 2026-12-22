@@ -11,6 +11,24 @@ wolf.cooldown=10;engine.tick(.1,frame);assert(!engine.stats().playing,'Defeated/
 for(const sp of keys){const sound=create({catalog,makeAudio:src=>new Audio(src),random:()=>0}),a=actor(sp,0);sound.tick(.1,{position:p,actors:[a],enabled:true,volume:.5});assert.equal(sound.stats().species,sp);assert(catalog.species[sp].urls.includes(sound.stats().src));sound.dispose();}
 assert.equal(catalog.modelCount,177);assert.equal(keys.length,132);
 assert.equal(catalog.species.demon_knight.group,'demonLaughFx','Latest uploaded demon-knight revision');assert.equal(catalog.species.mermaid.group,'voice_mermaid','Latest uploaded mermaid revision');
+// Living cries follow the same zero-based form in walking and battle.
+for(const [sp,form,group] of [
+ ['pixie',0,'appearance-pixie'],['pixie',1,'appearance-pixie'],['pixie',2,'appearance-pixie'],
+ ['mandrake',0,'voice_mandrake'],['mandrake',1,'appearance-mandrake-screamer'],
+ ['mandrake',2,'appearance-mandrake-queen'],['cerberus',0,'beast-living-dog']
+]){
+ const expected=catalog.resolve(sp,form);
+ assert.equal(expected.group,group);
+ assert.equal(expected.urls.length,1);
+ const engine=create({catalog,makeAudio:src=>new Audio(src),random:()=>.99});
+ engine.tick(.1,{position:p,actors:[{...actor(sp),beastForm:form}],enabled:true,volume:1});
+ const assets={},mixer={groups:{},play(g){assert.equal(assets[this.groups[g][0]],engine.stats().src);}};
+ assert(catalog.play(sp,form,assets,mixer));
+ assert.equal(engine.stats().src,expected.urls[0]);
+ engine.dispose();
+}
+assert.match(catalog.resolve('pixie').urls[0],/270ede75655b57138eae027e\.mp3$/);
+assert.match(catalog.resolve('cerberus').urls[0],/3bc5656be205f09a203a355a\.mp3$/);
 // The walking mixer must use the gesture-unlocked shared context on iOS, with effect gain.
 const events={},attached=[];let prefs={enabled:true,volume:.5,effectsVolume:.4,musicVolume:0};
 const context={state:'running',destination:{},createGain(){return {gain:{value:0},connect(){},disconnect(){this.disconnected=true;}};},resume:async()=>{},suspend:async()=>{},close(){throw Error('Do not close shared context');}};

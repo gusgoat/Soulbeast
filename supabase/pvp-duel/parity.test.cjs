@@ -12,6 +12,7 @@ function roomState(g){
 }
 function board(g){
  const s=roomState(g).state;
+ H.setBoardRows(s.boardRows===8?8:6);
  for(const u of s.units)for(const k of ['usedOnce','previousAttackers','attackers'])if(u[k])u[k]=new Set(u[k]);
  s.blocked=new Map(s.props.flatMap(prop=>prop.parts.map(p=>[H.key(p),prop])));
  return s;

@@ -2,6 +2,7 @@
 export function openColosseumLab(input,H,applyFighterProfile,commonBeastScale){
  if(input.version!==1)throw Error('Unknown colosseum replay');
  if(!H.setBoardRows&&input.boardRows===8)throw Error('Board update required');
+ if(input.shotCover!==true&&H.legacyShotRules)H=H.legacyShotRules();
  H.setBoardRows?.(input.boardRows===8?8:6);
  let seed=input.seed>>>0;
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -19,7 +20,7 @@ export function openColosseumLab(input,H,applyFighterProfile,commonBeastScale){
   const factor=raw.boss?1:commonBeastScale(u.tier,u.level);
   const stats=Object.fromEntries(Object.entries(raw.stats).map(([k,v])=>[k,Math.round(v*factor)]));
   const skills=raw.skills.map(id=>H.skills[id]?id:'original_'+id).filter(id=>H.skills[id]);
-  applyFighterProfile(u,H.skills,{stats,eq:raw.hero?{}:null,skills,passives:raw.passives,types:raw.types});
+  applyFighterProfile(u,H.skills,{stats,autoSkills:raw.autoSkills,eq:raw.hero?{}:null,skills,passives:raw.passives,types:raw.types});
   Object.assign(u,{nativeId:raw.id,baseAura:raw.baseAura||0,partySlot,name:raw.name,stab:raw.stab,atkType:raw.atkType,types:raw.types,
    hp:vital(raw.hp,raw.stats.hp,u.max),mp:vital(raw.mp,raw.stats.mp,u.maxMp),status:{...raw.status},reserve:[],bag:{}});
   if(raw.boss){u.size=3;u.dungeonBoss=true;u.kit=u.kit.filter(id=>!H.skills[id]?.raw?.summon);}

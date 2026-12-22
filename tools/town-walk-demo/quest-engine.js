@@ -42,13 +42,53 @@ function trackedDestination(p,q){
  const route=steps(p,q),step=state(p).accepted[q.id].step;
  if(!Number.isInteger(step)||step<0||step>route.length)return null;
  const o=route[step];
- if(!o)return {country:countryOf(q.place)||q.country,place:q.place};
- if(o.type==='dungeonBoss')return {country:'red',place:'seven-floor-dungeon'};
- const country=objectiveCountry(q,o);
- if(!country)return null;
- const destination={country,place:o.place,zone:o.zone};
- if(o.type==='defeat'||o.type==='chest')destination.onCountryMap=true;
- return destination;
+ const ref={questId:q.id,step,type:o?.type||'return',target:o?o.target:q.npc,kind:o?.kind};
+ if(!o)return {...ref,country:countryOf(q.place)||q.country,place:q.place};
+ if(o.type==='dungeonBoss')return {...ref,country:'red',place:'seven-floor-dungeon'};
+ const flexible=['captureVillage','defend','captureRare'].includes(o.type);
+ const country=objectiveCountry(q,o)||(flexible&&p.country)||q.country||countryOf(q.place);
+ return {...ref,country,place:o.place,zone:o.zone,flexible,onCountryMap:flexible||o.type==='defeat'||o.type==='chest'};
+}
+// Pixel coordinates after map projection. Keep the full marker inside the visible inset,
+// even on zoomed minimaps. Clamp along the ray from the player, never per axis.
+function drawRoute(ctx,x,y,px,py,{cx=ctx.canvas.width/2,cy=ctx.canvas.height/2,radius=Math.min(cx,cy),rect,via=false,scale=1,edgeOnly=false}={}){
+ if(![x,y,px,py].every(Number.isFinite))return;
+ const size=Math.max(.45,scale),pad=13*size+1;
+ const dx=x-px,dy=y-py,d=Math.hypot(dx,dy);
+ let ox=px,oy=py,t=1;
+ if(rect){
+  const l=rect.left+pad,r=rect.right-pad,top=rect.top+pad,b=rect.bottom-pad;
+  if(l>r||top>b)return;
+  ox=Math.max(l,Math.min(r,px));oy=Math.max(top,Math.min(b,py));
+  if(x>r||x<l)t=Math.min(t,((x>r?r:l)-ox)/(x-ox));
+  if(y>b||y<top)t=Math.min(t,((y>b?b:top)-oy)/(y-oy));
+ }else{
+  const r=Math.max(1,radius-pad);
+  if(Math.hypot(x-cx,y-cy)>r){
+   if(Math.hypot(ox-cx,oy-cy)>=r){ox=cx;oy=cy}
+   const vx=x-ox,vy=y-oy,a=vx*vx+vy*vy,b=(ox-cx)*vx+(oy-cy)*vy;
+   t=(Math.sqrt(Math.max(0,b*b+a*(r*r-(ox-cx)**2-(oy-cy)**2)))-b)/a;
+  }
+ }
+ const off=t<1;
+ if(!off&&edgeOnly)return;
+ const mx=ox+(x-ox)*t,my=oy+(y-oy)*t;
+ ctx.save();
+ ctx.lineJoin=ctx.lineCap='round';
+ ctx.strokeStyle='#301b09';ctx.fillStyle='#ffdf28';
+ if(!off){
+  const r=8*size;
+  ctx.beginPath();ctx.moveTo(x-r,y-r);ctx.lineTo(x+r,y+r);ctx.moveTo(x+r,y-r);ctx.lineTo(x-r,y+r);
+  ctx.lineWidth=7*size;ctx.stroke();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=3.8*size;ctx.stroke();
+ }
+ if(off||(via&&d>=43*size)){
+  const offset=off?0:Math.min(30*size,d/2);
+  ctx.translate(mx-offset*dx/(d||1),my-offset*dy/(d||1));
+  ctx.rotate(Math.atan2(dy,dx));ctx.scale(size,size);
+  ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-7,-8);ctx.lineTo(-4,0);ctx.lineTo(-7,8);ctx.closePath();
+  ctx.strokeStyle='#301b09';ctx.lineWidth=4;ctx.stroke();ctx.fill();
+ }
+ ctx.restore();
 }
 function trackedBorder(destination,country,gates,player,distance){
  if(!destination?.country||destination.country===country)return null;
@@ -91,5 +131,5 @@ function claim(p,q,place,npc){
  if(s.tracked===q.id)delete s.tracked;
  grant(p,q);s.completed[q.id]=Date.now();delete s.accepted[q.id];p.gold=(p.gold||0)+gold;questVoice('quest-completed');return true;
 }
-const api={state,available,blockedReason,steps,accept,emit,claim,isTarget,isTracking,toggleTracking,rewardList,rewardText,countryOf,objectiveCountry,searchObjectives,trackedDestination,trackedBorder,needsTownExit};g.WalkQuestEngine=api;if(typeof module!=='undefined')module.exports=api;
+const api={state,available,blockedReason,steps,accept,emit,claim,isTarget,isTracking,toggleTracking,rewardList,rewardText,countryOf,objectiveCountry,searchObjectives,drawRoute,trackedDestination,trackedBorder,needsTownExit};g.WalkQuestEngine=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

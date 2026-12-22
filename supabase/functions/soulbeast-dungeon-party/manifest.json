@@ -2,7 +2,7 @@
   "files": [
     {
       "file": "source/server/accounts/dungeon-party-local.mjs",
-      "sha256": "b4e518b5d328707b174a03c2cca24c98071598b473fc3703147029761fcebfa3"
+      "sha256": "65211bcb9d648f12ba8c7f53a9c987405c8fb62fc90f0f2820ae423282f0439d"
     },
     {
       "file": "source/tools/labyrinth-demo/online-party-rules.mjs",
@@ -10,27 +10,27 @@
     },
     {
       "file": "source/server/accounts/dungeon-party-death.mjs",
-      "sha256": "6f2e4f27a5b1ee1938435cef672691c9d9368b22f8092087848a1b40942665fc"
+      "sha256": "d8e9e2722a7d451fd5f85935503dfbbbc67c410647cccde0635cfd353bd36186"
     },
     {
       "file": "source/server/accounts/dungeon-party-traps.mjs",
-      "sha256": "6e83e3873a2aa9ebdece606defab2a72f69a29ed9a772614ba946fb37ba0722c"
+      "sha256": "9cd026f4a57f21ffa9ae00cdeb6dfa16584937beec17d8ad5d0472a0a394f227"
     },
     {
       "file": "source/server/accounts/dungeon-party-snapshot.mjs",
-      "sha256": "e950c3015979b5fa41c18fe0f907a53338616db3ed769d3b688a24305e0b1f44"
+      "sha256": "08869da13dc2c7a5e1920a99efaaba6f5ab8f4db32aa927b1b176a090e8c4ee0"
     },
     {
       "file": "source/server/accounts/dungeon-party-world.mjs",
-      "sha256": "9d792b8e37753140c6e0fa334e0fe1a2b183d51b2503bda0554ffc22b33fac4f"
+      "sha256": "9492571ff48dba8e0ee4fd4ef10a8ad809076ea42a17da07acd0aa135f980d40"
     },
     {
       "file": "source/server/accounts/dungeon-party-movement.mjs",
-      "sha256": "be2dcb29699122fcfb9ad48eec193d452f3c64832f90992e2114d9ae3ed5d3bf"
+      "sha256": "a3e3a511aba07b1646f54f0aa5d6c66b7c0461de54405a92d6b8adb025fd48f7"
     },
     {
       "file": "source/server/accounts/dungeon-party-service.mjs",
-      "sha256": "c84c885e6a5e5b0b067ae9dee88c1062d1c995bbe0bc1c00962e15a92ceba2c8"
+      "sha256": "7e4ae15da4194394d43dc424c12d288f714bc24aedd2bf2178bd5b32f995e6ee"
     },
     {
       "file": "source/server/accounts/dungeon-party-store.mjs",
@@ -38,7 +38,7 @@
     },
     {
       "file": "source/server/accounts/dungeon-party-http.mjs",
-      "sha256": "0861e52a9b285dc66729a9e72a43054f41efec772948f7b525cbdcc1a9c7b1f1"
+      "sha256": "9e546da5f44bdaa6253f5834537c00590c9f00af0d2359a6ce749092568f1702"
     },
     {
       "file": "source/server/accounts/dungeon-party-saves.mjs",
@@ -46,31 +46,31 @@
     },
     {
       "file": "source/tools/labyrinth-demo/progression.js",
-      "sha256": "76352c816d86c84f8ac4cecdcdcd1f19929a0ede528e51f2c6cc85153c5c5a8f"
+      "sha256": "74c126d19eb8224d5d816c9d44894f7ef71e6343b5100f29f8ae31479025ffd3"
     },
     {
       "file": "source/tools/labyrinth-demo/floors.js",
-      "sha256": "fa45f2231facf02f1bc2d583ae2ebb6297a29ae483a76b247b625ce034f66147"
+      "sha256": "11e0275f5fcd3ac046974b7be88a99eac610e835827babe09fc891c6a7050fd8"
     },
     {
       "file": "source/tools/labyrinth-demo/maze.js",
-      "sha256": "13b1d85a79639e3c2e6470e3a2e11ea64b9dbbd7a618965a6a6e6564dbdeca6c"
+      "sha256": "8334a03544c9bbffc295129c9f57dc405e404d4abd615609311b78fc1c080c29"
     },
     {
       "file": "source/tools/labyrinth-demo/traps.js",
-      "sha256": "f6e14c0e2dba5e9dacffbbe01cf5e89942644f78df16ac05a9849848fea5cc14"
+      "sha256": "1e64f41677c9fee38147bcb18c38891eb0f1d74f66dfe71b6b1ee8d9f9753ebf"
     },
     {
       "file": "source/server/accounts/dungeon-party-map.mjs",
-      "sha256": "28d4a2a45df83326345becdaf1ce5b0a60352fac9035e875fd82a24a13b76918"
+      "sha256": "c27777ed680c04583457ac8816afc861d55663438bd8ed71830b1ccdc14ced62"
     },
     {
       "file": "source/tools/labyrinth-demo/encounter-rules.js",
-      "sha256": "7198a7f5dbef4db912e19be0c10172409edf3e63c43aa3a61a870d49483220e3"
+      "sha256": "9dfbdf74e680fb64a26c7802b4ce525938452f6b3d3992fc51d6abeeaf479add"
     },
     {
       "file": "source/server/accounts/dungeon-party-enemies.mjs",
-      "sha256": "33a51c1874cae2352ca828ba187484574e34e74c8e0ed2ceda045dd6928e9e21"
+      "sha256": "996c61799c6b61f6b763a892dfe92a9bffcf005821d414ea0feb1c2260630324"
     },
     {
       "file": "source/server/accounts/dungeon-party-combat-runtime.mjs",
@@ -78,7 +78,7 @@
     },
     {
       "file": "source/server/accounts/dungeon-party-respawn.mjs",
-      "sha256": "b64ff84e138060d165ea4ad2621db19ce55f87b9de98bea391a7f106c5706b06"
+      "sha256": "0b54823cab3412e5b6e90d3672a96a958814a60a56a10701da390f686c66478e"
     },
     {
       "file": "source/server/accounts/dungeon-party-rewards.mjs",
@@ -94,15 +94,15 @@
     },
     {
       "file": "solo-combat.mjs",
-      "sha256": "8a8dc386e3b98cd68ae454e0e94d708d2194ef58b1be241f28fdb592511f1eff"
+      "sha256": "9b82d4b5385e6b3ff09c84bebd04eb72909e80e6a757f71034e3859b781c7809"
     },
     {
       "file": "source/server/accounts/dungeon-party-solo-start.mjs",
-      "sha256": "aa86c675ef0c343347f02ae51a57352d5a467faf432a343d0dd4d1e25d82ffea"
+      "sha256": "e5a0d9fb2b8b0b6d57deacc7d9b8a653749a871344b718d947be10ef0400e269"
     },
     {
       "file": "source/tools/town-walk-demo/game-clock.js",
-      "sha256": "f159a0139e9ab9e976dd97d5c1a69fc5d10d80056ad4a80893fbfdb7cc3d3f38"
+      "sha256": "c09df928c53abba74c520eb10105c89c46dc405799ff5010e7d34f5907bd9a05"
     },
     {
       "file": "source/tools/town-walk-demo/beast-habitats.js",
@@ -114,23 +114,23 @@
     },
     {
       "file": "personal-combat.mjs",
-      "sha256": "d21161db86392576da408273f4710998d1cc879bb14c18067c274c4a5986e5d5"
+      "sha256": "7450eb75519af6a1801c92cecd90791bf400dafbc9ec101e87e638d90e82e04a"
     },
     {
       "file": "source/server/accounts/dungeon-party-personal.mjs",
-      "sha256": "16b728e31644064e8c629fbd2685aba22a16e3c2ede1275d2363aaed87b06f91"
+      "sha256": "99f9bfb2abf13bf0d126c1b45fc060ca449e604000033fc43a7146381399a387"
     },
     {
       "file": "engine.mjs",
-      "sha256": "a485d8fc0fc38ad34c7110734d43b62fb79277d47bcd5e4538634295d615f1a0"
+      "sha256": "8600ed6b2077fae6e01aaa3075c71ad05b73bb86eaa50d1f6843b8b837ab2553"
     },
     {
       "file": "dungeon-hex.mjs",
-      "sha256": "96929a4404793a635daa1005588723bcab6a341e4ba401addad585fd42074552"
+      "sha256": "bd03f98d88b202e70da278c8013813de3f00c83d2db20ddd6bef8df54e0acf94"
     },
     {
       "file": "party-lab.mjs",
-      "sha256": "fc1bb15a137c7570f4196b509c57e41fc1b77439def807868f266d0a7d28ef78"
+      "sha256": "162d717187986fc45d257cd13dcec0e6ee141260338113e6a96fdfd83dbdc88c"
     }
   ]
 }

@@ -1,8 +1,8 @@
 // Both the server and the field construct the same board from this immutable encounter input.
-import {makeRaidRules,raidActors} from './world-raid-v1.mjs?v=field-127';
+import {makeRaidRules,raidActors} from './world-raid-v1.mjs?v=field-128';
 
 export function openEncounter(input){
-  const H=makeRaidRules(input.seed,input.version||2),sides=input.sides;
+  const H=makeRaidRules(input.seed,input.version||2,!(input.version>=4||input.shotCover===true)),sides=input.sides;
   H.setBoardRows(input.boardRows===8?8:6);
   if(!Array.isArray(sides)||sides.length!==2)throw Error('invalid encounter');
   const entries=sides.map(members=>{
@@ -25,6 +25,7 @@ export function openEncounter(input){
     const units=state.units.filter(u=>u.team===team),owners=new Map();
     for(const [i,entry] of side.entries()){
       const {seat,slot,unit}=entry,u=units[i],rows=H.startRows/sides[team].length,first=H.startRow+seat*rows;
+      if(unit.autoSkills)u.autoSkills={...unit.autoSkills};
       Object.assign(u,{name:unit.name,nativeId:unit.id,partySlot:{seat,slot,first,last:first+rows-1},level:unit.level,
         types:unit.types,max:unit.maxHp,hp:unit.hp,maxMp:unit.maxMp,mp:unit.mp,speed:unit.speed,
         criticalRate:unit.crit,deadly:unit.deadly,noCritical:unit.noCritical,
@@ -56,7 +57,7 @@ export function openEncounter(input){
       const rescue=H.revivePlan(state);if(rescue)best=rescue.at;
       if(best!==before)path=H.move(state,best)||[];
       if(H.current(state)===actor&&state.winner===null&&!state.afterSkill){
-        for(const id of rescue?[rescue.id]:[...H.shuffleRaid(actor.kit.filter(k=>k!=='slash')),'slash']){
+        for(const id of rescue?[rescue.id]:H.autoSkillOrder(state,actor,[...H.shuffleRaid(actor.kit.filter(k=>k!=='slash')),'slash'])){
           if(!H.available(state,actor,id))continue;
           const skill=H.skills[id];
           let v,areaImpact,rotation=0;

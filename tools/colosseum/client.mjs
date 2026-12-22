@@ -97,13 +97,13 @@ if(accountContext && selectedCharacter){
 }
 const channel=testArena?'soulbeast-colosseum-test-session':'soulbeast-colosseum-session';
 const endpoint=(path,base)=>new URL((testArena?'/test':'')+path,base);
-const field=(await import('./connected-field.mjs?v=cap-5')).createConnectedField(
+const field=(await import('./connected-field.mjs?v=field-128')).createConnectedField(
  (turn,skill,target)=>send({type:'combat',turn,skill,target}),
  enabled=>send({type:'combatAuto',enabled}),{get enabled(){return presentation.enabled},effectsBus:presentation.effectsBus,toggle:toggleSound});
 const practiceType=type=>type==='practice'||type==='survivalPractice';
 const onlineEnabled=!gameWeb||/^https:\/\//i.test(serverURL);
 function practiceSocket(){
- const worker=new Worker(new URL('./practice-worker.mjs?v=field-127',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./practice-worker.mjs?v=field-128',import.meta.url),{type:'module'});
  const socket={readyState:WebSocket.OPEN,local:true,send:data=>worker.postMessage(JSON.parse(data)),close:()=>worker.terminate()};
  worker.onmessage=({data})=>socket.onmessage?.({data:JSON.stringify(data)});
  worker.onerror=()=>socket.onmessage?.({data:JSON.stringify({type:'error',message:'เปิดสนามทดลองไม่ได้'})});
@@ -658,13 +658,13 @@ function unitCard(unit,current,selectable,choose){
  card.dataset.unitId=unit.id;
  card.dataset.dead=String(unit.hp<=0);
  card.dataset.current=String(unit.id===current);
- card.dataset.frame=unit.kind==='player'?'black':beastPortraits[unit.sp]?.length>1?['white','green','blue'][unit.evo||0]||'white':'purple';
+ const portraits=beastPortraits[unit.sp];
+ card.dataset.frame=unit.kind==='player'?'black':portraits?.length>=3?'blue':portraits?.length===2?'green':'purple';
  card.style.setProperty('--painted-card-bg',`url("${frameArt(unit)}")`);
  if(selectable){card.classList.add('battle-target');card.onclick=choose;}
  const face=node('span',null,'battle-face');
  const pose=combatPose(unit);
  const art=node('img');
- const portraits=beastPortraits[unit.sp];
  const fallback=unit.sp?battleAsset(portraits?.[unit.evo||0]||portraits?.[0]):portrait(unit);
  const source=battleAsset(pose?.idle)||fallback;
  art.alt='';

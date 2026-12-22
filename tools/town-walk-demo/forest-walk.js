@@ -50,6 +50,38 @@ const ForestWalk = (() => {
 
   function questContext(zone){const p=new URLSearchParams(location.search),place=p.get('city')||S.P.country+'-capital';return {place,country:p.get('country')||window.WalkQuestEngine.countryOf(place)||S.P.country,zone:zone.id,depth:zone.depth};}
 
+  function forestQuestRoute(zone, walk, sites) {
+    const id = S.P.worldQuests?.tracked;
+    if (!id || !window.WalkQuestEngine?.drawRoute) return null;
+    const quest = window.WorldQuestData.quests.find(q => q.id === id);
+    const d = window.WalkQuestEngine.trackedDestination(S.P, quest);
+    if (!d) return null;
+    // A search site exists only at an eligible depth and can serve several quests.
+    const site = sites.find(s => s.entries.some(e => e.questId === id));
+    if (site) return {kind: "site", site, via: false};
+    const rare = d.type === "captureRare" && zone.id !== 7;
+    const here = rare || (d.zone === zone.id && d.country === questContext(zone).country);
+    if (!here && walk.map === "exit") return {kind: "town", via: true};
+    if (walk.map === "boss") return {kind: "boss", via: !(here && d.type === "boss")};
+    // These encounters block both trails until the player resolves them.
+    if (walk.phase === "pending") {
+      if (walk.map === "training") return {kind: "event", via: true};
+      if (walk.map === "bandit") return {kind: "foe", via: true};
+      if (rare && walk.map === "footprints") {
+        const index = walk.footprintPack?.findIndex(a => SP[a.sp]?.rare);
+        if (index >= 0) return {kind: "foe", index, via: false};
+      }
+    }
+    if (nativeEvent(zone)) return {kind: "event", via: true};
+    // Use the same cached branch preview as the trail labels. Never reveal hidden doors.
+    let side = -1;
+    if (rare || !here) {
+      const fork = nextForkPreview(zone, walk).fork;
+      side = fork?.findIndex(door => !door.h && door.k === (rare ? "beast" : "exit")) ?? -1;
+    }
+    return {kind: "trail", side, via: true};
+  }
+
   function initialMap() {
     return {map: "entrance", phase: "cleared"};
   }
@@ -407,8 +439,8 @@ const ForestWalk = (() => {
     const destination = note.querySelector(".forest-walk-destination");
     const chest = node.querySelector(".forest-walk-chest");
     const questGuide=node.querySelector('.forest-walk-quest-guide');
-    let guideIndex=0;
-    questGuide.onclick=()=>{if(state.questSites?.length)guideIndex=(guideIndex+1)%state.questSites.length;};
+    state.guideIndex=0;
+    questGuide.onclick=()=>{if(state.questSites?.length)state.guideIndex=(state.guideIndex+1)%state.questSites.length;};
     const route = walk.fork?.[walk.side];
     note.querySelector("b").textContent = walk.scene?.title || (walk.map === "boss" ? "ประตูบอส"
       : route?.h ? ZN[zone.id - 1].n : EV[route?.k || walk.map]?.n || ZN[zone.id - 1].n);
@@ -470,7 +502,7 @@ const ForestWalk = (() => {
         "near-chest": "เปิดหีบสมบัติ", waiting: "เดินเข้าใกล้นักเดินทางเพื่อพูดคุย"}[situation];
       const instruction = walk.trapIndex >= 0 && walk.phase === "pending" ? "ระวังกับดักบนทางข้างหน้า"
         : {boss: "เดินไปที่ประตูห้องบอส", training: "เดินเข้าไปสำรวจสถานที่และพูดคุย", landmark: "เดินเข้าใกล้เพื่อสำรวจ"}[walk.map];
-      const site=state.questSites?.[guideIndex%state.questSites.length];
+      const guideIndex=state.guideIndex,site=state.questSites?.[guideIndex%state.questSites.length];
       questGuide.hidden=!site;
       if(site){const dx=site.position[0]-x,dz=site.position[1]-z;const horizontal=Math.abs(dx)>3?(dx<0?'ซ้าย':'ขวา'):'';const vertical=Math.abs(dz)>3?(dz>0?'ขึ้น':'ลง'):'';questGuide.textContent='ภารกิจ '+(guideIndex%state.questSites.length+1)+'/'+state.questSites.length+' · '+site.label+' · '+(vertical+horizontal||'อยู่ใกล้แล้ว')+' '+Math.round(Math.hypot(dx,dz))+' ม.';}
       const message = cue || walk.message || instruction || "";
@@ -494,7 +526,7 @@ const ForestWalk = (() => {
       state.encounterAvatar = window.sealerSprites?.create();
       state.encounterAvatar?.sync(walk.enemies[0]);
     }
-    modules ||= Promise.all(["forest-25d.js", "wells.js", "well-effects.js", "footstep-audio.js"].map(file => import(new URL(file + (file === "forest-25d.js" ? "?v=forest-hud-127" : file === "well-effects.js" ? "?v=slopes-1" : "?v=binding-release-1"), assets).href)));
+    modules ||= Promise.all(["forest-25d.js", "wells.js", "well-effects.js", "footstep-audio.js"].map(file => import(new URL(file + (file === "forest-25d.js" ? "?v=quest-route-128" : file === "well-effects.js" ? "?v=slopes-1" : "?v=binding-release-1"), assets).href)));
     try {
       const [{openForest}, {WELLS}, {createWellEffects, startWellAudio}, {createFootstepAudio}] = await modules;
       if (current !== state) return;
@@ -556,6 +588,7 @@ const ForestWalk = (() => {
         onExit: map === "boss" ? null : side => next(zone, walk, side),
         onStep: (...args)=>state.drySteps.step(...args),
         questSites: state.questSites,
+        questRoute: () => state.questRoute,
         onQuest: state.hasSearch ? siteId => {
           if (!active(zone, walk) || nativeEvent(zone)) return;
           walk.position = state.scene.position();
@@ -619,6 +652,9 @@ const ForestWalk = (() => {
       current.questSignature = questSignature;
       loadScene(current);
     }
+    const route = forestQuestRoute(zone, walk, current.questSites);
+    if (route?.site && route.site !== current.questRoute?.site) current.guideIndex = current.questSites.indexOf(route.site);
+    current.questRoute = route;
     if (current.node.parentNode !== host) host.appendChild(current.node);
     const remaining = ZDEPTH - Math.max(0, Math.min(ZDEPTH, Number(zone.depth) || 0));
     const distance = walk.map === "boss" ? ct("ถึงประตูบอสแล้ว", "Boss gate reached", "已到达首领之门")

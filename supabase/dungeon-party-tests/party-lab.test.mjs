@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {partyLab} from '../functions/soulbeast-dungeon-party/party-lab.mjs';
-import {startDungeonHex,dungeonStep} from '../functions/soulbeast-dungeon-party/dungeon-hex.mjs';
+import {startDungeonHex,dungeonStep,unpackDungeon} from '../functions/soulbeast-dungeon-party/dungeon-hex.mjs';
 import {createEngine,createWorkbook,createUtilities} from '../functions/soulbeast-dungeon-party/engine.mjs';
+import {partyCombatRuntime} from '../functions/soulbeast-dungeon-party/source/server/accounts/dungeon-party-combat-runtime.mjs';
+import {makeRaidRules} from '../../battle-ui-v1/world-raid-v1.mjs';
 
 const {H}=partyLab,engine=createEngine(createWorkbook(),createUtilities(()=>'',()=>''),()=>.4).partyCombat;
 const jobs=Object.entries(H.legacy.actors).filter(([art,a])=>art.endsWith('-male')&&a.base);
@@ -35,3 +37,82 @@ for(const [art,def] of jobs){
  }
 }
 console.log('Verified Lv.60 kits, live passives and ownership:',jobs.length,'jobs, shadow clone openers',openers);
+
+// Exercise the same command as the field through validation, turn advancement and save sync.
+for(const lab of [partyLab,null])for(const state of ['living','fallen','fallen-off-order']){
+ const members=[member('swordsman','A'),member('merchant','B')];
+ const allies=members.flatMap((m,i)=>engine.team(m.save.P,m.code,i).team);
+ const room={members,dungeon:{enemies:{}}};
+ const run={id:'swap',kind:'boss',status:'active',participants:['A','B'],wallets:{A:600,B:600},
+  battle:{allies,enemies:[engine.beast('scarab',60,'boss')]}};
+ startDungeonHex(run,members,null,engine,lab);
+ const s=run.hex.state,rules=lab?.H||makeRaidRules(1,4);
+ const hero=s.units.find(u=>u.nativeId===allies[0].id),fresh=hero.reserve[0];
+ const old=s.units.find(u=>u.owner===hero.id),other=s.units.find(u=>u.ownerCode==='B'&&u.uid===1);
+ // The outgoing pet may precede the hero in the queue, or have no pending turn.
+ s.order=[hero.id,...s.order.filter(id=>id!==old.id&&id!==hero.id)];
+ if(state!=='fallen-off-order')s.order.unshift(old.id);
+ s.cursor=s.order.indexOf(hero.id);
+ s.props=[];
+ const [target,empty]=rules.deploymentCells(unpackDungeon(s));
+ if(state!=='living'){
+  old.hp=0;
+  old.pos=target;
+  allies.find(u=>u.id===old.nativeId).hp=0;
+ }
+ const combat=partyCombatRuntime({engine,partyLab:lab,now:()=>0});
+ run.waiting={actor:hero.id,ownerCode:'A',turn:0,deadline:15000};
+ const choose=(friend,cell=target)=>combat.choose(room,run,'A',{actor:hero.id,turn:0,skill:'hex:deploy/'+fresh.id,target:rules.key(cell),friend});
+ const otherPos=other.pos;
+ other.pos=target;
+ await assert.rejects(choose(old.id),/invalid_hex_command/);
+ other.pos=otherPos;
+ const otherHp=other.hp;
+ if(!old.hp)other.hp=0;
+ await assert.rejects(choose(other.id,empty),/invalid_hex_command/);
+ other.hp=otherHp;
+ const hp=fresh.hp;
+ fresh.hp=0;
+ await assert.rejects(choose(old.id),/invalid_hex_command/);
+ fresh.hp=hp;
+ await choose(old.id);
+
+ const next=run.hex.state,owner=next.units.find(u=>u.id===hero.id);
+ assert.deepEqual(next.order,[...s.order.filter(id=>id!==old.id),fresh.id]);
+ assert.equal(next.order[next.cursor],s.order[s.cursor+1]);
+ assert(!next.units.some(u=>u.id===old.id));
+ assert.deepEqual(owner.reserve.map(u=>[u.id,u.hp]),[[old.id,old.hp]]);
+ const deployed=next.units.find(u=>u.id===fresh.id);
+ assert.equal(deployed.owner,hero.id);
+ assert.equal(deployed.hp,hp);
+ assert.deepEqual(deployed.pos,target);
+ assert.deepEqual(members[0].save.P.party,[2]);
+ assert.deepEqual(members[1].save.P.party,[1]);
+ assert.equal(members[0].save.P.pets.find(p=>p.uid===1).hp,state==='living'?500:0);
+}
+console.log('Verified living and fallen companion replacements in both dungeon rulesets');
+
+// The two-hex minimum is for player sealers, not ordinary NPCs with the same class art.
+for(const lab of [null,partyLab]){
+ const rules=lab?.H||makeRaidRules(123,4);
+ for(const [characterId,def] of Object.entries(rules.legacy.actors)){
+  if(def.base)assert.equal(rules.openingSteps({characterId,speed:5,mods:{}}),2,characterId);
+ }
+ const members=[member('mage','A')],room={members,dungeon:{enemies:{}}};
+ const allies=engine.team(members[0].save.P,'A',0).team.filter(u=>u.kind==='player');
+ const run={id:'movement',kind:'solo',status:'active',participants:['A'],wallets:{A:0},battle:{allies,enemies:[engine.human('mage',1,'e0')]}};
+ startDungeonHex(run,members,null,engine,lab);
+ const s=run.hex.state,hero=s.units.find(u=>!u.team),npc=s.units.find(u=>u.team);
+ hero.speed=npc.speed=5;
+ assert.equal(rules.openingSteps(hero),2);
+ assert.equal(rules.openingSteps(npc),1);
+ assert.equal(rules.openingSteps({...hero,temporary:1}),1);
+ assert.equal(rules.postSteps(hero),0);
+ s.cursor=s.order.indexOf(hero.id);s.props=[];s.hills=[];s.spent=0;
+ hero.pos={q:1,r:2};npc.pos={q:5,r:2};
+ const move=target=>dungeonStep(room,run,engine,{ownerCode:'A',turn:0,actor:hero.id,skill:'hex:move',target},lab);
+ assert.throws(()=>move('4,2'),/invalid_hex_command/);
+ move('3,2');
+ assert.deepEqual(run.hex.state.units.find(u=>u.id===hero.id).pos,{q:3,r:2});
+}
+console.log('Verified player movement floor and NPC speed in both dungeon rulesets');

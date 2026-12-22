@@ -2995,10 +2995,12 @@ const hexDungeonFloors=[
 ]
 ;
 // The legacy spell ID remains the key for its artwork and unlock data.
-function loadSkillBook(data, skills, coverage) {
+function loadSkillBook(data, skills, coverage, oldShots=false) {
   const specialised = new Set(['ground_p1','flying_p2','th_hide','sw_whirl','gl_shield','gl_taunt','ground_aoe']);
   const support = new Set(['buff','heal','form','revert','rest','summon']);
-  const sky = /thunder|meteor|lightning|rain|rockfall/i;
+  // Match rain attacks without treating "drain" as rain. Old arena recordings used that rule.
+  const sky = /thunder|meteor|lightning|arrowRain|bladeRain|^rain$|rockfall/i;
+  const thrown = new Set(['coin','coinBomb','shuriken','bullet','arrow','fireball']);
   for (const [id, raw] of Object.entries(data.skills)) {
     const key = specialised.has(id) ? 'original_'+id : id;
     if (id==='attack') continue;
@@ -3009,11 +3011,13 @@ function loadSkillBook(data, skills, coverage) {
       shape?'medium':raw.t==='p'&&!/^(ar_|gn_|sn_|gs_)/.test(id)?'near':'far';
     const heal=raw.t==='heal', helpful=support.has(raw.t);
     const scaled=Math.round(34*Math.sqrt((raw.basePower||raw.pw||1)/125)*(coverage[shape||'single']||1)*(1+(raw.rank-1)*.035));
+    const fromSky=sky.test(raw.arch)||(oldShots&&raw.arch==='drain');
+    const shot=!helpful&&(range==='far'||(!oldShots&&range==='medium'&&thrown.has(raw.arch)));
     const config={name:raw.n,original:id,raw,range,shape,heal,helpful,physical:raw.t==='p',turns:raw.tn||3,
       mp:raw.mp||0,cooldown:raw.cd||0,scale:coverage[shape||'single'],drain:raw.ls||0,charge:raw.charge||0,
       power:heal?raw.pw||25:['p','m','h'].includes(raw.t)?scaled:0,
-      delivery:sky.test(raw.arch)?'sky':range==='far'&&!helpful?'projectile':'direct',
-      debuff:['debuff','status'].includes(raw.t),hitsAir:sky.test(raw.arch),hitsBurrow:false};
+      delivery:fromSky?'sky':shot?'projectile':'direct',
+      debuff:['debuff','status'].includes(raw.t),hitsAir:fromSky,hitsBurrow:false};
     if(skills[key]) Object.assign(skills[key],{raw,helpful});
     else skills[key]=config;
   }
@@ -3038,7 +3042,7 @@ function loadSkillBook(data, skills, coverage) {
   }
   return book;
 }
-function makeRaidRules(seed,combatRevision){
+function makeRaidRules(seed,combatRevision,oldShots=false){
   const Math=Object.create(globalThis.Math);
   Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   // Keep saved formations in their original axial coordinates. The added top row is r = -1.
@@ -3138,7 +3142,7 @@ function makeRaidRules(seed,combatRevision){
     sk.physical=meta.physical||id==='slash';
     if(meta.base)sk.power=Math.round((sk.heal?meta.base:34*Math.sqrt(meta.base/125))*sk.scale);
   }
-  const book=(loadSkillBook)(legacy,skills,coverageScale);
+  const book=(loadSkillBook)(legacy,skills,coverageScale,oldShots);
   const raidKit=['wb_claw','wb_flame','wb_lance','wb_storm','boss_legend_call'];
   Object.assign(skills.wb_flame,{range:'medium',delivery:'projectile'});
   Object.assign(skills.wb_lance,{range:'far',delivery:'projectile'});
@@ -3562,7 +3566,9 @@ function makeRaidRules(seed,combatRevision){
   const current = s => s.units.find(u=>u.id===s.order[s.cursor]);
   function openingSteps(u) {
     const swordsman=legacy.actors[u.originalActor||u.characterId]?.base==='swordsman';
-    return allowance(effectiveSpeed(u),Number(combatRevision>=2&&swordsman));
+    const steps=allowance(effectiveSpeed(u),Number(combatRevision>=2&&swordsman));
+    // The floor applies to normal opening movement only, after speed and class bonuses.
+    return !oldShots&&human(u)&&!u.temporary&&!u.npcHuman?Math.max(2,steps):steps;
   }
   function movementBudget(s) {
     const u=current(s);
@@ -3922,26 +3928,29 @@ function makeRaidRules(seed,combatRevision){
     }
     return {area,steps};
   }
-  function deploymentCells(s,u=current(s)){
+  function deploymentCells(s,u=current(s),outgoing=null){
     if(!human(u)||u!==current(s)||u.away||u.strike||taunter(s,u)||s.afterSkill||s.winner!==null)return [];
-    return cells.filter(p=>distanceToCell(footprint(u),p)===1&&!s.blocked.has(key(p))&&!s.units.some(t=>!t.sealed&&footprint(t).some(f=>key(f)===key(p))));
+    return cells.filter(p=>distanceToCell(footprint(u),p)===1&&!s.blocked.has(key(p))&&
+      !s.units.some(t=>!t.sealed&&!(t===outgoing&&t.hp<=0)&&footprint(t).some(f=>key(f)===key(p))));
   }
   function swapOptions(s,outgoing=null){
     const u=current(s);
-    if(!deploymentCells(s).length)return [];
+    if(!deploymentCells(s,u,outgoing).length)return [];
     if(outgoing){
-      if(!s.units.includes(outgoing)||outgoing.owner!==u.id||outgoing.hp<=0||outgoing.temporary)return [];
+      // A fallen companion still occupies its owner's slot. Only the incoming reserve needs HP.
+      if(!ownedCompanions(s,u).includes(outgoing))return [];
     }else if(ownedCompanions(s,u).length>=companionLimit(u)||s.units.filter(v=>v.team===u.team&&!v.sealed).length>=s.teamLimit)return [];
     return (u.reserve||[]).filter(v=>v.hp>0);
   }
   function deployCompanion(s,reserveId,p,outgoing=null){
     const u=current(s),v=swapOptions(s,outgoing).find(t=>t.id===reserveId);
-    if(!v||!p||!deploymentCells(s).some(c=>key(c)===key(p)))return false;
+    if(!v||!p||!deploymentCells(s,u,outgoing).some(c=>key(c)===key(p)))return false;
     u.reserve.splice(u.reserve.indexOf(v),1);
     if(outgoing){
       s.units.splice(s.units.indexOf(outgoing),1);
       const idx=s.order.indexOf(outgoing.id);
-      s.order.splice(idx,1);s.cursor=s.order.indexOf(u.id);
+      if(idx>=0)s.order.splice(idx,1);
+      s.cursor=s.order.indexOf(u.id);
       delete outgoing.away;delete outgoing.hiddenTurns;delete outgoing.strike;delete outgoing.guard;delete outgoing.tauntTurns;
       u.reserve.push(outgoing);
     }
@@ -4129,7 +4138,7 @@ function makeRaidRules(seed,combatRevision){
     if(combatRevision<3||actor.hp<=0||actor.away||s.afterSkill||actor.strike)return;
     const owner=s.units.find(u=>u.id===actor.pendingOwnerLoss&&!u.hp);
     if(!owner)return;
-    const spells=actor.kit.filter(id=>(skills[id]?.raw?.rev||skills[id]?.raw?.revAll)&&available(s,actor,id));
+    const spells=autoSkillOrder(s,actor,actor.kit.filter(id=>(skills[id]?.raw?.rev||skills[id]?.raw?.revAll)&&available(s,actor,id)));
     if(!spells.length)return;
     const positions=[actor.pos,...Array.from(routes(s).values()).filter(path=>path.length).sort((a,b)=>a.length-b.length).map(path=>path.at(-1))];
     for(const at of positions)for(const id of spells){
@@ -4383,7 +4392,69 @@ function makeRaidRules(seed,combatRevision){
       if(best)return best;
     }
   }
+  function autoSkillSetting(unit,id){
+    const modes=unit.autoSkills;
+    if(!modes)return;
+    // Prefer actual book IDs. Some extra tactics borrow a different skill's animation.
+    const key=id.replace(/^original_/,'');
+    const original=skills[id]?.original;
+    return modes[id]??modes[key]??(original&&!unit.kit.includes(original)?modes[original]:undefined);
+  }
+  // Recorded raids use a seeded order instead of the normal tactical planner.
+  function autoSkillOrder(s,unit,ids){
+    if(!unit.autoSkills||unit.pendingCast||unit.away||unit.strike)return ids;
+    const preferred=[],normal=[];
+    for(const id of ids){
+      const mode=autoSkillSetting(unit,id);
+      if(mode==='prefer'&&usefulAutoSkill(s,unit,id))preferred.push(id);
+      else if(mode!=='off'&&mode!=='prefer')normal.push(id);
+    }
+    return preferred.concat(normal);
+  }
+  function needsAutoHeal(sk,v){
+    const raw=sk.raw;
+    if(!v.hp)return !v.sealed&&(raw?.rev||raw?.revAll);
+    return v.hp<v.max||(raw?.cure||raw?.cureOne)&&Object.keys(v.status||{}).length>0;
+  }
+  function usefulAutoSkill(s,unit,id){
+    const sk=skills[id],raw=sk?.raw;
+    if(sk?.heal)return s.units.some(v=>v.team===unit.team&&needsAutoHeal(sk,v));
+    if(raw?.form&&raw.form===unit.characterId)return false;
+    if(raw?.t!=='buff'&&!raw?.enchant)return true;
+    // An already-active buff must not monopolize every turn until MP runs out.
+    const buffs=Object.keys(raw.bf||{});
+    if(raw.pas)buffs.push(raw.pas);
+    if(raw.immune)buffs.push('immune_'+raw.immune);
+    if(raw.enchant)buffs.push('enchant_'+raw.enchant);
+    return !buffs.length||s.units.some(v=>v.team===unit.team&&v.hp>0&&
+      (raw.tg!=='self'||v===unit)&&buffs.some(k=>!v.mods[k]?.turns||raw.bf?.[k]>v.mods[k].value));
+  }
   function plan(s) {
+    const unit=current(s);
+    // Finish an action that already started, even if the player manually started it.
+    if(!unit?.autoSkills||unit.pendingCast||unit.away||unit.strike)return planTurn(s);
+    const allowed=[],preferred=[];
+    for(const id of unit.kit){
+      const mode=autoSkillSetting(unit,id);
+      if(mode==='off'||mode==='prefer'&&!usefulAutoSkill(s,unit,id))continue;
+      allowed.push(id);
+      if(!s.afterSkill&&mode==='prefer'&&available(s,unit,id))preferred.push(id);
+    }
+    // Let the normal AI choose a legal target, path and rotation for each set.
+    // Leave the actual kit intact for manual play, effects and later turns.
+    function choose(kit){
+      const view={...unit,kit};
+      const pick=planTurn({...s,units:s.units.map(u=>u===unit?view:u)});
+      // Self-targeted actions must refer to the original actor when executed.
+      return pick?.v===view?{...pick,v:unit}:pick;
+    }
+    if(preferred.length){
+      const pick=choose(preferred);
+      if(pick?.id&&preferred.includes(pick.id))return pick;
+    }
+    return allowed.length===unit.kit.length?planTurn(s):choose(allowed);
+  }
+  function planTurn(s) {
     const rescue=revivePlan(s);if(rescue)return rescue;
     const actor=current(s),enemies=s.units.filter(v=>v.team!==actor.team&&v.hp>0&&visibleTo(v,actor.team));
     if((actor.dungeonBoss||actor.dungeonMinion)&&!s.afterSkill){
@@ -4516,6 +4587,7 @@ function makeRaidRules(seed,combatRevision){
           continue;
         }
         for(const v of valid){
+          if(sk.heal&&autoSkillSetting(actor,id)==='prefer'&&!needsAutoHeal(sk,v))continue;
           const recipient=protector(s,v),hit=damage(sk,actor,recipient);
           const value=sk.heal?valid.reduce((sum,t)=>sum+Math.min(t.max-t.hp,sk.power),0)*.8:hit+(recipient.hp<=hit?45:0)+(1-recipient.hp/recipient.max)*6;
           const score=value-path.length*.1-near*.01;
@@ -4527,16 +4599,17 @@ function makeRaidRules(seed,combatRevision){
     return best;
   }
   function breaksStealth(sk){return !!sk.taunt||sk.tactic==='scatter'||!!sk.debuff||!!sk.power&&!sk.heal;}
-  return {roll:Math.random,shuffleRaid:ids=>shuffle(ids,Math.random),revivePlan,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,treeWall,wallDirection,wallParts,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,get rows(){return rows},firstRow,get startRow(){return startRow},startRows,setBoardRows,hillAt,hillGate,hillStep,hillAccuracy,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
+  return {roll:Math.random,autoSkillOrder,shuffleRaid:ids=>shuffle(ids,Math.random),revivePlan,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,treeWall,wallDirection,wallParts,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,get rows(){return rows},firstRow,get startRow(){return startRow},startRows,setBoardRows,hillAt,hillGate,hillStep,hillAccuracy,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
 }
 // The service and the replay use this exact synchronous ruleset and seed.
 export function openRaid(input) {
-  const H=makeRaidRules(input.seed,input.version||1), members=input.members;
+  const H=makeRaidRules(input.seed,input.version||1,input.shotCover!==true), members=input.members;
   H.setBoardRows(input.boardRows===8?8:6);
   const state=H.create('worldBoss',false,[members.map(m=>({leader:m.units[0].art,beasts:m.units.slice(1).map(u=>u.art)}))]);
   const seatDamage=members.map(()=>0);
   for(const u of state.units.filter(u=>!u.team)){
     const {seat,slot}=u.partySlot, member=members[seat], actual=member.units[slot];
+    if(actual.autoSkills)u.autoSkills={...actual.autoSkills};
     u.level=actual.level;u.name=actual.name;u.types=actual.types;
     u.criticalRate=actual.crit;u.deadly=actual.deadly;u.noCritical=actual.noCritical;
     u.max=u.hp=actual.hp;u.maxMp=u.mp=actual.mp;u.speed=actual.speed;
@@ -4568,7 +4641,7 @@ export function openRaid(input) {
       if(H.current(state)===u&&!state.afterSkill){
         const ids=rescue?[rescue.id]:u.immortalWorld
           ? ['boss_legend_call',...(H.roll()<.25?['wb_storm']:[]),...H.shuffleRaid(['wb_lance','wb_claw','wb_flame']),'wb_storm']
-          : [...H.shuffleRaid(u.kit.filter(id=>id!=='slash')),'slash'];
+          : H.autoSkillOrder(state,u,[...H.shuffleRaid(u.kit.filter(id=>id!=='slash')),'slash']);
         for(const id of ids){
           if(!H.available(state,u,id))continue;
           const sk=H.skills[id];let target=null,areaImpact=null;

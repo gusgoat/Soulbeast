@@ -1074,11 +1074,14 @@ function battlePlaceUnit(u,n){
  (b.queue??=[]).push(n.id);return true;
 }
 function spiritCorpse(u){return [...foesOf(u),...(B()?.retiredUnits||[]).filter(x=>x.side!==u.side)].find(x=>x.hp<=0&&x.sp&&SP[x.sp]&&!x.boss&&!x.temporary&&!x.spiritClaimed&&!x.bossHelper);}
+function mercenaryHireCost(u,gold){
+ return Math.min(Math.floor(Math.max(0,gold)*.10),u.lv*10);
+}
 function addTemporary(u,sk){if(!battleHasRoom(u))return false;let n;
  if(sk.summon==='clone'){n=JSON.parse(JSON.stringify(u));n.st=Object.fromEntries(Object.entries(u.st).map(([k,v])=>[k,Math.max(k==='hp'?1:0,Math.round(v*(k==='hp'?.5:.8)))]));n.hp=n.st.hp;n.mp=n.st.mp;n.skills=n.skills.slice();n.name='ร่างแยก '+u.name;n.shadowOwner=u.id;}
  else if(sk.summon==='enemySpirit'){const corpse=spiritCorpse(u);if(!corpse)return false;n=JSON.parse(JSON.stringify(corpse));n.name='วิญญาณ '+corpse.name;n.hp=Math.max(1,Math.round(n.st.hp*.5));n.mp=Math.round(n.st.mp*.5);n.skills=n.skills.filter(id=>!SK[id]?.summon);n.spiritSource=corpse.id;}
  else if(sk.summon==='golem'){n=wildUnit('bastion_golem',u.lv,0);n.name='โกเลมอัญเชิญ';n.taunt=3;n.skills=['attack','guard_taunt'];}
- else{const P=u.kind==='player'||u.owner!=null?S.P:u;if(!Number.isFinite(P.gold))P.gold=u.lv*30;const cost=Math.floor(Math.max(0,P.gold)*.10);if(cost<1)return false;P.gold-=cost;const jobs=Object.keys(CLS).filter(c=>baseOf(c)!=='merchant'&&tierOf(c)<=Math.max(0,tierOf(u.cls)-1));const lv=Math.max(1,Math.floor(u.lv*.85));const eligible=jobs.filter(c=>tierOf(c)===0||lv>=(tierOf(c)===1?25:40));n=humanUnit('ทหารรับจ้าง',pick(eligible),lv,0);n.skills=n.skills.filter(id=>!SK[id].summon);}
+ else{const P=u.kind==='player'||u.owner!=null?S.P:u;if(!Number.isFinite(P.gold))P.gold=u.lv*30;const cost=mercenaryHireCost(u,P.gold);if(cost<1)return false;P.gold-=cost;const jobs=Object.keys(CLS).filter(c=>baseOf(c)!=='merchant'&&tierOf(c)<=Math.max(0,tierOf(u.cls)-1));const lv=Math.max(1,Math.floor(u.lv*.85));const eligible=jobs.filter(c=>tierOf(c)===0||lv>=(tierOf(c)===1?25:40));n=humanUnit('ทหารรับจ้าง',pick(eligible),lv,0);n.skills=n.skills.filter(id=>!SK[id].summon);}
  n.id=u.id+'_summon_'+(B().summonSerial=(B().summonSerial||0)+1);n.side=u.side;n.owner=u.owner;n.kind='summon';n.temporary=true;n.summonLife=sk.life+1;n.cooldowns={};n.buffs=[];n.status={};n.dots=[];n.immune=null;n.enchant=null;delete n.uid;const placed=battlePlaceUnit(u,n);if(placed&&n.spiritSource){const corpse=[...foesOf(u),...(B().retiredUnits||[])].find(x=>x.id===n.spiritSource);if(corpse)corpse.spiritClaimed=true;}return placed;
 }
 
@@ -1087,8 +1090,8 @@ function scoreValue(e){return Math.round(Math.max(1,e.lv||1)*(['human','player']
 
 function unit(o){return {buffs:[],status:{},pas:[],stab:[],types:[],taunt:0,...o}}
 function playerUnit(){const P=S.P,s=pStats(),w=EQ[P.eq.weapon];
- return unit({id:'P',side:'ally',kind:'player',name:P.name,lv:P.lv,st:s,hp:Math.min(P.hp,s.hp),mp:Math.min(P.mp,s.mp),skills:humanSkills(P.cls,P.lv,P.eq),pas:humanPas(P.cls,P.eq,P.lv),stab:w&&w.el?[w.el]:[],atkType:w?w.t:'p',img:'player',cls:P.cls,gender:['male','female'].includes(P.gender)?P.gender:undefined})}
-function petUnit(p){const s=calcPet(p);return unit({id:'pet'+p.uid,uid:p.uid,side:'ally',kind:'pet',sp:p.sp,evo:p.form||0,name:petName(p),types:SP[p.sp].t.slice(),stab:SP[p.sp].t,lv:p.lv,st:s,hp:Math.min(p.hp,s.hp),mp:Math.min(p.mp,s.mp),skills:petSkills(p),pas:[SP[p.sp].pas],atkType:s.patk>=s.matk?'p':'m',img:p.sp})}
+ return unit({id:'P',side:'ally',kind:'player',...(P.autoSkills?{autoSkills:{...P.autoSkills}}:{}),name:P.name,lv:P.lv,st:s,hp:Math.min(P.hp,s.hp),mp:Math.min(P.mp,s.mp),skills:humanSkills(P.cls,P.lv,P.eq),pas:humanPas(P.cls,P.eq,P.lv),stab:w&&w.el?[w.el]:[],atkType:w?w.t:'p',img:'player',cls:P.cls,gender:['male','female'].includes(P.gender)?P.gender:undefined})}
+function petUnit(p){const s=calcPet(p);return unit({id:'pet'+p.uid,uid:p.uid,side:'ally',kind:'pet',...(p.autoSkills?{autoSkills:{...p.autoSkills}}:{}),sp:p.sp,evo:p.form||0,name:petName(p),types:SP[p.sp].t.slice(),stab:SP[p.sp].t,lv:p.lv,st:s,hp:Math.min(p.hp,s.hp),mp:Math.min(p.mp,s.mp),skills:petSkills(p),pas:[SP[p.sp].pas],atkType:s.patk>=s.matk?'p':'m',img:p.sp})}
 function wildUnit(sp,lv,i,boss){const t={sp,lv,form:formFor(sp,lv),pts:{}},s=calcPet(t,1.1);
  if(boss){s.hp=Math.round(s.hp*2);['patk','matk','pdef','mdef'].forEach(k=>s[k]=Math.round(s[k]*1.15))}
  return unit({id:'e'+i,side:'enemy',kind:'beast',sp,evo:t.form,name:boss||petName(t),types:SP[sp].t.slice(),stab:SP[sp].t,lv,st:s,hp:s.hp,mp:s.mp,skills:petSkills(t),pas:[SP[sp].pas],atkType:s.patk>=s.matk?'p':'m',boss:!!boss,r:SP[sp].r*(boss?2.5:1),img:sp})}
@@ -1320,9 +1323,9 @@ function pvpPts_(pts,limit){const out={};let total=0;for(const k of K){const v=N
 function pvpTeam_(raw,seat,mode){
  const worldParty=['world','raid','guildwar'].includes(mode)?[...(raw.party||[])]:null;carryNormalize_(raw);if(worldParty)raw.party=worldParty;const lv=Number(raw.lv),cls=String(raw.cls||'');if(!Number.isInteger(lv)||lv<1||lv>60||!pvpOwn_(CLS,cls))pvpFail_('bad character');if((tierOf(cls)===1&&lv<25)||(tierOf(cls)===2&&lv<40))pvpFail_('bad class');
  const eq={};for(const [slot] of SLOTS){const id=raw.eq&&raw.eq[slot];if(!id)continue;if(!pvpOwn_(EQ,id)||EQ[id].slot!==slot||EQ[id].lv>lv)pvpFail_('bad equipment');eq[slot]=id}if(!eq.weapon)pvpFail_('bad weapon');
- const p={worldPower:num_(raw.worldPower,1e9),name:String(raw.name||'ผู้ผนึก').slice(0,20),cls,lv,pts:pvpPts_(raw.pts,5*(lv-1)),eq,pets:[],party:[],gold:num_(raw.gold,1e9)};
+ const p={autoSkills:raw.autoSkills,worldPower:num_(raw.worldPower,1e9),name:String(raw.name||'ผู้ผนึก').slice(0,20),cls,lv,pts:pvpPts_(raw.pts,5*(lv-1)),eq,pets:[],party:[],gold:num_(raw.gold,1e9)};
  const saved=Array.isArray(raw.pets)?raw.pets:[],ids=Array.isArray(raw.party)?[...new Set(raw.party)]:[];if(ids.length>(['world','raid','guildwar'].includes(mode)?raidPetLimit_(raw):clsSum(cls)))pvpFail_('too many pets');
- for(const uid of ids){if(!raw.carried.includes(uid))pvpFail_('pet at camp');const pet=saved.find(x=>x.uid===uid);if(!pet||!pvpOwn_(SP,pet.sp)||SP[pet.sp].noseal)pvpFail_('bad pet');if(SP[pet.sp].legendary&&!(Number(raw.cleared)>0)&&raw.gachaLegendPets?.[pet.uid]!==pet.sp)pvpFail_('legend locked');const pl=Number(pet.lv);if(!Number.isInteger(pl)||pl<1||pl>60)pvpFail_('bad pet level');p.pets.push({uid,sp:pet.sp,lv:pl,form:formFor(pet.sp,pl),pts:pvpPts_(pet.pts,3*(pl-1)),hp:1,mp:1})}
+ for(const uid of ids){if(!raw.carried.includes(uid))pvpFail_('pet at camp');const pet=saved.find(x=>x.uid===uid);if(!pet||!pvpOwn_(SP,pet.sp)||SP[pet.sp].noseal)pvpFail_('bad pet');if(SP[pet.sp].legendary&&!(Number(raw.cleared)>0)&&raw.gachaLegendPets?.[pet.uid]!==pet.sp)pvpFail_('legend locked');const pl=Number(pet.lv);if(!Number.isInteger(pl)||pl<1||pl>60)pvpFail_('bad pet level');p.pets.push({uid,sp:pet.sp,lv:pl,autoSkills:pet.autoSkills,form:formFor(pet.sp,pl),pts:pvpPts_(pet.pts,3*(pl-1)),hp:1,mp:1})}
  S={P:p,battle:null};p.hp=pStats().hp;p.mp=pStats().mp;const hero=playerUnit();hero.id='p'+seat;hero.owner=seat;hero.side=seat?'enemy':'ally';
  const team=[hero];p.pets.forEach((pet,i)=>{const stats=calcPet(pet);pet.hp=stats.hp;pet.mp=stats.mp;const u=petUnit(pet);u.id='p'+seat+'pet'+i;u.owner=seat;u.side=seat?'enemy':'ally';team.push(u)});return {team,name:p.name,cls,lv,gold:p.gold}
 }
@@ -1880,7 +1883,7 @@ function chooseAutoSummon(u){
   const prefix=u.id+'_summon_';if(alive.some(x=>x.temporary&&String(x.id).startsWith(prefix)))continue;
   if(id==='hire_merc'){
    const wallet=u.kind==='player'||u.owner!=null?S.P:u;
-   if(!Number.isFinite(wallet?.gold)||Math.floor(wallet.gold*.1)<1||b.autoMercHires?.[u.id])continue;
+   if(!Number.isFinite(wallet?.gold)||mercenaryHireCost(u,wallet.gold)<1||b.autoMercHires?.[u.id])continue;
   }
   return id;
  }
@@ -2026,6 +2029,45 @@ function chooseAutoReflect(u){
  if(u.hp/u.st.hp<.4&&u.skills.some(id=>SK[id]?.t==='heal'&&!cooldownOf(u,id)&&costOf(u,SK[id])<=u.mp))return null;
  const enemies=foesOf(u).filter(x=>x.hp>0);return enemies.some(x=>x.skills.some(id=>{const sk=SK[id];return sk&&(['p','h'].includes(sk.t)||sk.t==='auto'&&x.atkType!=='m');}))?'ms_gladiator10':null;
 }
+// Constrain only a synchronous auto decision, never validation of a manual command.
+function withAutoSkillChoices(u,decide,world=false){
+ if(!u?.autoSkills||u.charge||u.temporary)return decide();
+ const learned=u.skills;
+ try{
+  u.skills=learned.filter(id=>u.autoSkills[id]!=='off');
+  const wanted=u.skills.filter(id=>u.autoSkills[id]==='prefer');
+  if(!wanted.length)return decide();
+  const foes=foesOf(u).filter(x=>x.hp>0),mates=sideOf(u).filter(x=>x.hp>0);
+  const target=foes.find(v=>v.taunt>0)||foes[0];
+  const wounded=mates.slice().sort((a,b)=>a.hp/a.st.hp-b.hp/b.st.hp)[0]||u;
+  for(const id of wanted){
+   const sk=SK[id];
+   if(!sk||sk.seal||sk.t==='revert'||cooldownOf(u,id)||costOf(u,sk)>u.mp||
+      (sk.gc&&(!Number.isFinite(S.P?.gold)||S.P.gold<sk.gc*u.lv))||(world&&!wbLegal_(u,id)))continue;
+   let friend=sk.tg==='self'?u:wounded;
+   if(sk.summon){
+    if(world||chooseAutoSummon(u)!==id)continue;
+    friend=u;
+   }else if(sk.t==='form'){
+    if(u.form||!FORMS[sk.form])continue;
+    friend=u;
+   }else if(sk.t==='heal'){
+    const fallen=(sk.rev||sk.revAll)&&sideOf(u).find(v=>v.hp<=0&&v.kind==='pet');
+    if(fallen)friend=fallen;
+    else if(!sk.pw||friend.hp>=friend.st.hp)continue;
+   }else if(sk.t==='buff'){
+    if(sk.pas&&hasPas(u,sk.pas)||sk.taunt&&u.taunt)continue;
+    if(sk.bf&&Object.keys(sk.bf).every(st=>friend.buffs.some(b=>b.st===st&&b.amt>0&&b.tn>0)))continue;
+   }else if(!class10Offensive(sk)||!target)continue;
+   const move=class10AutoMove(u,{id,target,friend});
+   if(move.id===id)return world?{id,friend:friend.id}:move;
+  }
+  return decide();
+ }finally{u.skills=learned;}
+}
+const defaultOnlineChoice=pvpAutoChoice_,defaultWorldChoice=wbAuto_;
+pvpAutoChoice_=function(u){return withAutoSkillChoices(u,()=>defaultOnlineChoice(u));};
+wbAuto_=function(u){return withAutoSkillChoices(u,()=>defaultWorldChoice(u),true);};
 const defenseFollowupAuto=class10AutoDefense;class10AutoDefense=function(u){return chooseAutoReflect(u)||defenseFollowupAuto(u);};
 // A consumed parry remains in this action's context so each blocked hit heals its actual rolled damage.
 class10BlockHit=function(u,sk,t,damaging){

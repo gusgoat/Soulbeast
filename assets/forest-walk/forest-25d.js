@@ -300,7 +300,20 @@ function makeGround(images, props, paths, openAreas, footprints, moonlight = fal
   return ground;
 }
 
-export async function openForest(canvas, progress, report, {minimap, party, entrance = false, landmark, onLandmark, playerAvatar, encounterAvatar, footprintPack, beastRenderer, resume = {}, onContact, onBanditLoot, traveler, onMeetTraveler, onExit, onTownExit, onPray, onSearch, onVisitVillage, onVisitHealer, onStep, mist = false, ruins = false, training = true, well, onUseWell, wellEffects, wellAudio, soundMix, trainingScene, storyActorURL, trapIndex = -1, onTrap, onQuest, questSites = [], zoneTheme, moonlightScene, placeMap, castleStep=1,castleRoom,bindingDepth=0} = {}) {
+function forestQuestPoint(route, player, pursuers, townExitPoint) {
+  if (!route) return null;
+  const {kind, via, side, site} = route;
+  if (site) return {id: site.id, point: site.position, via};
+  if (kind === "town") return {id: kind, point: townExitPoint, via};
+  if (kind === "trail") {
+    const west = side === 0 || (side !== 1 && distance(player.x, player.z, WEST) <= distance(player.x, player.z, EAST));
+    return {id: west ? "left" : "right", point: west ? WEST : EAST, via};
+  }
+  const foe = kind === "foe" && pursuers[route.index ?? 0];
+  return {id: kind, point: foe ? [foe.x, foe.z] : GLADE_CENTER, via};
+}
+
+export async function openForest(canvas, progress, report, {minimap, party, entrance = false, landmark, onLandmark, playerAvatar, encounterAvatar, footprintPack, beastRenderer, resume = {}, onContact, onBanditLoot, traveler, onMeetTraveler, onExit, onTownExit, onPray, onSearch, onVisitVillage, onVisitHealer, onStep, mist = false, ruins = false, training = true, well, onUseWell, wellEffects, wellAudio, soundMix, trainingScene, storyActorURL, trapIndex = -1, onTrap, onQuest, questSites = [], questRoute, zoneTheme, moonlightScene, placeMap, castleStep=1,castleRoom,bindingDepth=0} = {}) {
   const mistValley = zoneTheme === 'mist';
   const moonlight = zoneTheme === 'moonlight' || mistValley;
   const heaven = zoneTheme === 'heaven', demon=zoneTheme==='demon',binding=zoneTheme==='binding';
@@ -931,6 +944,13 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     canvas.dataset.fadedLayers = String(props.filter(p => p.layered && p.opacity < .9).length);
     if (mist || mistValley && !bossRoom) paintMist();
     weather.draw(canvas,climate,prior,!!soundMix?.().enabled&&!battle&&!paused);
+    const route = forestQuestPoint(questRoute?.(), player, pursuers, townExitPoint);
+    if (route) {
+      const [x,z] = route.point, side = Math.min(width * .16, 92);
+      const rect = {left: side, right: width - side, top: Math.min(height * .25, 112), bottom: height - Math.min(height * .25, 115)};
+      window.WalkQuestEngine.drawRoute(ctx, screenX(x), screenY(z,x) - (route.via ? 0 : 48),
+        screenX(player.x), screenY(player.z,player.x), {rect, via: route.via, scale: 1});
+    }
   }
 
   function paintMap() {
@@ -975,6 +995,11 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
       map.arc(x(point[0]), y(point[1]), radius, 0, Math.PI * 2);
       map.fill();
     }
+    // The forest inset is rectangular. Keep the tracked mark above all player and party dots.
+    const route = forestQuestPoint(questRoute?.(), player, pursuers, townExitPoint);
+    mini.dataset.questRoute = route?.id || "";
+    if (route) window.WalkQuestEngine.drawRoute(map, x(route.point[0]), y(route.point[1]), x(player.x), y(player.z),
+      {rect: {left: 0, top: 0, right: w, bottom: h}, via: route.via, scale: .9});
   }
 
   const reset = () => {
@@ -1111,6 +1136,7 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
   animation = requestAnimationFrame(loop);
   return {
     position: () => [player.x, player.z],
+    refreshRoute() { if (width) { paint(); paintMap(); } },
     restorePosition(position) {
       if (!Array.isArray(position) || position.length !== 2 || !position.every(Number.isFinite)) return;
       [player.x, player.z] = position;

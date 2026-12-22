@@ -268,7 +268,8 @@ function createBook(host,kind,key=kind) {
 function addRows(b,label,rows,style=''){
  for(const item of rows){
   const title=style==='mp-skill'?text($(item,'.grow b')):'';
-  b.add(title||label,card(item),{style});
+  const panel=style==='mp-skill'&&b.kind==='pet'?autoSkillPanel(b,item,petBy(S.ui.petView)):card(item);
+  b.add(title||label,panel,{style});
  }
 }
 function addStats(b,section){
@@ -344,6 +345,43 @@ function moreMenu(b,tab,key,returnLabel){
  b.extras=more;
  return more;
 }
+// The same skill can appear twice (class and equipment). Refresh both in place,
+// keeping the current page, detail dialog and focus intact.
+function autoSkillPanel(b,row,pet){
+ const panel=card(row),id=row.dataset.autoSkill;
+ if(!id||pet===undefined||typeof autoSkillMode!=='function'||typeof toggleAutoSkill!=='function')return panel;
+ const name=text($(row,'.grow b'));
+ const controls=el('mp-auto-skills');
+ controls.setAttribute('role','group');
+ controls.setAttribute('aria-label',t('ออโต้ · ','Auto · ','自动 · ')+name);
+ controls.dataset.skill=id;
+ function refresh(){
+  const current=autoSkillMode(pet,id);
+  for(const btn of children(controls))btn.setAttribute('aria-pressed',String(current===btn.dataset.mode));
+ }
+ function add(mode,caption,hint){
+  const full=t('ออโต้ · ','Auto · ','自动 · ')+name+' · '+hint;
+  const btn=button(caption,e=>{
+   e.stopPropagation();
+   toggleAutoSkill(pet,id,mode);
+   for(const bar of all(b.book,'.mp-auto-skills')){
+    if(bar.dataset.skill===id)bar.refreshMode();
+   }
+  },full);
+  btn.className='mp-skill-choice';
+  btn.title=full;
+  btn.dataset.mode=mode;
+  btn.translate=false;
+  controls.append(btn);
+ }
+ add('off',t('ปิดสกิล','Disable','禁用'),t('ปิดสกิลเฉพาะตอนออโต้','Disable for auto play','自动时禁用'));
+ add('prefer',t('ส่งเสริม','Prefer','优先'),t('ส่งเสริมสกิลเมื่อใช้ได้','Prioritize when available','可用时优先施放'));
+ controls.refreshMode=refresh;
+ refresh();
+ panel.classList.add('mp-with-auto');
+ panel.append(controls);
+ return panel;
+}
 function skillList(b,tab,sections){
  b.book.classList.add('mp-skill-list');
  const returnLabel=t('กลับไปหน้าสกิล','Back to skills','返回技能');
@@ -372,7 +410,7 @@ function skillList(b,tab,sections){
    },t('ดูรายละเอียด ','View details for ','查看详情 ')+name);
    tap.className='mp-skill-tap';
    tap.setAttribute('aria-haspopup','dialog');
-   b.add(name,[card(row),tap],{style:'mp-skill mp-skill-entry'});
+   b.add(name,[autoSkillPanel(b,row,null),tap],{style:'mp-skill mp-skill-entry'});
   }
   if(section.childElementCount===1)section.remove();
  }

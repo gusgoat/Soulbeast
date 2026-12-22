@@ -109,19 +109,21 @@ function place(s){
  if(s.type==='junction')return;
  if(s.type==='islandPort'){
   const x=sx(s.x),y=surfaceY(s.x,s.y);if(!overview&&images.islandPort?.naturalWidth)art(images.islandPort,x,y,190);else ellipse(c,x,y,9*zoom(),6*zoom(),'#376e83');
+  if(overview&&s===trackedPoint)window.townQuests.drawTarget(c,x,y-35,.65,'tracked');
   label('⚓ '+s.name,x,y-15,'#163547',true);return;
  }
  if(s.type==='colosseum'){
   const x=sx(s.x),y=surfaceY(s.x,s.y),im=images.colosseum;
   if(im.naturalWidth)art(im,x,y,390,.97);
+  if(overview&&s===trackedPoint)window.townQuests.drawTarget(c,x,y-35,.65,'tracked');
   label(s.name,x,y+22*zoom(),'#593b0e',true);
   if(!overview&&nav.distance(p,s)<190)label('◇ เข้าสนามประลอง',x,y+24,'#805c19');
   return;
  }
- if(s.type==='dungeon'){art(images.dungeon,sx(s.x),surfaceY(s.x,s.y),420);window.townQuests.drawTarget(c,sx(s.x),surfaceY(s.x,s.y)-190*zoom(),overview?.65:zoom(),window.townQuests.targetStyle({type:'place',place:s.id,country:data.countryId}));label(s.name,sx(s.x),surfaceY(s.x,s.y)+40*zoom(),'#17334f',true);if(nav.distance(p,s)<190)label('◇ เข้าดันเจี้ยน',sx(s.x),surfaceY(s.x,s.y)+23,'#805c19');return}if(s.type==='border'){drawBorderGate(s);return}const im=placeImage(s),width=placeWidth(s);const locked=forestLocked(s);art(im,sx(s.x),surfaceY(s.x,s.y),width,.94,locked?.72:1);drawLandmarkWater(LandmarkWater.place(s),sx(s.x),surfaceY(s.x,s.y),width*zoom(),width*zoom()*im.height/im.width);if(['capital','city','village'].includes(s.type)){const flag=images['flag'+window.walkWar.owner(s.id)];if(flag?.naturalWidth)spriteContext(sx(s.x),surfaceY(s.x,s.y)).drawImage(flag,sx(s.x)+width*.25*zoom(),surfaceY(s.x,s.y)-width*.65*zoom(),52*zoom(),35*zoom())}const h=width*im.height/im.width;if(locked)drawForestLock(sx(s.x)-width*.28*zoom(),surfaceY(s.x,s.y)-h*.69*zoom(),overview?.8:1.25);window.townQuests.drawTarget(c,sx(s.x),surfaceY(s.x,s.y)-h*.94*zoom()-(overview?29:36),overview?.65:zoom(),window.townQuests.targetStyle({type:'place',place:s.id,zone:s.zoneId,country:data.countryId}));label((s.type==='forest'?s.chapter+'. ':s.type==='village'?(overview?s.number+'. ':'หมู่บ้าน'):'')+s.name,sx(s.x),surfaceY(s.x,s.y)-h*.94*zoom()-10,s.type==='forest'?'#234c57':'#17334f',['capital','city'].includes(s.type));if(overview){ellipse(c,sx(s.x),surfaceY(s.x,s.y)+6,3,3,s.type==='forest'?'#53877b':'#c1964e')}else if(nav.distance(p,s)<190){label(locked?'ยังไม่ปลดล็อก':'◇ สำรวจทางเข้า',sx(s.x),surfaceY(s.x,s.y)+23,'#805c19')}}
+ if(s.type==='dungeon'){art(images.dungeon,sx(s.x),surfaceY(s.x,s.y),420);window.townQuests.drawTarget(c,sx(s.x),surfaceY(s.x,s.y)-190*zoom(),overview?.65:zoom(),s===trackedPoint?(overview?'tracked':''):window.townQuests.targetStyle({type:'place',place:s.id,country:data.countryId}));label(s.name,sx(s.x),surfaceY(s.x,s.y)+40*zoom(),'#17334f',true);if(nav.distance(p,s)<190)label('◇ เข้าดันเจี้ยน',sx(s.x),surfaceY(s.x,s.y)+23,'#805c19');return}if(s.type==='border'){drawBorderGate(s);return}const im=placeImage(s),width=placeWidth(s);const locked=forestLocked(s);art(im,sx(s.x),surfaceY(s.x,s.y),width,.94,locked?.72:1);drawLandmarkWater(LandmarkWater.place(s),sx(s.x),surfaceY(s.x,s.y),width*zoom(),width*zoom()*im.height/im.width);if(['capital','city','village'].includes(s.type)){const flag=images['flag'+window.walkWar.owner(s.id)];if(flag?.naturalWidth)spriteContext(sx(s.x),surfaceY(s.x,s.y)).drawImage(flag,sx(s.x)+width*.25*zoom(),surfaceY(s.x,s.y)-width*.65*zoom(),52*zoom(),35*zoom())}const h=width*im.height/im.width;if(locked)drawForestLock(sx(s.x)-width*.28*zoom(),surfaceY(s.x,s.y)-h*.69*zoom(),overview?.8:1.25);window.townQuests.drawTarget(c,sx(s.x),surfaceY(s.x,s.y)-h*.94*zoom()-(overview?29:36),overview?.65:zoom(),s===trackedPoint?(overview?'tracked':''):window.townQuests.targetStyle({type:'place',place:s.id,zone:s.zoneId,country:data.countryId}));label((s.type==='forest'?s.chapter+'. ':s.type==='village'?(overview?s.number+'. ':'หมู่บ้าน'):'')+s.name,sx(s.x),surfaceY(s.x,s.y)-h*.94*zoom()-10,s.type==='forest'?'#234c57':'#17334f',['capital','city'].includes(s.type));if(overview){ellipse(c,sx(s.x),surfaceY(s.x,s.y)+6,3,3,s.type==='forest'?'#53877b':'#c1964e')}else if(nav.distance(p,s)<190){label(locked?'ยังไม่ปลดล็อก':'◇ สำรวจทางเข้า',sx(s.x),surfaceY(s.x,s.y)+23,'#805c19')}}
 function gateMarker(ctx,x,y,r){ctx.save();ctx.fillStyle='#f5cc59';ctx.strokeStyle='#183546';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y+2*r);ctx.lineTo(x-r,y);ctx.lineTo(x+r,y);ctx.closePath();ctx.fill();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeRect(x-r*.35,y-r*.45,r*.7,r*.9);ctx.restore()}
-let trackedGate=null;
-function drawBorderGate(s){const x=sx(s.x),y=surfaceY(s.x,s.y),q=zoom(),tracked=s===trackedGate;if(data.regionLayout){c.save();c.strokeStyle=s.regional?'#edbb42':'#b35ee4';c.lineWidth=overview?3:5;c.beginPath();c.ellipse(x,y,overview?8:70*q,overview?5:38*q,0,0,Math.PI*2);c.stroke();c.restore();}if(overview){gateMarker(c,x,y-10,7);label(s.name,Math.max(90,Math.min(W-90,x)),y-24,'#593b0e',true);if(tracked)window.townQuests.drawTarget(c,x,y-50,.85,'tracked');return}let top;if(data.regionLayout){const frame=RegionGateGeometry.frame(images,s);if(!frame)return;spriteContext(x,y).drawImage(frame.image,x+frame.left*q,y+frame.top*q,frame.width*q,frame.height*q);top=y+frame.top*q;}else{art(images.borderGate,x,y,540,.96);top=y-540*images.borderGate.height/images.borderGate.width*.96*q;}label(s.name,x,top-12,'#694b1d',true);if(tracked)window.townQuests.drawTarget(c,x,top-40,q,'tracked');if(nav.distance(p,s)<190)label(s.regional?'เดินผ่านประตูเพื่อเปลี่ยนภาค':'เดินผ่านประตูเพื่อข้ามประเทศ',x,y+25,'#805c19')}
+let trackedGate=null,trackedPoint=null,trackedDestination,routeChanged=false;
+function drawBorderGate(s){const x=sx(s.x),y=surfaceY(s.x,s.y),q=zoom(),tracked=s===trackedGate;if(data.regionLayout){c.save();c.strokeStyle=s.regional?'#edbb42':'#b35ee4';c.lineWidth=overview?3:5;c.beginPath();c.ellipse(x,y,overview?8:70*q,overview?5:38*q,0,0,Math.PI*2);c.stroke();c.restore();}if(overview){gateMarker(c,x,y-10,7);label(s.name,Math.max(90,Math.min(W-90,x)),y-24,'#593b0e',true);if(tracked)window.townQuests.drawTarget(c,x,y-50,.85,'tracked');return}let top;if(data.regionLayout){const frame=RegionGateGeometry.frame(images,s);if(!frame)return;spriteContext(x,y).drawImage(frame.image,x+frame.left*q,y+frame.top*q,frame.width*q,frame.height*q);top=y+frame.top*q;}else{art(images.borderGate,x,y,540,.96);top=y-540*images.borderGate.height/images.borderGate.width*.96*q;}label(s.name,x,top-12,'#694b1d',true);if(nav.distance(p,s)<190)label(s.regional?'เดินผ่านประตูเพื่อเปลี่ยนภาค':'เดินผ่านประตูเพื่อข้ามประเทศ',x,y+25,'#805c19')}
 function crossBorder(gate,target=travel?.gate&&travel.id===gate.id?travel.target:null){
  if(menu)return;
  const url=new URL(window.walkBorderLinks.travelURL(gate,location.search),location.href);
@@ -146,10 +148,10 @@ function player(){const x=sx(p.x),y=walkY(p.x,p.y),q=zoom();if(overview){ellipse
  if(water){c.restore();WaterInteraction.ripple(c,x,y,q,t,moving,true);}
 }
 function waterBeast(a){if(a.cooldown>0)return;const x=sx(a.x),y=sy(a.y),q=zoom();if(overview){ellipse(c,x,y,2.8,2.8,'#5de1eb');return;}if(x<-140||x>W+140||y<-30||y>H+180)return;WaterInteraction.ripple(c,x,y,q,t,a.moving);c.save();WaterInteraction.clipAbove(c,x,y,q);livingBeasts.draw(c,a,x,y+18*q,154*q,performance.now()/1000);c.restore();WaterInteraction.ripple(c,x,y,q,t,a.moving,true);if(nav.distance(p,a)<270)label(a.beastName,x,y-105*q,'#145667');}
-function drawLivingShadow(a){const x=sx(a.x),y=walkY(a.x,a.y),q=zoom();if(overview){ellipse(c,x,y,2,2,'#d5bf8d');return;}if(x<-140||x>W+140||y<-40||y>H+180)return;livingBeasts.draw(spriteContext(x,y),a,x,y,154*q,performance.now()/1000);window.townQuests.drawTarget(c,x,y-150*q,q,window.townQuests.targetStyle({type:'enemy',kind:'shadow',country:data.countryId,place:questNearbyPlace(a)}));if(nav.distance(p,a)<240)label((a.chasing?'! ':'')+a.beastName,x,y-138*q,a.chasing?'#922d34':'#343751');}
+function drawLivingShadow(a){const x=sx(a.x),y=walkY(a.x,a.y),q=zoom();if(overview){ellipse(c,x,y,2,2,'#d5bf8d');return;}if(x<-140||x>W+140||y<-40||y>H+180)return;livingBeasts.draw(spriteContext(x,y),a,x,y,154*q,performance.now()/1000);window.townQuests.drawTarget(c,x,y-150*q,q,a===trackedPoint?'tracked':window.townQuests.targetStyle({type:'enemy',kind:'shadow',country:data.countryId,place:questNearbyPlace(a)}));if(nav.distance(p,a)<240)label((a.chasing?'! ':'')+a.beastName,x,y-138*q,a.chasing?'#922d34':'#343751');}
 function shadowBeast(a){drawLivingShadow(a);}
-function forestBandit(a){if(overview)return;const x=sx(a.x),y=walkY(a.x,a.y),q=zoom();if(x<-120||x>W+120||y<-30||y>H+180)return;banditSprites.draw(spriteContext(x,y),a,x,y,154*q);window.townQuests.drawTarget(c,x,y-174*q,q,window.townQuests.targetStyle({type:'enemy',kind:'bandit',country:data.countryId,place:questNearbyPlace(a)}));if(nav.distance(p,a)<210)label((a.chasing?'! ':'')+'โจรป่า · '+sealerSpriteCatalog[a.banditClass].name,x,y-138*q,a.chasing?'#922d34':'#703f30')}
-function treasureChest(a){const status=treasures.state(a);if(overview){if(status!=='opened')ellipse(c,sx(a.x),surfaceY(a.x,a.y),2.5,2.5,'#e4ba4e');return}art(images.chest,sx(a.x),surfaceY(a.x,a.y),100,.94,status==='opened'?.45:1);window.townQuests.drawTarget(c,sx(a.x),surfaceY(a.x,a.y)-112*zoom(),zoom(),window.townQuests.targetStyle({type:'chest',country:data.countryId,place:questNearbyPlace(a),opened:status==='opened'}));if(nav.distance(p,a)<240)label(status==='opened'?'หีบว่าง':status==='ready'?'◇ เปิดหีบสมบัติ':'หีบสมบัติ · โจรเฝ้าอยู่',sx(a.x),surfaceY(a.x,a.y)-85*zoom(),status==='ready'?'#92631f':'#4b4850')}
+function forestBandit(a){if(overview)return;const x=sx(a.x),y=walkY(a.x,a.y),q=zoom();if(x<-120||x>W+120||y<-30||y>H+180)return;banditSprites.draw(spriteContext(x,y),a,x,y,154*q);window.townQuests.drawTarget(c,x,y-174*q,q,a===trackedPoint?'tracked':window.townQuests.targetStyle({type:'enemy',kind:'bandit',country:data.countryId,place:questNearbyPlace(a)}));if(nav.distance(p,a)<210)label((a.chasing?'! ':'')+'โจรป่า · '+sealerSpriteCatalog[a.banditClass].name,x,y-138*q,a.chasing?'#922d34':'#703f30')}
+function treasureChest(a){const status=treasures.state(a);if(overview){if(status!=='opened')ellipse(c,sx(a.x),surfaceY(a.x,a.y),2.5,2.5,'#e4ba4e');return}art(images.chest,sx(a.x),surfaceY(a.x,a.y),100,.94,status==='opened'?.45:1);window.townQuests.drawTarget(c,sx(a.x),surfaceY(a.x,a.y)-112*zoom(),zoom(),a===trackedPoint?'tracked':window.townQuests.targetStyle({type:'chest',country:data.countryId,place:questNearbyPlace(a),opened:status==='opened'}));if(nav.distance(p,a)<240)label(status==='opened'?'หีบว่าง':status==='ready'?'◇ เปิดหีบสมบัติ':'หีบสมบัติ · โจรเฝ้าอยู่',sx(a.x),surfaceY(a.x,a.y)-85*zoom(),status==='ready'?'#92631f':'#4b4850')}
 const sceneryExclusions=[...terrain.water.accessPoints,...questNpcs,...treasures.chests,...bandits.actors,...roamers.actors];
 const initialCountryProps=CountryProps.create(data,nav,sceneryExclusions);
 const initialLivingProps=LivingEnvironment.country(data,nav,terrain,[...sceneryExclusions,...initialCountryProps]).filter(p=>CoastVegetation.allow(data,p));
@@ -269,20 +271,25 @@ function draw(light){LivingEnvironment.viewport(c,W,H);if(diagnosticsDue(t)){if(
  canvas.dataset.visibleScenery=drawObjects.length;
  if(overview&&!data.regionLayout){label(data.countryId==='blue'?'แนวเทือกเขาเหมันต์':data.countryId==='green'?'ขุนเขาพนาสมุทร':'แนวภูเขาไฟอัคนี',sx(950),sy(650),'#517384');label(data.countryId==='blue'?'ทะเลสาบเหมันต์':data.countryId==='green'?'ทะเลสาบพนาสมุทร':'อ่าวอัคนี',sx(2750),sy(4800),'#517384')}
  if(!overview&&graphics.effects)window.countryWeather.draw(c,W,H,t,data.countryId,graphics.effects===1,light);
- if(miniDue(t)){const miniView=CountryRegions.minimapView(data,p);canvas.dataset.minimapZoom=String(miniView.zoom);mini.clearRect(0,0,180,180);mini.save();mini.translate(-miniView.left*miniView.zoom,-miniView.top*miniView.zoom);mini.scale(miniView.zoom,miniView.zoom);mini.drawImage(miniBase,0,0,180,180);const questMarkers=[];
+ if(miniDue(t)||routeChanged){const miniView=CountryRegions.minimapView(data,p);canvas.dataset.minimapZoom=String(miniView.zoom);mini.clearRect(0,0,180,180);mini.save();mini.translate(-miniView.left*miniView.zoom,-miniView.top*miniView.zoom);mini.scale(miniView.zoom,miniView.zoom);mini.drawImage(miniBase,0,0,180,180);const questMarkers=[];
  const markQuest=(a,style)=>{if(style)questMarkers.push({a,style});};
  const target=(a,probe)=>markQuest(a,window.townQuests.targetStyle({...probe,country:data.countryId}));
- if(trackedGate)markQuest(trackedGate,'tracked');
+ // The chosen destination is painted last, after projecting the zoomed minimap.
  for(const a of nav.places)target(a,{type:'place',place:a.id,zone:a.zoneId});
  for(const a of questNpcs)markQuest(a,window.townQuests.markerStyle(a.place.split(':').pop(),a.place));
  for(const [actors,kind] of [[roamers.actors,'shadow'],[bandits.actors,'bandit']]){
   for(const a of actors)if(!a.cooldown)target(a,{type:'enemy',kind,place:questNearbyPlace(a)});
  }
  for(const a of treasures.chests)target(a,{type:'chest',place:questNearbyPlace(a),opened:treasures.state(a)==='opened'});
- for(const style of ['active','tracked'])for(const marker of questMarkers)if(marker.style===style){
+ for(const style of ['active','tracked'])for(const marker of questMarkers)if(marker.style===style&&marker.a!==trackedPoint){
   const {x,y}=marker.a;window.townQuests.drawTarget(mini,x/data.width*180,y/data.height*180,.28/miniView.zoom,style);
  }
- for(const peer of window.walkPresence.peers.values())WalkMapSymbols.draw(mini,'person',peer.x/data.width*180,peer.y/data.height*180,13/miniView.zoom,'#9ddfff');WalkMapSymbols.draw(mini,'person',p.x/data.width*180,p.y/data.height*180,16/miniView.zoom,'#75e9ff');if(islandPort)ellipse(mini,islandPort.x/data.width*180,islandPort.y/data.height*180,3/miniView.zoom,3/miniView.zoom,'#ffe593');window.walkKingdomBoss?.drawMinimap(mini,data.width,data.height);mini.restore();}
+ for(const peer of window.walkPresence.peers.values())WalkMapSymbols.draw(mini,'person',peer.x/data.width*180,peer.y/data.height*180,13/miniView.zoom,'#9ddfff');WalkMapSymbols.draw(mini,'person',p.x/data.width*180,p.y/data.height*180,16/miniView.zoom,'#75e9ff');if(islandPort)ellipse(mini,islandPort.x/data.width*180,islandPort.y/data.height*180,3/miniView.zoom,3/miniView.zoom,'#ffe593');window.walkKingdomBoss?.drawMinimap(mini,data.width,data.height);mini.restore();
+ if(trackedPoint){
+  const goal=miniView.point(trackedPoint.x,trackedPoint.y),player=miniView.point(p.x,p.y);
+  window.townQuests.drawRoute(mini,goal.x,goal.y,player.x,player.y,{via:!!trackedGate});
+ }
+ }
 }
 const bossCoordinates=RegionalOnlineCoordinates.create(data,({...window.walkCountries,blue:window.hemantBlueMap})[data.countryId],nav);window.kingdomBossWalkScene={...bossCoordinates,country:data.countryId,overview:()=>overview,canMove:()=>!menu&&!overview&&!window.walkAnnouncementBusy()&&!document.documentElement.hasAttribute('data-event-announcement-open')&&!$('townDialog').open&&!fusion.isOpen&&!window.walkSocial.isOpen&&!window.walkAtlas.isOpen(),openMap:()=>{reset();stopTravel();overview=true;},pause:()=>{menu=true;reset();stopTravel();},resume:()=>{menu=false;reset();syncAvatar();},refresh:syncAvatar};window.walkAnnouncementBusy=()=>WalkTutorial.active()||overview||!!window.WalkControls?.editing;function reset(){keys.clear();joy.x=joy.y=0;joy.id=null;running=moving=false;$('stick').style.transform='translate(0,0)'}
 function stopTravel(){travel=null;$('travel').hidden=true}
@@ -437,6 +444,42 @@ function showPlace(s){
  return;
 }if(!close)button('นำทางไปที่นี่ · เดินตามถนน',()=>navigate(s));else if(s.type==='questNpc')button('สนทนาและรับเควส',()=>{near=s;interact()});else if(s.type==='capital'||s.type==='city'||s.type==='village'){if(!window.walkWar.owner(s.id)){window.walkWar.refreshOwners();$('dialogText').textContent+='\nกำลังตรวจธงผู้ครองฐาน';button('ตรวจอีกครั้ง',()=>showPlace(s));return}if(!window.walkWar.canEnter(s.id)){const nation=window.walkWar.playerCountry(),req=window.walkWar.requirement(s.id);$('dialogText').textContent+='\nยังเข้าไม่ได้: ต้องเป็นฐานของประเทศคุณก่อน'+(req.connected===false?'\nยังไม่ติดแนวเขตที่ประเทศเราครอบครอง':'')+(req.required?'\nต้องยึด'+(s.type==='capital'?'เมือง':'หมู่บ้าน')+'ที่เชื่อมอยู่ '+req.held+'/4 (ต้องอย่างน้อย 2/4)':'');button(nation?'โจมตี'+s.name:'เลือกประเทศและดูสงครามอาณาจักร',()=>openWar(s));return}const a=document.createElement('a');a.href=window.townProfiles.entryURL(s.id);a.textContent=s.type==='capital'?'เข้าเมืองหลวง':s.type==='village'?'เข้าหมู่บ้าน'+s.name:'เข้าเมือง'+s.name;$('dialogChoices').append(a)}else if(s.type==='border')button('ผ่านประตูไปประเทศ'+s.targetName,()=>crossBorder(s));else button('เดินทางต่อ · ดูจุดหมายอื่น',showPlaces)}
 const guide=data.regionLayout?CountryDestinationGuide.create(CountryRegionMaps.countries):null;
+const questScene={guide,nav,npcs:questNpcs,cast:window.WorldQuestData.cast,shadows:roamers.actors,bandits:bandits.actors,
+ treasures,nearby:questNearbyPlace,war:window.walkWar,unlocked:window.ForestEntrance.unlocked,get profile(){return window.townQuests.read()}};
+const routeDue=CountryRenderBudget.cadence(.15),flexibleDue=CountryRenderBudget.cadence(1);
+function updateQuestRoute(){
+ const destination=window.townQuests.destination();
+ routeChanged=trackedDestination!==destination;
+ if(!routeChanged&&(!destination||!(destination.flexible?flexibleDue:routeDue)(t)))return;
+ const next=CountryDestinationGuide.questPoint(data,destination,p,questScene);
+ routeChanged=routeChanged||next!==trackedPoint;
+ trackedDestination=destination;
+ trackedPoint=next;
+ trackedGate=next?.type==='border'?next:null;
+ if(routeChanged){
+  canvas.dataset.questBorder=trackedGate?.id||'';
+  canvas.dataset.questPoint=next?.id||next?.questId||next?.campId||next?.kind||(next&&destination.kind)||'';
+ }
+}
+function drawQuestDirection(){
+ if(!trackedPoint)return;
+ const x=sx(trackedPoint.x),y=surfaceY(trackedPoint.x,trackedPoint.y);
+ if(overview){
+  if(!trackedPoint.type)window.townQuests.drawTarget(c,x,y-14,.85,'tracked');
+  return;
+ }
+ // Keep the indicator clear of the HUD and the round minimap. Project from
+ // the entrance, not the roof of a tall gate, which can extend above the screen.
+ const wide=W>H,side=Math.min(W*.20,wide?144:68);
+ const rect={left:side,right:W-side,top:Math.min(H*.29,wide?116:226),bottom:H-Math.min(H*.24,wide?112:220)};
+ if(trackedPoint.type&&trackedPoint.type!=='questNpc'&&x>=rect.left+14&&x<=rect.right-14&&y>=rect.top+14&&y<=rect.bottom-14){
+  window.townQuests.drawTarget(c,x,Math.max(rect.top+14,y-(wide?48:112)),1,'tracked');
+  return;
+ }
+ window.townQuests.drawRoute(c,x,y,sx(p.x),walkY(p.x,p.y),{
+  rect,edgeOnly:true,via:!!trackedGate
+ });
+}
 let interruptedGuide=null;
 function guideTo(target){
  stopTravel();
@@ -522,7 +565,7 @@ function frame(now){const dt=Math.min((now-last)/1000||0,.04);last=now;t+=dt;con
  grassDisplacement=stepLength>.02?{x:stepX/stepLength,y:stepY/stepLength}:null;
  window.walkKingdomBoss?.tick(p,running);window.walkPresence.tick('country:'+data.countryId+(data.regionLayout?':'+data.regionId:''),p,moving,running);sceneAudio.tick(dt,{position:p,moving,running,beastsBlocked:menu||overview||$('townDialog').open||window.walkAtlas.isOpen()||!!activeEncounter||!!window.WalkControls?.editing,blocked:menu,waterPreview:ForestEntrance.waterAudible($('townDialog')),surface:WaterInteraction.state(data,terrain.water,p)?'water':terrain.water.onBridge(p.x,p.y)?'hall':canvas.dataset.surface==='road'?'stone':data.countryId==='green'?'leaves':'forest'});if($('regionMenu')||!shouldPaint(now)){requestAnimationFrame(frame);return;}
  if(resizePending){resizePending=false;resize()}
- const light=CountryDaylight.at(Date.now());trackedGate=WalkQuestEngine.trackedBorder(window.townQuests.destination(),data.countryId,borderGates,p,nav.distance);canvas.dataset.questBorder=trackedGate?.id||'';draw(light);
+ const light=CountryDaylight.at(Date.now());updateQuestRoute();draw(light);
  if(!overview){
   const q=zoom(),effects=graphics.effects;
   const showNight=effects>0&&light.night>.005;
@@ -533,7 +576,7 @@ function frame(now){const dt=Math.min((now-last)/1000||0,.04);last=now;t+=dt;con
   }:null);
   if(showNight)nightEffects.draw(c,{w:W,h:H,cam,sx,sy,zoom:q},light.night,t,effects,lights);
  }
- for(const n of questNpcs){const mark=window.townQuests.marker(n.place.split(':').pop(),n.place);if(overview){ellipse(c,sx(n.x),surfaceY(n.x,n.y),7,7,'#efcc65');label(n.name+(mark&&mark!=='X'?' '+mark:''),sx(n.x),surfaceY(n.x,n.y)-14,'#173747');if(mark==='X')window.townQuests.drawTarget(c,sx(n.x),surfaceY(n.x,n.y)-35,.65,window.townQuests.markerStyle(n.place.split(':').pop(),n.place))}else{const q=zoom(),x=sx(n.x),y=walkY(n.x,n.y);label(n.name+' '+(mark==='X'?'':mark||'◇'),x,y-170*q,'#173747');if(mark==='X')window.townQuests.drawTarget(c,x,y-198*q,q,window.townQuests.markerStyle(n.place.split(':').pop(),n.place))}}if(!overview){window.walkPresence.drawLabels(c,sx,(y,x)=>walkY(x,y),zoom());window.walkPresence.label(c,sx(p.x),walkY(p.x,p.y)-154*zoom(),window.walkPresence.player())}requestAnimationFrame(frame)}
+ for(const n of questNpcs){const mark=window.townQuests.marker(n.place.split(':').pop(),n.place);if(overview){ellipse(c,sx(n.x),surfaceY(n.x,n.y),7,7,'#efcc65');label(n.name+(mark&&mark!=='X'?' '+mark:''),sx(n.x),surfaceY(n.x,n.y)-14,'#173747');if(mark==='X')window.townQuests.drawTarget(c,sx(n.x),surfaceY(n.x,n.y)-35,.65,window.townQuests.markerStyle(n.place.split(':').pop(),n.place))}else{const q=zoom(),x=sx(n.x),y=walkY(n.x,n.y);label(n.name+' '+(mark==='X'?'':mark||'◇'),x,y-170*q,'#173747');if(mark==='X')window.townQuests.drawTarget(c,x,y-198*q,q,window.townQuests.markerStyle(n.place.split(':').pop(),n.place))}}if(!overview){window.walkPresence.drawLabels(c,sx,(y,x)=>walkY(x,y),zoom());window.walkPresence.label(c,sx(p.x),walkY(p.x,p.y)-154*zoom(),window.walkPresence.player())}drawQuestDirection();requestAnimationFrame(frame)}
 Promise.all([archedBridges.ready,LivingEnvironment.ready(environmentKeys),avatar.sync(packlordPreview?.avatar),...Object.entries(images).map(([key,im])=>new Promise((res,rej)=>{const optional=/^(road|bridge|edgeRock|grassClump|wildflower|shrub)\d+$/.test(key)||key==='directionSign'||key==='bankBoulders'||key==='bankPlants';im.onload=res;im.onerror=optional?res:rej;if(im.complete&&(im.naturalWidth||optional))res()}))]).then(()=>{addLandmarkWaterSources();makeGround();sceneryIndex=CountryRenderBudget.index(sceneryObjects.filter(o=>o.kind!=='bridgeRail'||!archedBridges.hasModel(o.crossing)),objectBounds);makeMiniBase();
  relief.bake(ground,.5);
  raisedPoles=relief.lamps(roadLamps.poles);

@@ -1,6 +1,7 @@
 // Run independent server, playback and preload simulations from the same room seed.
 export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
   if(![1,2,3,4,5,6,7,8].includes(input.version))throw Error('Unknown world raid version');
+  if(input.shotCover!==true&&H.legacyShotRules)H=H.legacyShotRules();
   if(!H.setBoardRows&&input.boardRows===8)throw Error('Board update required');
  H.setBoardRows?.(input.boardRows===8?8:6);
  let seed=input.seed>>>0;
@@ -26,7 +27,7 @@ export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
     const {seat,slot}=u.partySlot,raw=input.members[seat].units[slot];
     const factor=commonBeastScale(u.tier,u.level);
     const stats=Object.fromEntries(Object.entries(raw.stats).map(([key,n])=>[key,Math.round(n*factor)]));
-    applyFighterProfile(u,H.skills,{stats,eq:slot===0?{}:null,passives:raw.passives||[],skills:raw.skills,types:raw.types});
+    applyFighterProfile(u,H.skills,{stats,autoSkills:raw.autoSkills,eq:slot===0?{}:null,passives:raw.passives||[],skills:raw.skills,types:raw.types});
     Object.assign(u,{name:raw.name,stab:raw.stab,types:raw.types,atkType:raw.atkType,bag:{},reserve:[]});
   }));
   state.legacyMerchantAuto=input.version<7;

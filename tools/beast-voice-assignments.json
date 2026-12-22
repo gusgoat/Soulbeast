@@ -1,0 +1,351 @@
+{
+  "groups": {
+    "appearance-arthropod": [
+      "/assets/media/c81366a1f6186eea0f1277d1.mp3"
+    ],
+    "appearance-baku": [
+      "/assets/media/8ff44962821d71a2109e6783.mp3"
+    ],
+    "appearance-beetle": [
+      "/assets/media/42f5ca05190972a4e203131e.mp3"
+    ],
+    "appearance-bird": [
+      "/assets/media/db876694622ca827f5bec874.mp3"
+    ],
+    "appearance-crab": [
+      "/assets/media/e07d3274a2df465875336e42.mp3"
+    ],
+    "appearance-dragon": [
+      "/assets/media/2ca1ee1e0d64a214690635bb.mp3"
+    ],
+    "appearance-eagle": [
+      "/assets/media/578cabdec1ba166a4a8acc8c.mp3"
+    ],
+    "appearance-fallen-seraph": [
+      "/assets/media/be8aad205da13d6f562f9f48.mp3"
+    ],
+    "appearance-female": [
+      "/assets/media/5dd00c297db3d8a5835f1f20.mp3"
+    ],
+    "appearance-female2": [
+      "/assets/media/7a9ced47f7d3f5880db5aeec.mp3"
+    ],
+    "appearance-ferroth": [
+      "/assets/media/31c00270c0045059e83a1992.mp3"
+    ],
+    "appearance-heliotheon": [
+      "/assets/media/5d5461248bd72fdab5492733.mp3"
+    ],
+    "appearance-hoof": [
+      "/assets/media/d62397264f754af5a571e6db.mp3"
+    ],
+    "appearance-horse": [
+      "/assets/media/96b49751c760d3e21d591d37.mp3"
+    ],
+    "appearance-lion": [
+      "/assets/media/6080762a26c402e7ec2e8922.mp3"
+    ],
+    "appearance-mandrake-queen": [
+      "/assets/media/fb196fcd5b4be7e393cd7b8c.mp3"
+    ],
+    "appearance-mandrake-screamer": [
+      "/assets/media/ac9a2cea4b7960ba772075eb.mp3"
+    ],
+    "appearance-mortivar": [
+      "/assets/media/fb196fcd5b4be7e393cd7b8c.mp3"
+    ],
+    "appearance-owl": [
+      "/assets/media/aab98b7d6f7c60f37cefc03c.mp3"
+    ],
+    "appearance-peacock": [
+      "/assets/media/26f663588c9716feb76d18d4.mp3"
+    ],
+    "appearance-pixie": [
+      "/assets/media/270ede75655b57138eae027e.mp3"
+    ],
+    "appearance-qilin": [
+      "/assets/media/fb1214a9d11cd9ec4cbb57be.mp3"
+    ],
+    "appearance-rabbit": [
+      "/assets/media/cae20a8a6d52625d95f84242.mp3"
+    ],
+    "appearance-roar": [
+      "/assets/media/95dd3bd93ca2afaa47958d1a.mp3"
+    ],
+    "appearance-robot": [
+      "/assets/media/5e2c2d0ec1c7e77640e6d436.mp3"
+    ],
+    "appearance-round": [
+      "/assets/media/8ff44962821d71a2109e6783.mp3"
+    ],
+    "appearance-selestia": [
+      "/assets/media/d6a74a148b6d6772a5f010b2.mp3"
+    ],
+    "appearance-serpent-dragon": [
+      "/assets/media/0c3eae50a44fccc12327b75f.mp3"
+    ],
+    "appearance-snake": [
+      "/assets/media/5610d77f8851c811681cd453.mp3"
+    ],
+    "appearance-tengu": [
+      "/assets/media/276caa013215b5e7aca1bf08.mp3"
+    ],
+    "beast-fixed-golem": [
+      "/assets/media/78144b14438b45f1bbaa4b7d.mp3"
+    ],
+    "beast-fixed-roar-abyss_turtle": [
+      "/assets/media/3708ba1472c99320ee693d92.mp3"
+    ],
+    "beast-fixed-roar-frost_lich": [
+      "/assets/media/d1ffd9fbce794d36a7fff829.mp3"
+    ],
+    "beast-fixed-roar-ifrit": [
+      "/assets/media/b7ae5df7e7dd4df0b9db304c.mp3"
+    ],
+    "beast-fixed-roar-minotaur": [
+      "/assets/media/b7ae5df7e7dd4df0b9db304c.mp3"
+    ],
+    "beast-fixed-roar-moon_tortoise": [
+      "/assets/media/d1ffd9fbce794d36a7fff829.mp3"
+    ],
+    "beast-fixed-small-tanuki": [
+      "/assets/media/530593c0ff50aa504fab012a.mp3"
+    ],
+    "beast-living-dog": [
+      "/assets/media/3bc5656be205f09a203a355a.mp3"
+    ],
+    "boss": [
+      "/assets/media/a4448ecd499133529e680c7b.mp3",
+      "/assets/media/45d513e6a801900abcb86e01.mp3",
+      "/assets/audio/20261020/4dd045e1aae32bf2f99f92fc.mp3",
+      "/assets/audio/20261023/demon_laugh.mp3",
+      "/assets/audio/20261023/demon_threat.mp3",
+      "/assets/audio/20261023/demon_roar.mp3"
+    ],
+    "demonLaughFx": [
+      "/assets/audio/20261020/4dd045e1aae32bf2f99f92fc.mp3",
+      "/assets/audio/20261023/demon_laugh.mp3"
+    ],
+    "frog": [
+      "/assets/media/989975c185d6fe650275f174.mp3"
+    ],
+    "ghost": [
+      "/assets/media/c60bcba1e3857b14ccb41958.mp3"
+    ],
+    "mysteryCryFx": [
+      "/assets/audio/20261020/a010539da8037314e0277dbb.mp3"
+    ],
+    "sea": [
+      "/assets/media/ef8f56cd95eb0c1549c0d55c.mp3"
+    ],
+    "tiger": [
+      "/assets/media/2568eff55e7e5b564b0178ab.mp3"
+    ],
+    "voice_bear": [
+      "/assets/media/0dcea1252ee9913577fbbe8f.mp3"
+    ],
+    "voice_croc": [
+      "/assets/media/37274b1cf3017f6a848575b1.mp3"
+    ],
+    "voice_crow": [
+      "/assets/media/61d13fc642bbadf6c4a931cb.mp3"
+    ],
+    "voice_demon": [
+      "/assets/media/b031dbc7bdf89ddfc38d27ff.mp3",
+      "/assets/audio/20261023/demon_roar.mp3",
+      "/assets/audio/20261023/demon_threat.mp3",
+      "/assets/audio/20261023/demon_laugh.mp3"
+    ],
+    "voice_eagle": [
+      "/assets/media/b0094ebb9e4258be6b1e9abf.mp3"
+    ],
+    "voice_fox": [
+      "/assets/media/49dea192ff9c2d7a3ece8b56.mp3"
+    ],
+    "voice_goblin": [
+      "/assets/media/2b6c767d7e3daa2645344d57.mp3"
+    ],
+    "voice_gorilla": [
+      "/assets/media/500d316ff37f363acbb58fd2.mp3"
+    ],
+    "voice_horse": [
+      "/assets/media/1b855092047a2b42e11bc9b4.mp3"
+    ],
+    "voice_imp": [
+      "/assets/media/c2e293b266826261c7e94458.mp3"
+    ],
+    "voice_kodama": [
+      "/assets/media/448b6783029d1679969bb065.mp3"
+    ],
+    "voice_lion": [
+      "/assets/media/94214a2ee60af76e1f44937a.mp3"
+    ],
+    "voice_mandrake": [
+      "/assets/media/e079038f18eb47eeb5ec7ee4.mp3"
+    ],
+    "voice_meow": [
+      "/assets/media/411361a78947840be9f045a3.mp3"
+    ],
+    "voice_mermaid": [
+      "/assets/audio/20261023/mermaid.mp3"
+    ],
+    "voice_phoenix": [
+      "/assets/media/896d32875ba442d92253c216.mp3"
+    ],
+    "voice_treant": [
+      "/assets/media/448b6783029d1679969bb065.mp3"
+    ],
+    "voice_vampire": [
+      "/assets/media/c03127c866c51f5252e47bd7.mp3",
+      "/assets/media/a39905571e22590a95593cef.mp3",
+      "/assets/media/2bb9db8cbfdea4b87ac74ab7.mp3",
+      "/assets/media/c972f00cb82e3d65aa085003.mp3"
+    ],
+    "voice_witch": [
+      "/assets/media/44406766a0a7ae5690609e65.mp3"
+    ],
+    "voice_zombie": [
+      "/assets/media/47944cb8266bf112332053a9.mp3"
+    ]
+  },
+  "species": {
+    "abyss_emperor": "appearance-fallen-seraph",
+    "abyss_turtle": "beast-fixed-roar-abyss_turtle",
+    "amabie": "voice_mermaid",
+    "ammit": "appearance-roar",
+    "astral_dragon": "appearance-serpent-dragon",
+    "aurora_whale": "mysteryCryFx",
+    "baihu": "tiger",
+    "baku": "appearance-baku",
+    "banshee": "appearance-female2",
+    "basilisk": "appearance-snake",
+    "bastion_golem": "beast-fixed-golem",
+    "behemoth": "appearance-round",
+    "bloom_jade_mare": "appearance-horse",
+    "bunyip": "appearance-roar",
+    "celestial_deer": "appearance-hoof",
+    "cerberus": "beast-living-dog",
+    "chimera": "appearance-lion",
+    "coral_crab": "appearance-crab",
+    "cosmic_tortoise": "mysteryCryFx",
+    "crocodile": "voice_croc",
+    "crow_emperor": "voice_crow",
+    "cyclops": "appearance-roar",
+    "dawn_valkyrie": "appearance-female2",
+    "demon_knight": "demonLaughFx",
+    "demonlord": "boss",
+    "desert_witch": "voice_witch",
+    "dragon": "appearance-dragon",
+    "dusk_panther": "appearance-lion",
+    "eagle": "voice_eagle",
+    "eclipse_wolf": "beast-living-dog",
+    "ember_jackal": "beast-living-dog",
+    "erawan": "mysteryCryFx",
+    "fallen_seraph": "appearance-fallen-seraph",
+    "fenrir": "beast-living-dog",
+    "fire_imp": "voice_imp",
+    "frost_lich": "beast-fixed-roar-frost_lich",
+    "gargoyle": "appearance-roar",
+    "garuda": "voice_eagle",
+    "glacier_bear": "voice_bear",
+    "goblin": "voice_goblin",
+    "golem": "beast-fixed-golem",
+    "griffin": "appearance-eagle",
+    "harpy": "appearance-female",
+    "hydra": "appearance-serpent-dragon",
+    "ice_wolf": "beast-living-dog",
+    "ifrit": "beast-fixed-roar-ifrit",
+    "infinite_sea_serpent": "appearance-serpent-dragon",
+    "iron_armadillo": "appearance-roar",
+    "jackalope": "appearance-rabbit",
+    "jade_bull": "appearance-hoof",
+    "jade_moon_hare": "appearance-rabbit",
+    "jiangshi": "voice_zombie",
+    "jormungandr": "appearance-snake",
+    "jorogumo": "appearance-female2",
+    "kappa": "frog",
+    "kelpie": "appearance-horse",
+    "kinnaree": "appearance-female",
+    "kitsune": "voice_fox",
+    "kodama": "voice_kodama",
+    "kraken": "sea",
+    "lamassu": "appearance-lion",
+    "legend2_abyssarch": "voice_demon",
+    "legend2_aegis_dragon": "appearance-dragon",
+    "legend2_aerelion": "appearance-fallen-seraph",
+    "legend2_aurorion": "appearance-dragon",
+    "legend2_myriapod": "appearance-arthropod",
+    "legend2_selestia": "appearance-selestia",
+    "legend2_tricephalos": "appearance-dragon",
+    "legend2_yggwarden": "mysteryCryFx",
+    "lunar_stag": "appearance-hoof",
+    "mandrake": {
+      "forms": {
+        "1": "appearance-mandrake-screamer",
+        "2": "appearance-mandrake-queen"
+      },
+      "group": "voice_mandrake"
+    },
+    "manticore": "appearance-lion",
+    "mermaid": "voice_mermaid",
+    "minotaur": "beast-fixed-roar-minotaur",
+    "mist_serpent": "appearance-serpent-dragon",
+    "moon_cat": "voice_meow",
+    "moon_tortoise": "beast-fixed-roar-moon_tortoise",
+    "moss_treant": "voice_treant",
+    "mummy": "ghost",
+    "mummy_king": "voice_zombie",
+    "naga": "appearance-serpent-dragon",
+    "nekomata": "voice_meow",
+    "nidhogg": "appearance-serpent-dragon",
+    "night_horse": "voice_horse",
+    "nilmangkorn": "voice_horse",
+    "nue": "voice_gorilla",
+    "obsidian_rhino": "appearance-round",
+    "obsidian_scarab": "appearance-beetle",
+    "pegasus": "voice_horse",
+    "phoenix": "voice_phoenix",
+    "pixie": "appearance-pixie",
+    "primordial_ouroboros": "appearance-serpent-dragon",
+    "prism_owl": "appearance-owl",
+    "qilin": "appearance-qilin",
+    "raiju": "beast-living-dog",
+    "rajasi": "voice_lion",
+    "redcap": "voice_goblin",
+    "roc": "appearance-eagle",
+    "salamander": "appearance-serpent-dragon",
+    "sand_colossus": "beast-fixed-golem",
+    "scarab": "appearance-beetle",
+    "scorpion_pharaoh": "appearance-roar",
+    "silver_fox": "voice_fox",
+    "solar_aureolith": "appearance-robot",
+    "solar_cryostag": "appearance-hoof",
+    "solar_ferroth": "appearance-ferroth",
+    "solar_heliotheon": "appearance-heliotheon",
+    "solar_mortivar": "appearance-mortivar",
+    "solar_pentadrake": "appearance-serpent-dragon",
+    "solar_raijaku": "appearance-peacock",
+    "solar_sovereign": "appearance-lion",
+    "solar_thalassyr": "appearance-serpent-dragon",
+    "sphinx": "appearance-lion",
+    "stone_lion": "voice_lion",
+    "storm_drake": "appearance-serpent-dragon",
+    "storm_wyvern": "appearance-dragon",
+    "sun_devourer": "voice_lion",
+    "tanuki": "beast-fixed-small-tanuki",
+    "tempest_lynx": "appearance-lion",
+    "tengu": "appearance-tengu",
+    "thorn_queen": "appearance-female2",
+    "thunder_gorilla": "voice_gorilla",
+    "thunderbird": "appearance-bird",
+    "unicorn": "appearance-horse",
+    "vampire_queen": "voice_vampire",
+    "void_mantis": "appearance-arthropod",
+    "void_phoenix": "appearance-bird",
+    "wendigo": "ghost",
+    "wisp": "ghost",
+    "wyvern": "appearance-dragon",
+    "yeti": "appearance-roar",
+    "zombie": "voice_zombie"
+  }
+}

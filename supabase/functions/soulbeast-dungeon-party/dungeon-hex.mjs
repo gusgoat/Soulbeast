@@ -20,11 +20,11 @@ export function dungeonFormation(count,saved,units){
 function model(u){
  const art=u.cls&&!u.sp?u.cls+'-'+(u.gender||'male'):artByForm.get(u.sp+'/'+(u.evo||0));
  if(!raidActors[art])throw Error('missing_dungeon_actor '+u.id+' '+(u.cls||u.sp));
- return {art,types:u.types,id:u.id,name:u.name,level:u.lv,hp:u.hp,maxHp:u.st.hp,mp:u.mp,maxMp:u.st.mp,speed:u.st.spd,
+ return {art,types:u.types,id:u.id,autoSkills:u.autoSkills,name:u.name,level:u.lv,hp:u.hp,maxHp:u.st.hp,mp:u.mp,maxMp:u.st.mp,speed:u.st.spd,
   attack:Math.max(u.st.patk,u.st.matk),defense:(u.st.pdef+u.st.mdef)/2,crit:u.st.crit??5,
   deadly:u.pas?.includes('deadly'),noCritical:u.pas?.includes('nocrit')};
 }
-const serialKeys=['units','order','round','cursor','scene','props','terrainRolled','terrainVersion','teamLimit','spent','afterSkill','bonusSteps','winner','justHid','tauntSequence','supplyResult'];
+const serialKeys=['boardRows','hills','units','order','round','cursor','scene','props','terrainRolled','terrainVersion','teamLimit','spent','afterSkill','bonusSteps','winner','justHid','tauntSequence','supplyResult'];
 function pack(s){
  const out=Object.fromEntries(serialKeys.filter(k=>s[k]!==undefined).map(k=>[k,s[k]]));
  return JSON.parse(JSON.stringify(out,(_,v)=>v instanceof Set?[...v]:v));
@@ -50,17 +50,18 @@ function equipLab(lab,u,n){
  const factor=n.forestStats||n.boss||n.dungeonBoss?1:commonBeastScale(u.tier,u.level);
  const stats=Object.fromEntries(Object.entries(n.st).map(([k,v])=>[k,Math.round(v*factor)]));
  const skills=(n.equipmentSkills||[]).map(id=>H.skills[id]?id:'original_'+id).filter(id=>H.skills[id]);
- applyFighterProfile(u,H.skills,{stats,skills,eq:n.kind==='player'?{}:null,types:n.types||[],passives:n.pas||[]});
+ applyFighterProfile(u,H.skills,{stats,skills,autoSkills:n.autoSkills,eq:n.kind==='player'?{}:null,types:n.types||[],passives:n.pas||[]});
  Object.assign(u,{nativeId:n.id,name:n.name,ownerCode:n.ownerCode,stab:n.stab||[],types:n.types||[],atkType:n.atkType,
   hp:vital(n.hp,n.st.hp,u.max),mp:vital(n.mp,n.st.mp,u.maxMp),bag:{},reserve:[]});
 }
 function openPartyLab(lab,sides,rosters){
  const {H}=lab;
+ H.setBoardRows(8);
  const teams=sides.map((side,team)=>{
   let start=0;
   return side.flatMap((group,seat)=>{
    const offset=start;start+=group.units.length;
-   const rows=H.rows/side.length,first=H.firstRow+seat*rows;
+   const rows=H.startRows/side.length,first=H.startRow+seat*rows;
    return group.units.map((unit,slot)=>{
     const n=rosters[team][offset+slot],p=group.spots[slot];
     return {id:unit.art,level:n.lv,start:[p.depth,first+p.row],owner:!team&&slot?offset:-1,reserve:[],
@@ -85,14 +86,15 @@ export function startDungeonHex(run,members,formations,engine,lab=null){
   const us=b.allies.filter(u=>u.ownerCode===m.code);
   return {units:us.map(model),spots:dungeonFormation(members.length,formations?.[m.code]||m.save.P.hexFormations,us)};
  }),[{units:b.enemies.map(model),spots:b.enemies.every(u=>u.regionalStart)?b.enemies.map(u=>u.regionalStart):dungeonFormation(1,null,b.enemies)}]];
- const {state:s,H}=lab?openPartyLab(lab,sides,[members.flatMap(m=>b.allies.filter(n=>n.ownerCode===m.code)),b.enemies]):openEncounter({version:4,seed:seedFor(run,0),sides});
+ const {state:s,H}=lab?openPartyLab(lab,sides,[members.flatMap(m=>b.allies.filter(n=>n.ownerCode===m.code)),b.enemies]):openEncounter({boardRows:8,version:4,seed:seedFor(run,0),sides});
  const all=[...b.allies,...b.enemies];
  for(const u of s.units){
   const n=all.find(n=>n.id===u.nativeId);
   u.status={...n.status};u.ownerCode=n.ownerCode;
+  if(n.kind==='human')u.npcHuman=true;
   if(n.boss||n.dungeonBoss){
    u.size=3;u.dungeonBoss=true;
-   const spot=H.cells.filter(p=>H.footprint(u,p).every(q=>H.inside(q)&&!s.units.some(other=>other!==u&&H.footprint(other,other.pos).some(cell=>H.key(cell)===H.key(q))))).sort((a,b)=>H.distance(a,u.pos)-H.distance(b,u.pos))[0];
+   const spot=H.cells.filter(p=>H.footprint(u,p).every(q=>H.inside(q)&&q.r>=H.startRow&&q.r<H.startRow+H.startRows&&!s.units.some(other=>other!==u&&H.footprint(other,other.pos).some(cell=>H.key(cell)===H.key(q))))).sort((a,b)=>H.distance(a,u.pos)-H.distance(b,u.pos))[0];
    if(!spot)throw Error('boss_formation_full');u.pos=spot;
   }
   if(n.bossHelper)u.dungeonMinion=true;
@@ -111,6 +113,7 @@ export function startDungeonHex(run,members,formations,engine,lab=null){
     if(!native)continue;
     const unit=model(native),fresh=H.create('custom',false,[[{id:unit.art,level:unit.level,start:[0,0]}],[{id:unit.art,level:unit.level,start:[0,0]}]]).units[0];
     Object.assign(fresh,{id:u.id+'-reserve-'+pet.uid,nativeId:n.id+'_reserve_'+pet.uid,uid:pet.uid,name:unit.name,ownerCode:n.ownerCode,owner:u.id,hp:unit.hp,max:unit.maxHp,mp:unit.mp,maxMp:unit.maxMp,speed:unit.speed,strength:Math.max(.2,unit.attack/48),defense:1+unit.defense/160,status:{...native.status}});
+    if(!lab&&native.autoSkills)fresh.autoSkills={...native.autoSkills};
     if(lab){
      equipLab(lab,fresh,native);fresh.nativeId=n.id+'_reserve_'+pet.uid;
      H.scaleOwnedBeast(fresh,u);
@@ -138,6 +141,7 @@ export function dungeonStep(room,run,engine,command,partyLab=null){
 }
 function step(room,run,engine,command,labRules=null,random=null){
  const x=run.hex,b=run.battle,H=labRules||makeRaidRules(seedFor(run,x.revision+1),4),s=unpackDungeon(x.state);
+ H.setBoardRows(s.boardRows===8?8:6);
  const round=s.round,actor=H.current(s),owner=actor.ownerCode||s.units.find(v=>v.id===actor.owner)?.ownerCode;
  const manual=!actor.team&&owner&&!dungeonAutoTurn(room,actor,owner);
  const wait=()=>({actor:actor.id,ownerCode:owner,turn:x.revision,choices:[]});

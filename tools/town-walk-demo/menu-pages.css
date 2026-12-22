@@ -1612,3 +1612,77 @@ body.dungeon-party-menu #roomPanel button{min-height:39px;margin:0;padding:5px 1
  #app .g4-copy>b+span{-webkit-line-clamp:1}
  #app .g4-story-link>figure{width:36px}
 }
+
+/* On portrait phones the text must not take height away from the weapon atlas. */
+@media (orientation:portrait){
+ #app .g2.mp-book:is([data-kind=forge],[data-kind=shop]) .g2-grid>.g2-tile{
+  container-type:size;flex-direction:row;justify-content:flex-start;text-align:left;gap:6px;--pad:5px;
+ }
+ #app .g2.mp-book:is([data-kind=forge],[data-kind=shop]) .g2-grid>.g2-tile .g2-art{
+  --edge: min(40cqw,96cqh,78px);
+  width:var(--edge);height:var(--edge);flex:none;max-height:none;grid-template:100% / 100%;
+ }
+ #app .g2.mp-book:is([data-kind=forge],[data-kind=shop]) .g2-grid .g2-art>:first-child,
+ #app .g2.mp-book:is([data-kind=forge],[data-kind=shop]) .eternal-seal-art>.item-art{
+  --s:var(--edge)!important;--item-size:var(--edge)!important;
+  flex:none!important;width:100%!important;height:100%!important;max-width:100%!important;
+ }
+ #app .g2.mp-book:is([data-kind=forge],[data-kind=shop]) .g2-sale .item>:is(.item-art,.pt,.growth-crystal,.eternal-seal-art){
+  --edge:clamp(78px,26vmin,110px);--s:var(--edge)!important;--item-size:var(--edge)!important;
+  width:var(--edge)!important;height:var(--edge)!important;max-width:none!important;flex:none!important;align-self:center;
+ }
+ #app .g2.mp-book:is([data-kind=forge],[data-kind=shop]) .g2-sale .item-art img{object-fit:contain!important}
+}
+
+/* Per-skill auto controls sit above the landscape detail target. */
+#app .mp-book .mp-cell.mp-skill{container-type:inline-size}
+#app .mp-book .mp-skill>.mp-panel.mp-with-auto{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px
+}
+#app .mp-book .mp-skill>.mp-with-auto>.row{min-width:0}
+#app .mp-book:not(.mp-skill-grid) .mp-skill>.mp-with-auto>.row{display:block}
+#app .mp-book:not(.mp-skill-grid) .mp-skill>.mp-with-auto>.row>.num{
+ display:block;margin-top:3px;color:#cfdeeb;white-space:normal!important
+}
+#app .mp-book .mp-auto-skills{position:relative;z-index:2;display:grid;gap:4px;align-self:center}
+#app .mp-book button.mp-skill-choice{
+ --choice-ink:#ffbcae;--choice-edge:#9b6760;--choice-fill:#7f302a;
+ display:flex;gap:5px;align-items:center;justify-content:flex-start;padding:0 8px;margin:0;
+ height:32px;min-width:0;min-height:0;white-space:nowrap;touch-action:manipulation;
+ color:#e7eef0;border:1px solid #5b7785;border-radius:7px;cursor:pointer;
+ background:linear-gradient(#223c4b,#102736);box-shadow:inset 0 1px #f8f8ff17,0 1px 2px #0005;
+ font:600 12px/1.4 system-ui,sans-serif;text-shadow:0 1px 2px #04131e
+}
+#app .mp-book .mp-skill-choice[data-mode=prefer]{--choice-ink:#ffda7b;--choice-edge:#c69646;--choice-fill:#805209}
+#app .mp-book .mp-skill-choice::before{
+ content:"";display:block;box-sizing:border-box;width:12px;height:12px;
+ border-radius:50%;border:1.6px solid currentColor;color:var(--choice-ink);
+ background:linear-gradient(45deg,transparent 41%,currentColor 43% 57%,transparent 59%)
+}
+#app .mp-book .mp-skill-choice[data-mode=prefer]::before{
+ width:13px;height:13px;border:0;border-radius:0;background:currentColor;
+ clip-path:polygon(50% 0,64% 34%,100% 38%,72% 62%,81% 100%,50% 80%,19% 100%,28% 62%,0 38%,36% 34%)
+}
+#app .mp-book button.mp-skill-choice[aria-pressed=true]{
+ color:#fff5dc;border-color:var(--choice-ink);background:linear-gradient(var(--choice-edge),var(--choice-fill) 72%);
+ box-shadow:inset 0 0 0 1px #ffffff28,0 0 5px #ffcc7b20
+}
+#app .mp-book button.mp-skill-choice[aria-pressed=true]::before{
+ background:none;clip-path:none;border:0;border-radius:0;width:12px;height:7px;
+ border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-1px) rotate(-45deg);color:#fff6d9
+}
+#app .mp-book button.mp-skill-choice:active{filter:brightness(1.28)}
+#app .mp-book.mp-skill-grid .mp-skill-entry>.mp-panel.mp-with-auto{padding:1px 14px 1px 6px;gap:4px}
+#app .mp-book.mp-skill-grid .mp-skill-entry>.mp-skill-tap::after{right:3px}
+#app .mp-book.mp-skill-grid button.mp-skill-choice{padding:0 5px;gap:3px}
+#app .mp-skill-grid .mp-skill-entry .row>.num:has(.mp-skill-job){display:flex;gap:.25em}
+#app .mp-skill-grid .mp-skill-job{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@container(max-width:231px){
+ #app .mp-skill-grid .mp-skill-job{display:none}
+ #app .mp-book.mp-skill-grid button.mp-skill-choice{padding:0 3px;font-size:11px}
+ #app .mp-book.mp-skill-grid .mp-skill-entry>.mp-panel.mp-with-auto{padding-left:3px;gap:2px}
+}
+@media(orientation:landscape) and (max-height:359px){
+ #app .mp-book.mp-skill-grid .mp-auto-skills{gap:2px}
+ #app .mp-book.mp-skill-grid button.mp-skill-choice{height:clamp(22px,calc((var(--mp-height) - 26px)/4),30px)}
+}

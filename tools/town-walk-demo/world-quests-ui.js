@@ -145,5 +145,14 @@ function knownMenuSource(source){return !!source&&['townMenu','regionMenu','menu
 addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.type==='walk-player-saved'&&knownMenuSource(e.source)){const p=read();if(p){write(p);window.dispatchEvent(new Event('walk-player-saved'));}}});
 addEventListener('message',e=>{if(e.origin!==location.origin||e.data?.type!=='walk-quest-events'||!knownMenuSource(e.source)||!e.source)return;const models=(Array.isArray(e.data.models)?e.data.models:[]).filter(m=>D.quests.some(q=>q.id===m.questId));window.WalkQuestEvents?.push(models)});
 addEventListener('pagehide',()=>{const p=read();if(p?.walkId)localStorage.setItem('soulbeast-walk-save:'+p.walkId,JSON.stringify(p))});
-window.townQuests={show,append,marker,markerStyle,target,targetStyle,drawTarget,emit,visit:target=>emit('visit',{target}),talk:target=>emit('talk',{target}),npcName:id=>D.npcs[place]?.[id],status:()=>{const p=read(),s=p&&E.state(p);return {accepted:Object.keys(s?.accepted||{}).length,completed:Object.keys(s?.completed||{}).length}},destination:()=>{queries();return trackedLocation},read,write};
+// Both labyrinth modes use the same projected coordinates as their live boss and gate markers.
+function dungeonRoute(ctx,atlas,maze,hero,floor,open,cleared,boss){
+ queries();
+ if(!trackedLocation)return;
+ const here=trackedLocation.type==='dungeonBoss'&&trackedLocation.target==='floor-'+floor&&!cleared;
+ const goal=here?(open?boss:maze.rooms.find(room=>room.id==='boss')?.gate)||maze.boss:maze.exit;
+ const end=atlas.point(goal),start=atlas.point(hero),{width,height}=ctx.canvas;
+ E.drawRoute(ctx,end.x,end.y,start.x,start.y,{via:!here||!open,scale:width<=180 ? .8 : 1.1,rect:{left:0,top:0,right:width,bottom:height}});
+}
+window.townQuests={dungeonRoute,drawRoute:E.drawRoute,show,append,marker,markerStyle,target,targetStyle,drawTarget,emit,visit:target=>emit('visit',{target}),talk:target=>emit('talk',{target}),npcName:id=>D.npcs[place]?.[id],status:()=>{const p=read(),s=p&&E.state(p);return {accepted:Object.keys(s?.accepted||{}).length,completed:Object.keys(s?.completed||{}).length}},destination:()=>{queries();return trackedLocation},read,write};
 })();

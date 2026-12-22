@@ -1,5 +1,5 @@
-import {openColosseumLab,vital} from '../../battle-ui-v1/colosseum-lab.mjs?v=field-127';
-import {createColosseumRules} from '../../supabase/functions/soulbeast-dungeon-party/party-lab.mjs?v=field-127';
+import {openColosseumLab,vital} from '../../battle-ui-v1/colosseum-lab.mjs?v=field-128';
+import {createColosseumRules} from '../../supabase/functions/soulbeast-dungeon-party/party-lab.mjs?v=field-128';
 const {H,applyFighterProfile,commonBeastScale}=createColosseumRules();
 // The formation normalizer below is shared with saved game profiles at build time.
 function hexFormation(count, saved, keys) {
@@ -37,7 +37,7 @@ function member(count,profile,units,boss){
   const hero=u.kind==='player';
   const art=hero?u.cls+'-'+(u.gender||profile?.gender||'male'):beasts.get(u.sp+'/'+(u.evo||0));
   return {id:u.id,art,hero,boss,baseAura:u.baseAura||0,level:u.lv,name:u.name,hp:u.hp,mp:u.mp,stats:{...u.st},status:{...u.status},
-   passives:u.pas||[],skills:u.equipmentSkills||[],types:u.types||[],stab:u.stab||[],atkType:u.atkType};
+   autoSkills:u.autoSkills,passives:u.pas||[],skills:u.equipmentSkills||[],types:u.types||[],stab:u.stab||[],atkType:u.atkType};
  })};
 }
 const attack=st=>Math.max(.2,Math.max(st.patk,st.matk)/48);
@@ -76,7 +76,7 @@ export function openArenaBoard(b,teams,boardRows){
   member(teams[side].length,p.character||p.bot?.loadout,units.filter(u=>b.roster[u.owner]===p.id),false)):[member(1,null,units,!!b.boss)]);
  // Version 1 recordings without boardRows retain their original six-row layout.
  const input={seed:crypto.getRandomValues(new Uint32Array(1))[0],version:1,sides};
- if(boardRows===8)Object.assign(input,{boardRows:8,hillCover:true});
+ if(boardRows===8)Object.assign(input,{boardRows:8,hillCover:true,shotCover:true});
  const game=openColosseumLab(input,H,applyFighterProfile,commonBeastScale),patches=[];
  const native=new Map([...b.allies,...b.enemies].map(u=>[u.id,u]));
  const baseline=new Map([...native].map(([id,n])=>[id,{hp:n.hp,mp:n.mp,status:JSON.stringify(n.status||{}),atk:attack(n.st),def:defense(n.st)}]));

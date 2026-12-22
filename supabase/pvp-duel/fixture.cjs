@@ -1,9 +1,11 @@
 const fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto'),path=require('node:path'),assert=require('node:assert/strict');
 module.exports=async function fixture(options=[],mode='1v1'){
  const dir=path.resolve('supabase/functions/soulbeast-accounts'),{openEncounter}=await import(require('url').pathToFileURL(path.join(dir,'live-encounter.mjs'))),{raidActors,makeRaidRules}=await import(require('url').pathToFileURL(path.join(dir,'world-raid-v1.mjs')));
+ const castle=await import(require('url').pathToFileURL(path.join(dir,'guild-siege.mjs')));
+ const siege=await import(require('url').pathToFileURL(path.join(dir,'guild-siege-service.mjs')));
  const rules=await import(require('url').pathToFileURL(path.join(dir,'duel-lab.mjs')));
  let now=mode==='guild'?Date.UTC(2026,11,5,8):Date.now();class Clock extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
- const digest=v=>crypto.createHash('sha256').update(v).digest(),ctx=vm.createContext({...rules,openWorldLab:(await import(require('url').pathToFileURL(path.join(dir,'world-lab.mjs')))).openWorldLab,Set,makeRaidRules,openEncounter,raidActors,Math,console,TextEncoder,TextDecoder,Uint8Array,Date:Clock,structuredClone,crypto:crypto.webcrypto,btoa,atob,sha256:digest});
+ const digest=v=>crypto.createHash('sha256').update(v).digest(),ctx=vm.createContext({...rules,...castle,...siege,openWorldLab:(await import(require('url').pathToFileURL(path.join(dir,'world-lab.mjs')))).openWorldLab,Set,makeRaidRules,openEncounter,raidActors,Math,console,TextEncoder,TextDecoder,Uint8Array,Date:Clock,structuredClone,crypto:crypto.webcrypto,btoa,atob,sha256:digest});
  vm.runInContext(fs.readFileSync(path.join(dir,'beast-names.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(dir,'index.ts'),'utf8').split('const accountCors=')[0].replace(/^import .*\r?\n/gm,''),ctx);
  const book=ctx.createWorkbook({}),utils=ctx.createUtilities(digest,()=>crypto.randomUUID()),engine=ctx.accountEngineFactory(ctx.createEngine,v=>digest(v).toString('hex'))(book,utils);

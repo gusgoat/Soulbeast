@@ -24,6 +24,7 @@ for(const [name,teams,enemy] of [
   const {input,game}=b.board;
   assert.equal(input.boardRows,8);
   assert.equal(input.hillCover,true);
+  assert.equal(input.shotCover,true);
   assert.equal(game.H.rows,8);
   assert.equal(game.H.startRows,6);
   assert.ok(game.state.units.filter(u=>!u.dungeonBoss).every(u=>u.pos.r>=0&&u.pos.r<6));
@@ -136,6 +137,7 @@ Deno.test('room rules survive concurrent six- and eight-row turns and replay cat
     const expected=i===0?6:8;
     assert.equal(hex.input.boardRows??6,expected);
     assert.equal(hex.input.hillCover,i===0?undefined:true);
+    assert.equal(hex.input.shotCover,i===0?undefined:true);
     assert.equal(hex.turns,3);
     const view=replay(hex.input);
     assert.equal(view.H.rows,expected);
@@ -200,5 +202,29 @@ Deno.test('a ridge intercepts low shots only for new recordings',()=>{
     s.hills=[hill(0),hill(3)];
     assert.ok(H.targets(s,'ar_fire').includes(v));
     assert.equal(H.hillAccuracy(s,u,v,H.skills.ar_fire),1);
+  }
+});
+
+Deno.test('new shots respect parapets without changing pre-update recordings',()=>{
+  const {input}=startDuel('team').b.board;
+  for(const old of [true,false,true,false]){
+    const record=structuredClone(input);
+    if(old)delete record.shotCover;
+    const {H}=replay(record);
+    assert.equal(H.openingSteps({characterId:'mage-male',speed:5,mods:{}}),old?1:2);
+    assert.equal(H.openingSteps({characterId:'mandrake',speed:5,mods:{}}),1);
+    for(const id of ['slash','gn_rapid','grass_m1','ne_soul']){
+      const shooter=id==='grass_m1'?'mandrake':id==='ne_soul'?'necro-female':'gunner-female';
+      const s=H.create('custom',false,[['merchant-male'],[shooter]]);
+      const [owner,actor]=s.units;
+      owner.pos={q:1,r:2}; actor.pos={q:4,r:2};
+      s.cursor=s.order.indexOf(owner.id);
+      assert.ok(H.act(s,'raise_wall',{q:2,r:2}));
+      s.cursor=s.order.indexOf(actor.id);s.afterSkill=false;
+      const legal=old&&id!=='gn_rapid';
+      assert.equal(H.targets(s,id).includes(owner),legal,id);
+      assert.equal(H.rangePreview(s,id).area.has(H.key(owner.pos)),legal,id);
+      assert.equal(H.act(s,id,owner),legal,id);
+    }
   }
 });
