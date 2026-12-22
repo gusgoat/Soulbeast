@@ -4,7 +4,7 @@ import {ASSIST, BASES, BASE_CONTROL_MS, BASE_ATTACK_HP, BASE_ATTACK_MS, BASE_ATT
  TEAM_ARENA, bushAt, capitalSpawn, cellCenter, distance, maze, spawns, warpArrival} from './arena.mjs?v=tower-repair-1';
 import {teamResults, teamStats} from './ranking.mjs';
 import {inSight} from './sight.mjs?v=walk-skills-3';
-import {advanceCombat, shadowUnit, bossUnit, botLoadout, careerInfo, combatAction, combatView, demoProfile, makeCombat, rareSpecies, setCombatAuto, settleCombat, syncCombatBonuses} from './combat.mjs?v=field-127';
+import {ARENA_BOARD_ROWS, advanceCombat, shadowUnit, bossUnit, botLoadout, careerInfo, combatAction, combatView, demoProfile, makeCombat, rareSpecies, setCombatAuto, settleCombat, syncCombatBonuses} from './combat.mjs?v=field-127-rows8';
 import rareArt from './rare-art.mjs';
 import {dispatchTeamDefense, resetBotRoute, stepBot} from './practice.mjs?v=tower-repair-1';
 import {applyTrap,createArenaTraps,trapTypes} from './arena-traps.mjs?v=blast-vfx-20261121';
@@ -52,6 +52,8 @@ function endEliminatedDuel(b,now){
 
 export class Match {
  constructor(code,now,random=Math.random,mode='team'){
+  // Pin the rules at room creation. A pre-upgrade room has no boardRows.
+  this.boardRows=ARENA_BOARD_ROWS;
   this.code=code;this.id=crypto.randomUUID();this.created=now;this.players=[];this.score=[TEAM_START_SCORE,TEAM_START_SCORE];this.phase='lobby';this.events=[];
   this.battles=new Map();this.shadows=[];this.chests=[];this.bosses=[];this.battleSerial=0;this.eventSerial=0;this.botSerial=0;this.random=random;
   this.fieldFx=[];this.mines=[];this.meteors=[];this.baseBolts=[];this.baseEffects=[];this.baseEffectSerial=0;
@@ -398,7 +400,7 @@ export class Match {
     Math.max(max,base.aura):max,0);
    if(aura)auraOwners.set(p.id,aura);
   }
-  const id=String(++this.battleSerial), battle=makeCombat(id,teams,neutral?b:null,now,auraOwners,!this.solo);
+  const id=String(++this.battleSerial), battle=makeCombat(id,teams,neutral?b:null,now,auraOwners,!this.solo,this.boardRows??6);
   if(this.ranked)battle.onContribution=id=>{
    const player=this.players.find(p=>p.id===id);
    if(player?.connected&&!player.retired)player.helpedFight=true;

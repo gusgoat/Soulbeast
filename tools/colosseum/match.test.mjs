@@ -943,7 +943,7 @@ Deno.test('personal points boost only the sealer and cap at 60 percent',()=>{
 function focusHex(b,kit){
  const {H,state}=b.board.game,hero=state.units[0];
  state.cursor=state.order.indexOf(hero.id);
- state.props=[];state.blocked.clear();
+ state.props=[];state.blocked.clear();state.hills=[];
  if(kit)hero.kit=kit;
  return {H,state,hero,pet:state.units[1],enemy:state.units.find(u=>u.team===1)};
 }
@@ -1313,6 +1313,9 @@ Deno.test('two WebSocket sessions join, start, move and resume their own seat',a
   throw Error('timed out waiting for WebSocket state');
  };
  try{
+  const health=await fetch('http://'+host+'/healthz');eq(health.status,204);
+  eq(health.headers.get('X-Soulbeast-Board-Rows'),'8');
+  eq(health.headers.get('X-Soulbeast-Hill-Cover'),'v1');
   const index=await fetch('http://'+host);eq(index.status,200);ok((await index.text()).includes('โคลอสเซียม'));
   for(const theme of ['ice','fire'])for(const size of ['main','small']){
    const castle=await fetch(`http://${host}/art/${theme}-castle-${size}-v1.webp`,{method:'HEAD'});

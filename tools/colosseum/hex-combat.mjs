@@ -71,10 +71,12 @@ function forecast(input){
  if(offsets.length>1)offsets[offsets.length-1]=Math.max(15000,offsets.at(-1));
  return {offsets,speed:Math.max(1,Math.ceil(rate*10)/10),duration};
 }
-export function openArenaBoard(b,teams){
+export function openArenaBoard(b,teams,boardRows){
  const sides=[b.allies,b.enemies].map((units,side)=>teams[side].length?teams[side].map(p=>
   member(teams[side].length,p.character||p.bot?.loadout,units.filter(u=>b.roster[u.owner]===p.id),false)):[member(1,null,units,!!b.boss)]);
- const input={seed:crypto.getRandomValues(new Uint32Array(1))[0],version:1,hillCover:true,...((typeof WorkerGlobalScope!=='undefined'&&globalThis instanceof WorkerGlobalScope&&!globalThis.Deno)||globalThis.process?.env?.SOULBEAST_BATTLE_ROWS==='8'?{boardRows:8}:{}),sides};
+ // Version 1 recordings without boardRows retain their original six-row layout.
+ const input={seed:crypto.getRandomValues(new Uint32Array(1))[0],version:1,sides};
+ if(boardRows===8)Object.assign(input,{boardRows:8,hillCover:true});
  const game=openColosseumLab(input,H,applyFighterProfile,commonBeastScale),patches=[];
  const native=new Map([...b.allies,...b.enemies].map(u=>[u.id,u]));
  const baseline=new Map([...native].map(([id,n])=>[id,{hp:n.hp,mp:n.mp,status:JSON.stringify(n.status||{}),atk:attack(n.st),def:defense(n.st)}]));

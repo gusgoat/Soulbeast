@@ -21,7 +21,14 @@ for(const [name,teams,enemy] of [
   ['rare boss',[sides[0],[]],{id:'boss',boss:true,sp:rareSpecies[0],lv:60,label:'Boss'}]
 ]) Deno.test('arena rules and two independent views agree to completion: '+name,()=>{
   const b=makeCombat(name,teams,enemy,0);
+  const {input,game}=b.board;
+  assert.equal(input.boardRows,8);
+  assert.equal(input.hillCover,true);
+  assert.equal(game.H.rows,8);
+  assert.equal(game.H.startRows,6);
+  assert.ok(game.state.units.filter(u=>!u.dungeonBoss).every(u=>u.pos.r>=0&&u.pos.r<6));
   const viewers=['a','d'].map(id=>replay(combatView(b,id).hex.input));
+  for(const view of viewers)assert.deepEqual(view.state.hills,game.state.hills);
   const openers=new Map();
   assert.equal(b.board.game.state.economyMode,'colosseum');
   if(enemy?.boss)assert.equal(b.board.game.state.units.filter(u=>u.dungeonBoss&&u.size===3).length,1);
@@ -109,4 +116,89 @@ Deno.test('five sealers per side can split into simultaneous three-on-three and 
   const next=room.battles.get(teams[0][3].battle);
   assert.deepEqual(next.teams,teams.map(side=>side.slice(3).map(p=>p.id)));
   assert.equal(new Set([...first.roster,...next.roster]).size,10);
+});
+
+function startDuel(mode,legacy=false){
+  const room=new Match('ROWS',0,Math.random,mode);
+  if(legacy)delete room.boardRows;
+  const pair=['archer','mage'].map((cls,i)=>room.join({...player(String(i),cls),boardRows:6},null,i));
+  for(const p of pair)room.command(p,{type:'ready',ready:true},0);
+  room.start(0);
+  room.encounter(...pair,3000);
+  return {room,pair,b:room.battles.get(pair[0].battle)};
+}
+
+Deno.test('room rules survive concurrent six- and eight-row turns and replay catch-up',()=>{
+  const duels=[startDuel('team',true),startDuel('survival'),startDuel('team')];
+  for(let i=0;i<3;i++)for(const {b} of duels)advanceCombat(b,b.deadline);
+  for(const [i,{room,pair,b}] of duels.entries()){
+    const hex=JSON.parse(JSON.stringify(room.battleSnapshot(pair[1]).hex));
+    const expected=i===0?6:8;
+    assert.equal(hex.input.boardRows??6,expected);
+    assert.equal(hex.input.hillCover,i===0?undefined:true);
+    assert.equal(hex.turns,3);
+    const view=replay(hex.input);
+    assert.equal(view.H.rows,expected);
+    assert.deepEqual(view.state.hills,b.board.game.state.hills);
+    for(let t=0;t<hex.turns;t++){
+      for(const e of hex.patches.filter(e=>e.turn===t))for(const [id,patch] of e.changes)
+        Object.assign(view.state.units.find(u=>u.id===id),patch);
+      view.step();
+    }
+    assert.deepEqual(stateOf(view),stateOf(b.board.game));
+  }
+});
+
+Deno.test('seeded online terrain uses connected ramp edges and reserves their approaches',()=>{
+  const {input}=startDuel('team').b.board;
+  const counts=new Set();
+  for(let i=0;i<48;i++){
+    const {state:s,H}=replay({...input,seed:i*19843+401});
+    const tiles=s.hills.flatMap(h=>h.cells);
+    assert.ok(tiles.length<=9);
+    assert.equal(new Set(tiles.map(H.key)).size,tiles.length);
+    counts.add(s.hills.length);
+    for(const hill of s.hills){
+      assert.ok(hill.cells.length>=3&&hill.cells.length<=7);
+      assert.ok(hill.ramps.length>=1&&hill.ramps.length<=2);
+      for(const {top,bottom} of hill.ramps){
+        assert.equal(H.distance(top,bottom),1);
+        assert.ok(H.hillGate(s,top)&&H.hillGate(s,bottom));
+        assert.ok(!s.blocked.has(H.key(bottom))&&!s.blocked.has(H.key(top)));
+      }
+      for(const p of hill.cells)for(const q of H.cells){
+        if(H.distance(p,q)!==1||H.hillAt(s,q))continue;
+        const pass=hill.ramps.some(r=>H.key(r.top)===H.key(p)&&H.key(r.bottom)===H.key(q));
+        assert.equal(H.hillStep(s,p,q),pass);
+        assert.equal(H.hillStep(s,q,p),pass);
+      }
+    }
+  }
+  assert.deepEqual(counts,new Set([0,1,2]));
+});
+
+Deno.test('a ridge intercepts low shots only for new recordings',()=>{
+  const {input}=startDuel('survival').b.board;
+  const c=(q,r=2)=>({q,r});
+  const hill=(q)=>({cells:[c(q),c(q,1),c(q+1,1)],ramps:[{top:c(q),bottom:c(q-1)}]});
+  for(const legacy of [false,true]){
+    const record=structuredClone(input);
+    if(legacy)delete record.hillCover;
+    const {state,H}=replay(record);
+    const s=H.create('custom',false,[['archer-female'],['redcap']]);
+    s.hillCover=state.hillCover;
+    const [u,v]=s.units;
+    s.order=[u.id,v.id];s.cursor=0;
+    u.pos=c(0);v.pos=c(3);
+    s.hills=[hill(2)];
+    assert.equal(H.targets(s,'ar_fire').includes(v),legacy);
+    assert.equal(H.rangePreview(s,'ar_fire').area.has(H.key(v.pos)),legacy);
+    if(!legacy)assert.equal(H.act(s,'ar_fire',v),false);
+    s.hills=[hill(3)];
+    assert.ok(H.targets(s,'ar_fire').includes(v));
+    assert.equal(H.hillAccuracy(s,u,v,H.skills.ar_fire),.75);
+    s.hills=[hill(0),hill(3)];
+    assert.ok(H.targets(s,'ar_fire').includes(v));
+    assert.equal(H.hillAccuracy(s,u,v,H.skills.ar_fire),1);
+  }
 });

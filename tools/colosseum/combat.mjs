@@ -1,4 +1,4 @@
-import {openArenaBoard,TURN_LIMIT,beatMs,MAX_PLAYBACK_SPEED} from './hex-combat.mjs?v=field-127';
+import {openArenaBoard,TURN_LIMIT,beatMs,MAX_PLAYBACK_SPEED} from './hex-combat.mjs?v=field-127-rows8';
 import '../../content/beast-names.js';
 import '../hemant-walk-demo/war-engine.generated.js?v=colosseum-lab-1';
 import rareArt from './rare-art.mjs';
@@ -133,7 +133,8 @@ export function shadowUnit(shadow,teamSiege){
  }
  return u;
 }
-export function makeCombat(id,teams,shadow,now,auraOwners=new Map(),teamSiege=false){
+export const ARENA_BOARD_ROWS=8;
+export function makeCombat(id,teams,shadow,now,auraOwners=new Map(),teamSiege=false,boardRows=ARENA_BOARD_ROWS){
  const roster=teams.flat();
  const b={id,kind:shadow?'hunt':'pvp',round:0,turns:0,turn:0,cur:null,queue:[],deadline:0,
   teams:teams.map(t=>t.map(p=>p.id)),roster:roster.map(p=>p.id),botOwners:roster.map(p=>Boolean(p.bot)),beastId:shadow?.id,
@@ -167,7 +168,7 @@ export function makeCombat(id,teams,shadow,now,auraOwners=new Map(),teamSiege=fa
  }
  syncCombatBonuses(b);
  for(const p of roster)if(auraOwners.has(p.id))b.log.push(`◆ ${p.name} · ออร่าฐาน โจมตีและป้องกัน +${auraOwners.get(p.id)}%`);
- b.board=openArenaBoard(b,teams);
+ b.board=openArenaBoard(b,teams,boardRows);
  const actor=b.board.game.H.current(b.board.game.state);
  b.cur=actor.nativeId;b.round=1;b.turn=1;b.startedAt=now;nextBeat(b,now);
  return b;
