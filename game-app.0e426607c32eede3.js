@@ -1208,7 +1208,7 @@ const StackShop=(()=>{
   if(q.it.lv&&S.P.lv<q.it.lv)return toast(text('ต้องเลเวล ','Requires Lv. ','需要等级 ')+q.it.lv);
   if(!q.max)return toast(text('เหรียญไม่พอหรือเก็บเพิ่มไม่ได้','Not enough gold or inventory space','金币或背包空间不足'));
   if(active)return;
-  const player=S.P,screen=S.screen,event=S.zone?.ev;
+  const state=S,owner=S.P,code=owner.code,screen=S.screen,zone=S.zone,event=zone?.ev;
   const d=document.createElement('dialog');
   active=d;d.className='sb-stock';d.setAttribute('aria-labelledby','sb-stock-title');
   const unitLabel=text('ชิ้นละ ','Unit price ','单价 '),maxLabel=text('สูงสุด','Max','最大');
@@ -1258,8 +1258,10 @@ const StackShop=(()=>{
   form.onsubmit=e=>{
    e.preventDefault();if(done||active!==d||!d.isConnected)return;
    refresh();if(confirm.disabled)return;
-   const n=quantity(),now=quote(id,village);
-   if(!now||S.P!==player||S.screen!==screen||S.zone?.ev!==event||now.it!==q.it||now.unit!==q.unit||
+   // A same-character save can replace S.P. Charge the current inventory, never the old object.
+   const player=S.P,n=quantity(),now=quote(id,village);
+   if(!now||S!==state||player.code!==code||(!code&&player!==owner)||
+      S.screen!==screen||S.zone!==zone||S.zone?.ev!==event||now.it!==q.it||now.unit!==q.unit||
       now.held!==q.held||now.gold!==q.gold||n>now.max||now.it.lv&&player.lv<now.it.lv){
     close();toast(text('ข้อมูลเปลี่ยนแล้ว กรุณาเลือกสินค้าอีกครั้ง','Shop changed. Choose the item again.','商店信息已变更，请重新选择。'));return;
    }
@@ -1276,7 +1278,7 @@ const StackShop=(()=>{
   };
   document.body.appendChild(d);refresh();d.showModal();confirm.focus({preventScroll:true});
  }
- return {buy,price};
+ return {buy,price,get choosing(){return active!==null}};
 })();
 const handlers={
  genderpick:v=>{if(S.screen!=='start'||!['male','female'].includes(v))return;S.ui.gender=v;render()},
@@ -3734,6 +3736,8 @@ const detailSave=save;save=function(){if(S.P&&!S.zone)S.P.mp=Math.min(S.P.mp,pSt
  next(){const t=this.state();if(!t)return;const a=t.active,d=this.definition();if(a==='battleIntro'){t.done.battle=true;this.set('elements');}else if(a==='elements'){t.done.elements=true;this.set('skills');this.release();}else if(a==='captureIntro'){this.finish('captureIntro');this.release();}else if(d?.key)this.finish(d.key);render();},
  skip(){const t=this.state(),d=this.definition();if(!t||d?.strict)return;const map={stats:'stats',forest:'forest',training:'training',fork:'fork',skills:'skills',capture:'capture',hospital:'hospital',heal:'hospital',shop:'shop',buy:'shop',forge:'forge',craft:'forge',equip:'equip',wear:'equip',tower:'tower',towerEnter:'tower',raid:'raid',guild:'guild',guildSearch:'guild',promotion:'promotion',promote:'promotion',world:'world',worldTeam:'world',guildwar:'guildwar',warTeam:'guildwar'};if(['battleIntro','elements','captureIntro'].includes(t.active))return this.next();this.finish(map[t.active]||t.active);this.release();render();},
  observe(a,v,before){
+  // Opening the quantity picker is not an equipment purchase or a tutorial step.
+  if((a==='buy'||a==='vbuy')&&StackShop.choosing)return;
   const t=this.state();if(!t)return;const b=S.battle;
   if(a==='autoStatsAll'&&before.active==='stats'&&!t.done.stats&&this.free()<before.free)this.finish('stats',t.done.forest?null:'forest');
   if(a==='fork'&&before.active==='fork'&&S.zone?.depth>before.depth)this.finish('fork');
