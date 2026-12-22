@@ -53,16 +53,16 @@ else root.SBPavilionRules=rules;
   }
   return items;
  }
- function create({who,channel,readRewards,claimRewards,purchase}){
+ function create({who,channel,readRewards,claimRewards,purchase,orderState}){
   let request;
-  const bridge={
+  const bridge={orderState,
    async snapshot(){
     const r=await readRewards();
     const items=unpack(r);
     const active=Object.fromEntries(Object.keys(r.active).map(k=>[k,true]));
     const claimed=active.evolution?tiers(r.level).filter(lv=>!r.keys.includes('evolution/lv/'+lv)):[];
     if(r.campFull)items.push({id:'evolution',kind:'dragon',key:'evolution/astral_dragon',qty:1});
-    return {level:r.level,day:r.day,who,channel,active,items,claimed,full:r.campFull};
+    return {level:r.level,day:r.day,who,channel,active,periods:r.active,items,claimed,full:r.campFull};
    }
   };
   if(purchase)bridge.buy=async id=>{
@@ -110,7 +110,7 @@ else root.SBPavilionRules=rules;
  const locationTip=t('ซื้อได้ที่ร้านคูปองหรือที่ศาลา รับของทั้งหมดกับท่านปู่เคราขาว','Buy at the coupon shop or pavilion. Collect everything from Whitebeard.','可在兑换券商店或凉亭购买，所有奖励需向白须老人领取。');
  const freeTip=t('รับเหรียญฟรีทุกวัน 150 × เลเวล','Free every day · 150 coins × level','每日免费领取等级 × 150 金币');
  const button=(id,title,style='')=>'<button type="button" data-act="'+id+'" class="'+style+'">'+title+'</button>';
- const price=id=>'$'+packs[id].usd+' / '+(packs[id].daily?month:once);
+ const price=id=>text(window.SBPavilionPrices?.[id]??('$'+packs[id].usd))+' / '+(packs[id].daily?month:once);
  const boon=id=>id==='evolution'?t('เนบิวรอส + 360 คูปอง','Nebiros + 360 coupons','星空龙 + 360 张兑换券'):value(id).coupons+' '+coupon;
  const condition=id=>id==='evolution'?t('รวมเมื่อถึง Lv.60','by Lv.60','达到 Lv.60'):t('รวมเมื่อรับครบ 30 วัน','over 30 claims','领取满 30 天');
  function short(id){
@@ -148,7 +148,9 @@ else root.SBPavilionRules=rules;
    return button(id,'<span class="art">'+img(id,promoLabel)+'</span><span class="copy"><span class="line"><b>'+packs[id].name+'</b>'+badge(id)+'</span><strong>'+boon(id)+'</strong><small>'+short(id)+'</small><small class="condition">'+condition(id)+'</small></span><span class="price">'+(active(id)?t('มีสิทธิ์แล้ว','Owned','已拥有'):price(id))+'<i>›</i></span>','offer '+id);
   }
   function detail(id){
-   const p=packs[id],evo=id==='evolution',pc=state?.channel==='play';
+   const p=packs[id],evo=id==='evolution',pc=(state?.periods?.[id]?.source||state?.channel)==='play';
+   const end=state?.periods?.[id]?.expiresAt;
+   const validity=end?t('ใช้ได้ถึง ','Valid through ','有效期至 ')+text(new Date(end).toLocaleString()):'';
    const description=evo?t('ปลดล็อกเนบิวรอสทันที ทุก 5 เลเวลรับ 30 คูปอง ย้อนรับได้ทุกขั้นที่ถึงแล้ว','Nebiros unlocks immediately. Claim all milestones already reached.','立即解锁星空龙，可领取所有已达等级的奖励。'):
     t('ปลดล็อกโบนัส '+p.bonus+' คูปองเมื่อชำระสำเร็จ รับเพิ่มวันละ '+p.daily+' คูปอง เริ่มวันนี้ ไม่ทบวันถัดไป',
      'Unlock '+p.bonus+' bonus coupons on payment and claim '+p.daily+' daily starting today. Missed days do not roll over.',
@@ -159,7 +161,7 @@ else root.SBPavilionRules=rules;
     t('Family และ Ultimate ใช้คู่กันได้ รวมวันละ 7 คูปอง','Both plans can be combined for 7 coupons each day.','两种月卡可叠加，每天共 7 张。');
    const billing=lesson||evo?'':state?(pc?t('Google Play ต่ออายุทุกเดือนจนกว่าจะยกเลิก','Google Play renews monthly until canceled.','Google Play 每月自动续订，直至取消。'):t('บนเว็บต้องซื้อใหม่เมื่อครบเดือน','Web · renew manually each month','网页端每月需手动续购。')):'';
    return '<article class="detail '+id+'"><div class="spot">'+img(evo?'evoArt':id,evo?neb:p.name)+'<div><div class="line"><b>'+p.name+'</b>'+badge(id)+'</div><strong>'+boon(id)+'</strong><small>'+condition(id)+'</small><b class="gold">'+price(id)+'</b></div></div><div class="notes"><p>'+description+'</p>'+
-    (evo?track():'')+'<p class="gold">'+math+'</p><p>'+terms+'</p><p>'+locationTip+'</p><p>'+billing+'</p></div></article>';
+    (evo?track():'')+'<p class="gold">'+math+'</p><p>'+terms+'</p><p>'+locationTip+'</p><p>'+billing+'</p><p>'+validity+'</p></div></article>';
   }
   function track(){
    return '<div class="track">'+tiers(60).map(l=>'<span class="'+(state?.claimed?.includes(l)?'picked':state?.level>=l?'available':'')+'">Lv.'+l+'<b>'+(state?.claimed?.includes(l)?'✓':'+30')+'</b></span>').join('')+'</div>';
@@ -182,7 +184,7 @@ else root.SBPavilionRules=rules;
     let c=button('back',cancel,'dark');
     if(!lesson){
      c+=active(picked)?button('owned',t('มีสิทธิ์แล้ว','Owned','已拥有'),'off'):
-       state&&bridge?.buy?button('buy',(preview?t('ทดลองซื้อ','Simulate','模拟购买'):t('ซื้อ','Buy','购买'))+' · '+price(picked),'primary'):
+       state&&bridge?.buy?button('buy',bridge.orderState?.(picked)?t('ตรวจรายการ','View order','查看订单'):(preview?t('ทดลองซื้อ','Simulate','模拟购买'):t('ซื้อ','Buy','购买'))+' · '+price(picked),'primary'):
         button('unavailable',t('ยังไม่เปิดจำหน่าย','Coming soon','暂未开放'),'off');
     }
     return c;
@@ -241,7 +243,7 @@ else root.SBPavilionRules=rules;
      status=funded.length?t('ได้รับ ','Received ','获得 ')+amounts(funded):t('รับครบแล้ว','All claimed','已领取');
     }
     state=await bridge.snapshot();
-   }catch(err){state=null;status=t('ตรวจสอบสิทธิ์ไม่สำเร็จ กรุณาเปิดใหม่','Reopen to verify rewards.','请重新打开查看权益。')}
+   }catch(err){state=null;status=id==='buy'?t('ยังยืนยันไม่ได้ เปิดร้านอีกครั้งเพื่อตรวจรายการก่อนจ่ายซ้ำ','Unconfirmed. Reopen the shop to check before paying again.','尚未确认。请重新打开商店查看订单，避免重复付款。'):t('ตรวจสอบสิทธิ์ไม่สำเร็จ กรุณาเปิดใหม่','Reopen to verify rewards.','请重新打开查看权益。')}
    finally{busy=false;render()}
   }
   shadow.addEventListener('click',ev=>{const b=ev.target.closest('button[data-act]');if(b&&!b.disabled)act(b.dataset.act)});
@@ -334,22 +336,28 @@ else root.SBPavilionRules=rules;
 // Provide an authenticated, character-bound transport when the live shop is ready.
 (function(root){
  'use strict';
- root.createTimedBridge=function({command,charge,provider,character}){
+ root.createTimedBridge=function({command,charge,provider,character,resume,orderState}){
   const claims=new Map(), purchases=new Set();
   const commandFor=(action,data={})=>command({action,...data});
   const preview=()=>commandFor('preview');
-  const bridge={character,preview,
-   notify:(pack_id,attempt)=>commandFor('notify',{pack_id,attempt}),
+  const bridge={character,preview,orderState,
    async claim(pack_id){
     if(!claims.has(pack_id))claims.set(pack_id,crypto.randomUUID());
     const state=await commandFor('claim',{pack_id,request_id:claims.get(pack_id)});
     claims.delete(pack_id);
     return state;
    }};
+  if(charge)bridge.notify=(pack_id,attempt)=>commandFor('notify',{pack_id,attempt});
   if(charge)bridge.buy=async(pack_id,attempt)=>{
    if(purchases.has(pack_id))throw Error('pending');
    purchases.add(pack_id);
    try{
+    if(resume&&orderState?.(pack_id)){
+     const result=await resume(pack_id);
+     const state=await preview();
+     if(!result?.canceled&&result?.pending)state.pending=true;
+     return state;
+    }
     const ordered=await commandFor('checkout',{pack_id,attempt,source:provider});
     const offer=ordered.offers[pack_id];
     if(!ordered.orderId||offer.status!=='active'||offer.attempt!==attempt||
@@ -402,7 +410,7 @@ else root.SBPavilionRules=rules;
  const title=(id)=>'<b class="packtitle">'+name(id)+'</b>';
  const pic=(src,alt='')=>'<img draggable="false" src="'+src+'" alt="'+esc(alt)+'">';
  const diamond='<span class="gem" aria-hidden="true">◆</span>';
- const money=id=>'$'+packs[id].usd;
+ const money=id=>esc(w.SBPavilionPrices?.[id]??('$'+packs[id].usd));
  function revealQueen(){
   try{
    const movies=w.SoulbeastCinematics;
@@ -502,7 +510,7 @@ else root.SBPavilionRules=rules;
    }else if(!id){
     heading=words.offer+' · 72 '+t('ชม.','h','小时');
     content='<header class="hub"><div class="caption">'+diamond+' SOULBEAST '+diamond+'</div><h1>'+heading+'</h1>'+closeButton+'</header>'+
-      '<main class="offers">'+ids.map(row).join('')+'</main><div class="hint">'+words.single+' · '+t('รับที่ท่านปู่เคราขาว','Collect from Whitebeard','向白须老人领取')+'</div>';
+      '<main class="offers">'+ids.filter(k=>bridge.buy||['owned','claimed'].includes(data.offers[k].status)).map(row).join('')+'</main><div class="hint">'+words.single+' · '+t('รับที่ท่านปู่เคราขาว','Collect from Whitebeard','向白须老人领取')+'</div>';
     footer=btn('close',words.close,'flat');
    }else{
     const o=data.offers[id],q=quote(id),s=activeStatus(o,now()),available=s==='active';
@@ -527,7 +535,8 @@ else root.SBPavilionRules=rules;
     content=h+'<main class="feature '+(done?'granted':'')+'">'+sigil+'<div class="side">'+meter+goods(id,o,bridge.character?.()?.job)+
       (done?'':'<div class="sub">'+disclaimer+'</div>')+info+'</div></main><p class="note">'+(notice||tip)+'</p>';
     footer=btn(confirm?'back':'list',confirm?words.back:words.all,'flat');
-    if(available&&bridge.buy)footer+=btn(confirm?'buy':'confirm',
+    if(bridge.orderState?.(id)&&bridge.buy&&!['owned','claimed','revoked'].includes(s))footer+=btn('resume',t('ตรวจรายการ','View order','查看订单'),'gold');
+    else if(available&&bridge.buy)footer+=btn(confirm?'buy':'confirm',
        (confirm?(demo?t('ทดลองซื้อ','Simulate','模拟购买'):t('ยืนยันซื้อ','Confirm','确认购买')):t('ซื้อแพ็ก','Buy pack','购买'))+' · '+money(id),'gold');
     else if(s==='owned'&&!shop&&bridge.claim)footer+=btn('claim',words.now,'gold');
     else footer+=btn('close',place==='alert'?words.later:words.close,'gold');
@@ -552,6 +561,7 @@ else root.SBPavilionRules=rules;
    if(expired)act('refresh');
   }
   async function announce(){
+   if(!bridge.notify)return;
    const ready=ids.filter(k=>data.offers[k].status==='ready');
    if(!ready.length)return;
    if(ready.length>1||!selected||!ready.includes(selected))selected=null;
@@ -579,7 +589,7 @@ else root.SBPavilionRules=rules;
    busy=true;failed=false;
    body.querySelectorAll('button:not(.x)').forEach(b=>b.disabled=true);
    try{
-    if(action==='buy'&&confirm&&id&&activeStatus(data.offers[id],now())==='active'){
+    if(id&&((action==='buy'&&confirm&&activeStatus(data.offers[id],now())==='active')||(action==='resume'&&bridge.orderState?.(id)))){
      apply(await bridge.buy(id,data.offers[id].attempt));
      if(data.pending)notice=words.wait;
     }else if(action==='claim'&&place==='elder'&&id&&data.offers[id].status==='owned'){
@@ -620,7 +630,7 @@ else root.SBPavilionRules=rules;
  let tested='',pending=false,nextCheck=0;
  function check({player,read,blocked,stop,onClose}){
   const bridge=w.SBTimedBridge;
-  if(!bridge||showing||pending||Date.now()<nextCheck||blocked())return;
+   if(!bridge?.notify||showing||pending||Date.now()<nextCheck||blocked())return;
   const code=p=>p?.code||p?.characterId||p?.walkId;
   if(!code(player))return;
   const fingerprint=p=>JSON.stringify([code(p),...ids.map(k=>packs[k].levels.filter(x=>x<=p.lv).length)]);

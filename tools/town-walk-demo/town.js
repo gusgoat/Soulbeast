@@ -10,6 +10,7 @@ const landscapeCountry=window.townTheme.id;
  const shadows=()=>overview?null:townShadows;
  const sprite=(x,y)=>shadows()?.sprite(c,x,y)??c;
  const SIZE=plan.height,MAP_WIDTH=plan.width,F=plan.F,p={...plan.spawn,dir:0},cam={...p},joy={x:0,y:0,id:null},keys=new Set();let W,H,dpr,t=0,last=0,phase=0,moving=false,running=false,overview=false,near=null,menu=false,toastTime=7,grassDisplacement=null;
+window.pavilionPosition=()=>({scene:'town:'+sceneProfile.id,x:p.x,y:p.y,dir:p.dir});
 const avatar=window.sealerSprites.create({preloadDirections:true});const syncAvatar=()=>avatar.sync().catch(e=>console.error('Player animation:',e));
 const buildingArt={};for(const id of ['shop','hospital','guild','hall','camp','tower','forge','gate','gacha','coupon','library']){const im=new Image();im.src=window.townTheme.asset(id+'-building-v'+(['forge','gate'].includes(id)?2:1)+'.png.webp');buildingArt[id]=im;}
 const fountainArt=new Image();fountainArt.src=window.townTheme.asset('fountain-v1.png.webp');

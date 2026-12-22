@@ -750,7 +750,7 @@
  addPavilion();
  g.addEventListener?.('sb-sales-enabled',addPavilion);
  let pavilionActive=false;
- const progressLessons=[...lessons,capture,autoBattle,fieldBattle,fieldCapture,fieldAuto,hexTeamAuto];
+ const progressLessons=[...new Set([...lessons,pavilion,capture,autoBattle,fieldBattle,fieldCapture,fieldAuto,hexTeamAuto])];
  const translations={
   pavilion:['Gifts from the White-Bearded Elder',
    'Visit the pavilion in the capital pond for 150 × your level in free coins each day. Family and Ultimate offer daily coupons. Evolution unlocks Nebiros and level rewards. Buy optional packs at the coupon shop or pavilion and claim all rewards from the elder.',

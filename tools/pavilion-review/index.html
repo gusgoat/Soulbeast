@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="th">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="referrer" content="no-referrer">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://*.supabase.co; img-src data: blob:; base-uri 'none'; form-action 'none'">
+ <title>ตรวจรายการโอนเงินแพ็กศาลา · Soulbeast</title>
+ <style>
+ *{box-sizing:border-box}body{font:16px/1.55 Tahoma,sans-serif;color:#e8f1ee;background:#061b25;margin:0}
+ main{max-width:1040px;margin:auto;padding:clamp(12px,3vw,28px)}
+ h1{font-size:clamp(21px,3vw,28px);color:#ffe8ae}h2{font-size:19px}p{margin:8px 0}
+ nav,section,form,fieldset{display:grid;gap:10px}
+ nav{grid-template-columns:1fr 1fr}
+ fieldset,section{margin:14px 0;border:1px solid #42606a;border-radius:10px;padding:14px;background:#0d2836;min-width:0}
+ button,input,select{font:inherit;min-height:44px;color:inherit;accent-color:#ffd78f}
+ button,input:not([type=checkbox]),select{width:100%;border:1px solid #678794;background:#061b25;border-radius:7px;padding:6px 12px;min-width:0}
+ button{background:#164653;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+ button:hover{border-color:#ffdb96}input[type=checkbox]{min-height:0;width:19px;height:19px;vertical-align:middle}
+ #approve{background:#ffd997;color:#112627;font-weight:bold}#reject{color:#ffbba2}
+ #notice,#target{color:#ffdb96;overflow-wrap:anywhere}#notice{position:sticky;top:0;background:#061b25;padding:6px 0}
+ article{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ img{width:100%;height:auto;display:block}#queue button{text-align:left}
+ #merchantCard{max-width:240px;margin:auto}
+ [hidden]{display:none!important}@media(max-width:740px){article{grid-template-columns:1fr}}
+ </style>
+</head>
+<body>
+<main>
+ <h1>ตรวจรายการโอนเงินแพ็กศาลา</h1>
+ <p>เฉพาะบัญชีผู้ตรวจที่ได้รับสิทธิ์ในโลกที่เลือก รายการนี้แยกจากการเติมคูปอง</p>
+ <nav><select id="world" aria-label="โลก"><option value="test">ทดสอบ</option><option value="live">เกมจริง</option></select>
+ <button id="reload">โหลดรายการรอตรวจ</button></nav>
+ <p id="notice" role="status"></p>
+ <section id="queue" hidden></section>
+ <section id="details" hidden>
+  <button id="back">กลับไปที่รายการ</button>
+  <h2 id="pack"></h2>
+  <div id="target"></div>
+  <article>
+   <div><img id="slip" alt="สลิปที่ผู้เล่นส่งมา"></div>
+   <div>
+    <p>ตรวจรายการเงินเข้าที่ธนาคารโดยตรงและกรอกข้อมูลจากบัญชีผู้รับ ห้ามอนุมัติจากรูปสลิปเพียงอย่างเดียว</p>
+    <form id="accept" autocomplete="off">
+     <fieldset>
+      <label id="bankDestination">เลขบัญชีผู้รับ<input id="account" required maxlength="64"></label>
+      <div id="qrDestination" hidden>
+       <img id="merchantCard" alt="บัตร QR ร้านค้าต้นฉบับสำหรับตรวจสอบผู้รับ">
+       <label><input id="merchantChecked" type="checkbox"> ตรวจจากบัญชีร้านค้าโดยตรงแล้วว่ารายการนี้เข้าร้านเดียวกับ QR ด้านบน</label>
+      </div>
+      <label>จำนวนเงินจริง (บาท)<input id="amount" required type="number" min="0.01" step="0.01"></label>
+      <label>เวลาที่เงินเข้าตามเวลาไทย (UTC+7)<input id="paid" required type="datetime-local" step="1"></label>
+      <label>เลขอ้างอิงธนาคาร<input id="ref" required maxlength="160"></label>
+      <label><input id="checked" required type="checkbox"> ตรวจยอด เวลา บัญชีผู้รับ และเลขอ้างอิงกับธนาคารแล้ว</label>
+      <button id="approve">อนุมัติสิทธิ์แพ็ก</button>
+     </fieldset>
+    </form>
+    <form id="deny" autocomplete="off">
+     <fieldset>
+      <label>เหตุผลที่ไม่อนุมัติซึ่งผู้เล่นจะเห็น<input id="reason" required maxlength="160"></label>
+      <button id="reject">ปฏิเสธสลิป</button>
+     </fieldset>
+    </form>
+   </div>
+  </article>
+ </section>
+</main>
+<script type="module" src="review.mjs?v=128-3"></script>
+</body>
+</html>

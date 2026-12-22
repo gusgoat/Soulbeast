@@ -1,0 +1,131 @@
+import {connectAccounts} from '../../client/account-client.mjs?v=guild-war-test-20261124';
+import {verifyMerchantCard} from '../town-walk-demo/pavilion-transfer.mjs?v=128-3';
+
+const $=id=>document.getElementById(id);
+const money=o=>(o.amountSatang/100).toFixed(2)+' บาท';
+const date=ms=>new Date(ms).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',hour12:false});
+const env=()=>$('world').value;
+let mode;
+const world=()=>(env()==='live'?'โลกหลัก':'โลกทดสอบ')+' · '+(mode==='production'?'เงินจริง':mode==='test'?'จำลองการชำระเงิน':'ตรวจสอบโหมดรับเงิน');
+const removeDetails=()=>{
+ $('details').hidden=true;
+ $('slip').removeAttribute('src');
+ if($('merchantCard').src)URL.revokeObjectURL($('merchantCard').src);
+ $('merchantCard').removeAttribute('src');
+ $('qrDestination').hidden=true;
+ $('accept').reset();$('deny').reset();
+ $('target').textContent=$('pack').textContent='';
+ selected=null;
+};
+let selected=null,busy=false,epoch=0;
+function reset(){
+ ++epoch;removeDetails();$('queue').hidden=true;$('queue').replaceChildren();$('notice').textContent='';
+}
+const client=connectAccounts(reset);
+const errors={
+ reviewer_required:'กรุณาเข้าสู่ระบบด้วยบัญชีผู้ตรวจที่ได้รับสิทธิ์',
+ login_required:'เข้าสู่ระบบก่อนเปิดรายการตรวจยอด',
+ review_changed:'รายการเปลี่ยนไปแล้ว กรุณาโหลดรายการอีกครั้ง',
+ bank_reference_used:'เลขอ้างอิงนี้ใช้แล้ว ห้ามเพิ่มสิทธิ์ซ้ำ',
+ invalid_slip_approval:'ข้อมูลไม่ตรง กรุณาตรวจบัญชีและยอดอีกครั้ง',
+ invalid_paid_period:'เวลาที่เงินเข้าไม่ตรงกับช่วงของรายการ',
+ timed_payment_outside_window:'รับเงินนอกช่วงเวลาแพ็ก ต้องตรวจสอบกับผู้ดูแลอีกครั้ง',
+ invalid_reason:'ระบุเหตุผลที่ผู้เล่นจะเห็น',
+ bad_slip:'ไม่สามารถแสดงสลิปได้',
+ merchant_card_invalid:'รูป QR ไม่ตรงกับรายการ จึงไม่สามารถอนุมัติได้',
+ merchant_card_unavailable:'โหลด QR ร้านค้าไม่ได้ โปรดเปิดรายการใหม่'
+};
+async function request(action,body={}){
+ if(top!==window)throw Error('reviewer_required');
+ const stamp=epoch,world=env();
+ const jwt=await client.verifySession();
+ if(epoch!==stamp)throw Error('review_changed');
+ const data=await client.request('/functions/v1/soulbeast-pack-payments',{env:world,action,...body},jwt);
+ if(epoch!==stamp||data?.ok!==true)throw Error('review_changed');
+ if(action==='queue'||action==='review')mode=data.webMode;
+ return data;
+}
+async function run(task){
+ if(busy)return;
+ busy=true;
+ const toggle=value=>document.querySelectorAll('input,button,select').forEach(el=>el.disabled=value);
+ toggle(true);$('notice').textContent='กำลังตรวจสอบ…';
+ try{await task()}
+ catch(e){
+  const key=e.code||e.message;
+  if(['reviewer_required','review_changed','login_required','session_replaced'].includes(key))reset();
+  $('notice').textContent=errors[key]||'ยังยืนยันผลไม่ได้ กรุณาโหลดรายการใหม่ก่อนดำเนินการต่อ';
+ }finally{toggle(false);busy=false}
+}
+function btn(label,onclick){
+ const b=document.createElement('button');b.textContent=label;b.onclick=()=>run(onclick);return b;
+}
+async function queue(after=0){
+ reset();
+ const {orders}=await request('queue',after?{after}:{});
+ const list=$('queue');
+ for(const o of orders){
+  list.append(btn([o.code,o.pack,money(o),date(o.submittedAt)].join(' · '),()=>inspect(o)));
+ }
+ if(orders.length===50)list.append(btn('ถัดไป',()=>queue(orders.at(-1).revision)));
+ list.hidden=!orders.length;
+ $('notice').textContent=world()+' · '+(orders.length?'รอตรวจ '+orders.length+' รายการในหน้านี้':'ไม่มีรายการรอตรวจในหน้านี้');
+}
+async function inspect(previous){
+ const stamp=epoch;
+ const {order:o,recipient:r,slip}=await request('review',{order_id:previous.id});
+ if(o.id!==previous.id||o.revision!==previous.revision||o.status!=='pending')throw Error('review_changed');
+ if(!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(slip))throw Error('bad_slip');
+ const merchant=r?.kind==='merchant_qr';
+ const card=merchant?await verifyMerchantCard(window,r):null;
+ if(stamp!==epoch||!merchant&&(r?.kind||!r?.accountNumber))throw Error('review_changed');
+ $('bankDestination').hidden=merchant;$('account').required=!merchant;
+ $('qrDestination').hidden=!merchant;$('merchantChecked').required=merchant;
+ if(card)$('merchantCard').src=URL.createObjectURL(card);
+ $('slip').src=slip;
+ try{
+  await $('slip').decode();
+  if(card)await $('merchantCard').decode();
+ }catch{removeDetails();throw Error('bad_slip')}
+ if(stamp!==epoch)throw Error('review_changed');
+ selected={order:o,recipient:r};
+ $('queue').hidden=true;$('details').hidden=false;
+ $('pack').textContent=world()+' · '+o.code+' · '+o.pack+' · '+money(o);
+ const lines=[o.id,merchant?'Thai QR Payment · Soulbeast':r.bank+' · '+r.accountNumber+' · '+r.accountName,'เปิดรายการ '+date(o.openedAt),
+  'ส่งสลิป '+date(o.submittedAt),o.expiresAt?'กำหนดชำระก่อน '+date(o.expiresAt):''];
+ $('target').replaceChildren(...lines.filter(Boolean).map(value=>{const p=document.createElement('p');p.textContent=value;return p}));
+ $('notice').textContent='ตรวจสลิปและรายการเดินบัญชีตามเวลาไทย';
+}
+async function decide(approve){
+ if(!selected)return;
+ const {order:o,recipient:r}=selected;
+ const data={order_id:o.id,revision:o.revision};
+ if(approve){
+  const paidAt=Date.parse($('paid').value+'+07:00');
+  const amountSatang=Math.round($('amount').valueAsNumber*100);
+  const bankReference=$('ref').value.trim();
+  const merchant=r.kind==='merchant_qr';
+  const matched=merchant?$('merchantChecked').checked:$('account').value.trim()===r.accountNumber;
+  if(amountSatang!==o.amountSatang||!matched||!bankReference||!$('checked').checked)
+   throw Error('invalid_slip_approval');
+  if(!Number.isFinite(paidAt)||paidAt<o.openedAt||paidAt>o.submittedAt||(o.expiresAt&&paidAt>=o.expiresAt))
+   throw Error('invalid_paid_period');
+  Object.assign(data,{amountSatang,bankReference,paidAt,bankVerified:true,currency:'THB'},
+   merchant?{recipientAssetSha256:r.assetSha256}:{recipientAccountNumber:r.accountNumber});
+ }else{
+  data.reason=$('reason').value.trim();
+  if(!data.reason)throw Error('invalid_reason');
+ }
+ const verb=approve?'อนุมัติ':'ปฏิเสธ';
+ if(!window.confirm([world(),verb,o.pack,o.code,money(o)].join(' · '))){
+  $('notice').textContent='ยังไม่ได้ดำเนินการ';return;
+ }
+ const result=await request(approve?'approve':'reject',data);
+ if(result.status!==(approve?'verified':'rejected'))throw Error('review_changed');
+ reset();$('notice').textContent=verb+'แล้ว · '+o.id;
+}
+$('world').onchange=reset;
+$('reload').onclick=$('back').onclick=()=>run(()=>queue());
+$('accept').onsubmit=e=>{e.preventDefault();run(()=>decide(true))};
+$('deny').onsubmit=e=>{e.preventDefault();run(()=>decide(false))};
+window.addEventListener('pagehide',reset);
