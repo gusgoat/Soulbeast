@@ -494,7 +494,7 @@ const ForestWalk = (() => {
       state.encounterAvatar = window.sealerSprites?.create();
       state.encounterAvatar?.sync(walk.enemies[0]);
     }
-    modules ||= Promise.all(["forest-25d.js", "wells.js", "well-effects.js", "footstep-audio.js"].map(file => import(new URL(file + (file === "forest-25d.js" ? "?v=forest-falls-126" : file === "well-effects.js" ? "?v=slopes-1" : "?v=binding-release-1"), assets).href)));
+    modules ||= Promise.all(["forest-25d.js", "wells.js", "well-effects.js", "footstep-audio.js"].map(file => import(new URL(file + (file === "forest-25d.js" ? "?v=forest-hud-127" : file === "well-effects.js" ? "?v=slopes-1" : "?v=binding-release-1"), assets).href)));
     try {
       const [{openForest}, {WELLS}, {createWellEffects, startWellAudio}, {createFootstepAudio}] = await modules;
       if (current !== state) return;

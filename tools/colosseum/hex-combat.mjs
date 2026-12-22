@@ -1,5 +1,5 @@
-import {openColosseumLab,vital} from '../../battle-ui-v1/colosseum-lab.mjs?v=r125-1';
-import {createColosseumRules} from '../../supabase/functions/soulbeast-dungeon-party/party-lab.mjs?v=r125-1';
+import {openColosseumLab,vital} from '../../battle-ui-v1/colosseum-lab.mjs?v=field-127';
+import {createColosseumRules} from '../../supabase/functions/soulbeast-dungeon-party/party-lab.mjs?v=field-127';
 const {H,applyFighterProfile,commonBeastScale}=createColosseumRules();
 // The formation normalizer below is shared with saved game profiles at build time.
 function hexFormation(count, saved, keys) {
@@ -74,7 +74,7 @@ function forecast(input){
 export function openArenaBoard(b,teams){
  const sides=[b.allies,b.enemies].map((units,side)=>teams[side].length?teams[side].map(p=>
   member(teams[side].length,p.character||p.bot?.loadout,units.filter(u=>b.roster[u.owner]===p.id),false)):[member(1,null,units,!!b.boss)]);
- const input={seed:crypto.getRandomValues(new Uint32Array(1))[0],version:1,...((typeof WorkerGlobalScope!=='undefined'&&globalThis instanceof WorkerGlobalScope&&!globalThis.Deno)||globalThis.process?.env?.SOULBEAST_BATTLE_ROWS==='8'?{boardRows:8}:{}),sides};
+ const input={seed:crypto.getRandomValues(new Uint32Array(1))[0],version:1,hillCover:true,...((typeof WorkerGlobalScope!=='undefined'&&globalThis instanceof WorkerGlobalScope&&!globalThis.Deno)||globalThis.process?.env?.SOULBEAST_BATTLE_ROWS==='8'?{boardRows:8}:{}),sides};
  const game=openColosseumLab(input,H,applyFighterProfile,commonBeastScale),patches=[];
  const native=new Map([...b.allies,...b.enemies].map(u=>[u.id,u]));
  const baseline=new Map([...native].map(([id,n])=>[id,{hp:n.hp,mp:n.mp,status:JSON.stringify(n.status||{}),atk:attack(n.st),def:defense(n.st)}]));

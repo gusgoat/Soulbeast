@@ -1040,10 +1040,20 @@ const HexBattle = (() => {
     const reach=skillReach(u,sk)+(sk.shape==='triangle'||sk.shape==='burst'?1:0);
     return Math.min(reach,maximumAttackReach);
   }
-  function canReachCell(sk,origin,p,blockers,u){
+  // Use the same hex ray as ordinary cover. A shot can enter or leave a plateau.
+  function clearsHill(s,start,end){
+    if(!s.hills?.length||s.hillCover===false)return true;
+    const high=indexHills(s.hills).high;
+    return high.has(key(start))||high.has(key(end))||!between(start,end).some(k=>high.has(k));
+  }
+  function hillShot(sk,u){
+    return sk.delivery==='projectile'||(sk===skills.slash&&['archer','gunner'].includes(jobOf(u)));
+  }
+  function canReachCell(s,sk,origin,p,blockers,u){
     const destination=blockers?.get(key(p));
     if(sk.delivery==='projectile'&&destination&&!destination.id&&!destination.wall)return false;
-    return origin.some(start=>distance(start,p)<=skillReach(u,sk)&&(sk.delivery!=='projectile'||
+    return origin.some(start=>distance(start,p)<=skillReach(u,sk)&&
+      (!(hillShot(sk,u))||clearsHill(s,start,p))&&(sk.delivery!=='projectile'||
       between(start,p).every(k=>passesShotBlocker(blockers.get(k),destination,start,p))));
   }
   function protector(s,target){
@@ -1201,7 +1211,7 @@ const classicStatus={
   function charmedTargets(s,u,sk){
     const origin=footprint(u),blocks=sk.delivery==='projectile'?shotMap(s,u):null;
     return s.units.filter(t=>t.team===u.team&&t.hp>0&&!t.sealed&&reachesState(t,sk)&&
-      (sk.leapReach&&t!==u?leapLanding(s,u,sk,t):footprint(t).some(p=>canReachCell(sk,origin,p,blocks,u))));
+      (sk.leapReach&&t!==u?leapLanding(s,u,sk,t):footprint(t).some(p=>canReachCell(s,sk,origin,p,blocks,u))));
   }
   function charmTarget(s,id,chosen,rotation=0) {
     const u=current(s),sk=skills[id];
@@ -1343,7 +1353,7 @@ const classicStatus={
         !(s.chests||[]).some(ch=>ch.team===u.team&&ch.owner!==u.id&&key(ch.pos)===key(p));
       if(sk.terrain==='teleport')return key(p)!==key(at)&&freeAt(s,u,p);
       const prop=s.blocked.get(key(p));
-      if(!canReachCell(sk,origin,p,blockers,u))return false;
+      if(!canReachCell(s,sk,origin,p,blockers,u))return false;
       if(merchantWall(u,id)||treeWall(u,id)){
         const parts=wallParts(at,p);
         return parts.length===3&&parts.every(c=>inside(c)&&!hillGate(s,c)&&!origin.some(t=>key(t)===key(c))&&replaceableWall(s.blocked.get(key(c)),u)&&
@@ -1399,8 +1409,8 @@ const classicStatus={
     const blockers=sk.delivery==='projectile'?shotMap(s,actor):null;
     return cells.filter(p=>{
       const d=distanceToCell(origin,p);
-      if(sk.shape!=='arc')return canReachCell(sk,origin,p,blockers,actor);
-      if(sk.delivery==='projectile')return d>0&&canReachCell(sk,origin,p,blockers,actor);
+      if(sk.shape!=='arc')return canReachCell(s,sk,origin,p,blockers,actor);
+      if(sk.delivery==='projectile')return d>0&&canReachCell(s,sk,origin,p,blockers,actor);
       return d===1||d>1&&jobOf(actor)==='gunner'&&d<=skillReach(actor,sk);
     });
   }
@@ -1428,6 +1438,9 @@ const classicStatus={
     else pattern=[p,...dirs.map((_,j)=>neighbor(p,j))];
     const area=new Set(pattern.filter(c=>inside(c)&&
       (!hasLimitedAttackReach(sk)||distanceToCell(origin,c)<=maximumAttackReach)).map(key));
+    if(sk.delivery==='projectile'&&sk.shape!=='field'&&s.hills?.length){
+      for(const c of pattern)if(area.has(key(c))&&!origin.some(start=>clearsHill(s,start,c)))area.delete(key(c));
+    }
     if(sk.tactic==='scatter'&&area.size<3)return null;
     const discovers=sk.power&&['arc','triangle','ring','burst'].includes(sk.shape);
     const targets=s.units.filter(v=>(v.hp>0||sk.raw?.revAll&&!v.sealed&&reviveCell(s,v))&&(!v.hiddenTurns||v.team===actor.team||discovers)&&reachesState(v,sk)&&((friendlyFire||sk.command||sk.helpful||sk.heal)?v.team===actor.team:v.team!==actor.team)&&
@@ -1496,7 +1509,7 @@ const classicStatus={
       const origins=leapOrigins(s,u,sk,at);
       return (forced?[forced]:s.units).filter(v=>eligible(u,v,sk)&&leapLanding(s,u,sk,v,at,origins));
     }
-    return (forced?[forced]:s.units).filter(v=>eligible(u,v,sk)&&(v.hp>0||reviveCell(s,v))&&footprint(v).some(p=>canReachCell(sk,origin,p,blockers,u)));
+    return (forced?[forced]:s.units).filter(v=>eligible(u,v,sk)&&(v.hp>0||reviveCell(s,v))&&footprint(v).some(p=>canReachCell(s,sk,origin,p,blockers,u)));
   }
   // Instant single-target peers of comparable rank, unlock level or signature tier.
   const multiHitPeers={
@@ -1617,7 +1630,7 @@ const classicStatus={
     if(u.strike)return {area:new Set(cells.filter(p=>distanceToCell(origin,p)===1).map(key)),steps:new Map(targets(s,id).map(v=>[v,0]))};
     const blockers=sk.delivery==='projectile'?shotMap(s,u):null;
     const origins=sk.leapReach?leapOrigins(s,u,sk,u.pos):null;
-    const area=new Set(cells.filter(p=>origins?origins.some(at=>distanceToCell(footprint(u,at),p)===1):canReachCell(sk,origin,p,blockers,u)).map(key));
+    const area=new Set(cells.filter(p=>origins?origins.some(at=>distanceToCell(footprint(u,at),p)===1):canReachCell(s,sk,origin,p,blockers,u)).map(key));
     if(sk.range==='self')return {area,steps:new Map([[u,0]])};
     const steps=new Map(),paths=routes(s,Infinity);
     const leaps=new Map();
@@ -1632,7 +1645,7 @@ const classicStatus={
           continue;
         }
         const from=footprint(u,at);
-        if(footprint(v).some(p=>canReachCell(sk,from,p,blockers,u))){minimum=path.length;break;}
+        if(footprint(v).some(p=>canReachCell(s,sk,from,p,blockers,u))){minimum=path.length;break;}
       }
       steps.set(v,minimum);
     }
@@ -2783,12 +2796,12 @@ const classicStatus={
         if(sk.raw?.ct&&enemy.pendingCast?.id!==id)continue;
         if(enemy.pendingCast?.targetId&&enemy.pendingCast.targetId!==actor.id)continue;
         const reach=attackImpactReach(enemy,sk);
-        const projectile=sk.delivery==='projectile'&&!sk.shape;
+        const projectile=sk.delivery==='projectile'&&!sk.shape,covered=hillShot(sk,enemy)&&sk.shape!=='field';
         const jump=sk.jumpSteps||0;
         const amount=expectedHit(sk,enemy,actor);
-        const existing=attacks.find(a=>a.reach===reach&&a.projectile===projectile&&a.jump===jump);
+        const existing=attacks.find(a=>a.reach===reach&&a.projectile===projectile&&a.covered===covered&&a.jump===jump);
         if(existing)existing.amount=Math.max(existing.amount,amount);
-        else attacks.push({reach,projectile,jump,amount});
+        else attacks.push({reach,projectile,covered,jump,amount});
       }
       return {enemy,attacks};
     }).filter(t=>t.attacks.length);
@@ -2807,8 +2820,9 @@ const classicStatus={
         let clear;
         for(const a of attacks){
           if(path.length>steps+a.jump||gap>(a.jump?1:a.reach)||a.amount<=strongest)continue;
+          if(a.covered&&!a.projectile&&!origin.some(p=>clearsHill(s,p,actor.pos)))continue;
           if(a.projectile){
-            clear??=origin.some(p=>between(p,actor.pos).every(k=>passesShotBlocker(shots.get(k),actor,p,actor.pos)));
+            clear??=origin.some(p=>clearsHill(s,p,actor.pos)&&between(p,actor.pos).every(k=>passesShotBlocker(shots.get(k),actor,p,actor.pos)));
             if(!clear)continue;
           }
           // A shot already lined up is a greater danger than one requiring a long detour.

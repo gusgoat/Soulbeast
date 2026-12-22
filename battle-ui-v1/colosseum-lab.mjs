@@ -29,6 +29,7 @@ export function openColosseumLab(input,H,applyFighterProfile,commonBeastScale){
  const boss=state.units.find(u=>u.dungeonBoss);
  if(boss)boss.pos=H.cells.filter(p=>H.footprint(boss,p).every(c=>H.inside(c)&&!state.units.some(u=>u!==boss&&H.key(u.pos)===H.key(c)))).sort((a,b)=>H.distance(a,boss.pos)-H.distance(b,boss.pos))[0];
  H.withRandom(random,()=>H.placeObstacles(state));
+ if(input.boardRows===8&&input.hillCover!==true)state.hillCover=false; // Old recordings used transparent hills.
  function step(){
   if(state.winner!==null)return null;
   const actor=H.current(state),round=state.round,before={...actor.pos};

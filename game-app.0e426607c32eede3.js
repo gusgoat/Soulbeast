@@ -1181,6 +1181,98 @@ function surrenderForest(){if(!S.zone){S.ui.confirm=null;render();return}
  if(S.battle&&!S.battle.over){endBattle('lose');message=S.battle.over.lines.join(' · ')}
  else{const lost=Math.max(0,Math.floor(P.gold*.1));P.gold-=lost;const xp=loseExp(P,.08);party().forEach(p=>loseExp(p,.08));P.hp=Math.max(1,Math.round(pStats().hp*.3));message=`ยอมแพ้กลับเมือง เสีย ${fmt(lost)} เหรียญ และ EXP ${fmt(xp)} (เลเวลไม่ลด)`}
  S.zone=null;S.battle=null;VQ.length=0;S.ui.confirm=null;S.screen='hospital';save();render();toast(message)}
+// Quantity is transient UI state, never a field on S or in a save.
+const StackShop=(()=>{
+ let active=null;
+ const text=(th,en,zh)=>typeof ct==='function'?ct(th,en,zh):th;
+ const coins=()=>text('เหรียญ','gold','金币');
+ // Town scrolls have always charged a fixed 30. The village has its own markup.
+ const price=(id,it,village=false)=>village?Math.round(priceOf(it)*1.25):id==='teleportScroll'?30:priceOf(it);
+ function quote(id,village){
+  const p=S.P,it=Object.hasOwn(CON,id)&&CON[id];
+  if(!p||!it||it.worldLegend||it.rareLoot||id==='fusionSeal'||!p.items||!Number.isSafeInteger(p.gold))return null;
+  if(village&&S.zone?.ev?.type!=='village'||!village&&id==='teleportScroll'&&S.zone||S.battle&&!S.battle.over||typeof towerActive==='function'&&towerActive())return null;
+  const unit=price(id,it,village),held=p.items[id]??0;
+  if(!Number.isSafeInteger(unit)||unit<1||!Number.isSafeInteger(held)||held<0)return null;
+  const max=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER-held,Math.floor(p.gold/unit)));
+  return {it,held,unit,max,gold:p.gold};
+ }
+ function buy(id,village=false){
+  const q=quote(id,village);
+  if(!q)return toast(text('ซื้อไอเทมนี้ไม่ได้ในขณะนี้','Item unavailable','当前无法购买此物品'));
+  if(q.it.lv&&S.P.lv<q.it.lv)return toast(text('ต้องเลเวล ','Requires Lv. ','需要等级 ')+q.it.lv);
+  if(!q.max)return toast(text('เหรียญไม่พอหรือเก็บเพิ่มไม่ได้','Not enough gold or inventory space','金币或背包空间不足'));
+  if(active)return;
+  const player=S.P,screen=S.screen,event=S.zone?.ev;
+  const d=document.createElement('dialog');
+  active=d;d.className='sb-stock';d.setAttribute('aria-labelledby','sb-stock-title');
+  const unitLabel=text('ชิ้นละ ','Unit price ','单价 '),maxLabel=text('สูงสุด','Max','最大');
+  d.innerHTML='<style>'+
+   'dialog.sb-stock{box-sizing:border-box;width:min(350px,94vw);max-width:94vw;max-height:calc(100dvh - 12px);padding:14px 16px;margin:auto;inset:0;overflow:auto;border:1px solid #d6b374;border-radius:16px;background:radial-gradient(ellipse at 50% -10%,#214c54,transparent 68%),linear-gradient(#0c2430,#06141f);color:#fff0cb;box-shadow:inset 0 0 0 4px #081924,inset 0 0 0 5px #92774c77,0 8px 32px #000b;font:inherit;font-size:15px;line-height:1.35;text-align:left;z-index:2147483646}'+
+   '.sb-stock::backdrop{background:#010912b8}.sb-stock *{box-sizing:border-box;min-width:0}'+
+   '.sb-stock .sq-product,.sb-stock .sq-line{display:flex;align-items:center;gap:10px;justify-content:space-between}'+
+   '.sb-stock .sq-product{justify-content:flex-start;border-bottom:1px solid #c89c575e;padding:0 0 8px;margin-bottom:9px}'+
+   '.sb-stock .sq-art{flex:0 0 48px}.sb-stock .sq-art img{max-width:48px;max-height:48px}.sb-stock b{color:#ffdf9d}.sb-stock #sb-stock-title{display:block;font-size:17px}'+
+   '.sb-stock small{font-size:13px;color:#c4d6de}.sb-stock form{margin:0;padding:0;background:none;border:none;display:grid;gap:9px}'+
+   '.sb-stock .sq-pick,.sb-stock .sq-actions{display:grid;grid-template-columns:42px 1fr 42px minmax(64px,auto);gap:6px}'+
+   '.sb-stock .sq-actions{grid-template-columns:1fr 1.28fr}.sb-stock button,.sb-stock input{appearance:none;border-radius:9px;padding:4px 8px;font:inherit;min-height:42px;font-weight:700;border:1px solid #a88956;background:linear-gradient(#224957,#10202c);box-shadow:inset 0 1px 2px #fff2,0 2px 2px #0005;color:#ffedc5;text-align:center;cursor:pointer;touch-action:manipulation}'+
+   '.sb-stock input{background:#050f17;color:#fff;font-size:18px;width:100%;cursor:text;font-variant-numeric:tabular-nums}.sb-stock .sq-step{font-size:22px}'+
+   '.sb-stock button:disabled{opacity:.43;cursor:default}.sb-stock button[type=submit]{background:linear-gradient(#ffebaf,#c39147);color:#291801;border-color:#ffe098}'+
+   '.sb-stock .sq-bill{border-radius:8px;background:#04111c99;padding:7px 10px;display:grid;gap:3px}.sb-stock .sq-bill small{font-size:13px}.sb-stock [aria-invalid=true]{border-color:#ff9172}'+
+   '@media(max-height:355px){dialog.sb-stock{padding:10px 13px}.sb-stock form{gap:5px}.sb-stock .sq-product{padding-bottom:5px;margin-bottom:5px}.sb-stock .sq-bill{padding:5px 8px}}'+
+   '</style>'+
+   '<div class="sq-product"><div class="sq-art">'+itemIcon(id,46)+'</div><div><b id="sb-stock-title">'+esc(q.it.n)+'</b><small>'+unitLabel+fmt(q.unit)+' '+coins()+' · '+text('มีอยู่ ','Owned ','持有 ')+fmt(q.held)+'</small></div></div>'+
+   '<form novalidate><div class="sq-line"><label for="sb-stock-n">'+text('จำนวนที่ซื้อ','Quantity','购买数量')+'</label><small id="sb-stock-max">'+maxLabel+' '+fmt(q.max)+'</small></div>'+
+   '<div class="sq-pick"><button class="sq-step" type="button" aria-label="'+text('ลดจำนวน','Decrease quantity','减少数量')+'">−</button>'+
+   '<input id="sb-stock-n" type="text" pattern="[0-9]+" inputmode="numeric" autocomplete="off" maxlength="16" value="1" aria-describedby="sb-stock-max">'+
+   '<button class="sq-step" type="button" aria-label="'+text('เพิ่มจำนวน','Increase quantity','增加数量')+'">+</button><button type="button">'+maxLabel+'</button></div>'+
+   '<div class="sq-bill" aria-live="polite"><div class="sq-line"><span>'+text('ราคารวม','Total','总价')+'</span><b></b></div>'+
+   '<small class="sq-line"><span>'+text('เหรียญคงเหลือ','Gold left','剩余金币')+'</span><span></span></small></div>'+
+   '<div class="sq-actions"><button type="button">'+text('ยกเลิก','Cancel','取消')+'</button><button type="submit">'+text('ยืนยันซื้อ','Confirm','确认购买')+'</button></div></form>';
+  const form=d.querySelector('form'),field=form.querySelector('input');
+  const [less,more,all,cancel,confirm]=form.querySelectorAll('button');
+  const total=form.querySelector('.sq-bill b'),balance=form.querySelector('.sq-bill small span:last-child');
+  const quantity=()=>/^[0-9]+$/.test(field.value)?Number(field.value):0;
+  function refresh(){
+   const n=quantity(),valid=Number.isSafeInteger(n)&&n>=1&&n<=q.max;
+   field.setAttribute('aria-invalid',String(!valid));confirm.disabled=!valid;
+   less.disabled=n<=1;more.disabled=n>=q.max;all.disabled=n===q.max;
+   total.textContent=valid?fmt(n*q.unit)+' '+coins():'1 – '+fmt(q.max);
+   balance.textContent=valid?fmt(q.gold-n*q.unit):'—';
+  }
+  const set=n=>{field.value=String(Math.min(q.max,Math.max(1,n)));refresh()};
+  less.onclick=()=>set(quantity()-1);more.onclick=()=>set(quantity()+1);all.onclick=()=>set(q.max);
+  field.oninput=refresh;field.onfocus=()=>field.select();
+  let done=false;
+  function close(){
+   if(active!==d)return;
+   done=true;active=null;if(d.open)d.close();d.remove();
+  }
+  cancel.onclick=d.onclose=close;
+  d.oncancel=e=>{e.preventDefault();close()};
+  form.onsubmit=e=>{
+   e.preventDefault();if(done||active!==d||!d.isConnected)return;
+   refresh();if(confirm.disabled)return;
+   const n=quantity(),now=quote(id,village);
+   if(!now||S.P!==player||S.screen!==screen||S.zone?.ev!==event||now.it!==q.it||now.unit!==q.unit||
+      now.held!==q.held||now.gold!==q.gold||n>now.max||now.it.lv&&player.lv<now.it.lv){
+    close();toast(text('ข้อมูลเปลี่ยนแล้ว กรุณาเลือกสินค้าอีกครั้ง','Shop changed. Choose the item again.','商店信息已变更，请重新选择。'));return;
+   }
+   done=true;confirm.disabled=true;
+   const had=Object.hasOwn(player.items,id);
+   player.gold-=now.unit*n;player.items[id]=now.held+n;
+   try{if(!village&&now.it.seal&&StackShop.buySeal)StackShop.buySeal();else save()}catch(err){
+    player.gold=now.gold;if(had)player.items[id]=now.held;else delete player.items[id];
+    if(S.P!==player)S.P=player;
+    close();toast(text('บันทึกไม่สำเร็จ กรุณาเปิดร้านใหม่','Save failed. Reopen the shop.','保存失败，请重新打开商店。'));return;
+   }
+   close();ExtraAudio.play('buy');render();
+   toast(text('ซื้อแล้ว · ','Purchased · ','已购买 · ')+now.it.n+' ×'+fmt(n));
+  };
+  document.body.appendChild(d);refresh();d.showModal();confirm.focus({preventScroll:true});
+ }
+ return {buy,price};
+})();
 const handlers={
  genderpick:v=>{if(S.screen!=='start'||!['male','female'].includes(v))return;S.ui.gender=v;render()},
  trapNoticeClose:()=>{delete S.ui.trapNotice;save();render()},
@@ -1206,8 +1298,10 @@ const handlers={
   S={ver:6,screen:'town',ui:{},zone:null,battle:null,P:{name:name.slice(0,20),cls,gender,lv:3,exp:0,gold:150,pts:{},free:10,eq:{weapon:`wp_${CLS[cls].w}0`},owned:[],items:{pot:5,seal1:5,eth:2,antidote:1,calm:1},parts:{},pets:[],party:[],legend:{},zoneMax:1,arena:{},seen:{},caught:{},uid:1}};
   const s=pStats();S.P.hp=s.hp;S.P.mp=s.mp;sts.forEach(st=>{const p=mkPet(st,3);S.P.pets.push(p);S.P.party.push(p.uid);S.P.seen[st]=1;S.P.caught[st]=1});save();render();toast(`${sts.map(k=>SP[k].n).join(' และ ')} เข้ามาอยู่ในผนึกของคุณ`)},
  shoptab:v=>{if(v==='wpall'){S.ui.allw=!S.ui.allw;v='wp'}S.ui.shop=v;render()},tier:v=>{S.ui.tier=+v;render()},teamtab:v=>{S.ui.team=v;S.ui.petView=null;render()},herotab:v=>{S.ui.hero=v;render()},
- buy:v=>{const P=S.P,it=EQ[v]||CON[v];if(!it||it.rareLoot||it.worldLegend)return;const pr=priceOf(it);if(P.gold<pr){toast('เหรียญไม่พอ');return}if(it.lv&&P.lv<it.lv&&!EQ[v]){toast(`ต้องเลเวล ${it.lv}`);return}
-  P.gold-=pr;ExtraAudio.play('buy');if(EQ[v])P.owned.push(v);else P.items[v]=(P.items[v]||0)+1;save();render();toast(`ซื้อ ${it.n} แล้ว`)},
+ buy:v=>{if(!Object.hasOwn(EQ,v))return StackShop.buy(v);
+  const P=S.P,it=EQ[v];if(!it||it.rareLoot||it.worldLegend)return;
+  const pr=priceOf(it);if(P.gold<pr){toast('เหรียญไม่พอ');return}
+  P.gold-=pr;ExtraAudio.play('buy');P.owned.push(v);save();render();toast(`ซื้อ ${it.n} แล้ว`)},
  sellpart:v=>{const [key,all]=v.split('~'),P=S.P,[sp,i]=key.split('|'),pr=partPrice(SP[sp].parts[+i][1]),n=all?P.parts[key]:1;if(!(P.parts[key]>0))return;
   P.parts[key]-=n;P.gold+=pr*n;if(!P.parts[key])delete P.parts[key];save();render();toast(`ขายได้ ${fmt(pr*n)} เหรียญ`)},
  sellgear:v=>{const P=S.P,i=P.owned.indexOf(v);if(i<0)return;P.owned.splice(i,1);const g=Math.floor(EQ[v].price/2);P.gold+=g;save();render();toast(`ขายได้ ${fmt(g)} เหรียญ`)},
@@ -1233,7 +1327,7 @@ const handlers={
   if(z.final){const d=es[0];['hp','patk','matk','pdef','mdef'].forEach(k=>d.st[k]=Math.round(d.st[k]*(k==='hp'?1.4:1.08)));if(z.boss.sp==='demonlord')for(const k of ['patk','matk'])d.st[k]=Math.round(d.st[k]*.85);d.hp=d.st.hp;d.skills.push(SP[z.boss.sp].sig);
    Object.keys(CLS).filter(k=>tierOf(k)===2).sort(()=>Math.random()-.5).slice(0,2).forEach((c,i)=>{const h=humanUnit('แม่ทัพปีศาจ'+CLS[c].n,c,50,i+1);es.push(h)})}
   for(let i=0;i<z.mini;i++){const u=wildUnit(pick(z.sp),z.lv[1]-1,es.length);u.name='สมุน'+u.name;es.push(u)}startBattle(es,'boss',z.id);save();render()},
- vbuy:v=>{const P=S.P,it=CON[v];if(!it||it.rareLoot)return;const pr=Math.round(priceOf(it)*1.25);if(P.gold<pr){toast('เหรียญไม่พอ');return}if(it.lv&&P.lv<it.lv){toast(`ต้องเลเวล ${it.lv}`);return}P.gold-=pr;ExtraAudio.play('buy');P.items[v]=(P.items[v]||0)+1;save();render();toast(`ซื้อ ${it.n} แล้ว`)},
+ vbuy:v=>StackShop.buy(v,true),
  vsell:v=>toast('หมู่บ้านกลางป่าไม่มีบริการรับซื้อของ'),
  zheal:()=>{if(allFull()){toast('ทุกคนพลังเต็มอยู่แล้ว ไม่ต้องรักษา');return}const P=S.P,c=Math.round(healCost()*1.5);P.gold-=c;fullHeal();S.zone.ev.healed=true;save();render();toast(`รักษาเรียบร้อย จ่าย ${fmt(c)} เหรียญ`)},
  bt:v=>battleAction(v),
@@ -1318,7 +1412,7 @@ function miniStatus(){const P=S.P,s=pStats();return `<div class="card mini">
  <div class="row">${portrait('player',36)}<div class="grow"><div class="row"><b class="grow"><span data-user-content>${esc(P.name)}</span></b><span class="num sub">${P.hp}/${s.hp}</span></div>${bar(P.hp,s.hp)}</div></div>
  ${party().map(p=>{const q=calcPet(p);return `<div class="row">${portrait(p.sp,30,{form:p.form||0})}<div class="grow"><div class="row"><span class="grow" style="font-size:13px">${petName(p)}</span><span class="num sub">${p.hp<=0?'หมดสติ':p.hp+'/'+q.hp}</span></div>${bar(Math.max(0,p.hp),q.hp)}</div></div>`}).join('')}</div>`}
 function vShopBase(){const P=S.P,tab=S.ui.shop||'wp',tier=S.ui.tier??0,mw=clsWeapon(P.cls);
- const row=(id,it,extra='')=>{const lock=it.lv&&P.lv<it.lv,pr=priceOf(it);return `<div class="item">${itemIcon(id)}<div class="grow"><b>${it.n}</b>${it.el?' '+elChip(it.el):''}<small>${it.st?compareGear(it):it.d}${it.st?itemExtra(it):''}${it.lv>1?` · ต้องการ Lv ${it.lv}`:''}${extra}</small></div>
+ const row=(id,it,extra='')=>{const lock=it.lv&&P.lv<it.lv,pr=StackShop.price(id,it);return `<div class="item">${itemIcon(id)}<div class="grow"><b>${it.n}</b>${it.el?' '+elChip(it.el):''}<small>${it.st?compareGear(it):it.d}${it.st?itemExtra(it):''}${it.lv>1?` · ต้องการ Lv ${it.lv}`:''}${extra}</small></div>
   <button class="btn sm ${lock?'':'pri'}" data-a="buy" data-v="${id}" ${P.gold<pr?'disabled':''}><span class="num">${fmt(pr)}</span></button></div>`};
  let body='';
  if(tab==='wp')body=Object.entries(EQ).filter(([,w])=>w.slot==='weapon'&&!w.worldLegend&&!w.eventCraft&&(w.wt===mw||S.ui.allw)).map(([id,w])=>row(id,w,w.wt!==mw?` · ${WT[w.wt].n} (อาชีพอื่น)`:'')).join('')+`<button class="btn sm" data-a="shoptab" data-v="wpall">${S.ui.allw?`แสดงเฉพาะ${WT[mw].n}`:'ดูอาวุธของอาชีพอื่น'}</button>`;
@@ -1355,7 +1449,7 @@ function vZone(){const zs=S.zone,z={...ZN[zs.id-1],boss:zs.boss||ZN[zs.id-1].bos
    ${ev.opened?`<div class="card" style="background:var(--panel2)"><b>ได้รับ</b><div class="lines" style="margin:4px 0 0">${ev.got.map(x=>`<div>${x}</div>`).join('')}</div></div>`:`<button class="btn pri full" data-a="openchest">เปิดหีบ</button>`}`;
    if(!ev.opened)contLbl='เดินผ่านไป ไม่เปิด'}
   if(ev.type==='village'){const parts=Object.entries(P.parts).filter(([,n])=>n>0);
-   extra=`<div class="lst">${Object.entries(CON).filter(([,c])=>!c.rareLoot).sort(compareShopItems).map(([id,c])=>{const pr=Math.round(priceOf(c)*1.25),lock=c.lv&&P.lv<c.lv;return `<div class="item">${itemIcon(id)}<div class="grow"><b>${c.n}</b><small>${c.d} · มีอยู่ ${P.items[id]||0}${c.lv>1?` · ต้องการ Lv ${c.lv}`:''}</small></div><button class="btn sm ${lock?'':'pri'}" data-a="vbuy" data-v="${id}" ${P.gold<pr||lock?'disabled':''}><span class="num">${fmt(pr)}</span></button></div>`}).join('')}</div>
+   extra=`<div class="lst">${Object.entries(CON).filter(([,c])=>!c.rareLoot).sort(compareShopItems).map(([id,c])=>{const pr=StackShop.price(id,c,true),lock=c.lv&&P.lv<c.lv;return `<div class="item">${itemIcon(id)}<div class="grow"><b>${c.n}</b><small>${c.d} · มีอยู่ ${P.items[id]||0}${c.lv>1?` · ต้องการ Lv ${c.lv}`:''}</small></div><button class="btn sm ${lock?'':'pri'}" data-a="vbuy" data-v="${id}" ${P.gold<pr||lock?'disabled':''}><span class="num">${fmt(pr)}</span></button></div>`}).join('')}</div>
    `;}
   if(ev.type==='hospital')extra=ev.healed?'<p class="sub" style="margin:0">ทุกคนหายดีแล้ว</p>':allFull()?'<button class="btn full" disabled>ทุกคนพลังเต็มอยู่แล้ว</button>':`<button class="btn pri full" data-a="zheal">รักษาทั้งทีม · <span class="num">${fmt(Math.round(healCost()*1.5))}</span> เหรียญ</button>`;
   if(ev.type==='exit')extra=`<button class="btn pri full" data-a="exitzone">กลับเมือง</button>`;

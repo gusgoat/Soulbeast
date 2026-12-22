@@ -3733,10 +3733,17 @@ function makeRaidRules(seed,combatRevision){
       for(const p of footprint(v))blockers.set(key(p),v);
     return blockers;
   }
-  function canReachCell(sk,origin,p,blockers){
+  // Use the same hex ray as ordinary cover. A shot can enter or leave a plateau.
+  function clearsHill(s,start,end){
+    if(!s.hills?.length||s.hillCover===false)return true;
+    const high=indexHills(s.hills).high;
+    return high.has(key(start))||high.has(key(end))||!between(start,end).some(k=>high.has(k));
+  }
+  function canReachCell(s,sk,origin,p,blockers){
     const destination=blockers?.get(key(p));
     if(sk.delivery==='projectile'&&destination&&!destination.id&&!destination.wall)return false;
-    return origin.some(start=>distance(start,p)<=(sk.maxRange??ranges[sk.range])&&(sk.delivery!=='projectile'||
+    return origin.some(start=>distance(start,p)<=(sk.maxRange??ranges[sk.range])&&
+      (!(sk.delivery==='projectile')||clearsHill(s,start,p))&&(sk.delivery!=='projectile'||
       between(start,p).every(k=>!blockers.has(k)||blockers.get(k)===destination)));
   }
   function protector(s,target){
@@ -3793,7 +3800,7 @@ function makeRaidRules(seed,combatRevision){
         !(s.chests||[]).some(ch=>ch.team===u.team&&ch.owner!==u.id&&key(ch.pos)===key(p));
       if(sk.terrain==='teleport')return key(p)!==key(at)&&freeAt(s,u,p);
       const prop=s.blocked.get(key(p));
-      if(!canReachCell(sk,origin,p,blockers))return false;
+      if(!canReachCell(s,sk,origin,p,blockers))return false;
       if(treeWall(u,id)){
         const parts=wallParts(at,p);
         return parts.length===3&&parts.every(c=>inside(c)&&!hillGate(s,c)&&!origin.some(t=>key(t)===key(c))&&!s.blocked.has(key(c))&&
@@ -3849,7 +3856,7 @@ function makeRaidRules(seed,combatRevision){
     const blockers=sk.delivery==='projectile'?shotMap(s,actor):null;
     return cells.filter(p=>{
       const d=distanceToCell(origin,p);
-      return sk.shape==='arc'?d===1:canReachCell(sk,origin,p,blockers);
+      return sk.shape==='arc'?d===1:canReachCell(s,sk,origin,p,blockers);
     });
   }
   function areaPreview(s,id,p,rotation=0,at=current(s).pos){
@@ -3874,6 +3881,9 @@ function makeRaidRules(seed,combatRevision){
     }else if(sk.shape==='triangle')pattern=[p,neighbor(p,rotation),neighbor(p,rotation+1)];
     else pattern=[p,...dirs.map((_,j)=>neighbor(p,j))];
     const area=new Set(pattern.filter(inside).map(key));
+    if(sk.delivery==='projectile'&&sk.shape!=='field'&&s.hills?.length){
+      for(const c of pattern)if(area.has(key(c))&&!origin.some(start=>clearsHill(s,start,c)))area.delete(key(c));
+    }
     if(sk.tactic==='scatter'&&area.size<3)return null;
     const discovers=sk.power&&['arc','triangle','ring','burst'].includes(sk.shape);
     const targets=s.units.filter(v=>(v.hp>0||sk.raw?.revAll&&!v.sealed)&&(!v.hiddenTurns||v.team===actor.team||discovers)&&reachesState(v,sk)&&((sk.command||sk.helpful||sk.heal)?v.team===actor.team:v.team!==actor.team)&&
@@ -3888,7 +3898,7 @@ function makeRaidRules(seed,combatRevision){
     if(forced&&(sk.range==='self'||sk.heal||!sk.power&&!sk.debuff))return [];
     if(sk.range==='self')return [u];
     const origin=footprint(u,at),blockers=sk.delivery==='projectile'?shotMap(s,u):null;
-    return (forced?[forced]:s.units).filter(v=>eligible(u,v,sk)&&footprint(v).some(p=>canReachCell(sk,origin,p,blockers)));
+    return (forced?[forced]:s.units).filter(v=>eligible(u,v,sk)&&footprint(v).some(p=>canReachCell(s,sk,origin,p,blockers)));
   }
   function rangePreview(s,id) {
     const u=current(s),sk=skills[id],radius=sk.maxRange??ranges[sk.range],origin=footprint(u);
@@ -3898,7 +3908,7 @@ function makeRaidRules(seed,combatRevision){
     }
     if(u.strike)return {area:new Set(cells.filter(p=>distanceToCell(origin,p)===1).map(key)),steps:new Map(targets(s,id).map(v=>[v,0]))};
     const blockers=sk.delivery==='projectile'?shotMap(s,u):null;
-    const area=new Set(cells.filter(p=>canReachCell(sk,origin,p,blockers)).map(key));
+    const area=new Set(cells.filter(p=>canReachCell(s,sk,origin,p,blockers)).map(key));
     if(sk.range==='self')return {area,steps:new Map([[u,0]])};
     const steps=new Map(),paths=routes(s,Infinity);
     for(const v of s.units.filter(v=>eligible(u,v,sk))){
@@ -3906,7 +3916,7 @@ function makeRaidRules(seed,combatRevision){
       for(const path of paths.values()){
         // The breadth-first walk visits possible casting positions in increasing cost.
         const from=footprint(u,path.at(-1)||u.pos);
-        if(footprint(v).some(p=>canReachCell(sk,from,p,blockers))){minimum=path.length;break;}
+        if(footprint(v).some(p=>canReachCell(s,sk,from,p,blockers))){minimum=path.length;break;}
       }
       steps.set(v,minimum);
     }

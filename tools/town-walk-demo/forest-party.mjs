@@ -1,4 +1,4 @@
-import {openForest} from '../../assets/forest-walk/forest-25d.js?v=forest-falls-126';
+import {openForest} from '../../assets/forest-walk/forest-25d.js?v=forest-hud-127';
 import {connectDungeonParty,partyMotion,partySessionKey} from '../../client/dungeon-party.mjs?v=party-vitals-1';
 import {regionalPartyCommand} from '../../client/regional-dungeon-party.mjs';
 import {regionalFight} from '../../outputs/dungeon-layout-design-20261125/mine-scene/regional-fight.mjs?v=forest-party-1';

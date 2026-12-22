@@ -529,16 +529,25 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
   let animation;
 
   function resize() {
-    width = canvas.clientWidth;
-    height = canvas.clientHeight;
-    if (!width || !height) return;
-    dpr = Math.min(devicePixelRatio || 1, 1.5);
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    groundShadows.resize(canvas.width,canvas.height,width,height);
-    baseZoom = zoom = clamp(width / 29, 10.8, 15.5);
-    // Resizing a canvas clears it, even while a native conversation pauses walking.
-    if (paused) { paint(); paintMap(); }
+    // The menu bars change the flex layout without resizing the browser window.
+    // Ignore detached/hidden mounts and keep the last valid camera and frame.
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const ratio = Math.min(devicePixelRatio || 1, 1.5);
+    if (!w || !h || (width === w && height === h && dpr === ratio)) return;
+    const focus = baseZoom ? zoom / baseZoom : 1;
+    width = w;
+    height = h;
+    dpr = ratio;
+    const pixelsWide = Math.round(width * dpr), pixelsHigh = Math.round(height * dpr);
+    if (canvas.width !== pixelsWide) canvas.width = pixelsWide;
+    if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh;
+    groundShadows.resize(pixelsWide, pixelsHigh, width, height);
+    baseZoom = clamp(width / 29, 10.8, 15.5);
+    zoom = baseZoom * focus;
+    // ResizeObserver runs after animation callbacks. Redraw before compositing,
+    // including while a native story panel pauses movement.
+    paint();
+    paintMap();
   }
 
   function walkable(x, z) {
@@ -993,12 +1002,15 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
   }, listenerOptions);
   window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()), listenerOptions);
   window.addEventListener("blur", () => { keys.clear(); axes = [0, 0]; }, listenerOptions);
+  const layoutObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
+  layoutObserver?.observe(canvas);
   window.addEventListener("resize", resize, listenerOptions);
   resize();
 
   function loop(now) {
     animation = requestAnimationFrame(loop);
-    if (paused) return;
+    if (!layoutObserver) resize();
+    if (paused || !width) return;
     const dt = prior ? Math.min(.05, (now - prior) / 1000) : 0;
     prior = now;
     step(dt);
@@ -1122,6 +1134,7 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     reset,
     finishGladeChest() { if (searchOutcome === "chest") searchOutcome = "opened"; },
     dispose() {
+      layoutObserver?.disconnect();
       weather.dispose();
       cancelAnimationFrame(animation);
       waterfallAudio?.close();

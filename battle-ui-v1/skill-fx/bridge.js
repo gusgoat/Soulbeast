@@ -39,13 +39,14 @@ function bindEffect(event){
  const end=charge?chargePreviewDuration:fx.flight?(event.returning?1.75:1.3):fx.id==='th_hide'?stealthTimeline(0,fx).hiddenAt:fx.shadow?shadowCloneTimeline(0,fx).appearsAt:Math.max(2.5,(timing?.hit||1)+(timing?.strikeGap||0)*Math.max(0,(fx.sk?.raw?.hits||1)-1)+1.6);
  const release=spriteReleaseTime(fx)/1000;
  const contact=charge||fx.flight||fx.shadow||fx.utility||fx.taunt||fx.bossExtra?0:timing?.hit??(id==='am_meteor'?release+HexBattle.meteorVfx.hit-HexBattle.meteorVfx.release:fx.ranged?release+.47:spriteImpactTime(fx)/1000);
- return {end,fx,contact,draw(canvas,t,behind){
+ return {end,fx,contact,draw(canvas,t,behind,getFloor){
   ctx=canvas.getContext('2d');sample=fx;
-  window.iceContext=behind?.getContext('2d');
-  if(window.iceContext){iceContext.setTransform(canvas.width/610,0,0,canvas.width/610,0,0);iceContext.clearRect(0,0,610,Math.ceil(canvas.height*610/canvas.width))}
+  const rear=behind?.getContext('2d');
+  if(rear){rear.setTransform(1,0,0,1,0,0);rear.clearRect(0,0,behind.width,behind.height)}
+  getFloorCanvas=getFloor||(()=>behind);
   ctx.save();
   try{ctx.setTransform(canvas.width/610,0,0,canvas.width/610,0,0);ctx.clearRect(0,0,610,Math.ceil(canvas.height*610/canvas.width));showcaseFrame(t+offset,true,fx)}
-  finally{ctx.restore();window.iceContext=null}
+  finally{ctx.restore();getFloorCanvas=null}
  }};
 }
 function smoke(canvas,kind,t){

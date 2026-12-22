@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%89%3C/text%3E%3C/svg%3E">
 <!-- ===== ตั้งค่ากระดานคะแนน: วาง Web app URL ของ Google ระบบออนไลน์ ระหว่างเครื่องหมายคำพูด ===== -->
 <script>if(location.hostname==='gusgoat.github.io'&&/^\/Soulbeast\/(?:index\.html)?$/.test(location.pathname))location.replace('./accounts.html'+location.search+location.hash);window.WALK_LEADER_URL="https://zycmmtvubzyxduxqpuzl.supabase.co/functions/v1/soulbeast-api";window.SHEET_URL="";</script>
-<link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/quest-events.css?v=quest-touch-1"><script src="/Soulbeast/tools/town-walk-demo/walk-tutorial.js?v=hex-modal-tutorial-1"></script><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/forest-walk.css?v=surrender-20261125"><script src="/Soulbeast/tools/town-walk-demo/sealer-sprite-catalog.js"></script><script src="/Soulbeast/tools/town-walk-demo/sealer-sprites.js?v=motion-126-r1"></script><script src="/Soulbeast/tools/town-walk-demo/training-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/moonlight-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/desert-forest-scenes.js?v=desert-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/dragon-forest-scenes.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-quest-sites.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/heaven-forest-scenes.js?v=heaven-waterfall-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-room-plan.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-forest-scenes.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/binding-forest-scenes.js?v=binding-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-walk.js?v=forest-falls-126"></script><link rel="stylesheet" href="client/game-menu-art.css?v=5"><style>.hex-editor .hex-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px }
+<link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/quest-events.css?v=quest-touch-1"><script src="/Soulbeast/tools/town-walk-demo/walk-tutorial.js?v=hex-modal-tutorial-1"></script><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/forest-walk.css?v=surrender-20261125"><script src="/Soulbeast/tools/town-walk-demo/sealer-sprite-catalog.js"></script><script src="/Soulbeast/tools/town-walk-demo/sealer-sprites.js?v=motion-126-r1"></script><script src="/Soulbeast/tools/town-walk-demo/training-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/moonlight-forest-scenes.js?v=boss-room-1"></script><script src="/Soulbeast/tools/town-walk-demo/desert-forest-scenes.js?v=desert-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/dragon-forest-scenes.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-quest-sites.js?v=dragon-city-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/heaven-forest-scenes.js?v=heaven-waterfall-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-room-plan.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/demon-forest-scenes.js?v=demon-castle-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/binding-forest-scenes.js?v=binding-release-1"></script><script src="/Soulbeast/tools/town-walk-demo/forest-walk.js?v=forest-hud-127"></script><link rel="stylesheet" href="client/game-menu-art.css?v=5"><style>.hex-editor .hex-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px }
 .hex-editor button[aria-pressed=true] { outline:2px solid #ffd587; outline-offset:-2px }
 .hex-roster { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
 .hex-pick { display:flex; align-items:center; justify-content:flex-start; gap:3px; min-width:0; padding:5px; background:#172d39; border:1px solid #53626a; border-radius:8px; color:#ffe8ba; font:inherit; cursor:pointer }
@@ -268,7 +268,328 @@ body #app.landscape-menu:not(.online-combat-mode,:has(.cw-battle))>main>.stack {
   #app.landscape-menu main>.stack .bag-vitals {grid-template-columns:1fr}
 }
 
-}</style></head>
+}</style><style id="forest-village-wide">
+/* Forest village services on short, wide screens. */
+#app main:has(>.fv-shop)>[data-a=surrender]{display:none}
+#app.landscape-menu main:has(>.fv-shop){padding:9px 58px 8px 10px!important;overflow-y:auto}
+#app .fv-shop{height:100%;min-height:174px;display:grid;grid-template-columns:clamp(130px,21vw,210px) minmax(0,1fr);gap:9px;font-size:14px;color:#ffedc1}
+.fv-shop *{box-sizing:border-box;min-width:0}
+.fv-shop button{display:flex;align-items:center;justify-content:center;padding:0 4px;font:inherit;font-weight:700;line-height:1.18;min-height:0;color:#f5e9c5;text-align:center;background:linear-gradient(#163947,#0c1d29);border:1px solid #977e50;box-shadow:inset 0 1px 1px #b4ced433,0 1px 3px #0007;border-radius:8px;touch-action:manipulation;cursor:pointer}
+.fv-shop button[disabled]{opacity:.48;cursor:default}
+.fv-shop button:enabled:active{filter:brightness(1.25)}
+.fv-shop .fv-cont,.fv-shop button[aria-pressed=true]{color:#2f1c05;background:linear-gradient(#ffe6ac,#bc8943);border-color:#ffeabd;box-shadow:inset 0 0 0 2px #bd9248,0 2px 3px #0008}
+.fv-shop .fv-leave{color:#ffc6b4;background:linear-gradient(#56262a,#271a23);border-color:#ae6351;font-size:13px}
+.fv-side{display:grid;gap:4px;grid-template-rows:minmax(46px,1.65fr) repeat(4,minmax(30px,1fr));min-height:0}
+.fv-photo{border:1px solid #bd9e63;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:end;line-height:1.27;isolation:isolate;position:relative;overflow:hidden;padding:2px 2px 4px;background:#092437;color:#ffe5a2;font-size:clamp(14px,2vw,17px);text-shadow:0 1px 3px #000}
+.fv-photo small{font-size:12px;color:#ffeec6}
+.fv-photo .route-banner{position:absolute;inset:0;width:100%!important;height:100%!important;max-height:none!important;z-index:-2;object-fit:cover;border:0;margin:0}
+.fv-photo:before{content:'';position:absolute;inset:0;background:linear-gradient(#06111c18,#07151dd9 72%,#03121b);z-index:-1}
+.fv-store{display:grid;grid-template-rows:clamp(34px,11dvh,46px) minmax(0,1fr) auto;gap:4px;min-height:0}
+.fv-tabs{display:flex;gap:5px}
+.fv-tabs>button{flex:1}
+.fv-pages{display:flex;align-items:center;justify-content:center;gap:2px}
+.fv-pages b{font-size:13px;min-width:31px;text-align:center;font-variant-numeric:tabular-nums}
+.fv-pages button{height:100%;width:clamp(36px,5vw,46px);font-size:22px}
+.fv-grid{display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));min-height:0}
+.fv-grid.fv-gear{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr))}
+.fv-grid.fv-detail{grid-template-columns:1fr;grid-template-rows:1fr}
+.fv-product{display:flex;align-items:stretch;gap:2px;padding:2px 5px 2px 2px;background:linear-gradient(110deg,#142f3dfa,#102130fa);border-radius:9px;border:1px solid #927746b3;box-shadow:inset 0 1px 3px #e5deae12}
+.fv-shop button.fv-info{gap:6px;flex:1;text-align:left;color:#fff0ca;justify-content:start;line-height:1.35;background:none;box-shadow:none;border:none;padding:2px}
+.fv-info .item-art{flex-shrink:0}
+.fv-info b,.fv-info small{display:block;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fv-info small{font-size:12px;color:#b7d8d7;font-weight:400}
+.fv-info .fv-lock{color:#ffac8c}
+.fv-text{overflow:hidden}
+.fv-detail .fv-info b{white-space:normal;font-size:16px}
+.fv-detail .fv-info{padding:6px 12px;gap:12px}
+.fv-desc{display:block;font-size:13px;font-weight:400;color:#e6ebde}
+.fv-gear:not(.fv-detail) .fv-desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fv-shop .fv-buy{align-self:center;min-width:56px;height:clamp(36px,11dvh,48px);display:flex;gap:4px;font-size:14px;color:#ffe098;background:linear-gradient(#393420,#1d2326);border:1px solid #c69c53;font-variant-numeric:tabular-nums}
+.fv-buy i{width:11px;height:11px;border:1px solid #ffe296;border-radius:100%;background:linear-gradient(130deg,#fff8b7,#edb94e 46%,#ad6c19);box-shadow:inset 0 0 0 1px #ac7129}
+.fv-note{font-size:12px;text-align:center;line-height:1.3;color:#afcecc}
+@media(max-width:650px),(max-height:350px){
+ .fv-grid:not(.fv-detail){grid-template-rows:repeat(2,minmax(0,1fr))}
+ .fv-shop .fv-tabs{gap:3px}
+ .fv-shop .fv-info b,.fv-shop button,.fv-shop .fv-buy{font-size:13px}
+ .fv-shop .fv-buy{min-width:44px}
+ .fv-shop .fv-buy i{display:none}
+ .fv-shop .fv-pages button{font-size:19px;width:31px}
+ .fv-shop button.fv-info{gap:4px}
+ .fv-shop .fv-note,.fv-shop .fv-desc{font-size:11px}
+ .fv-grid:not(.fv-gear) .fv-info b{white-space:normal;line-height:1.15;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+ .fv-shop .fv-tabs>button{padding:0 2px}
+}
+@media(max-height:325px){
+ #app.landscape-menu main:has(>.fv-shop){padding-block:7px!important}
+ .fv-side{gap:3px;grid-template-rows:minmax(42px,1.5fr) repeat(4,minmax(30px,1fr))}
+ .fv-photo{font-size:13px}
+}
+@media(orientation:landscape) and (max-height:600px) and (pointer:coarse){
+ #app main:has(>.fv-story){padding-block:12px!important}
+ #app main>.fv-story{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:6px 14px;align-items:start}
+ #app main>.fv-story>:is(figure,.tale-panel){grid-column:1;grid-row:1/4;width:100%;max-height:44dvh;aspect-ratio:4/3;object-fit:cover;margin:0}
+ #app main>.fv-story>button{grid-column:2;grid-row:1;min-height:40px}
+ #app main>.fv-story>h2{grid-column:2;grid-row:2;font-size:17px;margin:0}
+ #app main>.fv-story>p{grid-column:2;grid-row:3;margin:0;line-height:1.45;font-size:14px}
+}
+
+</style>
+<style id="forest-encounters-wide">
+@media (orientation:landscape) and (max-height:600px) {
+ #app .trap-notice{padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));box-sizing:border-box}
+ #app .trap-notice>.card{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);grid-template-rows:auto minmax(0,1fr) auto;gap:9px 16px;align-items:center;box-sizing:border-box;width:min(100%,720px);max-width:none;height:min(248px,100%);max-height:calc(100dvh - 20px);padding:16px;overflow:auto}
+ #app .trap-notice>.card>img{grid-row:1/4;grid-column:1;width:100%;height:100%;min-height:0;object-fit:cover;box-shadow:0 0 0 1px #d7b46b77;border-radius:9px}
+ #app .trap-notice :is(h2,p){margin:0;text-align:left;line-height:1.45;overflow-y:auto;max-height:100%;overflow-wrap:anywhere}
+ #app .trap-notice h2{color:#ffd58b;font-size:clamp(17px,3vw,22px)}
+ #app .trap-notice p{font-size:clamp(14px,2.1vw,16px);align-self:start;color:#f4edda}
+ #app .trap-notice button{min-height:42px}
+}
+#app.landscape-menu main.fe-active{display:block!important;min-height:0;padding-block:8px!important;overflow:hidden!important}
+#app main.fe-active>.forest-walk-layout,#app main.fe-active .forest-walk-story:not([hidden]){height:100%!important;max-height:100%;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden;box-sizing:border-box}
+#app main.fe-active .forest-walk-story:not([hidden]){border:none;background:none;box-shadow:none}
+#app main.fe-active .fe-split{
+ display:grid!important;grid-template-columns:minmax(0,35fr) minmax(0,65fr);gap:10px;height:100%!important;min-height:0!important;max-height:100%;margin:0;
+ padding:8px;background:linear-gradient(130deg,#123841,#071a26 80%);border:1px solid #987645;border-radius:12px;box-shadow:inset 0 0 0 2px #091f2c,inset 0 0 0 3px #d6ac6933;overflow:hidden;
+}
+#app .fe-split,#app .fe-split *{box-sizing:border-box;min-width:0}
+#app .fe-split .fe-side{position:relative;display:flex;flex-direction:column;justify-content:center;gap:7px;min-height:0;isolation:isolate}
+#app .fe-split .fe-side>:is(.route-banner,.boss-gate-art,.secret-portal,.secret-scene){
+  margin:0;display:block;width:100%!important;max-width:none;min-height:0!important;max-height:none!important;height:auto!important;aspect-ratio:auto!important;flex:1 1 0;object-fit:cover;
+  border-radius:8px;box-shadow:0 0 0 1px #deb66b77;overflow:hidden;position:relative
+}
+#app .fe-split .fe-side>.secret-portal{display:flex;justify-content:center;align-items:center;flex-direction:column;padding:8px}
+#app .fe-split .fe-side>.secret-portal :is(h2,p){font-size:15px;line-height:1.35;margin:0}
+
+#app .fe-split .fe-more{flex:none;padding:0;margin:0}
+#app .fe-split .fe-more>summary{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;cursor:pointer;list-style:none}
+#app .fe-split .fe-more>summary::after{content:'▴';color:#ffda95}
+#app .fe-split .fe-more[open]>summary::after{content:'▾'}
+#app .fe-split .fe-tools{position:absolute;inset:0 0 42px;z-index:3;background:#091f2c;border:1px solid #bb9755;border-radius:8px;padding:6px;overflow:auto;overscroll-behavior:contain}
+#app .fe-split .fe-tools>*{margin:0 0 5px!important;width:100%;font-size:12px;line-height:1.38;padding:6px;overflow-wrap:anywhere}
+#app .fe-split .fe-tools :is(.forest-trail,.scene){display:none}
+#app .fe-split .fe-body{display:flex;min-height:0;flex-direction:column;justify-content:center;gap:6px;padding:3px 4px 3px 0}
+#app .fe-split .fe-read{min-height:0;overflow:auto;overscroll-behavior:contain;color:#e6ecea;font-size:clamp(13px,1.9vw,16px);line-height:1.4;overflow-wrap:anywhere}
+#app .fe-split .fe-read:empty{display:none}
+#app .fe-split .fe-read :is(h2,h3,p,blockquote,.card,details,.row){margin:0 0 4px;line-height:1.4;gap:4px}
+#app .fe-split .fe-read .card{padding:6px 9px}
+#app .fe-split .fe-read h2,#app .fe-split .fe-read>.row h3{font-size:clamp(16px,2.45vw,20px);color:#ffdf9e}
+#app .fe-split .fe-read h3{font-size:1.05em;color:#ffdf9e}
+#app .fe-split .fe-read :is(small,.sub){font-size:clamp(12px,1.7vw,14px);line-height:1.36}
+
+#app .fe-split .fe-read blockquote{padding:3px 8px;border-left:2px solid #d7b46b;color:#d9f4ed}
+#app .fe-split .fe-actions{display:flex;align-items:stretch;gap:6px;flex:none}
+#app .fe-split .fe-actions>button,#app .fe-split .fe-more>summary{flex:1 1 0;width:auto;max-width:none;padding:5px 8px;min-height:39px!important;text-align:center;overflow-wrap:anywhere;white-space:normal;line-height:1.25;font-size:clamp(13px,1.9vw,16px);margin:0;justify-content:center}
+#app .fe-split .fe-actions.fe-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:end}
+#app .fe-split .fe-choices:not(:has(>.fe-choice:nth-child(3))){grid-template-columns:repeat(2,minmax(0,1fr))}
+#app .fe-split .fe-actions.fe-choices>button:not(.fe-choice),#app .fe-split .fe-choice:only-child,#app .fe-split .fe-choice:first-child:has(+button:not(.fe-choice)){grid-column:1/-1}
+#app .fe-split .fe-choices>button.fe-choice{display:flex!important;justify-content:center;gap:4px;align-items:center;flex-direction:row!important;border:1px solid #caab70;border-radius:8px;background:linear-gradient(#204553,#0b2631);padding:4px;min-height:44px!important;color:#fff1d3}
+#app .fe-split .fe-choice>:is(.forest-choice-art,.secret-panel,.tale-panel,.special-panel,.riddle-panel){display:block;flex:none;width:clamp(25px,4.6vw,52px)!important;height:clamp(25px,4.6vw,52px)!important;margin:0;overflow:hidden;border-radius:5px}
+#app .fe-split .fe-choice .forest-choice-art>*{margin:0;width:100%!important;height:100%!important}
+#app .fe-split .fe-choice :is(strong,span){padding:0;font-size:inherit;line-height:1.25}
+#app .fe-split .fe-choice figcaption{display:none}
+#app .fe-split .fe-actions>button:active{filter:brightness(1.35)}
+@media(max-height:350px),(max-width:650px){
+ #app .fe-split .fe-choice:not(:only-child)>:is(.forest-choice-art,.secret-panel,.tale-panel,.special-panel,.riddle-panel){display:none}
+ #app main.fe-active .fe-split{grid-template-columns:minmax(0,31fr) minmax(0,69fr);padding:6px;gap:8px}
+ #app .fe-split .fe-actions>button{padding:4px;min-height:36px!important}
+}
+#app .fe-split .fe-read .door-g{display:none}
+#app .fe-split .fe-art{position:relative;container-type:size;min-height:0;flex:1;overflow:hidden;box-shadow:0 0 0 1px #deb66b77;border-radius:8px}
+#app .fe-split .fe-art>:not(.fe-caption){width:100%;height:100%;max-width:none;max-height:none;display:block;position:absolute;top:50%;left:50%;margin:0;transform:translate(-50%,-50%);border:none;border-radius:0}
+@supports(width:1cqh){
+ #app .fe-split .fe-art>:not(.fe-caption){width:max(100%,calc(100cqh * var(--crop-ratio,1.5)));height:auto;aspect-ratio:var(--crop-ratio,1.5)}
+}
+#app .fe-split .fe-art figcaption{display:none}
+#app .fe-split .fe-art>.fe-caption{position:absolute;bottom:0;left:0;right:0;padding:26px 10px 10px;text-wrap:balance;background:linear-gradient(transparent,#061019df 36%,#07131c);color:#ffe3a6}
+#app .fe-split .fe-caption :is(h2,.row,p,small,.sub){font-size:12px;margin:0;line-height:1.35;overflow-wrap:anywhere}
+#app .fe-split .fe-caption :is(h2,h2.grow){font-size:clamp(15px,2.2vw,19px);line-height:1.2}
+#app .fe-split .fe-read>p{white-space:normal}
+#app .fe-split .fe-read>.card .lines{max-height:none}
+#app .fe-split .fe-actions.fe-choices>button.fe-choice{display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important;padding:4px 6px!important;gap:5px!important}
+#app .fe-split .fe-actions.fe-choices>button.fe-choice strong{flex:0 1 auto;margin:0;padding:0;align-self:center;white-space:normal;text-align:center}
+@media(max-height:350px){#app .fe-split .fe-caption small{display:none}}
+@media (orientation:landscape) and (max-height:600px) and (pointer:coarse){
+ #app.landscape-menu main:has(>.riddle-outcome){display:grid!important;grid-template-columns:minmax(0,4fr) minmax(0,6fr);grid-template-rows:minmax(0,1fr);gap:10px;padding-block:9px!important;min-height:0}
+ #app.landscape-menu main:has(>.riddle-outcome)>.activity-backdrop{display:none}
+ #app.landscape-menu main:has(>.riddle-outcome)>.stack{min-height:0;min-width:0;gap:6px;overflow:auto;padding:7px}
+ #app.landscape-menu main:has(>.riddle-outcome)>.stack>:is(.row,button,.lst){flex-shrink:0}
+ #app.landscape-menu main:has(>.riddle-outcome)>.stack>.lst{flex:1 1 auto;min-height:40px;overflow:auto}
+ #app.landscape-menu main:has(>.riddle-outcome)>.stack :is(p,h2){margin:0;line-height:1.38;font-size:13px}
+ #app.landscape-menu main:has(>.riddle-outcome)>.stack h2{font-size:16px}
+ #app.landscape-menu main>.riddle-outcome>:is(.secret-panel,.riddle-panel,.tale-panel){margin:auto;flex:none;max-width:100%;max-height:62%}
+ #app.landscape-menu main>.riddle-outcome>p{margin:0 4px 6px}
+}
+@media (orientation:landscape) and (max-height:600px) {
+ body:has(#app[data-screen="zone"])>.toast{top:max(5px,env(safe-area-inset-top));bottom:auto!important;max-width:80vw;pointer-events:none;padding:6px 12px;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+}
+</style>
+<style id="forest-quest-landscape">
+@media (orientation:landscape) and (max-height:600px) {
+  /* Investigations in the walking scene. Keep the original buttons, tokens and quest data. */
+  #app .forest-walk-layout>.forest-walk-search-panel:not([hidden]) {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);
+    align-items:center;gap:4px 10px;padding:5px 9px 8px;overflow:hidden;
+    background:radial-gradient(ellipse at 28% 0,#204042,#0c212a 75%);
+  }
+  #app .forest-walk-search-panel>h2 {
+    grid-area:1/1;font-size:clamp(14px,4.3dvh,19px);line-height:1.28;color:#ffe1a0;
+    margin:0 0 0 6px;overflow-wrap:anywhere;
+  }
+  #app .forest-walk-search-panel>.btn.full {
+    grid-area:1/2;width:auto;margin:0 calc(clamp(52px,18dvh,86px) + 60px) 0 0;
+    padding:4px 16px!important;min-height:38px;font-size:13px;
+  }
+  #app .forest-walk-search-panel>#walkQuestSearch {
+    grid-area:2/1/3/3;align-self:stretch;min-height:0;overflow:auto;overscroll-behavior:contain;
+    padding:5px 10px!important;margin:0!important;display:grid;grid-template-columns:100%;overflow-x:hidden;
+    align-content:start;align-items:start;gap:7px;
+  }
+  #app .forest-walk-actions:has(.forest-walk-quest-guide:not([hidden])) {
+    bottom:55px;right:12px;gap:4px;max-width:min(36vw,252px);
+  }
+  #app .forest-walk-actions>.forest-walk-quest-guide:not([hidden]) {
+    padding:5px 12px!important;line-height:1.28;min-height:40px;font-size:12px;
+    white-space:normal;overflow-wrap:anywhere;
+  }
+  /* Native progress notifications use the same event card as the search scene. */
+  body:has(.forest-walk-layout) .quest-event-tray {
+    top:max(58px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%);
+    max-width:43vw;z-index:10050;
+  }
+  body:has(.forest-walk-layout) .quest-event-tray .quest-event-open {
+    font-size:12px!important;line-height:1.28;padding:4px 10px!important;min-height:38px!important;gap:7px;
+  }
+  body:has(.forest-walk-layout) .quest-event-open>img {width:34px;height:28px}
+  body:has(.forest-walk-layout) dialog.quest-event-dialog[open] {
+    box-sizing:border-box;width:min(820px,96vw);max-width:calc(100vw - 16px);max-height:94dvh;
+    display:flex;flex-direction:column;overflow:hidden;gap:5px;padding:12px 16px!important;
+  }
+  body:has(.forest-walk-layout) dialog.quest-event-dialog>header {
+    top:auto;position:relative;flex:none;min-height:40px;padding:0 2px;
+  }
+  body:has(.forest-walk-layout) dialog.quest-event-dialog>header :is(h2,button) {
+    margin:0!important;line-height:1.35;
+  }
+  body:has(.forest-walk-layout) dialog.quest-event-dialog>header button {
+    font-size:13px;min-height:38px;padding:4px 17px!important;
+  }
+  body:has(.forest-walk-layout) dialog.quest-event-dialog>div {
+    overflow:auto;min-height:0;overscroll-behavior:contain;
+  }
+  body:has(.forest-walk-layout) .quest-event-dialog .quest-event-stack{margin:0;gap:8px}
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) .quest-event:not([hidden]){
+    margin:0!important;padding:8px 10px!important;min-width:0;display:grid;align-items:center;
+    grid-template-columns:minmax(0,33%) minmax(0,1fr);grid-auto-flow:row;gap:5px 12px;
+    line-height:1.32;font-size:13px;overflow-wrap:anywhere;
+  }
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) .quest-event>* {
+    min-width:0;grid-column:2;margin:0!important;
+  }
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) .quest-event>.quest-event-scene {
+    grid-area:1/1/6/2;width:100%;max-width:min(100%,49dvh);height:auto;justify-self:center;
+    box-shadow:0 0 0 1px #bc9a5f85;
+  }
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) .quest-event>.quest-event-scene:not(.quest-event-grid){
+    max-width:100%;
+  }
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) .quest-event h3 {
+    font-size:15px!important;margin:0!important;line-height:1.25;
+  }
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) .quest-event-speech {
+    gap:8px;
+  }
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) .quest-event-speech p{
+    line-height:1.4;margin:1px 0!important;
+  }
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) :is(.quest-event-speech,.quest-event-next)>img {
+    width:38px;height:40px;
+  }
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) .quest-event-result {
+    padding:4px 8px;
+  }
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) .quest-event-next {
+    gap:7px;padding:3px 7px;line-height:1.26;
+  }
+  :is(#app .forest-walk-search-panel,body:has(.forest-walk-layout) .quest-event-dialog) .quest-event-next span{font-size:12px}
+  #app #walkQuestSearch>.quest-event>.quest-event-kicker{display:none}
+  #app #walkQuestSearch>.quest-event>.quest-event-scene{grid-area:3/1/5/2;max-width:min(100%,26dvh)}
+  #app #walkQuestSearch>.quest-event>.quest-event-scene:not(.quest-event-grid){max-width:min(100%,47dvh)}
+  #app #walkQuestSearch>.quest-event>.quest-answer{
+    grid-area:1/1/3/2;align-self:center;width:100%;min-height:42px;padding:5px 12px!important;
+    color:#251603!important;font:bold 14px/1.35 system-ui,sans-serif;white-space:normal;
+    border:1px solid #f5d486!important;border-radius:8px;
+    background:linear-gradient(#ffe5a5,#ce9442)!important;
+    box-shadow:inset 0 0 0 2px #966933,0 2px 4px #0005;
+  }
+  body:has(.forest-walk-layout) .quest-event-dialog .quest-event-rewards{gap:5px}
+  body:has(.forest-walk-layout) .quest-event-dialog .quest-event-rewards li{padding:4px;flex:1 1 105px}
+  body:has(.forest-walk-layout) .quest-event-dialog .quest-event-rewards img{width:26px;height:26px}
+
+  /* Traveler stories. Preserve the reviewed atlas crops and all confirmations. */
+  #app .forest-walk-layout>.forest-walk-story:has(>#worldTales>.tale-choices){
+    padding:7px 9px;overflow:auto;background:radial-gradient(ellipse at 18% 8%,#223b3a,#0a1c27 85%);
+  }
+  #app .forest-walk-story>#worldTales:has(>.tale-choices){
+    display:grid;height:100%;min-height:0;margin:0;padding:0;
+    grid-template-columns:minmax(0,24%) minmax(0,1fr) minmax(0,34%);
+    grid-template-rows:auto minmax(0,1fr) auto;gap:6px 11px;align-items:stretch;
+  }
+  #app .forest-walk-story>#worldTales>* {min-width:0;min-height:0;margin:0!important}
+  #app .forest-walk-story>#worldTales>h2 {
+    grid-area:1/1/2/3;align-self:center;font-size:17px;line-height:1.3;color:#ffde9b;
+  }
+  #app .forest-walk-story>#worldTales>small {
+    grid-area:1/3;align-self:center;color:#c9bf9a;font-size:12px;line-height:1.3;
+  }
+  #app .forest-walk-story>#worldTales>figure{
+    grid-area:2/1/4/2;place-self:start center;width:min(100%,clamp(54px,100dvh - 255px,205px));height:auto;
+    box-shadow:0 0 0 1px #bc9a5f85,0 3px 12px #0005;
+  }
+  #app .forest-walk-story>#worldTales>p:not(.sub) {
+    grid-area:2/2/4/3;overflow:auto;overscroll-behavior:contain;font-size:14px;line-height:1.52;
+    padding:2px 5px 2px 0;scrollbar-width:thin;
+  }
+  #app .forest-walk-story>#worldTales>.tale-choices{
+    grid-area:2/3/4/4;grid-template-columns:minmax(0,1fr);gap:5px;
+    overflow:auto;overscroll-behavior:contain;align-content:start;scrollbar-width:thin;padding:1px;
+  }
+  #app .forest-walk-story>#worldTales>.tale-choices:has(~[data-a=taleDefer]){grid-row:2}
+  #app .forest-walk-story>#worldTales>[data-a=taleDefer] {grid-area:3/3;align-self:end}
+  #app .forest-walk-story>#worldTales .btn {
+    min-height:40px;padding:5px 11px!important;white-space:normal;line-height:1.32;
+    text-align:center;font-size:13px;
+  }
+  #app .forest-walk-story>#worldTales .tale-choice{
+    flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;
+    min-height:46px;padding:4px 12px!important;text-align:left;
+  }
+  #app .forest-walk-story>#worldTales .tale-choice>figure{
+    width:clamp(32px,10dvh,49px);height:auto;flex:none;margin:0;border-radius:6px;
+  }
+  #app .forest-walk-story>#worldTales>.secret-team {
+    grid-area:2/1/4/2;align-self:end;max-height:clamp(70px,100dvh - 235px,90px);overflow:auto;overscroll-behavior:contain;
+    padding:6px 9px!important;line-height:1.3;font-size:12px;scrollbar-width:thin;
+  }
+  #app .forest-walk-story>#worldTales .secret-status-row {gap:1px;padding:2px 0;line-height:1.28}
+  #app .forest-walk-story>#worldTales .secret-status-row span {font-size:12px}
+  #app .forest-walk-story>#worldTales>.sub {grid-area:3/2;align-self:end;font-size:12px;line-height:1.3}
+  #app .forest-walk-story>#worldTales:has(>.sub)>p:not(.sub){grid-row:2}
+  #app .forest-walk-story>#worldTales>.card:has([data-a=taleGear]) {
+    grid-area:2/2/4/3;overflow:auto;background:#0e2531;padding:8px 12px!important;
+  }
+  #app .forest-walk-story>#worldTales:has([data-a=taleGear])>p{display:none}
+  @media(max-height:350px) {
+    #app #walkQuestSearch>.quest-event {padding:5px 8px!important;row-gap:3px}
+    #app #walkQuestSearch>.quest-event>.quest-event-scene:not(.quest-event-grid){max-width:min(100%,39dvh)}
+    #app #walkQuestSearch>.quest-event :is(.quest-event-speech,.quest-event-next)>img {width:32px;height:32px}
+    #app #walkQuestSearch>.quest-event>.quest-event-next{padding-block:2px;line-height:1.15}
+    #app .forest-walk-story>#worldTales>p:not(.sub){line-height:1.4;font-size:13px}
+    #app .forest-walk-story>#worldTales .tale-choice strong{line-height:1.28}
+  }
+}
+</style>
+
+</head>
 <body style="margin:0;height:100%">
 <title>ตำนานผนึกอสูร</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4421,6 +4742,98 @@ function surrenderForest(){if(!S.zone){S.ui.confirm=null;render();return}
  if(S.battle&&!S.battle.over){endBattle('lose');message=S.battle.over.lines.join(' · ')}
  else{const lost=Math.max(0,Math.floor(P.gold*.1));P.gold-=lost;const xp=loseExp(P,.08);party().forEach(p=>loseExp(p,.08));P.hp=Math.max(1,Math.round(pStats().hp*.3));message=`ยอมแพ้กลับเมือง เสีย ${fmt(lost)} เหรียญ และ EXP ${fmt(xp)} (เลเวลไม่ลด)`}
  S.zone=null;S.battle=null;VQ.length=0;S.ui.confirm=null;S.screen='hospital';save();render();toast(message)}
+// Quantity is transient UI state, never a field on S or in a save.
+const StackShop=(()=>{
+ let active=null;
+ const text=(th,en,zh)=>typeof ct==='function'?ct(th,en,zh):th;
+ const coins=()=>text('เหรียญ','gold','金币');
+ // Town scrolls have always charged a fixed 30. The village has its own markup.
+ const price=(id,it,village=false)=>village?Math.round(priceOf(it)*1.25):id==='teleportScroll'?30:priceOf(it);
+ function quote(id,village){
+  const p=S.P,it=Object.hasOwn(CON,id)&&CON[id];
+  if(!p||!it||it.worldLegend||it.rareLoot||id==='fusionSeal'||!p.items||!Number.isSafeInteger(p.gold))return null;
+  if(village&&S.zone?.ev?.type!=='village'||!village&&id==='teleportScroll'&&S.zone||S.battle&&!S.battle.over||typeof towerActive==='function'&&towerActive())return null;
+  const unit=price(id,it,village),held=p.items[id]??0;
+  if(!Number.isSafeInteger(unit)||unit<1||!Number.isSafeInteger(held)||held<0)return null;
+  const max=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER-held,Math.floor(p.gold/unit)));
+  return {it,held,unit,max,gold:p.gold};
+ }
+ function buy(id,village=false){
+  const q=quote(id,village);
+  if(!q)return toast(text('ซื้อไอเทมนี้ไม่ได้ในขณะนี้','Item unavailable','当前无法购买此物品'));
+  if(q.it.lv&&S.P.lv<q.it.lv)return toast(text('ต้องเลเวล ','Requires Lv. ','需要等级 ')+q.it.lv);
+  if(!q.max)return toast(text('เหรียญไม่พอหรือเก็บเพิ่มไม่ได้','Not enough gold or inventory space','金币或背包空间不足'));
+  if(active)return;
+  const player=S.P,screen=S.screen,event=S.zone?.ev;
+  const d=document.createElement('dialog');
+  active=d;d.className='sb-stock';d.setAttribute('aria-labelledby','sb-stock-title');
+  const unitLabel=text('ชิ้นละ ','Unit price ','单价 '),maxLabel=text('สูงสุด','Max','最大');
+  d.innerHTML='<style>'+
+   'dialog.sb-stock{box-sizing:border-box;width:min(350px,94vw);max-width:94vw;max-height:calc(100dvh - 12px);padding:14px 16px;margin:auto;inset:0;overflow:auto;border:1px solid #d6b374;border-radius:16px;background:radial-gradient(ellipse at 50% -10%,#214c54,transparent 68%),linear-gradient(#0c2430,#06141f);color:#fff0cb;box-shadow:inset 0 0 0 4px #081924,inset 0 0 0 5px #92774c77,0 8px 32px #000b;font:inherit;font-size:15px;line-height:1.35;text-align:left;z-index:2147483646}'+
+   '.sb-stock::backdrop{background:#010912b8}.sb-stock *{box-sizing:border-box;min-width:0}'+
+   '.sb-stock .sq-product,.sb-stock .sq-line{display:flex;align-items:center;gap:10px;justify-content:space-between}'+
+   '.sb-stock .sq-product{justify-content:flex-start;border-bottom:1px solid #c89c575e;padding:0 0 8px;margin-bottom:9px}'+
+   '.sb-stock .sq-art{flex:0 0 48px}.sb-stock .sq-art img{max-width:48px;max-height:48px}.sb-stock b{color:#ffdf9d}.sb-stock #sb-stock-title{display:block;font-size:17px}'+
+   '.sb-stock small{font-size:13px;color:#c4d6de}.sb-stock form{margin:0;padding:0;background:none;border:none;display:grid;gap:9px}'+
+   '.sb-stock .sq-pick,.sb-stock .sq-actions{display:grid;grid-template-columns:42px 1fr 42px minmax(64px,auto);gap:6px}'+
+   '.sb-stock .sq-actions{grid-template-columns:1fr 1.28fr}.sb-stock button,.sb-stock input{appearance:none;border-radius:9px;padding:4px 8px;font:inherit;min-height:42px;font-weight:700;border:1px solid #a88956;background:linear-gradient(#224957,#10202c);box-shadow:inset 0 1px 2px #fff2,0 2px 2px #0005;color:#ffedc5;text-align:center;cursor:pointer;touch-action:manipulation}'+
+   '.sb-stock input{background:#050f17;color:#fff;font-size:18px;width:100%;cursor:text;font-variant-numeric:tabular-nums}.sb-stock .sq-step{font-size:22px}'+
+   '.sb-stock button:disabled{opacity:.43;cursor:default}.sb-stock button[type=submit]{background:linear-gradient(#ffebaf,#c39147);color:#291801;border-color:#ffe098}'+
+   '.sb-stock .sq-bill{border-radius:8px;background:#04111c99;padding:7px 10px;display:grid;gap:3px}.sb-stock .sq-bill small{font-size:13px}.sb-stock [aria-invalid=true]{border-color:#ff9172}'+
+   '@media(max-height:355px){dialog.sb-stock{padding:10px 13px}.sb-stock form{gap:5px}.sb-stock .sq-product{padding-bottom:5px;margin-bottom:5px}.sb-stock .sq-bill{padding:5px 8px}}'+
+   '</style>'+
+   '<div class="sq-product"><div class="sq-art">'+itemIcon(id,46)+'</div><div><b id="sb-stock-title">'+esc(q.it.n)+'</b><small>'+unitLabel+fmt(q.unit)+' '+coins()+' · '+text('มีอยู่ ','Owned ','持有 ')+fmt(q.held)+'</small></div></div>'+
+   '<form novalidate><div class="sq-line"><label for="sb-stock-n">'+text('จำนวนที่ซื้อ','Quantity','购买数量')+'</label><small id="sb-stock-max">'+maxLabel+' '+fmt(q.max)+'</small></div>'+
+   '<div class="sq-pick"><button class="sq-step" type="button" aria-label="'+text('ลดจำนวน','Decrease quantity','减少数量')+'">−</button>'+
+   '<input id="sb-stock-n" type="text" pattern="[0-9]+" inputmode="numeric" autocomplete="off" maxlength="16" value="1" aria-describedby="sb-stock-max">'+
+   '<button class="sq-step" type="button" aria-label="'+text('เพิ่มจำนวน','Increase quantity','增加数量')+'">+</button><button type="button">'+maxLabel+'</button></div>'+
+   '<div class="sq-bill" aria-live="polite"><div class="sq-line"><span>'+text('ราคารวม','Total','总价')+'</span><b></b></div>'+
+   '<small class="sq-line"><span>'+text('เหรียญคงเหลือ','Gold left','剩余金币')+'</span><span></span></small></div>'+
+   '<div class="sq-actions"><button type="button">'+text('ยกเลิก','Cancel','取消')+'</button><button type="submit">'+text('ยืนยันซื้อ','Confirm','确认购买')+'</button></div></form>';
+  const form=d.querySelector('form'),field=form.querySelector('input');
+  const [less,more,all,cancel,confirm]=form.querySelectorAll('button');
+  const total=form.querySelector('.sq-bill b'),balance=form.querySelector('.sq-bill small span:last-child');
+  const quantity=()=>/^[0-9]+$/.test(field.value)?Number(field.value):0;
+  function refresh(){
+   const n=quantity(),valid=Number.isSafeInteger(n)&&n>=1&&n<=q.max;
+   field.setAttribute('aria-invalid',String(!valid));confirm.disabled=!valid;
+   less.disabled=n<=1;more.disabled=n>=q.max;all.disabled=n===q.max;
+   total.textContent=valid?fmt(n*q.unit)+' '+coins():'1 – '+fmt(q.max);
+   balance.textContent=valid?fmt(q.gold-n*q.unit):'—';
+  }
+  const set=n=>{field.value=String(Math.min(q.max,Math.max(1,n)));refresh()};
+  less.onclick=()=>set(quantity()-1);more.onclick=()=>set(quantity()+1);all.onclick=()=>set(q.max);
+  field.oninput=refresh;field.onfocus=()=>field.select();
+  let done=false;
+  function close(){
+   if(active!==d)return;
+   done=true;active=null;if(d.open)d.close();d.remove();
+  }
+  cancel.onclick=d.onclose=close;
+  d.oncancel=e=>{e.preventDefault();close()};
+  form.onsubmit=e=>{
+   e.preventDefault();if(done||active!==d||!d.isConnected)return;
+   refresh();if(confirm.disabled)return;
+   const n=quantity(),now=quote(id,village);
+   if(!now||S.P!==player||S.screen!==screen||S.zone?.ev!==event||now.it!==q.it||now.unit!==q.unit||
+      now.held!==q.held||now.gold!==q.gold||n>now.max||now.it.lv&&player.lv<now.it.lv){
+    close();toast(text('ข้อมูลเปลี่ยนแล้ว กรุณาเลือกสินค้าอีกครั้ง','Shop changed. Choose the item again.','商店信息已变更，请重新选择。'));return;
+   }
+   done=true;confirm.disabled=true;
+   const had=Object.hasOwn(player.items,id);
+   player.gold-=now.unit*n;player.items[id]=now.held+n;
+   try{if(!village&&now.it.seal&&StackShop.buySeal)StackShop.buySeal();else save()}catch(err){
+    player.gold=now.gold;if(had)player.items[id]=now.held;else delete player.items[id];
+    if(S.P!==player)S.P=player;
+    close();toast(text('บันทึกไม่สำเร็จ กรุณาเปิดร้านใหม่','Save failed. Reopen the shop.','保存失败，请重新打开商店。'));return;
+   }
+   close();ExtraAudio.play('buy');render();
+   toast(text('ซื้อแล้ว · ','Purchased · ','已购买 · ')+now.it.n+' ×'+fmt(n));
+  };
+  document.body.appendChild(d);refresh();d.showModal();confirm.focus({preventScroll:true});
+ }
+ return {buy,price};
+})();
 const handlers={
  genderpick:v=>{if(S.screen!=='start'||!['male','female'].includes(v))return;S.ui.gender=v;render()},
  trapNoticeClose:()=>{delete S.ui.trapNotice;save();render()},
@@ -4449,8 +4862,10 @@ const handlers={
   S={ver:6,screen:'town',ui:{},zone:null,battle:null,P:{name:name.slice(0,20),cls,gender,lv:3,exp:0,gold:150,pts:{},free:10,eq:{weapon:`wp_${CLS[cls].w}0`},owned:[],items:{pot:5,seal1:5,eth:2,antidote:1,calm:1},parts:{},pets:[],party:[],legend:{},zoneMax:1,arena:{},seen:{},caught:{},uid:1}};
   const s=pStats();S.P.hp=s.hp;S.P.mp=s.mp;sts.forEach(st=>{const p=mkPet(st,3);S.P.pets.push(p);S.P.party.push(p.uid);S.P.seen[st]=1;S.P.caught[st]=1});save();render();toast(`${sts.map(k=>SP[k].n).join(' และ ')} เข้ามาอยู่ในผนึกของคุณ`)},
  shoptab:v=>{if(v==='wpall'){S.ui.allw=!S.ui.allw;v='wp'}S.ui.shop=v;render()},tier:v=>{S.ui.tier=+v;render()},teamtab:v=>{S.ui.team=v;S.ui.petView=null;render()},herotab:v=>{S.ui.hero=v;render()},
- buy:v=>{const P=S.P,it=EQ[v]||CON[v];if(!it||it.rareLoot||it.worldLegend)return;const pr=priceOf(it);if(P.gold<pr){toast('เหรียญไม่พอ');return}if(it.lv&&P.lv<it.lv&&!EQ[v]){toast(`ต้องเลเวล ${it.lv}`);return}
-  P.gold-=pr;ExtraAudio.play('buy');if(EQ[v])P.owned.push(v);else P.items[v]=(P.items[v]||0)+1;save();render();toast(`ซื้อ ${it.n} แล้ว`)},
+ buy:v=>{if(!Object.hasOwn(EQ,v))return StackShop.buy(v);
+  const P=S.P,it=EQ[v];if(!it||it.rareLoot||it.worldLegend)return;
+  const pr=priceOf(it);if(P.gold<pr){toast('เหรียญไม่พอ');return}
+  P.gold-=pr;ExtraAudio.play('buy');P.owned.push(v);save();render();toast(`ซื้อ ${it.n} แล้ว`)},
  sellpart:v=>{const [key,all]=v.split('~'),P=S.P,[sp,i]=key.split('|'),pr=partPrice(SP[sp].parts[+i][1]),n=all?P.parts[key]:1;if(!(P.parts[key]>0))return;
   P.parts[key]-=n;P.gold+=pr*n;if(!P.parts[key])delete P.parts[key];save();render();toast(`ขายได้ ${fmt(pr*n)} เหรียญ`)},
  sellgear:v=>{const P=S.P,i=P.owned.indexOf(v);if(i<0)return;P.owned.splice(i,1);const g=Math.floor(EQ[v].price/2);P.gold+=g;save();render();toast(`ขายได้ ${fmt(g)} เหรียญ`)},
@@ -4476,7 +4891,7 @@ const handlers={
   if(z.final){const d=es[0];['hp','patk','matk','pdef','mdef'].forEach(k=>d.st[k]=Math.round(d.st[k]*(k==='hp'?1.4:1.08)));if(z.boss.sp==='demonlord')for(const k of ['patk','matk'])d.st[k]=Math.round(d.st[k]*.85);d.hp=d.st.hp;d.skills.push(SP[z.boss.sp].sig);
    Object.keys(CLS).filter(k=>tierOf(k)===2).sort(()=>Math.random()-.5).slice(0,2).forEach((c,i)=>{const h=humanUnit('แม่ทัพปีศาจ'+CLS[c].n,c,50,i+1);es.push(h)})}
   for(let i=0;i<z.mini;i++){const u=wildUnit(pick(z.sp),z.lv[1]-1,es.length);u.name='สมุน'+u.name;es.push(u)}startBattle(es,'boss',z.id);save();render()},
- vbuy:v=>{const P=S.P,it=CON[v];if(!it||it.rareLoot)return;const pr=Math.round(priceOf(it)*1.25);if(P.gold<pr){toast('เหรียญไม่พอ');return}if(it.lv&&P.lv<it.lv){toast(`ต้องเลเวล ${it.lv}`);return}P.gold-=pr;ExtraAudio.play('buy');P.items[v]=(P.items[v]||0)+1;save();render();toast(`ซื้อ ${it.n} แล้ว`)},
+ vbuy:v=>StackShop.buy(v,true),
  vsell:v=>toast('หมู่บ้านกลางป่าไม่มีบริการรับซื้อของ'),
  zheal:()=>{if(allFull()){toast('ทุกคนพลังเต็มอยู่แล้ว ไม่ต้องรักษา');return}const P=S.P,c=Math.round(healCost()*1.5);P.gold-=c;fullHeal();S.zone.ev.healed=true;save();render();toast(`รักษาเรียบร้อย จ่าย ${fmt(c)} เหรียญ`)},
  bt:v=>battleAction(v),
@@ -4560,7 +4975,7 @@ function miniStatus(){const P=S.P,s=pStats();return `<div class="card mini">
  <div class="row">${portrait('player',36)}<div class="grow"><div class="row"><b class="grow"><span data-user-content>${esc(P.name)}</span></b><span class="num sub">${P.hp}/${s.hp}</span></div>${bar(P.hp,s.hp)}</div></div>
  ${party().map(p=>{const q=calcPet(p);return `<div class="row">${portrait(p.sp,30,{form:p.form||0})}<div class="grow"><div class="row"><span class="grow" style="font-size:13px">${petName(p)}</span><span class="num sub">${p.hp<=0?'หมดสติ':p.hp+'/'+q.hp}</span></div>${bar(Math.max(0,p.hp),q.hp)}</div></div>`}).join('')}</div>`}
 function vShopBase(){const P=S.P,tab=S.ui.shop||'wp',tier=S.ui.tier??0,mw=clsWeapon(P.cls);
- const row=(id,it,extra='')=>{const lock=it.lv&&P.lv<it.lv,pr=priceOf(it);return `<div class="item">${itemIcon(id)}<div class="grow"><b>${it.n}</b>${it.el?' '+elChip(it.el):''}<small>${it.st?compareGear(it):it.d}${it.st?itemExtra(it):''}${it.lv>1?` · ต้องการ Lv ${it.lv}`:''}${extra}</small></div>
+ const row=(id,it,extra='')=>{const lock=it.lv&&P.lv<it.lv,pr=StackShop.price(id,it);return `<div class="item">${itemIcon(id)}<div class="grow"><b>${it.n}</b>${it.el?' '+elChip(it.el):''}<small>${it.st?compareGear(it):it.d}${it.st?itemExtra(it):''}${it.lv>1?` · ต้องการ Lv ${it.lv}`:''}${extra}</small></div>
   <button class="btn sm ${lock?'':'pri'}" data-a="buy" data-v="${id}" ${P.gold<pr?'disabled':''}><span class="num">${fmt(pr)}</span></button></div>`};
  let body='';
  if(tab==='wp')body=Object.entries(EQ).filter(([,w])=>w.slot==='weapon'&&!w.worldLegend&&!w.eventCraft&&(w.wt===mw||S.ui.allw)).map(([id,w])=>row(id,w,w.wt!==mw?` · ${WT[w.wt].n} (อาชีพอื่น)`:'')).join('')+`<button class="btn sm" data-a="shoptab" data-v="wpall">${S.ui.allw?`แสดงเฉพาะ${WT[mw].n}`:'ดูอาวุธของอาชีพอื่น'}</button>`;
@@ -4597,7 +5012,7 @@ function vZone(){const zs=S.zone,z={...ZN[zs.id-1],boss:zs.boss||ZN[zs.id-1].bos
    ${ev.opened?`<div class="card" style="background:var(--panel2)"><b>ได้รับ</b><div class="lines" style="margin:4px 0 0">${ev.got.map(x=>`<div>${x}</div>`).join('')}</div></div>`:`<button class="btn pri full" data-a="openchest">เปิดหีบ</button>`}`;
    if(!ev.opened)contLbl='เดินผ่านไป ไม่เปิด'}
   if(ev.type==='village'){const parts=Object.entries(P.parts).filter(([,n])=>n>0);
-   extra=`<div class="lst">${Object.entries(CON).filter(([,c])=>!c.rareLoot).sort(compareShopItems).map(([id,c])=>{const pr=Math.round(priceOf(c)*1.25),lock=c.lv&&P.lv<c.lv;return `<div class="item">${itemIcon(id)}<div class="grow"><b>${c.n}</b><small>${c.d} · มีอยู่ ${P.items[id]||0}${c.lv>1?` · ต้องการ Lv ${c.lv}`:''}</small></div><button class="btn sm ${lock?'':'pri'}" data-a="vbuy" data-v="${id}" ${P.gold<pr||lock?'disabled':''}><span class="num">${fmt(pr)}</span></button></div>`}).join('')}</div>
+   extra=`<div class="lst">${Object.entries(CON).filter(([,c])=>!c.rareLoot).sort(compareShopItems).map(([id,c])=>{const pr=StackShop.price(id,c,true),lock=c.lv&&P.lv<c.lv;return `<div class="item">${itemIcon(id)}<div class="grow"><b>${c.n}</b><small>${c.d} · มีอยู่ ${P.items[id]||0}${c.lv>1?` · ต้องการ Lv ${c.lv}`:''}</small></div><button class="btn sm ${lock?'':'pri'}" data-a="vbuy" data-v="${id}" ${P.gold<pr||lock?'disabled':''}><span class="num">${fmt(pr)}</span></button></div>`}).join('')}</div>
    `;}
   if(ev.type==='hospital')extra=ev.healed?'<p class="sub" style="margin:0">ทุกคนหายดีแล้ว</p>':allFull()?'<button class="btn full" disabled>ทุกคนพลังเต็มอยู่แล้ว</button>':`<button class="btn pri full" data-a="zheal">รักษาทั้งทีม · <span class="num">${fmt(Math.round(healCost()*1.5))}</span> เหรียญ</button>`;
   if(ev.type==='exit')extra=`<button class="btn pri full" data-a="exitzone">กลับเมือง</button>`;
@@ -4960,6 +5375,94 @@ function menuViewPositions(main,previous){
  }
  return current;
 }
+// Keep the live buttons and their event tokens. Only the short touch layout is regrouped.
+const ForestWideEvent=(()=>{
+ const wide=window.matchMedia?.('(orientation:landscape) and (max-height:600px) and (pointer:coarse)');
+ const active=()=>S.screen==='zone'&&S.zone&&!S.battle&&S.zone.ev?.type!=='village';
+ const roots='.warp-arrival,.warp-gate,.secret-location,#forestSpecial,#forestRiddle,.card:has(>.boss-gate-art),.forest-travel-stage:has(>[data-a="cont"])';
+ wide?.addEventListener?.('change',()=>{
+   if(active()&&document.querySelector('main.fe-active,main :is('+roots+')'))render();
+ });
+ function fit(main){
+   if(!main||!wide?.matches||!active())return;
+   const root=main.querySelector(roots);
+   if(!root||root.closest('#worldTales,.fv-shop')||root.classList.contains('fe-split'))return;
+   const travel=root.matches('.forest-travel-stage'),box=travel?root.querySelector(':scope>.card:has(>.door-g),:scope>.card:has(>.row>.door-g)'):root;
+   if(!box||!root.querySelector('button'))return;
+   const node=(tag,cls)=>{const el=document.createElement(tag);el.className=cls;return el};
+   const side=node('div','fe-side'),body=node('div','fe-body'),read=node('div','fe-read'),actions=node('div','fe-actions');
+   const framed=root.matches('.forest-special,.forest-riddle,.secret-location:not(.secret-arrival)');
+   const illustration=node('div','fe-art'),title=node('div','fe-caption');
+   const more=node('details','fe-more'),summary=node('summary','btn'),tools=node('div','fe-tools');
+   summary.textContent=ct('ทีมและตัวเลือก','Team & options','队伍和选项');
+   more.append(summary,tools);
+   const addTool=el=>{if(el)tools.append(el)};
+   if(travel){
+     for(const item of main.querySelectorAll(':scope>.stack>:is([data-a=story],.story-card),.forest-trail-panel,.mini'))addTool(item);
+   }
+   const place=el=>{
+     if(el.matches('#secretEvent,.warp-gate>.card')){
+       for(const child of [...el.children])place(child);
+       return;
+     }
+     if(el.matches('.secret-team')){addTool(el);return}
+     if(framed && el.parentElement===root&&el.matches('h2,.row:has(h2),small,p.sub')){
+       title.append(el);return;
+     }
+     if(el.matches('.secret-portal')){
+       for(const caption of el.querySelectorAll(':scope>h2,:scope>p'))read.append(caption);
+     }
+     if(el.matches('.riddle-panel,.special-panel,.secret-panel,.tale-panel')){
+       illustration.append(el);side.append(illustration);return;
+     }
+     if(el.matches('.secret-portal,.route-banner,.boss-gate-art,.secret-scene')){
+       side.append(el);return;
+     }
+     if(el.matches('.secret-choice-grid,.special-choices,.riddle-choices')){
+       for(const child of [...el.children])place(child);
+       return;
+     }
+     if(el.matches('.row:has(>button)')){
+       for(const item of [...el.children])place(item);
+       return;
+     }
+     if(el.matches('button')){
+       if(el.matches('.secret-choice,.riddle-choice,.special-choice')){
+          if(!el.querySelector('strong')){
+            const title=el.querySelector('[aria-label]')?.getAttribute('aria-label')||el.querySelector('figcaption')?.textContent;
+            if(title){const label=node('strong','');label.textContent=title;el.append(label)}
+          }
+          el.classList.add('fe-choice');
+       }
+       actions.append(el);return;
+     }
+     if(el.matches('.chest'))return; // The route banner already shows the chest.
+     if(el.matches('[role=status],.card:has(.lines)')||framed&&el.matches('h3'))read.prepend(el);
+     else read.append(el);
+   };
+   for(const el of [...box.children])place(el);
+   if(title.children.length){
+     if(illustration.parentElement)illustration.append(title);
+     else read.prepend(title);
+   }
+   if(travel){
+     actions.append(root.querySelector(':scope>[data-a=cont]'));
+     const parent=root.parentElement;
+     for(const el of [...parent.children])if(el!==root&&!el.matches('.scene'))addTool(el);
+     parent.replaceWith(root);
+   }
+   addTool(main.querySelector(':scope>[data-a=surrender]'));
+   if(tools.children.length)side.append(more);
+   if(!read.children.length)body.classList.add('fe-brief');
+   if(actions.querySelector('.fe-choice'))actions.classList.add('fe-choices');
+   body.append(read,actions);
+   root.replaceChildren(side,body);
+   root.classList.add('fe-split');main.classList.add('fe-active');
+   main.scrollTop=0;
+ }
+ return {fit};
+})();
+
 function render(){
  if(S.P){normalizePack();initDiscovery()}const app=document.getElementById('app');if(S.screen!=='start'&&S.screen!=='story'&&!S.P)S.screen='start';
  if(S.screen==='battle'&&!S.battle)S.screen=S.zone?'zone':'town';
@@ -4985,7 +5488,7 @@ function render(){
   +(showConfirm&&confirmation?'<div class="overlay menu-confirmation" role="alertdialog" aria-modal="true" aria-labelledby="menuConfirmMessage"><div class="card stack"><p id="menuConfirmMessage" style="margin:0">'+esc(confirmation.message)+'</p><div class="row" style="justify-content:flex-end"><button class="btn" data-a="'+confirmation.cancel+'">ยกเลิก</button><button class="btn pri" data-a="'+confirmation.accept+'" '+(confirmation.busy?'disabled':'')+'>ยืนยัน</button></div></div></div>':'')
   +(showConfirm&&S.ui.confirm?`<div class="overlay"><div class="card stack"><p style="margin:0">${S.ui.confirm.msg}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-a="cancel">ยกเลิก</button><button class="btn danger" data-a="${S.ui.confirm.act}" data-v="${S.ui.confirm.v??''}">ยืนยัน</button></div></div></div>`:'');
  for(const id in kept){const el=document.getElementById(id);if(el)el.value=kept[id]}
- if(keepScroll&&S.screen==='world')document.querySelectorAll('input[name="wbPet"]').forEach(e=>e.checked=wbChecked.includes(e.value));app.insertAdjacentHTML?.('beforeend',onlineClockMarkup());app.dataset.screen=S.screen;updateLandscapeMenuHud(app);const nextMain=app.querySelector('main');if(nextMain){if(!inB)menuViewPositions(nextMain,menuPositions);nextMain.scrollTop=mainScroll;}
+ if(keepScroll&&S.screen==='world')document.querySelectorAll('input[name="wbPet"]').forEach(e=>e.checked=wbChecked.includes(e.value));app.insertAdjacentHTML?.('beforeend',onlineClockMarkup());app.dataset.screen=S.screen;updateLandscapeMenuHud(app);const nextMain=app.querySelector('main');if(nextMain){ForestWideEvent.fit(nextMain);if(!inB)menuViewPositions(nextMain,menuPositions);nextMain.scrollTop=mainScroll;}
  if(showTrapNotice||showConfirm&&confirmation){for(const bar of app.querySelectorAll(':scope > .top,:scope > .bottom'))bar.inert=true;app.querySelector('.menu-confirmation button')?.focus({preventScroll:true});}
  const battlePanel=nextMain?.querySelector('.walk-battle-panel');if(battlePanel&&battlePanelScroll)battlePanel.scrollTop=battlePanelScroll;
  const battleArena=nextMain?.querySelector('.walk-battle-split .battle-vitals');if(battleArena&&battleArenaScroll)battleArena.scrollTop=battleArenaScroll;
@@ -5979,7 +6482,7 @@ vBattle=function(){let html=playBattleBase();const b=B();if(!b)return html;
 };
 const playRender=render;let playScreen=null,playBattle=null;
 let playForestView='';
-render=function(){const changed=playScreen!==S.screen,battleChanged=playBattle!==S.battle,forestView=!S.battle&&S.screen==='zone'&&S.zone?(isBossDoorScene()?'boss:'+S.zone.id:S.zone.ev?'event:'+S.zone.id+':'+S.zone.depth+':'+S.zone.ev.type+(S.zone.ev.type==='chest'?':'+!!S.zone.ev.opened:''):S.zone.fork?'fork:'+S.zone.id+':'+S.zone.depth:''):'';if(battleChanged)S.ui.battleCommandsHidden=false;BattleCommandFocus.prepare();playRender();const main=document.querySelector('main');if(main){main.classList?.toggle('play-battle',!!S.battle);main.classList?.toggle('show-battle-details',!!S.ui.battleDetails);if(S.battle&&(battleChanged||changed))main.scrollTop=0;else if(changed&&S.screen!=='zone')main.scrollTop=0;if(forestView.startsWith('fork:')){const stage=main.querySelector?.('.forest-travel-stage');if(stage?.style)stage.style.minHeight=Math.max(0,main.clientHeight-24)+'px';}if(forestView&&forestView!==playForestView)(window.requestAnimationFrame||setTimeout)(()=>{if(S.battle||S.screen!=='zone'||forestView!==playForestView)return;const current=document.querySelector('main'),chest=S.zone?.ev?.type==='chest',target=chest?current?.querySelector?.(S.zone.ev.opened?'[data-a=cont]':'[data-a=openchest]'):forestView.startsWith('boss:')?current?.querySelector?.('.boss-gate-art')?.closest('.card'):forestView.startsWith('event:')?current?.querySelector?.('.forest-travel-stage>.mini'):current?.querySelector?.('.forest-depth');if(target&&current.getBoundingClientRect){const delta=chest?target.getBoundingClientRect().bottom-current.getBoundingClientRect().bottom+16:target.getBoundingClientRect().top-current.getBoundingClientRect().top-12;if(!chest&&forestView.startsWith('event:')&&delta>0&&current.style){const extra=Math.max(0,current.scrollTop+delta-(current.scrollHeight-current.clientHeight));if(extra>0)current.style.paddingBottom=((typeof getComputedStyle==='function'?parseFloat(getComputedStyle(current).paddingBottom):0)||0)+extra+'px';}current.scrollTop+=delta;}});}playForestView=forestView;playScreen=S.screen;playBattle=S.battle;BattleCommandFocus.sync();};
+render=function(){const changed=playScreen!==S.screen,battleChanged=playBattle!==S.battle,forestView=!S.battle&&S.screen==='zone'&&S.zone?(isBossDoorScene()?'boss:'+S.zone.id:S.zone.ev?'event:'+S.zone.id+':'+S.zone.depth+':'+S.zone.ev.type+(S.zone.ev.type==='chest'?':'+!!S.zone.ev.opened:''):S.zone.fork?'fork:'+S.zone.id+':'+S.zone.depth:''):'';if(battleChanged)S.ui.battleCommandsHidden=false;BattleCommandFocus.prepare();playRender();const main=document.querySelector('main');if(main){main.classList?.toggle('play-battle',!!S.battle);main.classList?.toggle('show-battle-details',!!S.ui.battleDetails);if(S.battle&&(battleChanged||changed))main.scrollTop=0;else if(changed&&S.screen!=='zone')main.scrollTop=0;if(forestView.startsWith('fork:')){const stage=main.querySelector?.('.forest-travel-stage');if(stage?.style)stage.style.minHeight=Math.max(0,main.clientHeight-24)+'px';}if(forestView&&forestView!==playForestView)(window.requestAnimationFrame||setTimeout)(()=>{if(S.battle||S.screen!=='zone'||forestView!==playForestView)return;const current=document.querySelector('main'),chest=S.zone?.ev?.type==='chest',target=chest?current?.querySelector?.(S.zone.ev.opened?'[data-a=cont]':'[data-a=openchest]'):forestView.startsWith('boss:')?current?.querySelector?.('.boss-gate-art')?.closest('.card'):forestView.startsWith('event:')?current?.querySelector?.('.forest-travel-stage>.mini'):current?.querySelector?.('.forest-depth');if(target&&!current.classList?.contains('fe-active')&&current.getBoundingClientRect){const delta=chest?target.getBoundingClientRect().bottom-current.getBoundingClientRect().bottom+16:target.getBoundingClientRect().top-current.getBoundingClientRect().top-12;if(!chest&&forestView.startsWith('event:')&&delta>0&&current.style){const extra=Math.max(0,current.scrollTop+delta-(current.scrollHeight-current.clientHeight));if(extra>0)current.style.paddingBottom=((typeof getComputedStyle==='function'?parseFloat(getComputedStyle(current).paddingBottom):0)||0)+extra+'px';}current.scrollTop+=delta;}});}playForestView=forestView;playScreen=S.screen;playBattle=S.battle;BattleCommandFocus.sync();};
 // Every class swaps freely during an allied command turn.
 const playAutoAct=aiAct;
 aiAct=function(){const b=B(),u=b&&uById(b.cur);if(b&&!b.over&&u?.side==='ally'&&teamAutoUnit(u)&&b.enemies.some(e=>e.hp>e.st.hp*.5)){
@@ -6255,7 +6758,72 @@ function villageGearEligible(id){const it=EQ[id];return !!it&&it.slot==='weapon'
 function villageGearStock(ev){if(!Array.isArray(ev.gearStock)||ev.gearStock.some(v=>!villageGearEligible(v.id))){const pool=Object.keys(EQ).filter(k=>villageGearEligible(k)&&EQ[k].lv<=Math.max(10,S.P.lv+8));ev.gearStock=[];while(pool.length&&ev.gearStock.length<2){const i=R(0,pool.length-1);ev.gearStock.push({id:pool.splice(i,1)[0],sold:false});}save();}return ev.gearStock;}
 function villageGearPrice(id){return Math.max(500,Math.round(priceOf(EQ[id])*1.75));}
 handlers.villageGear=function(value){const ev=S.zone?.ev;if(ev?.type!=='village'||S.battle||towerActive())return;const entry=villageGearStock(ev)[+value];if(!entry||entry.sold)return;const price=villageGearPrice(entry.id);if(S.P.gold<price)return toast('เหรียญไม่พอ');S.P.gold-=price;S.P.owned.push(entry.id);entry.sold=true;ExtraAudio.play('buy');save();render();};
-const forestZoneView=vZone;vZone=function(){let html=forestZoneView(),ev=S.zone?.ev;if(ev?.type!=='village')return html;const cont='<button class="btn pri full" data-a="cont">เดินป่าต่อ →</button>',gear='<section class="card stack village-gear"><h3>อาวุธหลอม / คราฟต์หายาก · สุ่มขาย 2 ชิ้น</h3><small>ราคาสูงกว่าร้านทั่วไป · ชิ้นละหนึ่งชิ้นต่อการพบหมู่บ้าน</small>'+villageGearStock(ev).map((v,i)=>'<div class="item">'+itemIcon(v.id)+'<div class="grow"><b>'+esc(EQ[v.id].n)+'</b><small>คราฟต์หายาก · Lv '+EQ[v.id].lv+' · '+compareGear(EQ[v.id])+'</small></div><button class="btn sm" data-a="villageGear" data-v="'+i+'" '+(v.sold||S.P.gold<villageGearPrice(v.id)?'disabled':'')+'>'+(v.sold?'ขายแล้ว':fmt(villageGearPrice(v.id))+' เหรียญ')+'</button></div>').join('')+'</section>';return html.replace(/(<div class="card stack">)(<img class="route-banner")/,'$1'+cont+'$2').replace('<div class="lst">',gear+'<div class="lst">');};
+// Compact forest village. Transient UI lives on this visit only.
+const ForestVillage = (() => {
+ const wide=window.matchMedia?.('(orientation:landscape) and (max-height:600px) and (pointer:coarse)');
+ const short=window.matchMedia?.('(max-height:350px), (max-width:650px)');
+ const visits=new WeakMap();
+ const ready=()=>wide?.matches && S.screen==='zone'&&S.zone?.ev?.type==='village'&&!S.battle;
+ const state=ev=>{if(!visits.has(ev))visits.set(ev,{tab:0,page:0,detail:null});return visits.get(ev)};
+ const tabs=()=>[ct('ยา','Potions','药剂'),ct('ผนึก','Seals','封印'),ct('ไอเทม','Items','物品'),ct('อาวุธ','Weapons','武器')];
+ const category=c=>c.seal?1:c.hp||c.mp||c.rev||c.cure?0:2;
+ const redraw=()=>{render();document.querySelector('main:has(>.fv-shop)')?.scrollTo(0,0)};
+ for(const m of [wide,short])m?.addEventListener?.('change',()=>{
+   if(S.screen==='zone'&&S.zone?.ev?.type==='village'&&!S.battle&&(!S.zone.walk||S.zone.walk.showService))redraw();
+ });
+ handlers.fvTab=value=>{
+   if(!ready()||!/^[0-3]$/.test(value))return;
+   Object.assign(state(S.zone.ev),{tab:+value,page:0,detail:null});redraw();
+ };
+ handlers.fvPage=value=>{
+   if(!ready()||!['prev','next'].includes(value))return;
+   const view=state(S.zone.ev);view.page+=value==='next'?1:-1;view.detail=null;redraw();
+ };
+ handlers.fvInfo=value=>{
+   if(!ready())return;
+   state(S.zone.ev).detail=value==='back'?null:value;redraw();
+ };
+ function view(ev){
+   const p=S.P,st=state(ev),gear=st.tab===3,stock=villageGearStock(ev);
+   const items=gear?stock.map((v,i)=>[v.id,EQ[v.id],i,v.sold]):Object.entries(CON).filter(([,c])=>!c.rareLoot&&category(c)===st.tab).sort(compareShopItems);
+   const per=gear?2:short?.matches?4:6,pages=Math.max(1,Math.ceil(items.length/per));
+   st.page=Math.max(0,Math.min(pages-1,st.page));
+   const details=items.find(([id])=>id===st.detail);
+   const card=([id,c,i,sold])=>{
+     const cost=gear?villageGearPrice(id):StackShop.price(id,c,true),lock=!gear&&c.lv>p.lv;
+     const desc=gear?compareGear(c):esc(c.d);
+     const badge=(c.lv>1?'Lv.'+c.lv+(gear?'':' · '):'')+(gear?'':ct('มี ','Own ','持有 ')+fmt(p.items[id]||0));
+     const price=sold?ct('ขายแล้ว','Sold','售罄'):fmt(cost);
+     return `<article class="fv-product">
+       <button class="fv-info" data-a="fvInfo" data-v="${details?'back':id}" aria-label="${esc(c.n)} · ${details?ct('ย้อนกลับ','Back','返回'):ct('รายละเอียด','Details','详情')}">
+         ${itemIcon(id,details?58:gear?44:36)}
+         <span class="fv-text"><b>${esc(c.n)}</b><small${lock?' class="fv-lock"':''}>${badge}</small>
+         ${gear||details?'<span class="fv-desc">'+desc+'</span>':''}</span>
+       </button>
+       <button class="fv-buy" data-a="${gear?'villageGear':'vbuy'}" data-v="${gear?i:id}" ${sold||p.gold<cost||lock?'disabled':''} aria-label="${esc(c.n)} · ${price} ${ct('เหรียญ','gold','金币')}">${sold?'':'<i aria-hidden="true"></i>'}${price}</button></article>`;
+   };
+   const labels=tabs();
+   return `<section class="fv-shop" aria-label="${ct('หมู่บ้านกลางป่า','Forest village','林中村庄')}">
+     <div class="fv-side">
+       <div class="fv-photo">${routePicture('village',false,true)}<strong>${ct('หมู่บ้านกลางป่า','Forest village','林中村庄')}</strong><small>${fmt(p.gold)} ${ct('เหรียญ','gold','金币')}</small></div>
+       <button class="fv-cont" data-a="cont">${ct('เดินป่าต่อ','Continue','继续探索')} ›</button>
+       <button data-a="taleListen">${ct('ฟังเรื่องเล่า','Hear a story','听故事')}</button>
+       <button data-a="story">${ct('บันทึกการเดินทาง','Travel log','旅途日志')}</button>
+       <button class="fv-leave" data-a="surrender">${ct('ยอมแพ้ · มีโทษ','Forfeit · penalty','投降并受罚')}</button>
+     </div>
+     <section class="fv-store">
+       <div class="fv-tabs">${labels.map((name,i)=>`<button data-a="fvTab" data-v="${i}" aria-pressed="${st.tab===i}">${name}</button>`).join('')}
+       ${details?`<button class="fv-back" data-a="fvInfo" data-v="back">‹ ${ct('ย้อนกลับ','Back','返回')}</button>`:pages>1?`<div class="fv-pages"><button data-a="fvPage" data-v="prev" aria-label="${ct('ก่อนหน้า','Previous','上一页')}" ${!st.page?'disabled':''}>‹</button><b aria-live="polite">${st.page+1}/${pages}</b><button data-a="fvPage" data-v="next" aria-label="${ct('ถัดไป','Next','下一页')}" ${st.page+1>=pages?'disabled':''}>›</button></div>`:''}</div>
+       <div class="fv-grid${gear?' fv-gear':''}${details?' fv-detail':''}">${details?card(details):items.slice(st.page*per,(st.page+1)*per).map(card).join('')}</div>
+       <small class="fv-note">${gear?ct('อาวุธคราฟต์หายาก · ซื้อได้ชิ้นละ 1 ครั้งต่อการพบหมู่บ้าน','Rare weapons · One of each per visit','稀有武器 · 每次到访每件限购 1 次'):ct('ราคาหมู่บ้าน +25% · แตะชื่อดูรายละเอียด หรือแตะราคาเพื่อซื้อ','Village +25% · Tap name for details or price to buy','村庄加价 25% · 点名称看详情，点价格购买')}</small>
+     </section>
+   </section>`;
+ }
+ return {ready,view};
+})();
+
+
+const forestZoneView=vZone;vZone=function(){if(ForestVillage.ready())return ForestVillage.view(S.zone.ev);let html=forestZoneView(),ev=S.zone?.ev;if(ev?.type!=='village')return html;const cont='<button class="btn pri full" data-a="cont">เดินป่าต่อ →</button>',gear='<section class="card stack village-gear"><h3>อาวุธหลอม / คราฟต์หายาก · สุ่มขาย 2 ชิ้น</h3><small>ราคาสูงกว่าร้านทั่วไป · ชิ้นละหนึ่งชิ้นต่อการพบหมู่บ้าน</small>'+villageGearStock(ev).map((v,i)=>'<div class="item">'+itemIcon(v.id)+'<div class="grow"><b>'+esc(EQ[v.id].n)+'</b><small>คราฟต์หายาก · Lv '+EQ[v.id].lv+' · '+compareGear(EQ[v.id])+'</small></div><button class="btn sm" data-a="villageGear" data-v="'+i+'" '+(v.sold||S.P.gold<villageGearPrice(v.id)?'disabled':'')+'>'+(v.sold?'ขายแล้ว':fmt(villageGearPrice(v.id))+' เหรียญ')+'</button></div>').join('')+'</section>';return html.replace(/(<div class="card stack">)(<img class="route-banner")/,'$1'+cont+'$2').replace('<div class="lst">',gear+'<div class="lst">');};
 
 function battleEffectIcons(html,u){if(html.includes('battle-effect-strip'))return html;const symbols={burn:'🔥',poison:'☠',freeze:'❄',chill:'🕸',love:'♥',sleep:'Zz',confuse:'✫',static:'ϟ',charm:'◎',para:'⛓'},stats={patk:['⚔','พลังโจมตีกายภาพ'],matk:['⚚','พลังโจมตีเวท'],crit:['✦','คริติคอล'],acc:['⊕','แม่นยำ'],eva:['➶','หลบหลีก'],spd:['➟','ความเร็ว'],pdef:['⬟','เกราะกายภาพ'],mdef:['◈','เกราะเวท']};const icons=[];for(const [k,n] of Object.entries(u.status||{}))if(n&&STS[k])icons.push('<span class="battle-effect-icon" title="'+esc(STS[k].n+' · '+STS[k].info)+'" aria-label="'+esc(STS[k].n)+'">'+battleEffectImage(k,STS[k].n)+'</span>');const sums={};for(const b of u.buffs||[])if(b.tn>0&&b.st)sums[b.st]=(sums[b.st]||0)+b.amt;for(const [k,n] of Object.entries(sums))if(n){const q=stats[k]||['✧',k],label=(n>0?'เพิ่ม':'ลด')+q[1]+' '+Math.round(Math.abs(n)*100)+'%';icons.push('<span class="battle-effect-icon '+(n>0?'good':'bad')+'" title="'+esc(label)+'" aria-label="'+esc(label)+'">'+(stats[k]?battleEffectImage(k+(n>0?'-up':'-down'),label):q[0])+'</span>');}icons.push(...battleSpecialEffects(u));if(!icons.length)return html;html=html.replace(/<span class="online-unit-status">[^<]*<\/span>/g,'');return html.replace(/<\/button>$/, '<span class="battle-effect-strip" aria-label="บัฟและดีบัฟ">'+icons.join('')+'</span></button>');}
 
@@ -7273,8 +7841,8 @@ Object.assign(handlers,{
  taleTalkBack:()=>{const back=S.ui.taleTalk?.back;delete S.ui.taleTalk;S.screen=back||'town';render();}
 });
 const detailTown=vTown;vTown=function(){return detailTown()+'<button class="btn full" data-a="taleListen">คุยกับผู้เดินทาง · ข่าวลือ</button>';};
-const detailZone=vZone;vZone=function(){const html=detailZone();return S.zone?.ev?.type==='village'&&!WorldTales.session()?html+'<button class="btn full" data-a="taleListen">ฟังเรื่องจากคนพักในหมู่บ้าน</button>':html;};
-const detailStory=vStory;vStory=function(){const q=S.ui.taleTalk;return q?'<section class="stack" id="worldTales"><h2>เสียงจากผู้เดินทาง</h2>'+WorldTales.panel(q.zone,0,0,'ผู้เดินทางข้างกองไฟ')+'<p>'+esc(q.text)+'</p><button class="btn full" data-a="taleTalkBack">ขอบคุณสำหรับเรื่องเล่า</button></section>':detailStory();};
+const detailZone=vZone;vZone=function(){const html=detailZone();return !ForestVillage.ready()&&S.zone?.ev?.type==='village'&&!WorldTales.session()?html+'<button class="btn full" data-a="taleListen">ฟังเรื่องจากคนพักในหมู่บ้าน</button>':html;};
+const detailStory=vStory;vStory=function(){const q=S.ui.taleTalk;return q?'<section class="stack'+(S.zone?.ev?.type==='village'?' fv-story':'')+'" id="worldTales"><h2>เสียงจากผู้เดินทาง</h2>'+WorldTales.panel(q.zone,0,0,'ผู้เดินทางข้างกองไฟ')+'<p>'+esc(q.text)+'</p><button class="btn full" data-a="taleTalkBack">ขอบคุณสำหรับเรื่องเล่า</button></section>':detailStory();};
 
 function taleRecoveryAmount(it,key){return Math.max(0,Math.round((it[key]||0)*(1+(S.zone?WorldTales.modifier(key==='hp'?'potionHP':'potionMP'):0))));}
 WorldTales.adjustStats=function(st){if(!S.zone||typeof WORLD!=='undefined'&&WORLD.room?.status==='active'||typeof PVP!=='undefined'&&PVP.room?.status==='active')return st;return {...st,mp:Math.max(1,Math.round(st.mp*(1+this.modifier('maxMP'))))};};
@@ -9047,8 +9615,7 @@ vBag=function(){
   +(teleportNeedsReload?'<button class="btn" data-a="reloadTeleportSave" '+(teleportBusy?'disabled':'')+'>ตรวจและบันทึกอีกครั้ง</button>':'')
   +'<div class="row wrap">'+locations.map(n=>'<button class="btn sm" data-a="selectTeleport" data-v="'+esc(n.id)+'" aria-pressed="'+(n.id===teleportDestination)+'">'+esc(n.name)+'</button>').join('')+'</div></section>';
 };
-// Normal shop buys call handlers.buy; no discounted country/class pricing for this item.
-const teleportBuy=handlers.buy;handlers.buy=function(id){if(id!=='teleportScroll')return teleportBuy(id);if(S.zone||S.P.gold<30)return toast('เหรียญไม่พอ หรือยังอยู่ในป่า');S.P.gold-=30;S.P.items.teleportScroll=(S.P.items.teleportScroll||0)+1;ExtraAudio.play('buy');save();render();toast('ซื้อใบเทเลพอร์ตแล้ว')};
+// StackShop handles the fixed 30-coin scroll and excludes active forest runs.
 CON.teleportScroll.fixedPrice=30;
 const teleportUse=handlers.use;handlers.use=function(v){if(String(v).split(':')[0]==='teleportScroll')return handlers.useTeleport();return teleportUse(v)};
 
@@ -9185,6 +9752,7 @@ if(screen==='countrywar'){
 const questEngine=window.WalkQuestEngine,questList=window.WorldQuestData.quests;
 function questLocation(){const place=params.get('city')||S.P.country+'-capital';return {place,country:params.get('country')||questEngine.countryOf(place)||S.P.country}}
 function questEmit(type,extra={}){const V=window.WalkQuestEvents,before=V?.snapshot(S.P,questList),event={id:crypto.randomUUID(),type,...questLocation(),...extra};const changed=questEngine.emit(S.P,questList,event);save();if(changed&&V){const models=V.changes(S.P,questList,before,event);V.push(models);parent.postMessage({type:'walk-quest-events',models},location.origin)}return changed}
+StackShop.buySeal=()=>questEmit('buySeal');
 const questSave=save;save=function(){questSave();parent.postMessage({type:'walk-player-saved'},location.origin)};
 if(!S.P.tutorial)S.P.tutorial={v:1,enabled:true,done:{},active:null,firstBoss:false};
 // Old menu navigation lessons are replaced by the capital quests, combat lessons remain.
@@ -10094,7 +10662,7 @@ function ordinaryBattleContext(battle,floor){
    };
    const encounter=b.enemies.some(u=>u.boss)?'boss':'normal';
    const dungeonQuery=b.dungeonMapHex?'&floor='+dungeonFloor.floor+'&encounter='+encounter:'';
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?v=fit-outcome-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?field=127&v=fit-outcome-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
@@ -10434,7 +11002,7 @@ function createPvpReplaySteps(room, applyFrame=()=>{}) {
   if(!eligible()){if(frame)unmount();return;}
   if(roomId!==PVP.room.id){unmount();roomId=PVP.room.id;sequence=0;requests.clear();}
   if(!frame){
-   frame=document.createElement('iframe');frame.id='pvp-battle-stage';frame.title='สนาม PVP';frame.allow='autoplay';frame.src=PVP.room.hex?.rules==='lab-v1'?'/Soulbeast/battle-ui-v1/training-forest/arena.html?v=battle-sound-1&mode=pvp&play=match&duel=1&seat='+PVP.room.side:PVP.room.hex?'/Soulbeast/battle-ui-v1/hex-trial.html?liveDungeon=1&duel=1&seat='+PVP.room.me+'&v=duel-1':'/Soulbeast/battle-ui-v1/test-effects.html?connected=ordinary&ui=pvp-performance-v3';
+   frame=document.createElement('iframe');frame.id='pvp-battle-stage';frame.title='สนาม PVP';frame.allow='autoplay';frame.src=PVP.room.hex?.rules==='lab-v1'?'/Soulbeast/battle-ui-v1/training-forest/arena.html?field=127&v=battle-sound-1&mode=pvp&play=match&duel=1&seat='+PVP.room.side:PVP.room.hex?'/Soulbeast/battle-ui-v1/hex-trial.html?field=127&liveDungeon=1&duel=1&seat='+PVP.room.me+'&v=duel-1':'/Soulbeast/battle-ui-v1/test-effects.html?connected=ordinary&ui=pvp-performance-v3';
    Object.assign(frame.style,{position:'fixed',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'2147483000',background:'#101b25'});document.body.append(frame);
    frame.addEventListener('error',fallback);if(!PVP.room.hex)recovery.start('pvp:'+roomId);Music.stop();ExtraAudio.stop();Sound.stopAmb();
   }
@@ -10626,7 +11194,7 @@ handlers.hexPlace=v=>{
     frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101b25;z-index:2147483000';
     frame.title=mode.title+' · สนามหกเหลี่ยม';frame.allow='autoplay';
     const replayMode=({'camp-lab-v1':'camp','guild-lab-v1':'guild','kingdom-lab-v1':'kingdom'})[room.hexReplay.rules];
-    frame.src=new URL(room.hexReplay.rules==='world-lab-v1'?'../../battle-ui-v1/training-forest/arena.html?mode=worldBoss&play=match&worldReplay=1&v=world-shoulder-aura-1':replayMode?'../../battle-ui-v1/training-forest/arena.html?mode='+replayMode+'&scene='+(replayMode==='camp'?'raid-camp':replayMode==='kingdom'&&String(room.target).includes('village')?'war-village':'war-capital')+'&play=match&replay=1&seat='+(replayMode==='kingdom'&&room.me===1?1:0)+'&v=kingdom-field-1':'../../battle-ui-v1/hex-trial.html?liveWorld=1&v=rescue-1',location.href).href;
+    frame.src=new URL(room.hexReplay.rules==='world-lab-v1'?'../../battle-ui-v1/training-forest/arena.html?field=127&mode=worldBoss&play=match&worldReplay=1&v=world-shoulder-aura-1':replayMode?'../../battle-ui-v1/training-forest/arena.html?field=127&mode='+replayMode+'&scene='+(replayMode==='camp'?'raid-camp':replayMode==='kingdom'&&String(room.target).includes('village')?'war-village':'war-capital')+'&play=match&replay=1&seat='+(replayMode==='kingdom'&&room.me===1?1:0)+'&v=kingdom-field-1':'../../battle-ui-v1/hex-trial.html?field=127&liveWorld=1&v=rescue-1',location.href).href;
     viewer={id:room.id,frame};document.body.append(frame);
   }
   window.addEventListener('message',e=>{

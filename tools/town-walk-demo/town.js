@@ -49,13 +49,15 @@ document.title='Soulbeast · '+window.townTheme.name;canvas.dataset.city=townPro
 let focusSite=null;
  // Ease the camera back as the player approaches a palace. The whole royal
  // facade stays in frame even on a short phone without shrinking the HUD.
+ let projection=null;
  function royalView(){
    if(!plan.capital)return 0;
    const k=Math.max(0,Math.min(1,(750-Math.hypot(cam.x-plan.cx,(cam.y-794)*F*1.6))/490));
    return k*k*(3-2*k);
  }
- function centerY(){return overview?.50:W>H?.58+.095*royalView():.55}
+ function centerY(){return projection?.center??(overview?.50:W>H?.58+.095*royalView():.55)}
  function z(){
+   if(projection)return projection.scale;
    if(overview)return Math.min((W-24)/(MAP_WIDTH+60),Math.max(105,H-129)/(SIZE*F+55));
    const normal=W>H?Math.min(.73,Math.max(.47,H/673)):Math.min(.80,Math.max(.61,W/565));
    const vista=W>H?Math.min(.61,Math.max(.32,H/1030)):Math.min(.76,Math.max(.45,W/764));
@@ -161,12 +163,80 @@ function makeMiniBase(){const m=miniBase.getContext('2d');m.drawImage(ground,0,0
             (MAP_WIDTH-(VILLAGE?200:260))/MAP_WIDTH*180,(SIZE-(VILLAGE?340:310))/SIZE*180);
  if(plan.capital)WalkMapSymbols.draw(m,'house',90,721/SIZE*180,13,'#dba041');
  sites.forEach(s=>WalkMapSymbols.draw(m,s.kind==='gate'?'gate':'house',s.x/MAP_WIDTH*180,s.y/SIZE*180,11,s.color))}
+// Cache only translucent water in world coordinates. Camera movement, wading and character
+// animation always use the current frame. Keep a margin for panning along the stream.
+function waterSurface(body,x,y,width,height){
+ if(!body)return null;
+ let layer=null,brush,left,stamp=-Infinity;
+ const top=y-height/(2*F);
+ function draw(c,scale,time){
+   const screenX=sx(x),screenY=sy(top);
+   if(screenX>W||screenX+width*scale<0||screenY>H||screenY+height*scale<0)return;
+   const a=Math.max(x,x-screenX/scale),b=Math.min(x+width,x+(W-screenX)/scale);
+   const span=Math.min(width,Math.ceil((W/scale+448)/256)*256);
+   if(!layer){
+     layer=document.createElement('canvas');layer.width=span;layer.height=height;
+     brush=layer.getContext('2d');
+   }
+   if(!brush)return body.water(c,sx,sy,scale,time,W,H);
+   const moved=left===undefined||a<left||b>left+layer.width;
+   if(moved||time-stamp>=1/24){
+     if(moved){
+       if(layer.width<span)layer.width=span;
+       left=Math.max(x,Math.min(x+width-layer.width,Math.floor(a-200)));
+     }
+     brush.clearRect(0,0,layer.width,height);
+     body.water(brush,v=>v-left,v=>(v-top)*F,1,time,layer.width,height);
+     stamp=time;
+   }
+   c.drawImage(layer,sx(left),screenY,layer.width*scale,height*scale);
+ }
+ function release(){if(layer)layer.width=layer.height=1;layer=brush=null}
+ return {draw,release};
+}
+const streamSurface=waterSurface(plan.stream,0,2070,MAP_WIDTH,208);
+const springSurface=plan.spring&&waterSurface(plan.spring,plan.spring.x-400,plan.spring.y,800,384);
+// Sort fixed scenery once instead of cloning every tree and sorting the whole city on each step.
+const depthOf=o=>o.depthY??geometry.depth(o);
+const compareDepth=(a,b)=>depthOf(a)-depthOf(b);
+const props=townLife.objects.filter(o=>!o.track).map(o=>({...o,drawType:'livingProp'}));
+const movingProps=townLife.objects.filter(o=>o.track);
+const floorProps=townLife.objects.filter(o=>o.floorSplit);
+const fixedTown=[...props,...walls,...(scenery.court?[scenery.court.section]:[]),...decorSprites,...lamps.map(o=>({...o,drawType:'lamp'})),...plan.landmarks,...(plan.fountain?[plan.fountain]:[]),...sites.filter(s=>!['questboard','gacha'].includes(s.id)).map(s=>({x:geometry.npcPoint(s).x,y:geometry.npcPoint(s).y,site:s,drawType:'npc'})),...trees.map(o=>({...o,drawType:'tree'}))];
+const buildings=[...sites.map(o=>({...o,drawType:'building'}))];
+const mapOrder=[...fixedTown,...buildings].sort(compareDepth);
+const streetOrder=[...fixedTown,...settlementGrass,...meadowPlants,...buildings].sort(compareDepth);
+const visibleOrder=[];
+function townOrder(zoom){
+ const movingItems=movingProps.map(o=>({...LivingEnvironment.motion(o,t),drawType:'livingProp'}));
+ movingItems.push({...p,drawType:'player'});
+ if(!overview)movingItems.push(...window.walkPresence.objects());
+ movingItems.sort(compareDepth);
+ visibleOrder.length=0;
+ let at=0;
+ for(const obj of overview?mapOrder:streetOrder){
+   if(!overview){
+     // Cull small props only. Keep wide architecture and ramparts even when the anchor is offscreen.
+     const type=obj.drawType;
+     if(type==='grassClump'||type==='meadowPlant'||type==='tree'||type==='livingProp'||type==='lamp'){
+       const pad=Math.max(270,obj.w*2||0)*zoom+18;
+       const x=sx(obj.x),y=sy(obj.y);
+       if(x < -pad||x>W+pad||y < -pad||y>H+pad)continue;
+     }
+   }
+   while(at<movingItems.length&&compareDepth(movingItems[at],obj)<0)visibleOrder.push(movingItems[at++]);
+   visibleOrder.push(obj);
+ }
+ while(at<movingItems.length)visibleOrder.push(movingItems[at++]);
+ return visibleOrder;
+}
 function draw(light){
- const zoom=z(),showNight=!overview&&light.night>.005;
+ projection={scale:z(),center:centerY()};
+ const zoom=projection.scale,showNight=!overview&&light.night>.005;
  const visibleLamps=showNight?lamps.map(lamp=>({x:sx(lamp.x),y:sy(lamp.y)}))
   .filter(({x,y})=>x+176*zoom>=0&&x-126*zoom<=W&&y+82*zoom>=0&&y-151*zoom<=H):[];
- LivingEnvironment.viewport(c,W,H);if(diagnosticsDue(t)){canvas.dataset.environmentProps=townLife.objects.length;canvas.dataset.environmentSignature=townLife.signature;canvas.dataset.treeVariants=5;document.body.classList.toggle('overview',overview);canvas.dataset.questTargets=JSON.stringify(sites.filter(s=>window.townQuests.marker(s.id)==='X').map(s=>s.id));canvas.dataset.owner=window.walkWar?.owner(sceneProfile.id)||sceneProfile.country;canvas.dataset.x=p.x.toFixed(1);canvas.dataset.y=p.y.toFixed(1);canvas.dataset.direction=p.dir;canvas.dataset.moving=moving;canvas.dataset.running=running;canvas.dataset.location=near?.id||'';canvas.dataset.overview=overview;}document.body.classList.toggle('overview',overview);$('closeOverview').hidden=!overview;c.clearRect(0,0,W,H);c.fillStyle=window.townTheme.winter?'#c5dbe7':window.townTheme.id==='red'?'#794f37':'#294d3c';c.fillRect(0,0,W,H);groundTiles.draw(c,{left:(overview?MAP_WIDTH/2:cam.x)-W/2/z(),right:(overview?MAP_WIDTH/2:cam.x)+W/2/z(),top:(overview?SIZE/2:cam.y)*F-H*centerY()/z(),bottom:(overview?SIZE/2:cam.y)*F+H*(1-centerY())/z()},sx,sy,z(),F);plan.stream?.water(c,sx,sy,z(),t,W,H);plan.spring?.water(c,sx,sy,z(),t,W,H);
- for(const {x,y} of visibleLamps)window.townEnvironment.glowOnGround(c,x,y,zoom,light.night);for(const o of townLife.objects)LivingEnvironment.groundPart(c,o,sx(o.x),sy(o.y),z());const questStatus=window.townQuests.status();canvas.dataset.questsAccepted=questStatus.accepted;canvas.dataset.questsCompleted=questStatus.completed;
+ LivingEnvironment.viewport(c,W,H);if(diagnosticsDue(t)){canvas.dataset.environmentProps=townLife.objects.length;canvas.dataset.environmentSignature=townLife.signature;canvas.dataset.treeVariants=5;document.body.classList.toggle('overview',overview);canvas.dataset.questTargets=JSON.stringify(sites.filter(s=>window.townQuests.marker(s.id)==='X').map(s=>s.id));canvas.dataset.owner=window.walkWar?.owner(sceneProfile.id)||sceneProfile.country;canvas.dataset.x=p.x.toFixed(1);canvas.dataset.y=p.y.toFixed(1);canvas.dataset.direction=p.dir;canvas.dataset.moving=moving;canvas.dataset.running=running;canvas.dataset.location=near?.id||'';canvas.dataset.overview=overview;}document.body.classList.toggle('overview',overview);$('closeOverview').hidden=!overview;c.clearRect(0,0,W,H);c.fillStyle=window.townTheme.winter?'#c5dbe7':window.townTheme.id==='red'?'#794f37':'#294d3c';c.fillRect(0,0,W,H);groundTiles.draw(c,{left:(overview?MAP_WIDTH/2:cam.x)-W/2/z(),right:(overview?MAP_WIDTH/2:cam.x)+W/2/z(),top:(overview?SIZE/2:cam.y)*F-H*centerY()/z(),bottom:(overview?SIZE/2:cam.y)*F+H*(1-centerY())/z()},sx,sy,z(),F);streamSurface?.draw(c,zoom,t);springSurface?.draw(c,zoom,t);
+ for(const {x,y} of visibleLamps)window.townEnvironment.glowOnGround(c,x,y,zoom,light.night);for(const o of floorProps)LivingEnvironment.groundPart(c,o,sx(o.x),sy(o.y),z());const questStatus=window.townQuests.status();canvas.dataset.questsAccepted=questStatus.accepted;canvas.dataset.questsCompleted=questStatus.completed;
 window.walkPresence.tick(sceneProfile.id,p,moving,running);
  const shadowLayer=shadows();
  if(shadowLayer){
@@ -174,7 +244,7 @@ window.walkPresence.tick(sceneProfile.id,p,moving,running);
   LivingEnvironment.viewport(c,W,H);
  }
 // Fountain, benches and lamps establish the central meeting square.
-for(const o of [...townLife.objects.map(o=>({...LivingEnvironment.motion(o,t),drawType:'livingProp'})),...walls,...(scenery.court?[scenery.court.section]:[]),...decorSprites,...lamps.map(o=>({...o,drawType:'lamp'})),...plan.landmarks,...(plan.fountain?[plan.fountain]:[]),...sites.filter(s=>!['questboard','gacha'].includes(s.id)).map(s=>({x:geometry.npcPoint(s).x,y:geometry.npcPoint(s).y,site:s,drawType:'npc'})),...trees.map(o=>({...o,drawType:'tree'})),...(!overview?[...settlementGrass,...meadowPlants]:[]),...sites.map(o=>({...o,drawType:'building'})),{...p,drawType:'player'},...(!overview?window.walkPresence.objects():[])].sort((a,b)=>(a.depthY??geometry.depth(a))-(b.depthY??geometry.depth(b)))){
+for(const o of townOrder(zoom)){
 if(o.drawType==='presence'){
        const level=plan.spring?.depth(o.x,o.y);
        if(level>0)plan.bath.bathe(c,o,level,sx,sy,z(),t,o.peer?.moving||o.companion?.body?.moving,
@@ -212,19 +282,30 @@ if(overview)scenery.map(c,sx,sy,zoom,sites,focusSite,p);if(questExit)window.town
 if(!overview)plan.bath?.label(c,sx,sy,z(),W,H,p);
 if(!overview){
  window.walkPresence.drawLabels(c,sx,sy,z());
- // On short screens the existing HUD identifies the player. Keep other
- // travellers' labels intact and never cover the focal point of an approach.
- const short=W>H&&H<=600;
- if(!short||document.body.classList.contains('walk-hud-hidden')){
-  const q=short?.64:Math.min(.93,W/425);
-  c.save();c.translate(sx(p.x),sy(p.y)+q*68+5);c.scale(q,q);
-  window.walkPresence.label(c,0,0,window.walkPresence.player());c.restore();
- }
+  // Anchor the bottom of the plaque to the head, including when the model sinks in the pool.
+  const q=Math.min(W>H&&H<=600 ? .77 : .93,W/425);
+  const level=plan.spring?.depth(p.x,p.y)||0;
+  const bodyHeight=avatar.renderer==='3d'?124:158*.54;
+  let head=sy(p.y)-(bodyHeight-66*level)*zoom;
+  // If a vendor is directly behind the player, leave their face and quest marker visible too.
+  if(near&&near.kind!=='elder'){
+    const npc=geometry.npcPoint(near),clearance=near.kind==='personal'?198:164;
+    const gap=Math.hypot(p.x-npc.x,(p.y-npc.y)*F);
+    const lift=Math.max(0,head-Math.max(133*q+6,sy(npc.y)-clearance*zoom));
+    head-=lift*Math.min(1,Math.max(0,(86-gap)/22));
+  }
+  c.save();c.scale(q,q);
+  window.walkPresence.label(c,sx(p.x)/q,(head-6)/q-12,window.walkPresence.player());c.restore();
 }
+ projection=null;
 }
 window.walkAnnouncementBusy=()=>WalkTutorial.active()||overview||!!window.WalkControls?.editing;function reset(){keys.clear();joy.x=joy.y=0;joy.id=null;running=false;moving=false;$('stick').style.transform='translate(0,0)'}
-function update(dt){if(WalkTutorial.active()||document.documentElement.hasAttribute('data-event-announcement-open'))return;if(window.WalkControls?.editing||menu||$('townDialog').open||window.walkSocial.isOpen||window.walkAtlas.isOpen())return;let x=joy.x,y=joy.y;if(keys.has('w')||keys.has('arrowup'))y--;if(keys.has('s')||keys.has('arrowdown'))y++;if(keys.has('a')||keys.has('arrowleft'))x--;if(keys.has('d')||keys.has('arrowright'))x++;let len=Math.hypot(x,y),tilt=Math.min(1,Math.hypot(joy.x,joy.y)),keyboard=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys.has(k));moving=len>.12;running=moving&&(keys.has('shift')||tilt>(running ? .62 : .72));if(moving){p.spriteDir=sealerSprites.heading(x,y);p.dir=(Math.round(-Math.atan2(x,y)/(Math.PI/4))+8)%8;let speed=.805*(keyboard?(running?225:140):140*Math.min(1,tilt/.72)+85*Math.max(0,(tilt-.72)/.28)),wading=plan.spring?.depth(p.x,p.y)||0,pace=speed*(1-.45*wading),nx=p.x+x/len*pace*dt,ny=p.y+y/len*pace*dt/F;if(!blocked(nx,p.y))p.x=nx;if(!blocked(p.x,ny))p.y=ny;phase+=dt*(pace/140)*14}const gate=geometry.exitGate(p.x,p.y);if(gate){menu=true;reset();location.href=window.townProfiles.exitURL(townProfile.id,gate);return}cam.x+=(p.x-cam.x)*Math.min(1,dt*7);cam.y+=(p.y-cam.y)*Math.min(1,dt*7);const previousNear=near;near=sites.find(s=>{const n=geometry.npcPoint(s);return Math.hypot(p.x-n.x,(p.y-n.y)*F)<86});if(near&&near!==previousNear)WalkIdleArt.greetNpc(near,t);$('nearby').hidden=!near;$('nearbyName').textContent=near?near.npc:'';$('interact').disabled=!near;$('area').textContent=near?.name||plan.district(p.x,p.y)||window.townTheme.name}
-function openMenu(screen,speaker){if(screen==='wild')return;let warVisit='';if(screen==='countrywar'){const hall=sites.find(s=>s.id==='hall'),q=hall&&geometry.npcPoint(hall);if(!q||Math.hypot(p.x-q.x,(p.y-q.y)*F)>=86)return;warVisit='&target='+encodeURIComponent(townProfile.id)+'&visit='+encodeURIComponent(window.walkWar.beginVisit('town-hall',townProfile.id))}$('townDialog').close();reset();menu=true;const f=document.createElement('iframe');f.id='townMenu';f.allow='autoplay';f.title='เมนูสถานที่ในเมือง';f.src=screen==='coupon'?'coupon.html?v=referral-1':'menu.html?v=controlled-pets-1&screen='+screen+'&city='+encodeURIComponent(townProfile.id)+(speaker?'&speaker='+encodeURIComponent(speaker):'')+warVisit+(screen==='pvp'&&!sessionStorage.getItem('soulbeast-online-walk-v1')?'&localDuel=1':'');f.style='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:#12252b';if(screen==='countrywar'){const audio=WalkAudio.settings();const enter=()=>{f.src+='&warIntroPlayed=1';document.body.append(f)};if(window.SoulbeastCinematics?.playCountryWar({muted:!audio.enabled,volume:audio.volume,onFinish:enter}))return;}document.body.append(f)}
+function update(dt){if(WalkTutorial.active()||document.documentElement.hasAttribute('data-event-announcement-open'))return;if(window.WalkControls?.editing||menu||$('townDialog').open||window.walkSocial.isOpen||window.walkAtlas.isOpen())return;let x=joy.x,y=joy.y;if(keys.has('w')||keys.has('arrowup'))y--;if(keys.has('s')||keys.has('arrowdown'))y++;if(keys.has('a')||keys.has('arrowleft'))x--;if(keys.has('d')||keys.has('arrowright'))x++;let len=Math.hypot(x,y),tilt=Math.min(1,Math.hypot(joy.x,joy.y)),keyboard=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys.has(k));moving=len>.12;running=moving&&(keys.has('shift')||tilt>(running ? .62 : .72));if(moving){p.spriteDir=sealerSprites.heading(x,y);p.dir=(Math.round(-Math.atan2(x,y)/(Math.PI/4))+8)%8;let speed=.805*(keyboard?(running?225:140):140*Math.min(1,tilt/.72)+85*Math.max(0,(tilt-.72)/.28)),wading=plan.spring?.depth(p.x,p.y)||0,pace=speed*(1-.45*wading),nx=p.x+x/len*pace*dt,ny=p.y+y/len*pace*dt/F;if(!blocked(nx,p.y))p.x=nx;if(!blocked(p.x,ny))p.y=ny;phase+=dt*(pace/140)*14}const gate=geometry.exitGate(p.x,p.y);if(gate){menu=true;reset();location.href=window.townProfiles.exitURL(townProfile.id,gate);return}cam.x+=(p.x-cam.x)*Math.min(1,dt*7);cam.y+=(p.y-cam.y)*Math.min(1,dt*7);const previousNear=near;near=sites.find(s=>{const n=geometry.npcPoint(s);return Math.hypot(p.x-n.x,(p.y-n.y)*F)<86});if(near&&near!==previousNear)WalkIdleArt.greetNpc(near,t);const area=near?.name||plan.district(p.x,p.y)||window.townTheme.name;
+ if($('nearby').hidden!==!near)$('nearby').hidden=!near;
+ if($('nearbyName').textContent!==(near?.npc||''))$('nearbyName').textContent=near?.npc||'';
+ if($('interact').disabled!==!near)$('interact').disabled=!near;
+ if($('area').textContent!==area)$('area').textContent=area}
+function openMenu(screen,speaker){if(screen==='wild')return;let warVisit='';if(screen==='countrywar'){const hall=sites.find(s=>s.id==='hall'),q=hall&&geometry.npcPoint(hall);if(!q||Math.hypot(p.x-q.x,(p.y-q.y)*F)>=86)return;warVisit='&target='+encodeURIComponent(townProfile.id)+'&visit='+encodeURIComponent(window.walkWar.beginVisit('town-hall',townProfile.id))}$('townDialog').close();reset();menu=true;const f=document.createElement('iframe');f.id='townMenu';f.allow='autoplay';f.title='เมนูสถานที่ในเมือง';f.src=screen==='coupon'?'coupon.html?v=referral-1':'menu.html?v=stock-127&screen='+screen+'&city='+encodeURIComponent(townProfile.id)+(speaker?'&speaker='+encodeURIComponent(speaker):'')+warVisit+(screen==='pvp'&&!sessionStorage.getItem('soulbeast-online-walk-v1')?'&localDuel=1':'');f.style='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:10000;background:#12252b';if(screen==='countrywar'){const audio=WalkAudio.settings();const enter=()=>{f.src+='&warIntroPlayed=1';document.body.append(f)};if(window.SoulbeastCinematics?.playCountryWar({muted:!audio.enabled,volume:audio.volume,onFinish:enter}))return;}document.body.append(f)}
 function showSite(s){window.NpcDialogue.clear($('townDialog'));$('townDialog').classList.remove('places-list');reset();if(s.kind==='elder')return plan.bath.present($('townDialog'));window.townQuests.talk(s.id);if(s.kind==='personal'){window.townQuests.show(false,s.id);return}if(s.id==='questboard'){window.townQuests.show();if(VILLAGE)$('dialogTitle').textContent=s.name;return}if(s.id==='exit')window.townQuests.visit('exit');$('dialogTitle').textContent=s.name;$('dialogText').textContent=s.choices.length?(window.townQuests.npcName(s.id)||s.npc)+' ยินดีต้อนรับ เลือกบริการที่ต้องการ':s.npc+' · ออกสู่แผนที่ประเทศ แล้วเดินไปยังทางเข้าป่าที่ต้องการ';window.NpcDialogue.set($('townDialog'),s.id,townProfile.id,s.npc);$('dialogChoices').replaceChildren();for(const [id,label]of s.choices){let b=document.createElement('button');window.WalkServiceArt.decorate(b,id,label);b.onclick=()=>openMenu(id,s.id);$('dialogChoices').append(b)}if(s.kind==='gate'){const a=document.createElement('a');a.className='country-route';a.href=window.townProfiles.exitURL(townProfile.id);a.textContent='ออกสู่แผนที่ประเทศ';$('dialogChoices').append(a)}window.townQuests.append(s.id);$('townDialog').showModal()}
 function interact(){if(near?.kind==='elder'&&!menu)return showSite(near);if(window.walkSocial.talkNear(p))return;if(near&&!menu)showSite(near)}$('interact').onclick=interact;$('closeDialog').onclick=()=>$('townDialog').close();$('townDialog').addEventListener('close',reset);
 $('places').onclick=()=>{window.NpcDialogue.clear($('townDialog'));$('townDialog').classList.add('places-list');reset();$('dialogTitle').textContent='สถานที่ใน'+window.townTheme.name;$('dialogText').textContent='ดูตำแหน่งจากหมายเลขบนแผนที่ แล้วเดินไปหา NPC หน้าอาคาร';$('dialogChoices').replaceChildren();sites.forEach((s,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'. '+s.name;b.onclick=()=>{focusSite=s.id;overview=true;$('townDialog').close();$('toast').textContent=(i+1)+'. '+s.name+' · '+(s.x<plan.width*.5?'ฝั่งตะวันตก':'ฝั่งตะวันออก');toastTime=t+7};$('dialogChoices').append(b)});$('townDialog').showModal()};
@@ -246,7 +327,7 @@ canvas.addEventListener('click',e=>{if(overview)return;const s=sites.find(s=>Mat
 window.walkAtlas.bind({pause:reset,resume:reset,snapshot:()=>({kind:'town',place:townProfile.id,country:townProfile.country||townProfile.id.split('-')[0],x:p.x,y:p.y})});
 const sceneAudio=WalkAudio.create({kind:'town',music:window.townTheme.id==='green'||VILLAGE?'peace':'town',surface:VILLAGE?'forest':'stone',waterSources:plan.sources,waterSrc:walkAudioCatalog.countryWater.ambience,steps:{water:walkAudioCatalog.countryWater.steps}});
 window.walkSocial.bind({canvas,place:()=>sceneProfile.id,canInteract:()=>!menu&&!overview&&!$('townDialog').open&&!window.walkAtlas.isOpen(),stop:reset,duel:()=>openMenu('pvp'),closeMenu:()=>{$('townMenu')?.remove();menu=false;reset();syncAvatar()}});
-addEventListener('pagehide',e=>{if(!e.persisted){groundTiles?.release();townShadows?.release();avatar.release();canvas.width=canvas.height=1}});
+addEventListener('pagehide',e=>{if(!e.persisted){groundTiles?.release();streamSurface?.release();springSurface?.release();townShadows?.release();avatar.release();canvas.width=canvas.height=1}});
 function frame(now){nationalFlag=flagsByCountry[window.walkWar.owner(sceneProfile.id)]||emptyFlag;const dt=Math.min((now-last)/1000||0,.04);last=now;t+=dt;
  const previousX=p.x,previousY=p.y;
  update(dt);

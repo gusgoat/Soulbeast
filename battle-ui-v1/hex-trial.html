@@ -1651,10 +1651,17 @@ const HexBattle = (() => {
       for(const p of footprint(v))blockers.set(key(p),v);
     return blockers;
   }
-  function canReachCell(sk,origin,p,blockers){
+  // Use the same hex ray as ordinary cover. A shot can enter or leave a plateau.
+  function clearsHill(s,start,end){
+    if(!s.hills?.length||s.hillCover===false)return true;
+    const high=indexHills(s.hills).high;
+    return high.has(key(start))||high.has(key(end))||!between(start,end).some(k=>high.has(k));
+  }
+  function canReachCell(s,sk,origin,p,blockers){
     const destination=blockers?.get(key(p));
     if(sk.delivery==='projectile'&&destination&&!destination.id&&!destination.wall)return false;
-    return origin.some(start=>distance(start,p)<=(sk.maxRange??ranges[sk.range])&&(sk.delivery!=='projectile'||
+    return origin.some(start=>distance(start,p)<=(sk.maxRange??ranges[sk.range])&&
+      (!(sk.delivery==='projectile')||clearsHill(s,start,p))&&(sk.delivery!=='projectile'||
       between(start,p).every(k=>!blockers.has(k)||blockers.get(k)===destination)));
   }
   function protector(s,target){
@@ -1711,7 +1718,7 @@ const HexBattle = (() => {
         !(s.chests||[]).some(ch=>ch.team===u.team&&ch.owner!==u.id&&key(ch.pos)===key(p));
       if(sk.terrain==='teleport')return key(p)!==key(at)&&freeAt(s,u,p);
       const prop=s.blocked.get(key(p));
-      if(!canReachCell(sk,origin,p,blockers))return false;
+      if(!canReachCell(s,sk,origin,p,blockers))return false;
       if(treeWall(u,id)){
         const parts=wallParts(at,p);
         return parts.length===3&&parts.every(c=>inside(c)&&!hillGate(s,c)&&!origin.some(t=>key(t)===key(c))&&!s.blocked.has(key(c))&&
@@ -1767,7 +1774,7 @@ const HexBattle = (() => {
     const blockers=sk.delivery==='projectile'?shotMap(s,actor):null;
     return cells.filter(p=>{
       const d=distanceToCell(origin,p);
-      return sk.shape==='arc'?d===1:canReachCell(sk,origin,p,blockers);
+      return sk.shape==='arc'?d===1:canReachCell(s,sk,origin,p,blockers);
     });
   }
   function areaPreview(s,id,p,rotation=0,at=current(s).pos){
@@ -1792,6 +1799,9 @@ const HexBattle = (() => {
     }else if(sk.shape==='triangle')pattern=[p,neighbor(p,rotation),neighbor(p,rotation+1)];
     else pattern=[p,...dirs.map((_,j)=>neighbor(p,j))];
     const area=new Set(pattern.filter(inside).map(key));
+    if(sk.delivery==='projectile'&&sk.shape!=='field'&&s.hills?.length){
+      for(const c of pattern)if(area.has(key(c))&&!origin.some(start=>clearsHill(s,start,c)))area.delete(key(c));
+    }
     if(sk.tactic==='scatter'&&area.size<3)return null;
     const discovers=sk.power&&['arc','triangle','ring','burst'].includes(sk.shape);
     const targets=s.units.filter(v=>(v.hp>0||sk.raw?.revAll&&!v.sealed)&&(!v.hiddenTurns||v.team===actor.team||discovers)&&reachesState(v,sk)&&((sk.command||sk.helpful||sk.heal)?v.team===actor.team:v.team!==actor.team)&&
@@ -1806,7 +1816,7 @@ const HexBattle = (() => {
     if(forced&&(sk.range==='self'||sk.heal||!sk.power&&!sk.debuff))return [];
     if(sk.range==='self')return [u];
     const origin=footprint(u,at),blockers=sk.delivery==='projectile'?shotMap(s,u):null;
-    return (forced?[forced]:s.units).filter(v=>eligible(u,v,sk)&&footprint(v).some(p=>canReachCell(sk,origin,p,blockers)));
+    return (forced?[forced]:s.units).filter(v=>eligible(u,v,sk)&&footprint(v).some(p=>canReachCell(s,sk,origin,p,blockers)));
   }
   function rangePreview(s,id) {
     const u=current(s),sk=skills[id],radius=sk.maxRange??ranges[sk.range],origin=footprint(u);
@@ -1816,7 +1826,7 @@ const HexBattle = (() => {
     }
     if(u.strike)return {area:new Set(cells.filter(p=>distanceToCell(origin,p)===1).map(key)),steps:new Map(targets(s,id).map(v=>[v,0]))};
     const blockers=sk.delivery==='projectile'?shotMap(s,u):null;
-    const area=new Set(cells.filter(p=>canReachCell(sk,origin,p,blockers)).map(key));
+    const area=new Set(cells.filter(p=>canReachCell(s,sk,origin,p,blockers)).map(key));
     if(sk.range==='self')return {area,steps:new Map([[u,0]])};
     const steps=new Map(),paths=routes(s,Infinity);
     for(const v of s.units.filter(v=>eligible(u,v,sk))){
@@ -1824,7 +1834,7 @@ const HexBattle = (() => {
       for(const path of paths.values()){
         // The breadth-first walk visits possible casting positions in increasing cost.
         const from=footprint(u,path.at(-1)||u.pos);
-        if(footprint(v).some(p=>canReachCell(sk,from,p,blockers))){minimum=path.length;break;}
+        if(footprint(v).some(p=>canReachCell(s,sk,from,p,blockers))){minimum=path.length;break;}
       }
       steps.set(v,minimum);
     }
@@ -2956,14 +2966,14 @@ const random=n=>{const f=Math.sin(n*91.73+47.1)*43758.5;return f-Math.floor(f)};
 function addGroundAttackEffects(owner,v,at,presentation,rate){
  if(v.spectacle.rank<6||v.role!=='damage'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  owner.root.dataset.groundTier=String(v.spectacle.rank);owner.root.dataset.groundEffect=v.spectacle.rank===8?'fracture':v.spectacle.rank===7?'rocks':'dust';
- const layer=at.node?.closest('.arena')?.querySelector('#ground-skill-effects');
+ const layer=at.groundLayer||at.node?.closest('.arena')?.querySelector('#ground-skill-effects');
  const anchors=at.groundTargets||[{width:at.width||at.height||72,height:at.height||72}];
  for(const anchor of anchors){
   const available=anchor.bounds?Math.max(0,2*Math.min(anchor.x-anchor.bounds.left,anchor.bounds.right-anchor.x))/1.15:Infinity;
   const size=Math.min(128,(anchor.width||72)*1.12,available);if(size<12)continue;
   const root=document.createElement('div');root.className='battle-ground-emitter';Object.assign(root.dataset,{target:anchor.id||'',groundTier:String(v.spectacle.rank),placement:layer?'behind-actors':'local'});
   let host;
-  if(layer&&anchor.board){host=document.createElement('div');host.className='battle-ground-target-layer';Object.assign(host.style,{position:'absolute',inset:'0',pointerEvents:'none',overflow:'hidden'});if(anchor.bounds)host.style.clipPath=`inset(${anchor.bounds.top}px ${Math.max(0,anchor.board.width-anchor.bounds.right)}px ${Math.max(0,anchor.board.height-anchor.bounds.bottom)}px ${anchor.bounds.left}px)`;layer.append(host);host.append(root);Object.assign(root.style,{position:'absolute',left:anchor.x+'px',top:anchor.y+'px',width:size+'px',height:'0',transform:'translateX(-50%)',pointerEvents:'none'});}
+  if(layer&&anchor.board){host=document.createElement('div');host.className='battle-ground-target-layer';Object.assign(host.style,{position:'absolute',inset:'0',pointerEvents:'none',overflow:'hidden'});if(anchor.mask)Object.assign(host.style,{maskImage:'url("'+anchor.mask+'")',maskSize:'100% 100%',maskRepeat:'no-repeat'});if(anchor.bounds)host.style.clipPath=`inset(${anchor.bounds.top}px ${Math.max(0,anchor.board.width-anchor.bounds.right)}px ${Math.max(0,anchor.board.height-anchor.bounds.bottom)}px ${anchor.bounds.left}px)`;layer.append(host);host.append(root);Object.assign(root.style,{position:'absolute',left:anchor.x+'px',top:anchor.y+'px',width:size+'px',height:'0',transform:'translateX(-50%)',pointerEvents:'none'});}
   else{owner.root.append(root);Object.assign(root.style,{position:'absolute',left:'50%',top:`calc(50% + ${(at.height||72)*.45}px)`,width:size+'px',height:'0',transform:'translateX(-50%)',pointerEvents:'none'});}
   const local={root,animate:owner.animate};renderGroundAttack(local,v,anchor,presentation,rate);
   const prior=owner.onClear;owner.onClear=()=>{prior?.();local.onClear?.();(host||root).remove()};
@@ -3413,6 +3423,7 @@ function projectile(p){
 function create(layer,skill,actor,facing,speed,area=true,trialId){
   const stage=document.createElement('div');
   Object.assign(stage.style,{position:'absolute',inset:0});layer.append(stage);
+  const groundLayer=layer.groundLayer;
   layer=stage;
   const timers=new Set(), live=new Set();
   const later=(cb,ms)=>{const timer=setTimeout(()=>{timers.delete(timer);cb();},ms/speed);timers.add(timer);};
@@ -3460,7 +3471,9 @@ function create(layer,skill,actor,facing,speed,area=true,trialId){
       Object.assign(group.style,{position:'absolute',left:at.x+'px',top:at.y+'px',transformOrigin:'0 0',
         transform:'scale('+width/timing.impactSize+','+height/timing.impactSize+')'});
       host.append(group);layer.append(host);
-      vfx.impact(group,{k:spec.role==='support'?'buff':'hit',motionLanded:true,skipOutcome:true},anchor({x:0,y:0}),profile);
+      vfx.impact(group,{k:spec.role==='support'?'buff':'hit',motionLanded:true,skipOutcome:true},anchor({x:0,y:0,groundLayer,groundTargets:[
+        anchor({x:at.x,y:at.y+Math.min(16,height*.21),width,height,mask})
+      ]}),profile);
     },
     clear(){for(const t of timers)clearTimeout(t);for(const cb of [...live])cb();stage.remove();}
   };
@@ -4117,7 +4130,7 @@ return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHov
 const opponent=u=>u.team!==0,playbackSpeed=1;
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='skill-fx/stage.html?v=vfx-134';
+skillStage.src='skill-fx/stage.html?v=field-127';
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;
 const nativeLayers=new Set();
@@ -4153,8 +4166,18 @@ function playSkillFx(id,actor,at,targets=[],points=[at],charge=false,passive=fal
  frame.width=Math.round(width*scale);frame.height=Math.round(height*scale);
  frame.style.cssText='width:100%;height:100%;display:block;pointer-events:none';
  surface.append(frame);board.insertBefore(surface,$('gaps'));
- const back=effect.fx.style&&(effect.fx.style.iceBurst||effect.fx.sk?.raw?.el==='ice'||effect.fx.style.impact==='blizzard-burst')?surface.cloneNode(true):null;
- if(back)board.insertBefore(back,$('sprites'));
+ // Allocate a second drawing surface only for skills that actually touch the ground.
+ let back=null,backFrame=null;
+ function floorCanvas(){
+   if(!back){
+     back=surface.cloneNode(false);
+     back.dataset.fxPlane='floor';
+     backFrame=frame.cloneNode(false);
+     back.append(backFrame);
+     board.insertBefore(back,$('sprites'));
+   }
+   return backFrame;
+ }
  const stamp=epoch,started=performance.now(),token=++fxCounter;
  if(!passive)for(const layer of nativeLayers){layer.dataset.owner=token;layer.style.visibility='hidden'}
  let offset=0;
@@ -4175,7 +4198,7 @@ function playSkillFx(id,actor,at,targets=[],points=[at],charge=false,passive=fal
  function draw(now){
   const t=(now-started)/1000*rate+offset;
   if(stamp!==epoch||t>effect.end||!surface.isConnected){stop();return}
-  try{effect.draw(frame,t,back?.firstChild)}catch(error){console.warn('Skill fallback',id,error.message);stop();return}
+  try{effect.draw(frame,t,backFrame,floorCanvas)}catch(error){console.warn('Skill fallback',id,error.message);stop();return}
   requestAnimationFrame(draw);
  }
  draw(started);return true;
@@ -4208,6 +4231,12 @@ const areaEffects = (() => {
   layer.append(canvas);
   const original=document.createElement('div');
   Object.assign(original.style,{position:'absolute',inset:0,pointerEvents:'none',isolation:'isolate'});
+  const floorLayer=layer.cloneNode(false),floorCanvas=canvas.cloneNode(false);
+  floorLayer.dataset.fxPlane='native-floor';
+  original.groundLayer=original.cloneNode(false);
+  floorLayer.append(floorCanvas,original.groundLayer);
+  nativeLayers.add(floorLayer);
+  $('board').insertBefore(floorLayer,$('sprites'));
   layer.append(original);nativeLayers.add(layer);
   $('board').insertBefore(layer,$('gaps'));
   const ctx = canvas.getContext('2d');
@@ -4221,11 +4250,13 @@ const areaEffects = (() => {
     personal=HexOriginal.create(original,sk.original,actor,facing<0?'left':'right',1.4*regionalPlayback,!!sk.area,id);
     return personal;
   }
+  let floorBrush=null;
   function stamp(key,x,y,w,h,angle=0,opacity=1){
     const image=images.get(key)?.image;
     if(!image?.naturalWidth || opacity<=0)return;
-    ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=clamp(opacity);
-    ctx.drawImage(image,-w/2,-h/2,w,h);ctx.restore();
+    const brush=key==='fxSlam'&&floorBrush?floorBrush:ctx;
+    brush.save();brush.translate(x,y);brush.rotate(angle);brush.globalAlpha=clamp(opacity);
+    brush.drawImage(image,-w/2,-h/2,w,h);brush.restore();
   }
   function pulse(key,pt,t,w,h,lift=0){
     if(t<=0||t>=1)return;
@@ -4243,6 +4274,11 @@ const areaEffects = (() => {
     const ratio=BattleGraphics.board($('board').getBoundingClientRect().width/boardWidth,2);
     canvas.width=Math.round(boardWidth*ratio);canvas.height=Math.round(boardHeight*ratio);
     ctx.setTransform(canvas.width/boardWidth,0,0,canvas.height/boardHeight,0,0);
+    if(stamps.includes('fxSlam')){
+      floorCanvas.width=canvas.width;floorCanvas.height=canvas.height;
+      floorBrush=floorCanvas.getContext('2d');
+      floorBrush?.setTransform(canvas.width/boardWidth,0,0,canvas.height/boardHeight,0,0);
+    }
     const coords=H.cells.filter(v=>impact.area.has(H.key(v)));
     const points=coords.map(mid), origin=spriteCenter(actor), aimPoint=mid(cell);
     const recipients=impact.targets.map(spriteCenter);
@@ -4309,7 +4345,7 @@ const areaEffects = (() => {
       fx.impact({x:(l+r)/2,y:(top+bottom)/2-9},r-l+tileWidth,bottom-top+radius*1.65,contactMask);
     }
     function paint(t){
-      ctx.clearRect(0,0,boardWidth,boardHeight);
+      ctx.clearRect(0,0,boardWidth,boardHeight);floorBrush?.clearRect(0,0,boardWidth,boardHeight);
       if(groundWave){
         for(const p of points){
           const delay=Math.hypot(p.x-origin.x,(p.y-origin.y)/floorScale)/400;
@@ -4383,7 +4419,7 @@ const areaEffects = (() => {
     }
     await new Promise(done=>{
       let frame,cast=false,travel=false,hit=false;
-      finish=()=>{cancelAnimationFrame(frame);fx.clear();ctx.clearRect(0,0,boardWidth,boardHeight);delete canvas.dataset.skill;finish=null;done();};
+      finish=()=>{cancelAnimationFrame(frame);fx.clear();ctx.clearRect(0,0,boardWidth,boardHeight);floorBrush?.clearRect(0,0,boardWidth,boardHeight);floorBrush=null;delete canvas.dataset.skill;finish=null;done();};
       const start=performance.now();
       canvas.dataset.skill=id;
       if(intro)fx.banner();
@@ -5807,10 +5843,10 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      if(livePacket||e.origin!==location.origin||e.source!==parent||e.data?.type!=='hex-world-room')return;
      livePacket=e.data;
      try{
-       const openRaid=livePacket.activity?await import('./live-encounter.mjs?v=r125-1').then(({openEncounter})=>input=>{
+       const openRaid=livePacket.activity?await import('./live-encounter.mjs?v=field-127').then(({openEncounter})=>input=>{
          const run=openEncounter(input);
          return {...run,step(){const turn=run.step();if(!turn)return null;return {...turn.action,path:turn.path,before:turn.before};}};
-       }):(await import('./world-raid-v1.mjs?v=r125-1')).openRaid;
+       }):(await import('./world-raid-v1.mjs?v=field-127')).openRaid;
        try{
          const sound=await import('./world-raid-audio.mjs?v=battle-sound-1');
          configureFieldAudio(sound);
