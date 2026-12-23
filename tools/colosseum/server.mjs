@@ -1,7 +1,7 @@
 import {teamCommand,pushTeam,clearTeam} from './team-channel.mjs?v=team-1';
 import {ROOM_SIZE, TEAM_SIZE} from './team-limits.mjs';
 import {Match} from './match.mjs';
-import {ARENA_BOARD_ROWS,demoProfile,settleCombat} from './combat.mjs?v=field-ambush-2';
+import {ARENA_BOARD_ROWS,demoProfile,settleCombat} from './combat.mjs?v=field-ambush-1hit';
 import {matchRankChanges,teamResults} from './ranking.mjs';
 import {balanceRankedTeams,compatiblePlayers,premadeRankPair,rankedBanMessage,rankedGroup,RANKED_RECONNECT_MS} from './matchmaking.mjs';
 import {startPractice} from './practice.mjs';

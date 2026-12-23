@@ -748,7 +748,7 @@ const HexBattle = (function makeHexRules(oldShots=false) {
     }
     for(const unit of units){
       if(!unit.temporary&&jobOf(unit)==='gunner'&&unit.level>=55){
-        unit.ambushHits=2;unit.ambushTurns=0;
+        unit.ambushLimit=1;unit.ambushHits=unit.ambushLimit;unit.ambushTurns=0;
       }
     }
     const byId=new Map(units.map(u=>[u.id,u]));
@@ -1850,7 +1850,7 @@ const classicStatus={
     if(raw.summon==='enemySpirit'){model.spiritUsed=true;unit.hp=Math.ceil(unit.max/2);unit.mp=Math.ceil(unit.maxMp/2);}
     if(combatRevision>=3)unit.owner=human(u)?u.id:u.owner;
     unit.pos=pos;unit.id='summon-'+s.units.length;unit.team=u.team;unit.temporary=raw.life||3;
-    delete unit.ambushHits;delete unit.ambushTurns;
+    delete unit.ambushHits;delete unit.ambushTurns;delete unit.ambushLimit;
     if(raw.summon==='merc'&&!s.legacyBattleRules){
       unit.mercenary=true;
       unit.reserve=[];
@@ -2434,7 +2434,7 @@ const classicStatus={
       delete actor.ambushHits;
     }else if(++actor.ambushTurns>=2){
       actor.ambushTurns=0;
-      actor.ambushHits=2;
+      actor.ambushHits=actor.ambushLimit??2; // V2 battles had two dodges.
     }
     if(actor.darkShieldTurns&&!--actor.darkShieldTurns)actor.darkShield=0;if(actor.bossDodgeTurns>0)actor.bossDodgeTurns--;
     if(actor.hiddenTurns&&!s.justHid&&--actor.hiddenTurns===0)delete actor.hiddenTurns;

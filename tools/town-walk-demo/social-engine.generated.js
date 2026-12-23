@@ -1083,7 +1083,7 @@ function addTemporary(u,sk){if(!battleHasRoom(u))return false;let n;
  else if(sk.summon==='enemySpirit'){const corpse=spiritCorpse(u);if(!corpse)return false;n=JSON.parse(JSON.stringify(corpse));n.name='วิญญาณ '+corpse.name;n.hp=Math.max(1,Math.round(n.st.hp*.5));n.mp=Math.round(n.st.mp*.5);n.skills=n.skills.filter(id=>!SK[id]?.summon);n.spiritSource=corpse.id;}
  else if(sk.summon==='golem'){n=wildUnit('bastion_golem',u.lv,0);n.name='โกเลมอัญเชิญ';n.taunt=3;n.skills=['attack','guard_taunt'];}
  else{const P=u.kind==='player'||u.owner!=null?S.P:u;if(!Number.isFinite(P.gold))P.gold=u.lv*30;const cost=mercenaryHireCost(u,P.gold);if(cost<1)return false;P.gold-=cost;const jobs=Object.keys(CLS).filter(c=>baseOf(c)!=='merchant'&&tierOf(c)<=Math.max(0,tierOf(u.cls)-1));const lv=Math.max(1,Math.floor(u.lv*.85));const eligible=jobs.filter(c=>tierOf(c)===0||lv>=(tierOf(c)===1?25:40));n=humanUnit('ทหารรับจ้าง',pick(eligible),lv,0);n.skills=n.skills.filter(id=>!SK[id].summon);}
- n.id=u.id+'_summon_'+(B().summonSerial=(B().summonSerial||0)+1);n.side=u.side;n.owner=u.owner;n.kind='summon';n.temporary=true;delete n.ambushHits;delete n.ambushTurns;n.summonLife=sk.life+1;n.cooldowns={};n.buffs=[];n.status={};n.dots=[];n.immune=null;n.enchant=null;delete n.uid;const placed=battlePlaceUnit(u,n);if(placed&&n.spiritSource){const corpse=[...foesOf(u),...(B().retiredUnits||[])].find(x=>x.id===n.spiritSource);if(corpse)corpse.spiritClaimed=true;}return placed;
+ n.id=u.id+'_summon_'+(B().summonSerial=(B().summonSerial||0)+1);n.side=u.side;n.owner=u.owner;n.kind='summon';n.temporary=true;delete n.ambushHits;delete n.ambushTurns;delete n.ambushLimit;n.summonLife=sk.life+1;n.cooldowns={};n.buffs=[];n.status={};n.dots=[];n.immune=null;n.enchant=null;delete n.uid;const placed=battlePlaceUnit(u,n);if(placed&&n.spiritSource){const corpse=[...foesOf(u),...(B().retiredUnits||[])].find(x=>x.id===n.spiritSource);if(corpse)corpse.spiritClaimed=true;}return placed;
 }
 
 function scoreValue(e){return Math.round(Math.max(1,e.lv||1)*(['human','player'].includes(e.kind)?15:e.boss?30:e.rare?20:8))}
@@ -2218,8 +2218,8 @@ const bossCareerReplayApply=applyClass10Replay;applyClass10Replay=function(b,f){
 
 const bossCareerReplayFrame=replayFrame_;replayFrame_=function(r){bossCareerReplayFrame(r);if(r.replay?.frames?.length)r.replay.frames.at(-1).elementalBarrierHits=[...r.battle.allies,...r.battle.enemies].map(u=>[u.id,u.elementalBarrierHits||0]);};
 
-// Refill the two guaranteed dodges every two completed turns of this gunner.
-PAS.gunner_ambush55={n:'ซุ่มยิง · Lv55',d:'เริ่มด้วยการหลบอัตโนมัติ 2 ฮิต ไม่เสียเทิร์นหรือ MP เมื่อจบทุก 2 เทิร์นของตัวเองจะเติมกลับเป็น 2 ฮิต ไม่สะสมเกิน 2 ฮิต'};
+// Refresh one guaranteed dodge every two completed turns of this gunner.
+PAS.gunner_ambush55={n:'ซุ่มยิง · Lv55',d:'เริ่มต่อสู้พร้อมหลบอัตโนมัติ 1 ฮิต เมื่อจบทุก 2 เทิร์นของตัวเองจะเติมกลับเป็น 1 ฮิต ไม่สะสม ไม่เสียเทิร์นหรือ MP'};
 const ambushHumanPas=humanPas;humanPas=function(cls,eq,lv=S?.P?.lv||0){const a=ambushHumanPas(cls,eq,lv);return cls&&baseOf(cls)==='gunner'&&lv>=55?[...new Set([...a,'gunner_ambush55'])]:a;};
 function gunnerAmbushEligible(u){
  return u&&['player','human'].includes(u.kind)&&!u.temporary&&!u.mercenary&&u.shadowOwner==null&&u.cloneOwner==null&&u.cls&&baseOf(u.cls)==='gunner'&&u.lv>=55;
@@ -2227,10 +2227,10 @@ function gunnerAmbushEligible(u){
 const ambushUnit=unit;unit=function(o){
  const u=ambushUnit(o);
  if(gunnerAmbushEligible(u)){
-  u.ambushHits??=2;
+  u.ambushLimit??=u.ambushTurns==null?1:2;u.ambushHits??=u.ambushLimit;
   u.ambushTurns??=0;
  }else{
-  u.ambushHits=0;
+  u.ambushHits=0;delete u.ambushLimit;
   delete u.ambushTurns;
  }
  return u;
@@ -2240,7 +2240,7 @@ const ambushEnd=endUnitTurn;endUnitTurn=function(u){
  if(gunnerAmbushEligible(u)&&u.hp>0){
   u.ambushTurns=(u.ambushTurns??0)+1;
   if(u.ambushTurns>=2){
-   u.ambushHits=2;
+   u.ambushHits=u.ambushLimit??2;
    u.ambushTurns=0;
   }
  }

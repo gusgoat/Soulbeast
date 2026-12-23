@@ -1,4 +1,4 @@
-function personalGrant(record){if(!record)return;return {version:2,...pick(record,['id','code','floor','ambushV2','hexVersion','hexFormations','issuedAt','enemies','traps','seq','state','spent','stateRevision','suspended','actionsVersion','chests','spring','bossDefeated'])};}
+function personalGrant(record){if(!record)return;return {version:2,...pick(record,['id','code','floor','ambushV2','ambushV3','hexVersion','hexFormations','issuedAt','enemies','traps','seq','state','spent','stateRevision','suspended','actionsVersion','chests','spring','bossDefeated'])};}
 import {soloStart} from './dungeon-party-solo-start.mjs';
 import {visiblePartyTraps} from './dungeon-party-traps.mjs';
 const pick=(value,keys)=>Object.fromEntries(keys.filter(k=>value?.[k]!==undefined).map(k=>[k,structuredClone(value[k])]));

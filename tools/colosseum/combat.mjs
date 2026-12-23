@@ -1,6 +1,6 @@
-import {openArenaBoard,TURN_LIMIT,beatMs,MAX_PLAYBACK_SPEED} from './hex-combat.mjs?v=field-ambush-2';
+import {openArenaBoard,TURN_LIMIT,beatMs,MAX_PLAYBACK_SPEED} from './hex-combat.mjs?v=field-ambush-1hit';
 import '../../content/beast-names.js';
-import '../hemant-walk-demo/war-engine.generated.js?v=ambush-2';
+import '../hemant-walk-demo/war-engine.generated.js?v=ambush-1hit';
 import rareArt from './rare-art.mjs';
 import {personalCombatBonus} from './arena.mjs';
 const core=globalThis.SoulbeastColosseumEngine();

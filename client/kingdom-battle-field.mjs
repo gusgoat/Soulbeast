@@ -1,4 +1,4 @@
-import {dungeonView} from '../tools/labyrinth-demo/online-party-field.mjs?v=field-ambush-2';
+import {dungeonView} from '../tools/labyrinth-demo/online-party-field.mjs?v=field-ambush-1hit';
 import {partySkills} from '../tools/labyrinth-demo/party-skill-display.mjs';
 
 export function kingdomBattleField(frame,code,terrain,withdraw,fallback,seat=null,lab=false){

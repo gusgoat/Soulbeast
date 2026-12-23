@@ -1799,7 +1799,7 @@ const HexBattle = (function makeHexRules(oldShots=false) {
     }
     for(const unit of units){
       if(!unit.temporary&&jobOf(unit)==='gunner'&&unit.level>=55){
-        unit.ambushHits=2;unit.ambushTurns=0;
+        unit.ambushLimit=1;unit.ambushHits=unit.ambushLimit;unit.ambushTurns=0;
       }
     }
     const byId=new Map(units.map(u=>[u.id,u]));
@@ -2902,7 +2902,7 @@ const classicStatus={
     if(raw.summon==='enemySpirit'){model.spiritUsed=true;unit.hp=Math.ceil(unit.max/2);unit.mp=Math.ceil(unit.maxMp/2);}
     if(combatRevision>=3)unit.owner=human(u)?u.id:u.owner;
     unit.pos=pos;unit.id='summon-'+s.units.length;unit.team=u.team;unit.temporary=raw.life||3;
-    delete unit.ambushHits;delete unit.ambushTurns;
+    delete unit.ambushHits;delete unit.ambushTurns;delete unit.ambushLimit;
     if(raw.summon==='merc'&&!s.legacyBattleRules){
       unit.mercenary=true;
       unit.reserve=[];
@@ -3487,7 +3487,7 @@ const classicStatus={
       delete actor.ambushHits;
     }else if(++actor.ambushTurns>=2){
       actor.ambushTurns=0;
-      actor.ambushHits=2;
+      actor.ambushHits=actor.ambushLimit??2; // V2 battles had two dodges.
     }
     if(actor.darkShieldTurns&&!--actor.darkShieldTurns)actor.darkShield=0;if(actor.bossDodgeTurns>0)actor.bossDodgeTurns--;
     if(actor.hiddenTurns&&!s.justHid&&--actor.hiddenTurns===0)delete actor.hiddenTurns;
@@ -6758,7 +6758,7 @@ async function flightContact(ms,approach){
  // Paint in the SVG board's own units, using the exact cells committed by areaPreview.
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='../skill-fx/stage.html?v=field-ambush-2';
+skillStage.src='../skill-fx/stage.html?v=field-ambush-1hit';
 const skillStageReady=new Promise(resolve=>skillStage.addEventListener('load',resolve,{once:true}));
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;
@@ -7944,12 +7944,12 @@ return {names,reward:balancePartyReward};})();
    const entries=[], turns=n=>n?' · '+n+' ตา':'';
    function add(active,key,label){if(active)entries.push([key,label]);}
    if(u.hp>0&&!u.temporary&&u.ambushTurns!=null&&!s.legacyAmbush){
-     const hits=u.ambushHits,ready=2-u.ambushTurns;
+     const hits=u.ambushHits,limit=u.ambushLimit??2,ready=2-u.ambushTurns;
      let lang;
      try{lang=localStorage.getItem('sealbeast_language_v1')||localStorage.getItem('soulbeast_supabase_test_language_v1')}catch{}
-     const label=lang==='en'?'Ambush · '+hits+'/2 dodges · refills in '+ready+' of your turns':
-       lang==='zh-CN'?'伏击 · 闪避 '+hits+'/2 · 自身再行动 '+ready+' 回合后恢复':
-       'ซุ่มยิง · หลบได้อีก '+hits+'/2 ครั้ง · เติมในอีก '+ready+' เทิร์นของตัวเอง';
+     const label=lang==='en'?'Ambush · '+hits+'/'+limit+' dodges remaining · refills in '+ready+' of your turns':
+       lang==='zh-CN'?'伏击 · 闪避 '+hits+'/'+limit+' · 自身再行动 '+ready+' 回合后恢复':
+       'ซุ่มยิง · หลบได้อีก '+hits+'/'+limit+' ครั้ง · เติมในอีก '+ready+' เทิร์นของตัวเอง';
      entries.push([22,label,hits]);
    }
    add(u.darkWarning,'⚠','กำลังเตรียมท่าใหญ่');add(u.darkShield>0,'🛡','เกราะพันธนาการ '+u.darkShield+' HP');add(!u.hp,'✚','หมดสติ');
@@ -9305,7 +9305,7 @@ const SealVFX=(()=>{
      if(e.data.replay?.rules!==(liveColosseum?'colosseum-lab-v1':'world-lab-v1'))return;
      livePacket=e.data;
      try{
-       const open=liveColosseum?(await import('../colosseum-lab.mjs?v=field-ambush-2')).openColosseumLab:(await import('../world-lab.mjs?v=field-ambush-2')).openWorldLab;
+       const open=liveColosseum?(await import('../colosseum-lab.mjs?v=field-ambush-1hit')).openColosseumLab:(await import('../world-lab.mjs?v=field-ambush-1hit')).openWorldLab;
        const openRaid=input=>open(input,H,applyFighterProfile,commonBeastScale);
        raidAudio=sounds;dodgeMotion=dodgeAt;
        void sounds.warm('dodge');
