@@ -30,7 +30,7 @@ export function openWorldLab(input,H,applyFighterProfile,commonBeastScale){
     applyFighterProfile(u,H.skills,{stats,autoSkills:raw.autoSkills,eq:slot===0?{}:null,passives:raw.passives||[],skills:raw.skills,types:raw.types});
     Object.assign(u,{name:raw.name,stab:raw.stab,types:raw.types,atkType:raw.atkType,bag:{},reserve:[]});
   }));
-  state.legacyBattleRules=input.companionTactics!==true;state.legacyMerchantAuto=input.version<7;
+  state.legacyBattleRules=input.companionTactics!==true;state.legacyAmbush=input.ambushV2!==true;state.legacyMerchantAuto=input.version<7;
   state.legacyWorldBeastAuto=input.version<8;
   function play(){
     if(state.winner!==null)return null;

@@ -28,6 +28,7 @@ export function soloChoice(input,elapsed){
 // tick, a validated command, and toggling auto. No client stats are applied.
 export function simulateSolo(start){
  const {run,code,kind,player,member:vitals,auto}=normalize(start);
+ if(!run.hex&&run.battle.ambushV2!==true)run.battle.legacyAmbush=true;
  const member={...vitals,code,save:{P:player}};
  const room={members:[member],autoPlayers:{[code]:!!auto},dungeon:{enemies:{[run.enemyId]:{kind}}}};
  const unexpected=()=>{throw Error('unsupported_solo_engine_operation');};

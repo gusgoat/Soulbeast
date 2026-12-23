@@ -13,7 +13,7 @@ export async function ensurePersonal(room,member,combat,uuid,now,actionsVersion=
   const enemies=Object.fromEntries(Object.entries(own.dungeon.enemies).map(([id,e])=>[id,{kind:e.kind,position:e.position,home:e.home,patrol:e.patrol,appearance:e.appearance,plan:e.encounterPlan}]));
   // The inventory adapter normalizes the same equipment/team defaults as battles.
   await combat.inventory(room,member,{});
-  p=room.personal[member.code]={id:uuid(),code:member.code,floor:room.floor,issuedAt:now(),enemies,traps:await combat.trapPlacements(room.floor),seq:0,state:personalState(member.save.P,member),spent:{},receipts:{},stateRevision:0};
+  p=room.personal[member.code]={id:uuid(),ambushV2:true,code:member.code,floor:room.floor,issuedAt:now(),enemies,traps:await combat.trapPlacements(room.floor),seq:0,state:personalState(member.save.P,member),spent:{},receipts:{},stateRevision:0};
   room.revision=(room.revision||0)+1;
  }else if(p.suspended&&(room.dungeon.boss==='guarding'||p.actionsVersion===3&&room.dungeon.boss==='defeated')&&!room.personalGather){rebasePersonal(room,member);p.suspended=false;p.bossDefeated=room.dungeon.boss==='defeated';}
  if(actionsVersion===3&&p.actionsVersion!==3){

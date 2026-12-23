@@ -1798,7 +1798,9 @@ const HexBattle = (function makeHexRules(oldShots=false) {
       }
     }
     for(const unit of units){
-      if(!unit.temporary&&jobOf(unit)==='gunner'&&unit.level>=55)unit.ambushHits=2;
+      if(!unit.temporary&&jobOf(unit)==='gunner'&&unit.level>=55){
+        unit.ambushHits=2;unit.ambushTurns=0;
+      }
     }
     const byId=new Map(units.map(u=>[u.id,u]));
     if(prepareFighter)
@@ -2900,6 +2902,7 @@ const classicStatus={
     if(raw.summon==='enemySpirit'){model.spiritUsed=true;unit.hp=Math.ceil(unit.max/2);unit.mp=Math.ceil(unit.maxMp/2);}
     if(combatRevision>=3)unit.owner=human(u)?u.id:u.owner;
     unit.pos=pos;unit.id='summon-'+s.units.length;unit.team=u.team;unit.temporary=raw.life||3;
+    delete unit.ambushHits;delete unit.ambushTurns;
     if(raw.summon==='merc'&&!s.legacyBattleRules){
       unit.mercenary=true;
       unit.reserve=[];
@@ -3477,7 +3480,16 @@ const classicStatus={
 
   function next(s) {
     if(s.winner!==null)return;
-    const actor=current(s),team=actor.team;actor.acted=true;delete actor.ambushHits;if(actor.darkShieldTurns&&!--actor.darkShieldTurns)actor.darkShield=0;if(actor.bossDodgeTurns>0)actor.bossDodgeTurns--;
+    const actor=current(s),team=actor.team;actor.acted=true;
+    // Passive: charge only on this fighter's turn end. A dodge is not an action.
+    // Old rooms with no counter and pre-change recordings keep the opening-only dodge.
+    if(s.legacyAmbush||actor.temporary||actor.ambushTurns==null){
+      delete actor.ambushHits;
+    }else if(++actor.ambushTurns>=2){
+      actor.ambushTurns=0;
+      actor.ambushHits=2;
+    }
+    if(actor.darkShieldTurns&&!--actor.darkShieldTurns)actor.darkShield=0;if(actor.bossDodgeTurns>0)actor.bossDodgeTurns--;
     if(actor.hiddenTurns&&!s.justHid&&--actor.hiddenTurns===0)delete actor.hiddenTurns;
     s.justHid=false;
     delete actor.strike;
@@ -6746,7 +6758,7 @@ async function flightContact(ms,approach){
  // Paint in the SVG board's own units, using the exact cells committed by areaPreview.
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='../skill-fx/stage.html?v=field-tactics-1';
+skillStage.src='../skill-fx/stage.html?v=field-ambush-2';
 const skillStageReady=new Promise(resolve=>skillStage.addEventListener('load',resolve,{once:true}));
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;
@@ -7931,6 +7943,15 @@ return {names,reward:balancePartyReward};})();
  function showStatusIcons(container,u,detail){
    const entries=[], turns=n=>n?' · '+n+' ตา':'';
    function add(active,key,label){if(active)entries.push([key,label]);}
+   if(u.hp>0&&!u.temporary&&u.ambushTurns!=null&&!s.legacyAmbush){
+     const hits=u.ambushHits,ready=2-u.ambushTurns;
+     let lang;
+     try{lang=localStorage.getItem('sealbeast_language_v1')||localStorage.getItem('soulbeast_supabase_test_language_v1')}catch{}
+     const label=lang==='en'?'Ambush · '+hits+'/2 dodges · refills in '+ready+' of your turns':
+       lang==='zh-CN'?'伏击 · 闪避 '+hits+'/2 · 自身再行动 '+ready+' 回合后恢复':
+       'ซุ่มยิง · หลบได้อีก '+hits+'/2 ครั้ง · เติมในอีก '+ready+' เทิร์นของตัวเอง';
+     entries.push([22,label,hits]);
+   }
    add(u.darkWarning,'⚠','กำลังเตรียมท่าใหญ่');add(u.darkShield>0,'🛡','เกราะพันธนาการ '+u.darkShield+' HP');add(!u.hp,'✚','หมดสติ');
    add(u.assassinDodge,22,'วิชาลับนักฆ่า · '+(u.assassinDodge?.ready?'พร้อมหลบ':'หลบไปแล้ว')+turns(u.assassinDodge?.turns));
    add(u.enduranceTurns,'protectIcon','อึดทน · ลดดาเมจ 50%'+turns(u.enduranceTurns));
@@ -7959,12 +7980,17 @@ return {names,reward:balancePartyReward};})();
    }
    container.className=detail?'status-list':'status-strip';container.replaceChildren();
    container.title=entries.map(e=>e[1]).join(' · ');
-   for(const [key,label] of entries){
+   for(const [key,label,dodges] of entries){
      const icon=document.createElement('span');icon.className='status-icon';icon.title=label;icon.setAttribute('aria-label',label);icon.setAttribute('role','img');
      if(typeof key==='number'){
        Object.assign(icon.style,{backgroundImage:'url('+art.statusAtlas+')',backgroundSize:'600% 400%',backgroundPosition:(key%6*20)+'% '+(Math.floor(key/6)*100/3)+'%'});
      }else if(statusImages[key]||art[key])icon.style.backgroundImage='url('+(statusImages[key]||art[key])+')';
      else icon.textContent=key;
+     if(dodges!=null&&!detail){
+       icon.textContent=String(dodges);
+       Object.assign(icon.style,{color:dodges?'#fff4ba':'#ddd',fontWeight:'bold',fontSize:'12px',
+         textShadow:'0 0 2px #000,0 0 3px #000,1px 1px 1px #000',filter:dodges?'none':'grayscale(1)'});
+     }
      if(detail){const row=document.createElement('span');row.append(icon,label);container.append(row);}else container.append(icon);
    }
  }
@@ -9279,7 +9305,7 @@ const SealVFX=(()=>{
      if(e.data.replay?.rules!==(liveColosseum?'colosseum-lab-v1':'world-lab-v1'))return;
      livePacket=e.data;
      try{
-       const open=liveColosseum?(await import('../colosseum-lab.mjs?v=field-tactics-1')).openColosseumLab:(await import('../world-lab.mjs?v=field-tactics-1')).openWorldLab;
+       const open=liveColosseum?(await import('../colosseum-lab.mjs?v=field-ambush-2')).openColosseumLab:(await import('../world-lab.mjs?v=field-ambush-2')).openWorldLab;
        const openRaid=input=>open(input,H,applyFighterProfile,commonBeastScale);
        raidAudio=sounds;dodgeMotion=dodgeAt;
        void sounds.warm('dodge');

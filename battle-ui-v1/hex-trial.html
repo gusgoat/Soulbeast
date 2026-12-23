@@ -4272,7 +4272,7 @@ return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHov
 const opponent=u=>u.team!==0,playbackSpeed=1;
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='skill-fx/stage.html?v=field-tactics-1';
+skillStage.src='skill-fx/stage.html?v=field-ambush-2';
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;
 const nativeLayers=new Set();
@@ -5001,6 +5001,15 @@ return {names,reward:balancePartyReward};})();
  function showStatusIcons(container,u,detail){
    const entries=[], turns=n=>n?' · '+n+' ตา':'';
    function add(active,key,label){if(active)entries.push([key,label]);}
+   if(u.hp>0&&!u.temporary&&u.ambushTurns!=null&&!s.legacyAmbush){
+     const hits=u.ambushHits,ready=2-u.ambushTurns;
+     let lang;
+     try{lang=localStorage.getItem('sealbeast_language_v1')||localStorage.getItem('soulbeast_supabase_test_language_v1')}catch{}
+     const label=lang==='en'?'Ambush · '+hits+'/2 dodges · refills in '+ready+' of your turns':
+       lang==='zh-CN'?'伏击 · 闪避 '+hits+'/2 · 自身再行动 '+ready+' 回合后恢复':
+       'ซุ่มยิง · หลบได้อีก '+hits+'/2 ครั้ง · เติมในอีก '+ready+' เทิร์นของตัวเอง';
+     entries.push([22,label,hits]);
+   }
    add(!u.hp,'✚','หมดสติ');add(u.immortalWorld,3,'อมตะ');
    add(u.undying,'undying-oath','คำสัตย์เหนือความตาย'+turns(u.undying));
    add(u.hp===1&&u.lifePearlActive,'life-pearl','ไข่มุกค้ำชีพ');
@@ -5027,12 +5036,17 @@ return {names,reward:balancePartyReward};})();
    }
    container.className=detail?'status-list':'status-strip';container.replaceChildren();
    container.title=entries.map(e=>e[1]).join(' · ');
-   for(const [key,label] of entries){
+   for(const [key,label,dodges] of entries){
      const icon=document.createElement('span');icon.className='status-icon';icon.title=label;icon.setAttribute('aria-label',label);icon.setAttribute('role','img');
      if(typeof key==='number'){
        Object.assign(icon.style,{backgroundImage:'url('+art.statusAtlas+')',backgroundSize:'600% 400%',backgroundPosition:(key%6*20)+'% '+(Math.floor(key/6)*100/3)+'%'});
      }else if(statusImages[key]||art[key])icon.style.backgroundImage='url('+(statusImages[key]||art[key])+')';
      else icon.textContent=key;
+     if(dodges!=null&&!detail){
+       icon.textContent=String(dodges);
+       Object.assign(icon.style,{color:dodges?'#fff4ba':'#ddd',fontWeight:'bold',fontSize:'12px',
+         textShadow:'0 0 2px #000,0 0 3px #000,1px 1px 1px #000',filter:dodges?'none':'grayscale(1)'});
+     }
      if(detail){const row=document.createElement('span');row.append(icon,label);container.append(row);}else container.append(icon);
    }
  }
@@ -5991,10 +6005,10 @@ const hexCardTypes={"alchemist-female":[],"alchemist-male":[],"archdruid-female"
      if(livePacket||e.origin!==location.origin||e.source!==parent||e.data?.type!=='hex-world-room')return;
      livePacket=e.data;
      try{
-       const openRaid=livePacket.activity?await import('./live-encounter.mjs?v=field-tactics-1').then(({openEncounter})=>input=>{
+       const openRaid=livePacket.activity?await import('./live-encounter.mjs?v=field-ambush-2').then(({openEncounter})=>input=>{
          const run=openEncounter(input);
          return {...run,step(){const turn=run.step();if(!turn)return null;return {...turn.action,path:turn.path,before:turn.before};}};
-       }):(await import('./world-raid-v1.mjs?v=field-tactics-1')).openRaid;
+       }):(await import('./world-raid-v1.mjs?v=field-ambush-2')).openRaid;
        try{
          const sound=await import('./world-raid-audio.mjs?v=battle-sound-1');
          configureFieldAudio(sound);

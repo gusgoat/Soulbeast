@@ -32,7 +32,7 @@ export function createPersonalStart(grant,state,enemyId,sequence,auto=false){
   return spec.nightAura?globalThis.SoulBeastClock.applyNightAura(u):u;
  });
  const time=grant.issuedAt+sequence;
- const start={personalVersion:PERSONAL_VERSION,run:{id,kind:'solo',enemyId,participants:[grant.code],status:'active',wallets:{[grant.code]:built.gold},nextTurnAt:time+350,startedAt:time,loading:{pending:[grant.code],deadline:time+90000},battle:{kind:'dungeonParty',allies:built.team,enemies,round:0,turns:0,queue:[],cur:null,log:[],fx:[],effects:[]}},code:grant.code,kind:enemy.kind,auto:!!auto,member:{...copy(state.member),exploring:false},player};
+ const start={personalVersion:PERSONAL_VERSION,run:{id,kind:'solo',enemyId,participants:[grant.code],status:'active',wallets:{[grant.code]:built.gold},nextTurnAt:time+350,startedAt:time,loading:{pending:[grant.code],deadline:time+90000},battle:{kind:'dungeonParty',ambushV2:grant.ambushV2===true,allies:built.team,enemies,round:0,turns:0,queue:[],cur:null,log:[],fx:[],effects:[]}},code:grant.code,kind:enemy.kind,auto:!!auto,member:{...copy(state.member),exploring:false},player};
  if(grant.hexVersion===1)startDungeonHex(start.run,[{code:grant.code,save:{P:player}}],{[grant.code]:grant.hexFormations},engine);
  return start;
 }
