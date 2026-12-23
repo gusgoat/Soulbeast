@@ -418,6 +418,19 @@ function skillList(b,tab,sections){
  // spending a page of the skill grid on them.
  return more;
 }
+// Display only the signs of the existing, class-adjusted equipment comparison.
+function gearTrend(row){
+ const better=all(row,'[data-gear-delta="1"]').length;
+ const worse=all(row,'[data-gear-delta="-1"]').length;
+ if(!better&&!worse)return null;
+ const icons=el('mp-gear-trend','span');
+ icons.setAttribute('aria-hidden','true');
+ const signs=better&&worse?['up','down']:Array(Math.min(2,better+worse)).fill(better?'up':'down');
+ for(const sign of signs)icons.append(el('mp-arrow-'+sign,'i'));
+ const label=better&&worse?t('มีทั้งค่าสูงขึ้นและต่ำลง','Some stats increase and some decrease','属性有升有降'):
+   better?t('ค่าสูงขึ้น','Stats increase','属性提升'):t('ค่าต่ำลง','Stats decrease','属性降低');
+ return {icons,label};
+}
 function equipmentList(b,tab,worn,stock){
  b.book.classList.add('mp-equipment');
  const returnLabel=t('กลับไปหน้าอุปกรณ์','Back to equipment','返回装备');
@@ -457,14 +470,18 @@ function equipmentList(b,tab,worn,stock){
     tile.append(el('mp-gear-outline','span','◇'),description);
    }else{
     const status=slot+(command?.disabled?' · '+text(command):'');
-    description.append(el('','b',name),el('','small',status));
-    const stat=text($(row,'.grow > div.sub')).split(' · ')[0];
-    if(stat)description.append(el('mp-gear-stat','span',stat));
+    const trend=equipped?null:gearTrend(row);
+    const type=el('','small',status);
+    description.append(el('','b',name),trend?wrap('mp-gear-meta',type,trend.icons):type);
+    if(equipped){
+     const stat=text($(row,'.grow > div.sub')).split(' · ')[0];
+     if(stat)description.append(el('mp-gear-stat','span',stat));
+    }
     tile.append(art||el('mp-gear-outline','span','✦'),description);
     tile.classList.toggle('mp-legend',!!$(row,'.legendary,.lgn'));
     if(!equipped&&command&&!command.disabled)tile.dataset.canEquip='';
     tile.setAttribute('aria-haspopup','dialog');
-    tile.setAttribute('aria-label',name+' · '+status);
+    tile.setAttribute('aria-label',name+' · '+status+(trend?' · '+trend.label:''));
     tile.onclick=()=>{
      const saved=pages.get(pageKey);
      if(saved)saved.anchor=i;

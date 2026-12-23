@@ -2,7 +2,7 @@
 import {makeRaidRules,raidActors} from './world-raid-v1.mjs?v=field-ambush-1hit';
 
 export function openEncounter(input){
-  const H=makeRaidRules(input.seed,input.version||2,!(input.version>=4||input.shotCover===true)),sides=input.sides;
+  const H=makeRaidRules(input.seed,input.version||2,!(input.version>=4||input.shotCover===true),input.ambushV3===true),sides=input.sides;
   H.setBoardRows(input.boardRows===8?8:6);
   if(!Array.isArray(sides)||sides.length!==2)throw Error('invalid encounter');
   const entries=sides.map(members=>{

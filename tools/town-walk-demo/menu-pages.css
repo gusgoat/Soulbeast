@@ -605,6 +605,22 @@
  #app .mp-gear-pane .mp-nav{grid-template-columns:32px minmax(0,1fr) 32px}
 }
 
+/* Keep comparison arrows beside the item type even on short landscape screens. */
+#app .mp-stock .mp-gear-meta{display:flex;align-items:center;min-width:0;gap:6px}
+#app .mp-stock .mp-gear-meta small{display:block;min-width:0}
+#app .mp-gear-trend{display:inline-flex;align-items:center;gap:2px;flex:none;pointer-events:none;
+ filter:drop-shadow(0 1px 1px #031019c9)}
+#app .mp-gear-trend i{display:block;width:12px;height:17px;
+ clip-path:polygon(50% 0,100% 47%,68% 47%,68% 96%,63% 100%,37% 100%,32% 96%,32% 47%,0 47%)}
+#app .mp-gear-trend .mp-arrow-up{background:linear-gradient(#6ff4a0,#19cd79)}
+#app .mp-gear-trend .mp-arrow-down{background:linear-gradient(#ff756c,#ff434d);transform:rotate(180deg)}
+@container (max-height:60px) or (max-width:155px){
+ #app .mp-stock .mp-gear-meta{gap:4px}
+ #app .mp-gear-trend i{width:9px;height:12px}
+ #app .mp-stock .mp-gear-meta small{font-size:10px}
+ #app .mp-stock .mp-gear-copy:has(.mp-gear-meta) b{-webkit-line-clamp:1}
+}
+
 /* Team roster. Keep the portrait and name at their original on-screen sizes.
    In portrait, the action strip shares the space to the right of the artwork. */
 #app .mp-book .mp-roster .unit-frame.pet-tile{

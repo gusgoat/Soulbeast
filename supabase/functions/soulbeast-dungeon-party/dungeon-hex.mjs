@@ -86,7 +86,7 @@ export function startDungeonHex(run,members,formations,engine,lab=null){
   const us=b.allies.filter(u=>u.ownerCode===m.code);
   return {units:us.map(model),spots:dungeonFormation(members.length,formations?.[m.code]||m.save.P.hexFormations,us)};
  }),[{units:b.enemies.map(model),spots:b.enemies.every(u=>u.regionalStart)?b.enemies.map(u=>u.regionalStart):dungeonFormation(1,null,b.enemies)}]];
- const {state:s,H}=lab?openPartyLab(lab,sides,[members.flatMap(m=>b.allies.filter(n=>n.ownerCode===m.code)),b.enemies]):openEncounter({boardRows:8,version:4,seed:seedFor(run,0),sides});
+ const {state:s,H}=lab?openPartyLab(lab,sides,[members.flatMap(m=>b.allies.filter(n=>n.ownerCode===m.code)),b.enemies]):openEncounter({boardRows:8,version:4,ambushV3:b.ambushV3===true,seed:seedFor(run,0),sides});
  const all=[...b.allies,...b.enemies];
  for(const u of s.units){
   const n=all.find(n=>n.id===u.nativeId);

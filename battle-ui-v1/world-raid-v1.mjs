@@ -3042,7 +3042,7 @@ function loadSkillBook(data, skills, coverage, oldShots=false) {
   }
   return book;
 }
-function makeRaidRules(seed,combatRevision,oldShots=false){
+function makeRaidRules(seed,combatRevision,oldShots=false,ambushV3=true){
   const Math=Object.create(globalThis.Math);
   Math.random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   // Keep saved formations in their original axial coordinates. The added top row is r = -1.
@@ -3443,14 +3443,14 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
   function partyLineup(members,minimum=2){
     if(!Array.isArray(members)||members.length<minimum||members.length>3)throw new RangeError('ปาร์ตี้ต้องมีผู้เล่น '+minimum+'–3 คน');
     const entries=[],span=startRows/members.length;
-    members.forEach(({leader,beasts},seat)=>{
+    members.forEach(({leader,beasts,leaderLevel},seat)=>{
       const limit=legacy.actors[leader]?.companionLimit;
       if(!limit||!Array.isArray(beasts)||beasts.length>limit||beasts.some(id=>!legacy.actors[id]?.species))throw new RangeError('ทีมของผู้ผนึกไม่ถูกต้อง');
       const owner=entries.length,first=startRow+span*seat;
       [leader,...beasts].forEach((id,slot)=>{
         const depth=[0,1,2,1,0][slot];
         const lane=members.length===1?[2,1,3,4,0][slot]:[0,span-1,0,0,span-1][slot];
-        entries.push({id,owner:slot?owner:null,seat,slot,first,last:first+span-1,start:[depth,first+lane]});
+        entries.push({id,level:slot?undefined:leaderLevel,owner:slot?owner:null,seat,slot,first,last:first+span-1,start:[depth,first+lane]});
       });
     });
     return entries;
@@ -3516,6 +3516,11 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
         }else if(owners[i]!==null){
           u.owner=side[owners[i]].id;
         }
+      }
+    }
+    if(ambushV3)for(const u of units){
+      if(legacy.actors[u.characterId]?.base==='gunner'&&u.level>=55){
+        u.ambushLimit=1;u.ambushHits=1;u.ambushTurns=0;
       }
     }
     if(fastTrial)for(const u of units)if(u.characterId==='raiju-deity'||gunJobs.has(u.characterId.replace(/-(male|female)$/,'')))u.speed=229;
@@ -3759,11 +3764,11 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     if(target.guard||target.away)return target;
     return s.units.find(v=>v!==target&&v.team===target.team&&v.hp>0&&!v.away&&!v.hiddenTurns&&v.guard&&separation(v,target)===1)||target;
   }
-  function damage(sk,actor,target){
+  function damage(sk,actor,target,hits=sk.raw?.hits||1){
     if(modifier(target,sk.physical?'immune_p':'immune_m'))return 0;
     const attackStat=modifier(actor,sk.physical?'patk':'matk');
     const defense=target.defense*Math.max(.15,1+modifier(target,sk.physical?'pdef':'mdef')-(sk.raw?.pi||0))*(sk.physical&&target.command?1+.3*target.commandScale:1)*(sk.physical&&target.guard?1.3:1)*(sk.physical&&target.weakened ? .7 : 1);
-    return Math.max(1,Math.round(sk.power*(sk.raw?.hits||1)*Math.max(.15,1+attackStat)*actor.strength*(actor.worldAttackScale||1)*(actor.charged||1)*(sk.physical&&actor.weakened ? .7 : 1)*
+    return Math.max(1,Math.round(sk.power*hits*Math.max(.15,1+attackStat)*actor.strength*(actor.worldAttackScale||1)*(actor.charged||1)*(sk.physical&&actor.weakened ? .7 : 1)*
       (sk.physical&&actor.command?1+.4*actor.commandScale:1)/defense));
   }
   function removeProp(s,prop){
@@ -4057,6 +4062,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     if(raw.summon==='enemySpirit'){model.spiritUsed=true;unit.hp=Math.ceil(unit.max/2);unit.mp=Math.ceil(unit.maxMp/2);}
     if(combatRevision>=3)unit.owner=human(u)?u.id:u.owner;
     unit.pos=pos;unit.id='summon-'+s.units.length;unit.team=u.team;unit.temporary=raw.life||3;
+    delete unit.ambushHits;delete unit.ambushTurns;delete unit.ambushLimit;
     if(raw.summon==='merc'&&!s.legacyBattleRules){
       unit.mercenary=true;
       unit.reserve=[];
@@ -4184,6 +4190,9 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
   function next(s) {
     if(s.winner!==null)return;
     const actor=current(s),team=actor.team;
+    if(!actor.temporary&&actor.ambushTurns!=null&&++actor.ambushTurns>=2){
+      actor.ambushTurns=0;actor.ambushHits=1;
+    }
     if(actor.hiddenTurns&&!s.justHid&&--actor.hiddenTurns===0)delete actor.hiddenTurns;
     s.justHid=false;
     delete actor.strike;
@@ -4288,10 +4297,16 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     const offensive=!!sk.power&&!sk.heal;
     if(offensive){
       for(const wall of walls)hitWall(s,wall,Math.round(damage(sk,actor,wall)*wallFactor(s,wall,actor,v,area)));
-      const totals=new Map(),criticals=new Set();
+      const totals=new Map(),criticals=new Set(),evaded=new Set();
       for(const original of affected){
         const discovered=original.hiddenTurns&&['arc','triangle','ring','burst'].includes(sk.shape);
         const recipient=discovered?original:protector(s,original);
+        let hits=sk.raw?.hits||1;
+        if(!recipient.temporary&&recipient.ambushHits>0){
+          recipient.ambushHits--;
+          s.lastDodges.push(recipient.id);
+          if(--hits===0){evaded.add(original);continue;}
+        }
         if(modifier(recipient,'eva')>0&&Math.random()<modifier(recipient,'eva')){
           s.lastDodges.push(recipient.id);
           if(hasPassive(recipient,'wukong_magic_hair'))recipient.magicHair=true;
@@ -4299,7 +4314,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
         }
         const chanceFromHeight=hillAccuracy(s,actor,recipient,sk);
         if(chanceFromHeight<1&&Math.random()>=chanceFromHeight){s.lastDodges.push(recipient.id);continue;}
-        let amount=damage(sk,actor,recipient);
+        let amount=damage(sk,actor,recipient,hits);
         const boosted={
           valsaroth_burning_decree:recipient.status.burn&&280,
           velkar_oath_reckoning:(actor.previousAttackers?.has(recipient.id)||actor.attackers?.has(recipient.id))&&205,
@@ -4334,13 +4349,14 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
         if(actual>0)s.damageEvents.push({id:recipient.id,amount:actual,crit:criticals.has(recipient.id)});
       }
       if(sk.id)affected=[...totals.keys()].filter(t=>totals.get(t)>0);
+      if(evaded.size)affected=affected.filter(t=>!evaded.has(t)||totals.has(t));
       if(parried.size){
         affected=affected.filter(t=>!parried.has(t));s.lastHits=s.lastHits.filter(h=>!parried.has(h.recipient));
       }
       if(sk.drain)actor.hp=Math.min(actor.max,actor.hp+Math.round(lost*sk.drain));
       if(sk.hitsBurrow)for(const unit of affected)if(unit.away==='ground_p1')delete unit.away;
       if(sk.radialPush)s.pushed=pushOutward(s,v,affected);
-      if(sk.tactic==='push'&&v.hp>0&&!parried.has(v)){
+      if(sk.tactic==='push'&&v.hp>0&&!parried.has(v)&&!evaded.has(v)){
         const near=footprint(v).find(p=>distance(actor.pos,p)===1);
         if(near){
           const dest={q:v.pos.q+near.q-actor.pos.q,r:v.pos.r+near.r-actor.pos.r};
@@ -4684,9 +4700,9 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
 }
 // The service and the replay use this exact synchronous ruleset and seed.
 export function openRaid(input) {
-  const H=makeRaidRules(input.seed,input.version||1,input.shotCover!==true), members=input.members;
+  const H=makeRaidRules(input.seed,input.version||1,input.shotCover!==true,input.ambushV3===true), members=input.members;
   H.setBoardRows(input.boardRows===8?8:6);
-  const state=H.create('worldBoss',false,[members.map(m=>({leader:m.units[0].art,beasts:m.units.slice(1).map(u=>u.art)}))]);
+  const state=H.create('worldBoss',false,[members.map(m=>({leader:m.units[0].art,leaderLevel:input.ambushV3===true?m.units[0].level:undefined,beasts:m.units.slice(1).map(u=>u.art)}))]);
   const seatDamage=members.map(()=>0);
   for(const u of state.units.filter(u=>!u.team)){
     const {seat,slot}=u.partySlot, member=members[seat], actual=member.units[slot];
