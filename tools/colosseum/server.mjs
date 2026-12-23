@@ -479,7 +479,7 @@ function createArena({loadCharacter=null,ranking=null,siteOrigin=null,lobbyRecon
  }
  async function handle(req,url){
   if(url.pathname==='/healthz'&&['GET','HEAD'].includes(req.method)){
-   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','X-Soulbeast-Pacing':'forecast-15-30','X-Soulbeast-Field-Skills':'nine-v3','X-Soulbeast-Team-Comms':'v1','X-Soulbeast-Board-Rows':String(ARENA_BOARD_ROWS),'X-Soulbeast-Hill-Cover':'v1','X-Soulbeast-Rules':'129',...publicHeaders(req)}});
+   return new Response(null,{status:204,headers:{'X-Soulbeast-Combat':'colosseum-lab-v1','X-Soulbeast-Pacing':'forecast-15-30','X-Soulbeast-Field-Skills':'nine-v3','X-Soulbeast-Team-Comms':'v1','X-Soulbeast-Board-Rows':String(ARENA_BOARD_ROWS),'X-Soulbeast-Hill-Cover':'v1','X-Soulbeast-Rules':'131',...publicHeaders(req)}});
   }
   if(['/ranked-health','/ranked-team-health'].includes(url.pathname)&&['GET','HEAD'].includes(req.method)){
    return new Response(null,{status:await rankedReady()?204:503,

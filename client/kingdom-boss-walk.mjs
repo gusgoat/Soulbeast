@@ -238,7 +238,7 @@ function mount(scene,context){
   const opened=frame;
   const legacy=()=>{if(opened!==frame)return;field?.stop();field=null;ready=visible=false;clearTimeout(polling);waitTurn=null;frame.src=new URL('../tools/town-walk-demo/menu.html?v=projectile-2&partyBattle=1&kingdomBoss=1&city='+scene.country+'-capital',import.meta.url);};
   if((context.environment==='live'||(context.environment==='test'&&sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))){
-   import('./kingdom-battle-field.mjs?v=kb-lab-1').then(({kingdomBattleField})=>{
+   import('./kingdom-battle-field.mjs?v=kb-tactics-131').then(({kingdomBattleField})=>{
     if(opened!==frame)return;
     field=kingdomBattleField(frame,context.code,scene.country==='blue'?'moon-1':scene.country==='red'?'dragon-1':'training-1',()=>{
      if(fight?.status==='active'&&!withdrawing&&!requesting){withdrawing=true;clearTimeout(polling);void advance(true);}
