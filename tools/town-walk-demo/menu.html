@@ -589,6 +589,157 @@ body #app.landscape-menu:not(.online-combat-mode,:has(.cw-battle))>main>.stack {
 }
 </style>
 
+<style>
+/* The header stays visible while each war topic scrolls as a single document. */
+#app main:has(>.kw-shell),#app.landscape-menu main:has(>.kw-shell){
+ display:block!important;min-height:0;overflow:hidden!important;padding:5px 9px 9px!important;box-sizing:border-box
+}
+#app .kw-shell{
+ display:flex;flex-direction:column;gap:7px;color:#ecf4f2;height:100%;min-height:0;max-width:1140px;margin:auto;
+ font-size:14px;line-height:1.5;--kw-line:#b899595e;--kw-gold:#ffe1a1;container:kingdom / inline-size
+}
+.kw-shell *{box-sizing:border-box}
+#app .kw-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:none}
+#app .kw-head h2{margin:0 auto 0 0;color:var(--kw-gold);font-size:clamp(16px,4.9vw,21px);line-height:1.3;text-shadow:0 2px 2px #000}
+#app .kw-tools,#app .kw-tabs{display:flex;align-items:stretch;gap:5px}
+#app .kw-tabs{width:100%;order:3}
+#app .kw-head button{
+ appearance:none;position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-height:38px;
+ color:#e7eeed;border-radius:9px;border:1px solid #95774b;background:linear-gradient(#163d4c,#0b2230 75%);
+ font:inherit;font-size:14px;font-weight:600;line-height:1.3;padding:4px 9px;box-shadow:inset 0 1px 2px #fff2,0 2px 3px #0005;
+ cursor:pointer;touch-action:manipulation
+}
+#app .kw-tools button{color:var(--kw-gold);min-width:37px;padding:5px 7px}
+#app .kw-tools button b{font-size:11px;position:absolute;right:-4px;top:-4px;padding:1px 5px;border:1px solid #efc679;background:#962e28;border-radius:12px;color:white}
+#app .kw-tabs button{flex:1;padding:5px 1px;color:#cddadf;border-color:#536372;min-width:0}
+#app .kw-head button svg{color:#ffdb93;flex:none}
+#app .kw-tabs button[aria-pressed=true]{
+ background:linear-gradient(#ffdf92,#cf9952);box-shadow:0 1px 4px #0006,inset 0 0 0 2px #79542c;
+ color:#2f1b0d;border-color:#f4d58a;text-shadow:0 1px #ffeeb06b
+}
+#app .kw-tabs button[aria-pressed=true] svg{color:inherit}
+#app .kw-head button:active{transform:translateY(1px)}
+#app .kw-head button:disabled{opacity:.6}
+#app .kw-scroll{
+ overflow-y:auto;overflow-x:hidden;min-height:0;flex:1;overscroll-behavior:contain;
+ scrollbar-color:#b59a62 #122232;scrollbar-width:thin;padding:1px 3px 20px 1px;scroll-padding-top:4px
+}
+#app .kw-scroll::-webkit-scrollbar{width:6px}
+#app .kw-scroll::-webkit-scrollbar-thumb{background:#b59a62;border-radius:6px}
+#app .kw-scroll>.npc-service-banner{margin-top:12px}
+#app .kw-scroll :is(h3,h4,p){margin:0;line-height:1.5}
+#app .kw-scroll h3{font-size:17px;color:var(--kw-gold)}
+#app .kw-scroll small{font-size:13px;line-height:1.55;color:#bbd0da}
+#app .kw-scroll [role=alert]{color:#ffba8c;margin-bottom:5px}
+#app .kw-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#app .kw-choices .cw-country-choice {display:flex;flex-direction:column;align-items:center;min-width:0;gap:5px;padding:7px 3px}
+#app .kw-choices .cw-country-choice .cw-flag{width:100%;max-width:clamp(82px,25dvh,142px);height:auto;object-fit:contain}
+#app .kw-choices .cw-country-choice b{font-size:clamp(12px,3vw,16px);white-space:normal}
+#app .kw-scroll .card,#app .kw-state{
+ padding:11px 12px;min-width:0;gap:7px;border:1px solid var(--kw-line);border-radius:12px;
+ background:linear-gradient(125deg,#123247,#0b1a29 80%);box-shadow:inset 0 1px #fff1,0 2px 4px #0003
+}
+#app .kw-field,#app .kw-post,#app .kw-atlas,#app .kw-rewards,#app .kw-rules{display:grid;align-items:start;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0}
+#app .kw-state{display:flex;align-items:center;gap:10px;background:linear-gradient(105deg,#123a3b,#0b2231);padding:8px 10px}
+#app .kw-state .cw-flag{width:45px;height:30px;flex:none;object-fit:contain}
+#app .kw-state strong{font-size:16px;color:var(--kw-gold)}
+#app .kw-state small{display:block;font-size:12px}
+#app .kw-state b{margin-left:auto;text-align:right;font-size:13px}
+#app .kw-shell .kw-yes{color:#8df6be}
+#app .kw-post>.card{display:flex;flex-direction:column;align-items:stretch}
+#app .kw-post>.card>.row{display:flex;flex-wrap:wrap}
+#app .kw-post>.card .cw-owner{font-size:14px;align-items:center}
+#app .kw-post>.card .cw-owner .cw-flag{width:34px;height:auto;flex:none}
+#app .kw-members{order:3;border-top:1px solid var(--kw-line);padding-top:5px}
+#app .kw-scroll summary{color:var(--kw-gold);cursor:pointer;padding:4px 0}
+#app .kw-scroll .cw-residents{padding-top:5px}
+#app .kw-scroll .kw-tip{margin:0 4px}
+#app .kw-atlas>.row{margin:0 2px;display:flex;gap:8px;align-items:center}
+#app .kw-atlas>.row>b{color:var(--kw-gold);font-size:16px}
+#app .kw-atlas [data-a=cwZoom]{min-height:34px;min-width:38px;padding:2px 9px;font-size:18px}
+#app .kw-atlas .cw-map-viewport{max-height:75dvh}
+#app .kw-post .card>small{order:2}
+#app .kw-post>.card>.cw-owner span{min-width:0}
+#app .kw-scroll .kw-post .card [data-a=cwAction]{min-height:40px;padding:6px 8px;line-height:1.45}
+#app .kw-team>section{display:grid;grid-template-columns:minmax(0,1fr)}
+#app .kw-team>section>:not(.row){grid-column:1/-1}
+#app .kw-team>section>.row{background:#0616218c;border:1px solid #416273;border-radius:9px;padding:8px;align-items:center}
+#app .kw-team>section>h3{order:-3}
+#app .kw-team>section>[data-a=cwTeam],#app .kw-team .cw-pet-picker{order:-2}
+#app .kw-team>section:has(.cw-pet-picker)>[data-a=cwTeam]{display:none}
+#app .kw-team .cw-pet-picker{gap:7px;padding-top:6px}
+#app .kw-team .cw-pet-grid{grid-template-columns:repeat(auto-fit,minmax(82px,1fr))}
+#app .kw-periods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 0;background:#031a28a8;border:1px solid #38596a;border-radius:8px}
+#app .kw-periods>div{display:grid;text-align:center}
+#app .kw-periods>div+div{border-left:1px solid #416170}
+#app .kw-periods span{font-size:13px;color:#b6c2ce}
+#app .kw-rewards .card>b{color:#a7efe6}
+#app .kw-rules h3 span{display:inline-block;margin-right:8px;color:#c4a76e;border-right:1px solid #ac935b9e;padding-right:8px;font:600 15px Georgia,serif}
+@container kingdom (max-width:350px){
+ #app .kw-head button{font-size:13px;gap:3px}
+ #app .kw-head button svg{width:16px}
+ #app .kw-state{gap:6px}
+ #app .kw-state .cw-flag{width:31px}
+ #app .kw-state b{font-size:12px;white-space:nowrap}
+ #app .kw-state small{font-size:11px}
+}
+@media(min-width:640px){
+ #app.landscape-menu main:has(>.kw-shell){padding:6px 8px 6px!important}
+ #app .kw-head .kw-tools button b{top:0;right:-3px}
+}
+@container kingdom (min-width:610px){
+ #app.landscape-menu .kw-head{padding-right:46px}
+ #app .kw-head{flex-wrap:nowrap;gap:8px}
+ #app .kw-head h2{white-space:nowrap;font-size:clamp(16px,2.15vw,20px)}
+ #app .kw-tabs{order:0;flex:1;max-width:530px;margin:auto}
+ #app .kw-field{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+ #app .kw-team>section,#app .kw-rewards,#app .kw-rules{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .kw-team .cw-pet-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #app .kw-team>section>h3:not(.row){grid-column:1;grid-row:1;align-self:center}
+ #app .kw-team>section:not(:has([data-a=cwTeam]))>h3:not(.row){grid-column:1/-1}
+ #app .kw-team>section>[data-a=cwTeam]{grid-column:2;grid-row:1}
+ #app .kw-team>section:has(.cw-pet-picker)>h3{display:none}
+ #app .kw-team .cw-pet-picker{border:0;padding:0;gap:5px}
+ #app .kw-team .cw-pet-picker>.row{order:-1}
+ #app .kw-team .cw-pet-picker>h4{display:none}
+ #app .kw-team .cw-pet-choice{min-width:0;padding:4px;gap:1px;min-height:0}
+ #app .kw-team .cw-pet-choice>img{width:54px;height:54px;object-fit:contain}
+ #app .kw-rewards,#app .kw-rules{align-items:stretch}
+ #app .kw-rewards>:is(.kw-access,.cw-monthly){grid-column:1/-1}
+ #app .kw-shell{gap:5px}
+ #app .kw-scroll .card{padding:8px 10px;gap:5px}
+ #app .kw-scroll .kw-state{padding:5px 9px}
+ #app .kw-post,#app .kw-atlas{gap:6px}
+}
+@container kingdom (min-width:610px) and (max-width:738px){
+ #app .kw-tabs button svg{display:none}
+ #app .kw-tabs button{font-size:13px}
+ #app .kw-scroll .kw-state{gap:6px;padding:4px 7px}
+ #app .kw-state .cw-flag{width:30px}
+ #app .kw-state b{white-space:nowrap;font-size:12px}
+ #app .kw-state small{font-size:11px}
+ #app .kw-post>.card .cw-owner{font-size:12px;gap:6px}
+ #app .kw-post>.card .cw-owner .cw-flag{width:26px}
+ #app .kw-scroll .kw-post>.card{padding:5px 9px;gap:3px}
+}
+@media(orientation:landscape){
+ @container kingdom (max-width:609px){
+  #app.landscape-menu .kw-tools{margin-right:46px}
+ }
+}
+@media(max-height:510px){
+ @container kingdom (min-width:435px) and (max-width:609px){
+  #app .kw-head:has(.kw-tabs) h2{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  #app .kw-tabs{width:auto;flex:1;order:0}
+  #app .kw-tabs button svg{display:none}
+  #app .kw-head button{font-size:13px}
+  #app .kw-head .kw-tools button b{top:0;right:-3px}
+  #app .kw-scroll .kw-state{padding:4px 8px}
+  #app .kw-scroll .kw-post>.card{padding:6px 10px;gap:4px}
+  #app .kw-scroll .kw-post{gap:5px}
+ }
+}
+</style>
 </head>
 <body style="margin:0;height:100%">
 <title>ตำนานผนึกอสูร</title>
@@ -3598,7 +3749,7 @@ function addTemporary(u,sk){if(!battleHasRoom(u))return false;let n;
  if(sk.summon==='clone'){n=JSON.parse(JSON.stringify(u));n.st=Object.fromEntries(Object.entries(u.st).map(([k,v])=>[k,Math.max(k==='hp'?1:0,Math.round(v*(k==='hp'?(u.cls&&baseOf(u.cls)==='thief'?.25:.5):.8)))]));n.hp=n.st.hp;n.mp=n.st.mp;n.skills=n.skills.slice();n.name='ร่างแยก '+u.name;n.shadowOwner=u.id;}
  else if(sk.summon==='enemySpirit'){const corpse=spiritCorpse(u);if(!corpse)return false;n=JSON.parse(JSON.stringify(corpse));n.name='วิญญาณ '+corpse.name;n.hp=Math.max(1,Math.round(n.st.hp*.5));n.mp=Math.round(n.st.mp*.5);n.skills=n.skills.filter(id=>!SK[id]?.summon);n.spiritSource=corpse.id;}
  else if(sk.summon==='golem'){n=wildUnit('bastion_golem',u.lv,0);n.name='โกเลมอัญเชิญ';n.taunt=3;n.skills=['attack','guard_taunt'];}
- else{const P=u.kind==='player'||u.owner!=null?S.P:u;if(!Number.isFinite(P.gold))P.gold=u.lv*30;const cost=mercenaryHireCost(u,P.gold);if(cost<1)return false;P.gold-=cost;const jobs=Object.keys(CLS).filter(c=>baseOf(c)!=='merchant'&&tierOf(c)<=Math.max(0,tierOf(u.cls)-1));const lv=Math.max(1,Math.floor(u.lv*.85));const eligible=jobs.filter(c=>tierOf(c)===0||lv>=(tierOf(c)===1?25:40));n=humanUnit('ทหารรับจ้าง',pick(eligible),lv,0);n.skills=n.skills.filter(id=>!SK[id].summon);}
+ else{const P=u.kind==='player'||u.owner!=null?S.P:u;if(!Number.isFinite(P.gold))P.gold=u.lv*30;const cost=mercenaryHireCost(u,P.gold);if(cost<1)return false;P.gold-=cost;const jobs=Object.keys(CLS).filter(c=>baseOf(c)!=='merchant'&&tierOf(c)<=Math.max(0,tierOf(u.cls)-1));const lv=Math.max(1,Math.floor(u.lv*.85));const eligible=jobs.filter(c=>tierOf(c)===0||lv>=(tierOf(c)===1?25:40));n=humanUnit('ทหารรับจ้าง',pick(eligible),lv,0);n.mercenary=true;n.reserve=[];n.bag={};n.skills=n.skills.filter(id=>!SK[id].summon);}
  n.id=u.id+'_summon_'+(B().summonSerial=(B().summonSerial||0)+1);n.side=u.side;n.owner=u.owner;n.kind='summon';n.temporary=true;n.summonLife=sk.life+1;n.cooldowns={};n.buffs=[];n.status={};n.dots=[];n.immune=null;n.enchant=null;delete n.uid;const placed=battlePlaceUnit(u,n);if(placed&&n.spiritSource){const corpse=[...foesOf(u),...(B().retiredUnits||[])].find(x=>x.id===n.spiritSource);if(corpse)corpse.spiritClaimed=true;}return placed;
 }
 function scoreValue(e){return Math.round(Math.max(1,e.lv||1)*(['human','player'].includes(e.kind)?15:e.boss?30:e.rare?20:8))}
@@ -4428,8 +4579,35 @@ function aiChoose(u){const form=chooseAutoForm(u);if(form)return [form,foesOf(u)
  u.aiRepeat=u.aiLast===chosen.id?(u.aiRepeat||0)+1:1;u.aiLast=chosen.id;
  return [chosen.id,chosen.t,chosen.a]}
 function battleLater(fn,ms){const battle=S.battle;const run=()=>{if(S.battle!==battle||!battle)return;if(window.WalkTutorial.battleLessonActive()||S.ui.trapNotice||['dosurrender','towerSurrenderConfirm'].includes(S.ui.confirm?.act)||TOWER_UI.busy&&S.battle?.towerRun){setTimeout(run,150);return}fn()};setTimeout(run,BattleSpeed.ms(ms))}
+function hiredFighter(u){return !!(u?.mercenary||u?.temporary&&u.name==='ทหารรับจ้าง')}
+function exchangeCarried(b,u,a){
+  if(hiredFighter(u))return false;
+  if(b.over||u.side!=='ally'||u.hp<=0)return;const p=petBy(+a);if(!p||p.hp<=0||!S.P.carried.includes(p.uid)||b.allies.some(x=>x.uid===p.uid))return;
+  const pets=b.allies.filter(x=>x.kind==='pet'&&x.hp>0),dead=b.allies.findIndex(x=>x.hp<=0&&x.kind!=='player'),sel=b.allies[b.atarget];let slot;
+  if(dead>=0&&pets.length<clsSum(S.P.cls))slot=dead;
+  else if(battleHasRoom(u)&&pets.length<clsSum(S.P.cls))slot=b.allies.length;
+  else if(sel?.kind==='pet'&&sel.hp>0)slot=b.allies.indexOf(sel);
+  else slot=b.allies.findIndex(x=>x.kind==='pet'&&x.hp>0);
+  if(slot<0){toast(ct('ช่องลงสนามเต็มแล้ว','All battlefield positions are occupied','战场位置已满'));return;}
+  const old=b.allies[slot],n=petUnit(p);if(old){const op=petBy(old.uid);if(op){op.hp=old.hp;op.mp=old.mp;op.ailments=Object.fromEntries(PERSISTENT_AILMENTS.filter(k=>old.status?.[k]).map(k=>[k,Math.max(k==='freeze'?1:2,old.status[k])]));}b.queue=b.queue.map(id=>String(id).replace(/\*$/,'')===old.id?id.replace(old.id,n.id):id);}
+  b.allies[slot]=n;if(!old||old.hp<=0){b.queue=b.queue.filter(id=>String(id).replace(/\*$/,'')!==n.id);b.queue.push(n.id);}
+  if(!b.used.includes(p.uid))b.used.push(p.uid);
+  S.P.party=b.allies.filter(x=>x.kind==='pet').map(x=>x.uid);blog(`เรียก ${petName(p)} ออกจากผนึก!`);
+  return true;
+}
+function fillCarried(b,u){
+ if(u.kind!=='player'||u.temporary||u.side!=='ally'||u.hp<=0)return;
+ const n=clsSum(S.P.cls);
+ for(const pet of carriedPets()){
+  if(b.allies.filter(x=>x.kind==='pet'&&x.hp>0).length>=n)break;
+  if(!battleHasRoom(u)&&!b.allies.some(x=>x.kind==='pet'&&x.hp<=0))break;
+  if(!pet.hp||b.allies.some(x=>x.uid===pet.uid))continue;
+  if(b.towerRun&&!S.P.towerRun?.carried.includes(pet.uid))continue;
+  exchangeCarried(b,u,pet.uid);
+ }
+}
 function aiAct(){const b=B();if(!b||b.over)return;const u=uById(b.cur);if(!u||u.hp<=0){advance();return}
- if(u.side==='ally'&&!teamAutoUnit(u)){b.menu='main';render();return}const [id,t,a]=aiChoose(u);if(!act(u,id,t,a))act(u,'attack',t);if(checkEnd()){render();return}if(takeFreeForm(u)){battleLater(aiAct,150);render();return}battleLater(advance,600);render()}
+ if(u.side==='ally'&&!teamAutoUnit(u)){b.menu='main';render();return}fillCarried(b,u);const [id,t,a]=aiChoose(u);if(!act(u,id,t,a))act(u,'attack',t);if(checkEnd()){render();return}if(takeFreeForm(u)){battleLater(aiAct,150);render();return}battleLater(advance,600);render()}
 function after(){const b=B();if(!b)return;if(checkEnd()){render();return}b.menu='wait';battleLater(advance,450);render()}
 function curTarget(){const b=B();let t=b.enemies[b.target];if(!t||t.hp<=0){b.target=b.enemies.findIndex(e=>e.hp>0);t=b.enemies[b.target]}return t}
 const curAlly=()=>B().allies[B().atarget]||B().allies[0];
@@ -4492,6 +4670,7 @@ function battleAction(v){const b=B();if(!b)return;const [k,a,c]=v.split(':');
   else{S.screen='zone';if(S.zone){if(S.zone.after){S.zone.ev=S.zone.after;S.zone.after=null;S.zone.fork=null}else if(!b.forestWalk)newFork();if(b.forestWalk)ForestWalk.finishBattle(b,S.zone)}}
   save();render();return}
  if(b.menu==='wait'||b.menu==='end')return;const u=uById(b.cur);if(!u)return;
+ if(hiredFighter(u)&&['seal','swap'].includes(k==='menu'?a:k))return;
  if(k==='menu'){BattleSkillTarget.pending=null;b.menu=a;render();return}
  if(k==='sk'){const sk=SK[a];if(costOf(u,sk)>u.mp){toast('MP ไม่พอ');return}if(sk.gc&&S.P.gold<sk.gc*u.lv){toast('เงินไม่พอ');return}if(BattleSkillTarget.begin(a))return;if(!act(u,a,curTarget(),curAlly()))return;BattleCommandFocus.commit();after();return}
  if(k==='item'){const it=CON[a];if(!it||it.petExp||!(S.P.items[a]>0))return;const tgt=curAlly();if(!potionUseful(it,tgt,tgt.st)){toast('พลังเต็มแล้ว ใช้ยานี้ไม่จำเป็น');return}
@@ -4507,17 +4686,7 @@ function battleAction(v){const b=B();if(!b)return;const [k,a,c]=v.split(':');
    ExtraAudio.play('quest');t.captured=true;t.hp=0;fxAdd(t,'ผนึก!','good');blog(`สำเร็จ! ${petName(p)} ถูกผนึกแล้ว`)}
   else{ExtraAudio.play('miss');fxAdd(t,'หลุด','muted');blog(`ผนึกแตก! ${t.name} ดิ้นหลุดออกมา`)}
   BattleCommandFocus.commit();after();return}
- if(k==='swap'){if(b.over||u.side!=='ally'||u.hp<=0)return;const p=petBy(+a);if(!p||p.hp<=0||!S.P.carried.includes(p.uid)||b.allies.some(x=>x.uid===p.uid))return;
-  const pets=b.allies.filter(x=>x.kind==='pet'&&x.hp>0),dead=b.allies.findIndex(x=>x.hp<=0&&x.kind!=='player'),sel=b.allies[b.atarget];let slot;
-  if(dead>=0&&pets.length<clsSum(S.P.cls))slot=dead;
-  else if(battleHasRoom(u)&&pets.length<clsSum(S.P.cls))slot=b.allies.length;
-  else if(sel?.kind==='pet'&&sel.hp>0)slot=b.allies.indexOf(sel);
-  else slot=b.allies.findIndex(x=>x.kind==='pet'&&x.hp>0);
-  if(slot<0){toast(ct('ช่องลงสนามเต็มแล้ว','All battlefield positions are occupied','战场位置已满'));return;}
-  const old=b.allies[slot],n=petUnit(p);if(old){const op=petBy(old.uid);if(op){op.hp=old.hp;op.mp=old.mp;op.ailments=Object.fromEntries(PERSISTENT_AILMENTS.filter(k=>old.status?.[k]).map(k=>[k,Math.max(k==='freeze'?1:2,old.status[k])]));}b.queue=b.queue.map(id=>String(id).replace(/\*$/,'')===old.id?id.replace(old.id,n.id):id);}
-  b.allies[slot]=n;if(!old||old.hp<=0){b.queue=b.queue.filter(id=>String(id).replace(/\*$/,'')!==n.id);b.queue.push(n.id);}
-  if(!b.used.includes(p.uid))b.used.push(p.uid);
-  S.P.party=b.allies.filter(x=>x.kind==='pet').map(x=>x.uid);blog(`เรียก ${petName(p)} ออกจากผนึก!`);b.menu='main';render();return;}
+ if(k==='swap'){if(exchangeCarried(b,u,a)){b.menu='main';render()}return}
  if(k==='flee'){if(!['wild','bandit','traveler'].includes(b.kind)){toast('หนีไม่ได้ในการต่อสู้นี้');return}const es=b.enemies.filter(e=>e.hp>0);const avg=es.reduce((s,e)=>s+eff(e,'spd'),0)/es.length;
   BattleCommandFocus.commit();if(Math.random()<clamp(.5+(eff(u,'spd')-avg)*.03,.2,.92)){endBattle('flee');render()}else{blog('หนีไม่สำเร็จ!');after()}return}
 }
@@ -5013,7 +5182,30 @@ function forestTrail(zs,z){
  const walker=player?.assets.idle,bossArt=boss?.assets.idle;
  return `<aside class="card stack forest-depth forest-trail-panel"><div class="row"><span class="grow sub" translate="no">${ct('เส้นทางสู่บอส','Path to the boss','首领之路')}</span><span class="num" translate="no">${depth}/${ZDEPTH} · ${ct('เหลือ','Remaining','剩余')} ${ZDEPTH-depth} ${ct('ก้าว','steps','步')}</span></div><div class="forest-trail" role="img" aria-label="${ct('ก้าวที่','Step','步数')} ${depth}/${ZDEPTH}"><span class="forest-trail-line" aria-hidden="true"><i style="width:${depth/ZDEPTH*100}%"></i></span>${Array.from({length:ZDEPTH},(_,i)=>`<span class="forest-trail-point ${i+1<=depth?'done':''} ${i+1===depth?'now':''}" style="left:${(i+1)/ZDEPTH*100}%" aria-hidden="true"><i></i><small>${i+1}</small></span>`).join('')}<span class="forest-trail-walker" style="left:${depth/ZDEPTH*100}%" aria-hidden="true">${walker?`<img src="${walker}" alt="">`:'♟'}</span><span class="forest-trail-boss" aria-hidden="true">${bossArt?`<img src="${bossArt}" alt="">`:'♟'}<b>?</b></span></div></aside>`;
 }
-function vZone(){const zs=S.zone,z={...ZN[zs.id-1],boss:zs.boss||ZN[zs.id-1].boss},P=S.P;let main='';
+const forestDoorTeams={"1":{"name":"ราชาทานุกิ","lv":9,"levels":[9]},"2":{"name":"จิ้งจอกพันปี","lv":17,"levels":[14,17]},"3":{"name":"สฟิงซ์ผู้เฝ้าสุสาน","lv":25,"levels":[22,25]},"4":{"name":"มังกรเพลิงโบราณ","lv":37,"levels":[33,33,37]},"5":{"name":"นีดฮ็อกผู้กัดกินรากโลก","lv":50,"levels":[45,45],"pair":"nidhogg"},"6":{"name":"จอมมารผู้ครองรัตติกาล","lv":60,"levels":[40,40],"generals":true},"7":{"name":"หัวหน้าฝูงแจ็กคาโลป","lv":5,"levels":[]},"8":{"name":"เฟอร์รอธ จักรพรรดิปีศาจเหล็กทมิฬ","lv":60,"levels":[45,45],"partner":"solar_mortivar"}};
+function forestDoorCard(z){
+ const boss=z.boss,team=forestDoorTeams[z.id];
+ const pair=team.partner||team.pair===boss.sp;
+ const amount=team.levels.length;
+ const foes=team.generals
+   ?ct('แม่ทัพปีศาจ '+amount+' คน',amount+' demon generals','魔将 '+amount+' 人')
+   :!amount?ct('ไม่มีสมุน','No minions','无随从')
+   :ct('สมุน '+amount+' ตัว',amount+(amount===1?' minion':' minions'),'随从 '+amount+' 名');
+ const groups=Array.from(new Set(team.levels),level=>{
+   const n=team.levels.filter(v=>v===level).length;
+   return 'Lv '+level+(n>1?' ×'+n:'');
+ });
+ const elements=tChips(SP[boss.sp].t)+(team.partner?' / '+tChips(SP[team.partner].t):'');
+ const title=pair?ct('บอส 2 ตัว','2 bosses','首领 2 只'):ct('บอส','Boss','首领');
+ const locked=team.partner||SP[boss.sp].noseal||SP[boss.sp].solar;
+ return '<h3>'+esc(boss.n)+'</h3><div class="sub">'+title+' Lv '+boss.lv+' · '+elements+'</div>'+
+   '<div class="sub">'+[foes,...groups].join(' · ')+'</div>'+
+   '<small class="sub">'+ct('หนีไม่ได้','No escape','无法逃跑')+
+   (team.partner?ct(' · บอสและสมุนผนึกไม่ได้',' · Neither bosses nor minions can be sealed',' · 首领和随从均不可封印')
+     :locked?ct(' · ผนึกบอสไม่ได้',' · Boss cannot be sealed',' · 首领不可封印'):'')+
+   ct(' · บอสรับความเสียหายคริติคอลลดลง 25%',' · Bosses take 25% less critical damage',' · 首领受到的暴击伤害降低 25%')+'</small>';
+}
+function vZone(){const zs=S.zone,base=ZN[zs.id-1],z={...base,boss:forestPassed(base)&&zs.boss||base.boss},P=S.P;let main='';
  if(zs.ev){const ev=zs.ev,e=EV[ev.type]||{n:'หีบสมบัติ',g:'寶'};let extra='',contLbl='เดินลึกเข้าไปต่อ';
   if(ev.type==='chest'){const c=CHESTS[ev.chest];
    extra=`<div class="chest ${ev.opened?'open':''}" style="--cc:${c.c}"></div><div style="text-align:center"><b style="color:${c.c}">${c.n}</b><div class="sub">${c.d}</div></div>
@@ -5026,8 +5218,8 @@ function vZone(){const zs=S.zone,z={...ZN[zs.id-1],boss:zs.boss||ZN[zs.id-1].bos
   if(ev.type==='exit')extra=`<button class="btn pri full" data-a="exitzone">กลับเมือง</button>`;
   main=`<div class="card stack">${routePicture(ev.type,false,true)}<div class="row"><span class="door-g">${e.g}</span><div class="grow"><h3>${e.n}</h3></div></div><p style="margin:0">${ev.msg}</p>${extra}</div>
   <button class="btn ${ev.type==='chest'&&!ev.opened?'':'pri'} full" data-a="cont" style="min-height:50px">${contLbl}</button>`}
- else if(!zs.fork){main=`<div class="card stack" style="border-color:var(--bad)"><img class="boss-gate-art" src="assets/ui/boss-gates/gate-${z.id}.webp" alt="ประตูห้องบอส ${z.n}" width="480" height="320"><div class="row"><span class="door-g" style="color:var(--bad)">王</span><div class="grow"><h3>รังของ${z.boss.n}</h3><div class="sub">บอส Lv ${z.boss.lv} · ${tChips(SP[z.boss.sp].t)}${z.mini?` · มีสมุน ${z.mini} ตัว`:''} · หนีไม่ได้</div><small class="sub">ออร่าบอส: HP เพิ่มจากฐานบอส 15% · โจมตี +20% · ป้องกัน +20% · MP +15% · เร็ว +10% · ผนึกแล้วออร่าหาย</small><small class="sub">คริติคอลที่โจมตีบอส: ความเสียหายลดลง 25% · บอสแม่นยำ +15 จุด · โจมตีโดนอย่างน้อย 40%</small></div></div>
-  <p class="sub" style="margin:0">ทางสิ้นสุดตรงนี้ ชนะบอสเพื่อกลับเมืองและปลดล็อกพื้นที่ถัดไป ถ้าต้องการใช้ยา เปิดกระเป๋าก่อนได้</p>
+ else if(!zs.fork){main=`<div class="card stack" style="border-color:var(--bad)"><img class="boss-gate-art" src="assets/ui/boss-gates/gate-${z.id}.webp" alt="ประตูห้องบอส ${z.n}" width="480" height="320"><div class="row"><span class="door-g" style="color:var(--bad)">王</span><div class="grow">${forestDoorCard(z)}</div></div>
+  <p class="sub" style="margin:0">${ct('เตรียมทีมและใช้ยาจากกระเป๋าก่อนเริ่มศึกได้','Prepare your team and use items from your bag before fighting.','开战前可调整队伍并使用背包中的药品。')}</p>
   <div class="row"><button class="btn" data-a="go" data-v="bag">กระเป๋า</button><button class="btn danger grow" data-a="boss">เข้าสู้บอส</button></div></div>`}
  else main=`<p class="sub" style="margin:0">ทางแยกข้างหน้า เลือกทางที่จะเดินต่อ</p><div class="grid2">${zs.fork.map((d,i)=>{const e=d.h?{g:'?',n:'ทางมืด',d:'มืดจนมองไม่เห็นว่ามีอะไรรออยู่'}:EV[d.k];return `<button class="door ${d.h?'hid':''}" data-a="fork" data-v="${i}">${routePicture(d.k,d.h)}<span class="sub">ทาง${i?'ขวา':'ซ้าย'}</span><span class="door-g">${e.g}</span><b>${e.n}</b><small>${e.d}</small></button>`}).join('')}</div>`;
  return `<div class="stack">${zoneArt(z.id)}${z.train?'<div class="card story-card"><p>ก่อนออกเดินทาง ธาราเทพแนะนำให้ฝึกในป่าเล็กหลังเมือง เรียนรู้จังหวะต่อสู้และดูแลคู่หูของคุณ</p></div>':''}<button class="btn sm seal" data-a="story">อ่านบันทึกการเดินทาง</button><div><h2>${z.n}</h2><span class="sub">อสูร Lv ${z.lv[0]}–${z.lv[1]} · ออกได้เมื่อชนะบอส เจอทางออก หรือพ่ายแพ้</span></div>
@@ -5071,8 +5263,8 @@ function vBattle(){const b=B(),u=uById(b.cur),P=S.P;
   else if(b.menu==='seal'){const its=Object.keys(CON).filter(k=>CON[k].seal&&P.items[k]>0);panel=`<div class="panel">${head}<p class="sub" style="margin:0">HP เป้าหมายยิ่งน้อยยิ่งผนึกง่าย ถ้าเป้าหมายหลับ แช่แข็ง หรืออัมพาต ผนึกง่ายขึ้นอีก 50%</p><div class="lst">${its.length?its.map(k=>`<div class="item">${itemIcon(k)}<div class="grow"><b>${CON[k].n} ×${P.items[k]}</b><small>โอกาสสำเร็จประมาณ <span class="num">${Math.round(sealChance(t,CON[k].seal)*100)}%</span></small></div><button class="btn sm seal" data-a="bt" data-v="seal:${k}" ${sealable(t)?'':'disabled'}>ขว้าง</button></div>`).join(''):'<p class="sub">ไม่มีผนึกเหลือ</p>'}</div>${back}</div>`}
   else if(b.menu==='swap'){const inF=b.allies.slice(1).map(x=>x.uid),ps=carriedPets().filter(p=>!inF.includes(p.uid)&&p.hp>0);
    panel=`<div class="panel">${head}<p class="sub" style="margin:0">${b.allies.length-1<clsSum(P.cls)?'มีช่องว่าง อสูรที่เลือกจะลงสนามเพิ่ม':`จะสลับกับ ${b.allies[b.atarget]&&b.allies[b.atarget].kind==='pet'?esc(b.allies[b.atarget].name):esc(b.allies[1]?b.allies[1].name:'-')} (แตะการ์ดอสูรฝ่ายเราเพื่อเลือก)`}</p><div class="lst">${ps.length?ps.map(p=>{const q=calcPet(p);return `<div class="item">${portrait(p.sp,36)}<div class="grow"><b>${petName(p)} <span class="num sub">Lv ${p.lv}</span></b><span class="row wrap" style="gap:3px">${tChips(SP[p.sp].t)}</span>${bar(p.hp,q.hp)}</div><button class="btn sm pri" data-a="bt" data-v="swap:${p.uid}">เรียก</button></div>`}).join(''):'<p class="sub">ไม่มีอสูรตัวอื่นที่พร้อมสู้</p>'}</div>${back}</div>`}
-  else{const canSeal=b.enemies.some(sealable),canFlee=['wild','bandit','traveler'].includes(b.kind);
-   panel=`<div class="panel">${head}${battleMainCommands(skBtn('attack'),u.skills.length-1,{canSeal,canFlee})}</div>`;}}
+  else{const canSeal=!hiredFighter(u)&&b.enemies.some(sealable),canFlee=['wild','bandit','traveler'].includes(b.kind);
+   panel=`<div class="panel">${head}${battleMainCommands(skBtn('attack'),u.skills.length-1,{canSeal,canFlee,canSwap:!hiredFighter(u)})}</div>`;}}
  return `<div class="field battle-enhanced">${order}${b.enemies.some(u=>u.nightAura)?`<small class="sub battle-night-aura">ออร่ากลางคืน · โจมตีและป้องกัน +${window.SoulBeastClock.nightAuraBonus}%</small>`:''}${panel}</div>`}
 function statGrid(s,free,act,uid){return `<div class="statgrid">${K.map(k=>`<span>${LBL[k]}</span><span class="num">${s[k]}</span>${free>0?`<button class="btn sm" style="min-height:28px;padding:2px 10px" data-a="${act}" data-v="${uid!=null?uid+':':''}${k}" aria-label="เพิ่ม ${LBL[k]}">+${PER[k]}</button>`:'<span></span>'}`).join('')}</div>`}
 // The menu save merge can replace the entire player tree, so resolve the pet again by UID.
@@ -5089,7 +5281,7 @@ function extraAutoIds(owner){
  const skills=extraClassActions[baseOf(owner.cls)]||{};
  return Object.keys(skills).filter(id=>owner.lv>=skills[id]);
 }
-const extraBattleSkills={"protect":["ปกป้อง","gl_taunt",4,4],"gl_endurance":["อึดทน","sw_endure",0,4],"th_hide":["ซ่อนตัว","th_hide",5,3],"shadow_clone":["แยกร่างเงา","shadow_clone",16,3],"force_wave":["แรงผลัก","flying_m1",10,2],"raise_wall":["สร้างปราการ","gl_wall",8,3],"demolish":["รื้อสิ่งกีดขวาง","rock_aoe",6,1],"me_trap":["หีบกลลวง","me_bigdeal",6,3],"detect":["ตรวจจับการล่องหน","ar_hawk",8,2],"assassin_art":["วิชาลับนักฆ่า","th_ambush",0,5],"teleport":["เทเลพอร์ต","su_mend",8,2],"beast_shove":["กระแทกถอย","gl_shield",3,1],"bolt":["สายฟ้าฟาด","electric_m2",10,1],"flying_p2":["โฉบจู่โจม","flying_p2",9,2],"sw_whirl":["ดาบวายุหมุน","sw_whirl",11,2],"gl_taunt":["ยั่วยุ","gl_taunt",4,4],"ground_p1":["ขุดดินจู่โจม","ground_p1",3,2],"ground_aoe":["แผ่นดินไหว","ground_aoe",12,2]};
+const extraBattleSkills={"protect":["ปกป้อง","gl_taunt",4,4],"gl_endurance":["อึดทน","sw_endure",0,4],"th_hide":["ซ่อนตัว","th_hide",5,3],"shadow_clone":["แยกร่างเงา","shadow_clone",16,3],"force_wave":["แรงผลัก","flying_m1",10,2],"raise_wall":["สร้างปราการ","gl_wall",8,0],"demolish":["รื้อสิ่งกีดขวาง","rock_aoe",6,1],"me_trap":["หีบกลลวง","me_bigdeal",6,3],"detect":["ตรวจจับการล่องหน","ar_hawk",8,2],"assassin_art":["วิชาลับนักฆ่า","th_ambush",0,5],"teleport":["เทเลพอร์ต","su_mend",8,2],"beast_shove":["กระแทกถอย","gl_shield",3,1],"bolt":["สายฟ้าฟาด","electric_m2",10,1],"flying_p2":["โฉบจู่โจม","flying_p2",9,2],"sw_whirl":["ดาบวายุหมุน","sw_whirl",11,2],"gl_taunt":["ยั่วยุ","gl_taunt",4,4],"ground_p1":["ขุดดินจู่โจม","ground_p1",3,2],"ground_aoe":["แผ่นดินไหว","ground_aoe",12,2]};
 const extraBeastNames={"kappa/0":["ฝ่ามือคัปปะ","water_m1"],"wisp/0":["ดับแสงวิญญาณ","fire_m1"],"mandrake/0":["รากแมนเดรกกั้นทาง","grass_m1"],"raiju/2":["ฟ้าผ่าเท็นไร","electric_m1"],"pixie/0":["พลิ้วปีกภูต","fairy_m1"],"pixie/1":["ลอยปีกกลีบดอก","fairy_m1"],"pixie/2":["ระบำเวหาไททาเนีย","fairy_m1"],"kodama/0":["รั้วรากไม้","grass_m1"],"redcap/0":["เงาหมวกแดง","dark_m1"],"kitsune/0":["สัมผัสสามหาง","psychic_m1"],"kitsune/2":["ก้าวมายาเก้าหาง","psychic_m1"],"nilmangkorn/0":["กีบกระแทกมังกร","water_m1"],"jorogumo/0":["ระบำขาแมงมุม","bug_m1"],"baku/0":["ดมกลิ่นความฝัน","psychic_m1"],"harpy/0":["โผปีกฮาร์ปี้","flying_m1"],"kelpie/0":["คลื่นกีบอาชาน้ำ","water_m1"],"nue/0":["อสนีเมฆนุเอะ","dark_m1"],"sphinx/0":["โฉบพิทักษ์ปริศนา","psychic_m1"],"basilisk/0":["สะบัดเศียรศิลา","poison_m1"],"cerberus/0":["เห่าท้านรก","dark_m1"],"yeti/0":["กำแพงน้ำแข็ง","ice_m1"],"golem/0":["ก่อกำแพงศิลา","rock_m1"],"golem/1":["แทรกชั้นแร่เหล็ก","rock_m1"],"golem/2":["หมัดอาดามันไทต์","rock_m1"],"minotaur/0":["ท้าชนกระทิง","fighting_m1"],"mummy/0":["คืนร่างสู่สุสาน","ghost_m1"],"scarab/0":["ทะยานปีกแมลง","bug_m1"],"scarab/1":["บินปีกทอง","bug_m1"],"scarab/2":["ทะยานสุริยจักร","bug_m1"],"dragon/0":["ทะยานปีกมังกรน้อย","fire_m1"],"dragon/1":["โฉบปีกมังกรเพลิง","fire_m1"],"dragon/2":["ทะยานเพลิงเรดวิง","fire_m1"],"naga/0":["วังวนหางนาค","water_m1"],"hydra/0":["เขี้ยวไฮดราทลาย","poison_m1"],"thunderbird/0":["โฉบสายฟ้า","electric_m1"],"thunderbird/1":["ทะยานกลางพายุ","electric_m1"],"thunderbird/2":["โฉบฟ้าคำรน","electric_m1"],"gargoyle/0":["โฉบปีกศิลา","rock_m1"],"gargoyle/1":["ทิ้งดิ่งผาหิน","rock_m1"],"gargoyle/2":["โฉบปีกอสูร","rock_m1"],"banshee/0":["ม่านเสียงคร่ำครวญ","ghost_m1"],"behemoth/0":["เขี้ยวบดป้อม","ground_m1"],"ifrit/0":["สะเก็ดเพลิงฟ้าฟาด","fire_m1"],"nidhogg/0":["แผ่นดินสะท้านรากพิภพ","dragon_m1"],"jormungandr/0":["กวาดหางอสรพิษโลก","water_m1"],"chimera/0":["พุ่งชนสามเศียร","fire_m1"],"qilin/0":["เนตรกิเลน","fairy_m1"],"unicorn/0":["พรผู้พิทักษ์จันทรา","fairy_m1"],"pegasus/0":["สัมผัสเมฆา","flying_m1"],"erawan/0":["งาทะลวงด่าน","fairy_m1"],"baihu/0":["เสือขาวท้าศึก","steel_m1"],"lamassu/0":["ลามัสซูพิทักษ์","rock_m1"],"kraken/0":["วงหนวดวารี","water_m1"],"phoenix/0":["โฉบปีกเพลิง","fire_m1"],"garuda/0":["มหาวายุครุฑ","flying_m1"],"nekomata/0":["ย่องเงาสองหาง","normal_m1"],"amabie/0":["กระแสน้ำพยากรณ์","water_m1"],"kinnaree/0":["รำปีกกินรี","fairy_m1"],"kinnaree/1":["ระบำปีกหิมพานต์","fairy_m1"],"salamander/0":["รอยแยกเพลิง","fire_m1"],"cyclops/0":["ค้อนทลายผา","rock_m1"],"wendigo/0":["เสียงเรียกเวนดิโก","ice_m1"],"wyvern/0":["โฉบเขี้ยวไวเวิร์น","dragon_m1"],"wyvern/1":["โฉบปีกวายุ","dragon_m1"],"rajasi/0":["คำรามเจ้าป่า","fighting_m1"],"moon_tortoise/0":["กระดองจันทรา","rock_m1"],"iron_armadillo/0":["เกราะเหล็กกำบัง","steel_m1"],"moss_treant/0":["อ้อมกิ่งไม้โบราณ","grass_m1"],"coral_crab/0":["กำแพงปะการัง","water_m1"],"obsidian_rhino/0":["แรดเหล็กท้าชน","ground_m1"],"glacier_bear/0":["ตะปบธารน้ำแข็ง","ice_m1"],"thunder_gorilla/0":["ฟ้าคำรามกอริลลา","electric_m1"],"bastion_golem/0":["ป้อมศิลารับแทน","rock_m1"],"jade_bull/0":["กีบหยกสะเทือนปฐพี","ground_m1"],"abyss_turtle/0":["กระดองอเวจี","dark_m1"],"mist_serpent/0":["ละลายในม่านหมอก","water_m1"],"storm_wyvern/0":["แรงอัดลมพายุ","electric_m1"],"frost_lich/0":["ประตูน้ำแข็งนิรันดร์","ice_m1"],"sun_devourer/0":["คำรามกลืนตะวัน","fire_m1"],"abyss_emperor/0":["อาญาท้าแห่งอเวจี","ghost_m1"],"goblin/0":["ซ่อนเงาโจรป่า","dark_m1"],"silver_fox/0":["พรางขนเงิน","ice_m1"],"moon_cat/0":["เร้นเงาจันทร์","psychic_m1"],"mermaid/0":["ระลอกคลื่นแก้ว","water_m1"],"crocodile/0":["ฟาดหางเกล็ดเหล็ก","steel_m1"],"stone_lion/0":["สิงห์ศิลาพิทักษ์","rock_m1"],"celestial_deer/0":["อ่านแสงดารา","psychic_m1"],"storm_drake/0":["สายฟ้าม่านเมฆ","dragon_m1"],"demon_knight/0":["ท้าดวลอัศวินปีศาจ","fighting_m1"],"void_mantis/0":["กรีดม่านมิติ","dark_m1"],"bloom_jade_mare/0":["อาชารักษ์บุปผา","grass_m1"],"obsidian_scarab/0":["โฉบปีกออบซิเดียน","rock_m1"],"prism_owl/0":["โฉบปีกปริซึม","psychic_m1"],"dusk_panther/0":["พรางกายหมอกทมิฬ","dark_m1"],"dawn_valkyrie/0":["อารักษ์แสงอรุณ","fairy_m1"],"cosmic_tortoise/0":["พับระยะดารา","psychic_m1"],"void_phoenix/0":["ทะยานปีกสุญญะ","ghost_m1"],"eclipse_wolf/0":["ซ่อนเงาจันทรคราส","dark_m1"],"legend2_selestia/0":["ประตูแสงเซเลสเทีย","fairy_m1"],"legend2_myriapod/0":["วงเกราะตะขาบ","bug_m1"],"solar_heliotheon/0":["ราชโองการสุริยัน","fire_m1"]};
 function extraAutoSkill(owner,id){
  if(!owner||!extraAutoIds(owner).includes(id))return null;
@@ -5100,7 +5292,9 @@ function extraAutoSkill(owner,id){
 function extraAutoRows(owner){
  const rows=extraAutoIds(owner).map(id=>{
   const sk=extraAutoSkill(owner,id);
-  const details=sk.mp+' MP · '+weaponText('คูลดาวน์ '+sk.cd+' รอบ',sk.cd+' round cooldown','冷却 '+sk.cd+' 回合');
+  const details=sk.mp+' MP · '+(id==='raise_wall'?
+   weaponText('ตัวละครละ 1 ครั้งต่อการต่อสู้','Once per character per battle','每名角色每场战斗限用一次'):
+   weaponText('คูลดาวน์ '+sk.cd+' รอบ',sk.cd+' round cooldown','冷却 '+sk.cd+' 回合'));
   return `<div class="row" data-auto-skill="${id}"><div class="grow"><b>${esc(sk.n)}</b> ${skillPicture(null,sk,sk.icon)}<div class="sub">${details}</div></div><span class="sub num">${weaponText('สนาม 6 เหลี่ยม','Hex battle','六角战场')}</span></div>`;
  }).join('');
  if(!rows||owner.sp)return rows;
@@ -5149,14 +5343,15 @@ function vLegendBase(){const P=S.P,L=P.legend||{},n=Object.keys(L).length;return
  <p class="sub" style="margin:0">หกด่านหลักมีของในตำนานครบทุกช่องสวมใส่ (ด่าน 7 ใช้ชุดของปราสาทจอมมาร) ช่องละ 1 ชิ้น หาได้จากหีบโบราณแห่งตำนาน หีบทองคำ หีบโลหิต และนักเดินทางปริศนาเท่านั้น</p>
  ${ZN.filter(z=>!z.train&&!z.stageSeven).map(z=>`<div><b style="font-size:13px">${z.n}</b> <span class="sub">${SLOTS.filter(([sl])=>L[z.id+'_'+sl]).length}/${SLOTS.length}</span><div class="sub" style="font-size:12px;line-height:1.7">${SLOTS.map(([sl,nm])=>{const it=EQ[sl==='weapon'?`lg${z.id}_weapon_${clsWeapon(P.cls)}`:`lg${z.id}_${sl}`];return L[z.id+'_'+sl]?`<span class="lgn">${it.n}</span> <span>(${PAS[it.pas].n}${it.sk?' · '+SK[it.sk].n:''}${it.ws?' · '+SK[it.ws].n:''})</span>`:`<span>${nm}: ???</span>`}).join('<br>')}</div></div>`).join('')}</div>`}
 const craftId=k=>CRAFT[k].sl==='weapon'?`cf_${k}_${clsWeapon(S.P.cls)}`:`cf_${k}`;
-const canCraft=k=>{const c=CRAFT[k],P=S.P;return P.gold>=c.gold&&c.mats.every(([m,n])=>(P.parts[m]||0)>=n)};
+const hasCraftMaterials=k=>CRAFT[k].mats.every(([m,n])=>(S.P.parts[m]||0)>=n);
+const canCraft=k=>S.P.gold>=CRAFT[k].gold&&hasCraftMaterials(k);
 function vForgeBase(){const P=S.P,zi=S.ui.forge??0,z=ZN[zi],ks=[...z.sp,...z.rare].filter(k=>CRAFT[k]&&CRAFT[k].zi===zi);
  return `<div class="stack"><div class="row"><h2 class="grow">โรงหลอมเทพอสูร</h2><button class="btn sm" data-a="go" data-v="town">กลับเมือง</button></div>
  <p class="sub" style="margin:0">ใช้ชิ้นส่วนอสูรหลอมอุปกรณ์ที่ได้ความสามารถติดตัวและสกิลของอสูรตัวนั้น พลังใกล้เคียงของในตำนาน หลอมซ้ำได้ อาวุธจะออกเป็นอาวุธประเภทของอาชีพคุณ</p>
  <div class="tabs">${ZN.filter(x=>!x.final&&!x.train).map((x,i)=>`<button class="${zi===i?'on':''}" data-a="forgetab" data-v="${i}">${x.n}</button>`).join('')}</div>
  <div class="lst">${ks.map(k=>{const c=CRAFT[k],s=SP[k];if(!P.seen[k])return `<div class="item">${portrait(k,40,{unk:1})}<div class="grow"><b>???</b><small>พบอสูรตัวนี้ก่อนเพื่อดูสูตร</small></div></div>`;
-  const it=EQ[craftId(k)],ok=canCraft(k);
-  return `<div class="item" style="align-items:flex-start">${itemIcon(craftId(k),52)}<div class="grow"><b>${it.n}</b>${WEAPON_ART[craftId(k)]?` <span class="weapon-rarity-label weapon-label-crafted" translate="no">${weaponRarityLabel(it)}</span>`:''} <span class="sub">${SLOTN[it.slot]}</span> ${elChip(it.el)}<small>${statLine(it.st)} · ต้องการ Lv ${it.lv}<br>ความสามารถ: <b>${PAS[it.pas].n}</b> — ${PAS[it.pas].d}<br>สกิล: <b>${SK[it.ws||it.sk].n}</b> — ${skillDesc(it.ws||it.sk)}<br>
+  const it=EQ[craftId(k)],ok=canCraft(k),stocked=ok||hasCraftMaterials(k);
+  return `<div class="item${stocked?' forge-ready':''}" style="align-items:flex-start">${itemIcon(craftId(k),52)}<div class="grow"><b>${it.n}</b>${WEAPON_ART[craftId(k)]?` <span class="weapon-rarity-label weapon-label-crafted" translate="no">${weaponRarityLabel(it)}</span>`:''} <span class="sub">${SLOTN[it.slot]}</span> ${elChip(it.el)}<small>${statLine(it.st)} · ต้องการ Lv ${it.lv}<br>ความสามารถ: <b>${PAS[it.pas].n}</b> — ${PAS[it.pas].d}<br>สกิล: <b>${SK[it.ws||it.sk].n}</b> — ${skillDesc(it.ws||it.sk)}<br>
   วัตถุดิบ: ${c.mats.map(([m,n])=>{const [sp,i]=m.split('|'),have=P.parts[m]||0;return `<span style="color:var(--${have>=n?'good':'bad'})">${SP[sp].parts[+i][0]} ${have}/${n}</span>`}).join(' · ')} · <span style="color:var(--${P.gold>=c.gold?'good':'bad'})">${fmt(c.gold)} เหรียญ</span></small></div>
   <button class="btn sm ${ok?'pri':''}" data-a="craft" data-v="${k}" ${ok?'':'disabled'}>หลอม</button></div>`}).join('')}</div></div>`}
 function vHero(){const P=S.P,s=pStats(),tab=S.ui.hero||'stat',w=EQ[P.eq.weapon],ch=chain(P.cls);
@@ -7313,8 +7508,6 @@ const demonBalanceStartPrevious=startBattle;
 startBattle=function(enemies,kind,meta,...args){const changed=prepareDemonEncounter(enemies,kind,meta),out=demonBalanceStartPrevious(enemies,kind,meta,...args);if(changed&&S.battle){blog('แสงศิลาผนึกกดพลังแม่ทัพ: เน้นท่าโจมตี ไม่ใช้การฮีลและอัญเชิญซ้อน');blog('จอมมารยังใช้ทุกสกิล และเรียกอสูรตำนาน Lv 40 ได้หนึ่งตัว');}return out;};
 const demonBalanceSummonPrevious=bossSummonLegends;
 bossSummonLegends=function(u,count){const out=demonBalanceSummonPrevious(u,count),b=B();if(out&&u.demonBalanceVersion&&u.sp==='demonlord'&&!u.immortalWorld&&b?.kind==='boss'&&Number(b.meta)===6){for(const pet of b.enemies.filter(x=>x.bossHelper&&x.summonedBy===u.id&&!x.demonBalanceVersion))scaleDemonEncounterUnit(pet,DEMONLORD_BALANCE.helper);}return out;};
-const demonBalanceZonePrevious=vZone;
-vZone=function(){const html=demonBalanceZonePrevious(),z=S.zone&&ZN[S.zone.id-1],boss=z&&(forestPassed(z)?S.zone.boss||z.boss:z.boss);if(!isBossDoorScene()||z?.id!==6||boss?.sp!=='demonlord')return html;return html.replace(/ออร่าบอส:[^<]*/,'ศึกสุดท้าย: แม่ทัพสุ่ม 2 คนเน้นท่าโจมตี · จอมมารใช้ทุกสกิลและเรียกอสูรตำนาน Lv 40 ได้ 1 ตัว · ผนึกจอมมารไม่ได้');};
 // Encounter-specific strength on top of the existing aura. Never mutate species or pets.
 const STAGE_BOSS_STRENGTH={1:{sp:'tanuki',factor:1.5,attackBonus:1.15,attackExtra:1.2,defenseBonus:1.2,attackLatest:1.1,defenseLatest:1.2},2:{sp:'kitsune',factor:1.5,attackBonus:1.15,attackExtra:1.1,defenseBonus:1.3,defenseLatest:1.2},3:{sp:'sphinx',factor:1.5,attackBonus:1.15,attackExtra:1.1,defenseBonus:1.3,defenseExtra:1.2,attackLatest:1.1,defenseLatest:1.2},4:{sp:'dragon',factor:1.25,hpOnly:true,attackBonus:1.15,defenseBonus:1.2},5:{factor:1.5,attackBonus:1.15,defenseBonus:1.3,attackLatest:1.2,defenseLatest:1.1}};
 function prepareStageBossStrength(enemies,kind,meta){
@@ -7333,7 +7526,6 @@ function prepareStageBossStrength(enemies,kind,meta){
  }return true;
 }
 const stageBossStrengthStart=startBattle;startBattle=function(enemies,kind,meta,...args){prepareStageBossStrength(enemies,kind,meta);return stageBossStrengthStart(enemies,kind,meta,...args);};
-const stageBossStrengthZone=vZone;vZone=function(){const html=stageBossStrengthZone(),z=S.zone&&ZN[S.zone.id-1],rule=z&&STAGE_BOSS_STRENGTH[z.id],boss=z&&(forestPassed(z)?S.zone.boss||z.boss:z.boss);if(!isBossDoorScene()||!rule||rule.sp&&boss?.sp!==rule.sp)return html;const hp=rule.factor,atk=(rule.hpOnly?1:rule.factor)*(rule.attackBonus||1)*(rule.attackExtra||1)*(rule.attackLatest||1),def=(rule.hpOnly?1:rule.factor)*(rule.defenseBonus||1)*(rule.defenseExtra||1)*(rule.defenseLatest||1),pct=f=>Math.round((f-1)*1000)/10;return html.replace('· ผนึกแล้วออร่าหาย</small>','· ผนึกแล้วออร่าหาย</small><small class="sub">พลังเฉพาะบอส: HP +'+pct(hp)+'% · โจมตี +'+pct(atk)+'% · ป้องกัน +'+pct(def)+'% เพิ่มจากออร่า'+(z.id===5&&boss?.sp==='nidhogg'?' · นีดฮ็อก 2 ตัว':'')+'</small>');};
 
 // Pure decision helper: never spend money, create units or consume RNG while choosing.
 function chooseAutoSummon(u){
@@ -8678,7 +8870,7 @@ const stageSevenZone=handlers.zone,stageSevenDoZone=handlers.dozone;for(const [k
 const stageSevenForestPassed=forestPassed;forestPassed=function(z){return z.id===8?(S.P.forestClears?.[8]||0)>0:stageSevenForestPassed(z);};
 const stageSevenArt=zoneArt;zoneArt=function(id,small=false){return id===8?sceneArt(9,ZN[7].n,small):stageSevenArt(id,small);};
 const stageSevenLatestArt=latestForestArt;latestForestArt=function(){return S.P?.lastForestId===8?'assets/ui/stage7/forest.png.webp':stageSevenLatestArt();};
-const stageSevenZoneView=vZone;vZone=function(){let html=stageSevenZoneView();if(S.zone?.id===8)html=html.replace('assets/ui/boss-gates/gate-8.webp','assets/ui/stage7/gate.png.webp').replace(' · ผนึกแล้วออร่าหาย',' · บอสและสมุนผนึกไม่ได้');return html;};
+const stageSevenZoneView=vZone;vZone=function(){let html=stageSevenZoneView();if(S.zone?.id===8)html=html.replace('assets/ui/boss-gates/gate-8.webp','assets/ui/stage7/gate.png.webp');return html;};
 
 const stageSevenSecret={id:'ironreliquary',zone:8,name:'คลังสุริยคราสใต้รากเหล็ก',thai:'สมบัติที่โจรป่าช่วงชิง',chance:.03,optionalEnding:true,retryUntilClaim:true,music:'bgDemonCastleMusic',speaker:'โจรป่าเฝ้าคลัง',enemy:'baihu',gold:0,rewardItems:{},intro:'ช่องแสงสีทองลอดรากเหล็กดำ คุณพบคลังโบราณที่โจรป่ายึดครอง ภายในเก็บอุปกรณ์สุริยคราสและผนึกอสูรตำนานไว้ แต่ตราคลังยอมให้ปลดได้เพียงหนึ่งคำสัญญา',guard:'โจรป่า Lv55 พร้อมอสูรหายากไป๋หู่ Lv55 และอสูรร่วมค่ายขวางทาง ต้องชนะทั้งทีมก่อนจึงจะเลือกของรางวัลได้',decision:'เลือกเพียงหนึ่งอย่าง เมื่อรับแล้ว คลังแห่งนี้จะไม่ปรากฏต่อตัวละครนี้อีก',evidence:'คุณปลดคลังใต้รากเหล็กและรับสมบัติเพียงหนึ่งคำสัญญา',visual:{intro:'ทางลับใต้รากเหล็ก',encounter:'โจรป่าและอสูรคู่หู',decision:'เลือกระหว่างอุปกรณ์กับอสูรตำนาน'},events:{intro:{next:'encounter'},encounter:{next:'decision'},decision:{next:'finished'}},choices:[{id:'gear',name:'รับอุปกรณ์ตำนานสุริยคราส 1 ชิ้น',detail:'สุ่มจากอุปกรณ์สุริยคราสเดิม อาวุธต้องตรงสายอาชีพ',requireVictory:true,effects:[{type:'stageSevenGear'}],outcome:'แสงสุริยคราสหลอมเป็นอุปกรณ์หนึ่งชิ้น ผนึกอีกฝั่งดับลงอย่างสงบ'},{id:'pet',name:'รับอสูรในตำนาน 1 ตัว',detail:'สุ่มอสูรตำนานปกติ Lv60 ไม่รวมตำนานสุริยคราส',requireVictory:true,effects:[{type:'stageSevenPet'}],outcome:'อสูรตำนานยอมรับคำสัญญาของคุณ คลังปิดลงหลังมอบสหายหนึ่งตัว'}]};
 SECRET_DATA.locations.push(stageSevenSecret);
@@ -9220,16 +9412,86 @@ function countryRoster(){const m=COUNTRY_WAR.data?.me;if(!m)return '';const capi
 function countryPhysicalContext(){return window.CW_PHYSICAL_CONTEXT||null;}
 function countryLocationView(){const d=COUNTRY_WAR.data,me=d?.me,n=d?.map?.locations.find(x=>x.id===COUNTRY_WAR.selected);if(!n||!me)return '';const own=n.owner===me.country,at=n.id===me.location,visit=countryPhysicalContext(),local=visit?.target===n.id,canDefend=own&&local&&visit.source==='town-hall',canAttack=!own&&local&&visit.source==='country-approach',full=n.count>=n.capacity&&(!at||n.type==='capital'&&!me.capitalGuard),blocked=me.used||me.deadUntil||COUNTRY_WAR.busy||own&&full||!own&&!n.attack?.allowed;
  const action=canDefend?'defend':canAttack?'attack':null;
- return '<section class="card stack"><div class="row"><h3 class="grow">'+esc(n.name)+'</h3><span class="chip">'+({capital:'เมืองหลวง',city:'เมือง',village:'หมู่บ้าน'})[n.type]+'</span></div><p class="cw-owner">'+countryFlag(n.owner)+'<span>เจ้าของ: '+esc(countryName(n.owner))+' · '+n.count+'/'+n.capacity+' คน'+(at?' · ตำแหน่งสงครามของคุณ':'')+'</span></p><small>'+esc(countryTerrain(COUNTRY_WAR_MAP.nodes.find(p=>p.id===n.id)?.terrain))+'</small>'+(own?'<div class="cw-residents">'+((n.members||[]).map(p=>'<span class="chip" data-user-content>'+esc(p.name)+'</span>').join('')||'<small>ไม่มีผู้ประจำฐาน</small>')+'</div>':'<small>ฝ่ายตรงข้ามเห็นเฉพาะประเทศและจำนวนคน ไม่แสดงรายชื่อ</small>')+(action?'<button class="btn '+(own?'pri':'danger')+' full" data-a="cwAction" data-v="'+action+':'+n.id+'" '+(blocked?'disabled':'')+'>'+(own?(full?'สล็อตป้องกันเต็ม':'ลงทะเบียนป้องกัน'+n.name):'โจมตี'+n.name+' · อัตโนมัติ')+'</button>':'<p>เดินไป'+(own?'ติดต่อที่ว่าการของสถานที่นี้เพื่อลงทะเบียนป้องกัน':'หน้าสถานที่นี้บนแผนที่ประเทศเพื่อโจมตี')+'</p>')+(action&&me.used&&!me.deadUntil?'<small>ใช้สิทธิ์โจมตีหรือป้องกันวันนี้แล้ว · ใช้ได้อีกครั้งเวลา 00:00 น. ตามเวลาไทย</small>':'')+(!own&&!n.attack?.connected?'<small>ยังไม่ติดพื้นที่ที่ประเทศเราครองอยู่ ต้องยึดแนวเชื่อมมาก่อน</small>':'')+(!own&&n.attack?.required?'<small>ต้องยึด'+(n.type==='capital'?'เมือง':'หมู่บ้าน')+'ที่เชื่อมกับที่นี่อย่างน้อย 2/4 · ยึดแล้ว '+n.attack.held+'/4</small>':'')+'</section>';}
+ return '<section class="card stack"><div class="row"><h3 class="grow">'+esc(n.name)+'</h3><span class="chip">'+({capital:'เมืองหลวง',city:'เมือง',village:'หมู่บ้าน'})[n.type]+' · '+esc(countryTerrain(COUNTRY_WAR_MAP.nodes.find(p=>p.id===n.id)?.terrain))+'</span></div><p class="cw-owner">'+countryFlag(n.owner)+'<span>เจ้าของ: '+esc(countryName(n.owner))+' · '+n.count+'/'+n.capacity+' คน'+(at?' · '+ct('ฐานของคุณ','Your base','你的驻地'):'')+'</span></p>'+(own?'<details class="kw-members"><summary>'+ct('ผู้ประจำฐาน','Garrison','驻守人员')+'</summary><div class="cw-residents">'+((n.members||[]).map(p=>'<span class="chip" data-user-content>'+esc(p.name)+'</span>').join('')||'<small>ไม่มีผู้ประจำฐาน</small>')+'</div></details>':'<small>ฝ่ายตรงข้ามเห็นเฉพาะประเทศและจำนวนคน ไม่แสดงรายชื่อ</small>')+(action?'<button class="btn '+(own?'pri':'danger')+' full" data-a="cwAction" data-v="'+action+':'+n.id+'" '+(blocked?'disabled':'')+'>'+(own?(full?'สล็อตป้องกันเต็ม':'ลงทะเบียนป้องกัน'+n.name):'โจมตี'+n.name+' · อัตโนมัติ')+'</button>':'<p>เดินไป'+(own?'ติดต่อที่ว่าการของสถานที่นี้เพื่อลงทะเบียนป้องกัน':'หน้าสถานที่นี้บนแผนที่ประเทศเพื่อโจมตี')+'</p>')+(action&&me.used&&!me.deadUntil?'<small>ใช้สิทธิ์โจมตีหรือป้องกันวันนี้แล้ว · ใช้ได้อีกครั้งเวลา 00:00 น. ตามเวลาไทย</small>':'')+(!own&&!n.attack?.connected?'<small>ยังไม่ติดพื้นที่ที่ประเทศเราครองอยู่ ต้องยึดแนวเชื่อมมาก่อน</small>':'')+(!own&&n.attack?.required?'<small>ต้องยึด'+(n.type==='capital'?'เมือง':'หมู่บ้าน')+'ที่เชื่อมกับที่นี่อย่างน้อย 2/4 · ยึดแล้ว '+n.attack.held+'/4</small>':'')+'</section>';}
 
 function countryMonthlyView(){const d=COUNTRY_WAR.data;return '<section class="card stack cw-monthly"><h3>อันดับอาณาจักรรายเดือน</h3><small>หมู่บ้าน 1 คะแนน · เมือง 4 คะแนน · เมืองหลวง 16 คะแนน · คะแนนเท่ากันได้อันดับร่วม</small>'+ (d.ranks||[]).map(r=>'<div class="row">'+countryFlag(r.country)+'<b class="grow">'+r.rank+'. '+esc(countryName(r.country))+'</b><span>'+r.score+' คะแนน</span></div>').join('')+'<p>อันดับ 1: คนละ 10 คูปอง<br>อันดับ 2: คนละ 5 คูปอง<br>อันดับ 3: คนละ 1,000 เหรียญ</p><small>เฉพาะผู้ใช้แอคชั่นในเดือนนั้น · แจกวันที่ 1 เวลา 00:00 ไทย แล้วคืนฐานเดิม ส่งทุกคนกลับเมืองหลวงและคืนสล็อตป้องกันทั้งหมด เศษรางวัลสะสมยังคงอยู่</small></section>';}
 
-function vCountryWar(){countryReset();if(COUNTRY_WAR.battleOpen&&COUNTRY_WAR.room?.battle)return countryBattleView();const d=COUNTRY_WAR.data,me=d?.me;const head='<div class="row"><h2 class="grow">สงครามอาณาจักร</h2><button class="btn sm" data-a="cwMail">จดหมาย'+(d?.unread?' ('+d.unread+')':'')+'</button><button class="btn sm" data-a="go" data-v="town">กลับเมือง</button></div>';if(COUNTRY_WAR.error&&!d)return '<div class="stack">'+head+'<p role="alert">'+esc(COUNTRY_WAR.error)+'</p><button class="btn" data-a="cwRefresh">ลองใหม่</button></div>';if(!d)return head+'<p role="status">กำลังโหลดข้อมูลสงคราม…</p>';
- if(!me)return '<div class="stack">'+head+'<section class="card stack"><h3>เลือกประเทศของตัวละคร</h3><p>เลือกได้เพียงครั้งเดียว เปลี่ยนประเทศไม่ได้ ตัวละครจะเริ่มที่เมืองหลวง</p>'+countryChoices('cwChoose')+'</section></div>';
- const at=d.map.locations.find(n=>n.id===me.location),capital=at?.type==='capital',blocked=me.used||me.deadUntil||COUNTRY_WAR.busy||at?.owner!==me.country||(capital&&!me.capitalGuard&&at.count>=32),defend=capital?(me.capitalGuard?'ป้องกันเมืองหลวงต่อวันนี้':'ลงทะเบียนป้องกันเมืองหลวง · '+at.count+'/32'):'อยู่ป้องกันที่เดิม';
- return '<div class="stack">'+head+(COUNTRY_WAR.error?'<p role="alert">'+esc(COUNTRY_WAR.error)+'</p>':'')+'<section class="card stack"><b>'+esc(countryName(me.country))+' · '+(me.deadUntil?'รอเกิดวันถัดไป':me.used?'เลือกป้องกันหรือโจมตีวันนี้แล้ว':'เลือกป้องกันหรือโจมตีได้อีก 1 ครั้งวันนี้')+'</b><small>เปิดทุกวัน · เริ่มวันใหม่ 00:00 เวลาไทย</small>'+(capital?'<small>สล็อตป้องกันเมืองหลวง '+at.count+'/32</small>':'')+'<div class="row"><span class="grow">ลงทะเบียนป้องกันที่ที่ว่าการ หรือเดินไปโจมตีเป้าหมาย · รวมวันละ 1 ครั้ง</span><button class="btn" data-a="cwRefresh" '+(COUNTRY_WAR.busy?'disabled':'')+'>ตรวจข้อมูล</button></div></section>'+countryRoster()+'<section class="card stack"><h3>สิทธิ์รางวัลของคุณ</h3><p>รายวัน: '+(me.eligibility?.daily?'มีสิทธิ์':'ยังไม่มีสิทธิ์')+' · รายสัปดาห์: '+(me.eligibility?.weekly?'มีสิทธิ์':'ยังไม่มีสิทธิ์')+' · รายเดือน: '+(me.eligibility?.monthly?'มีสิทธิ์':'ยังไม่มีสิทธิ์')+'</p><small>ต้องใช้แอคชั่นสำเร็จอย่างน้อย 1 ครั้งในช่วงรางวัลนั้น: โจมตี หรือลงทะเบียนป้องกัน การเข้าโหมด เปลี่ยนทีม อยู่ในสล็อต หรือถูกสุ่มช่วยรบไม่นับ</small></section>'+countryMapView()+countryLocationView()+countryFerryGuide()+countryMonthlyView()+(d.last?.hexReplay?.rules==='kingdom-lab-v1'?'<button class="btn" data-a="cwReview">ดูการต่อสู้ล่าสุด</button>':COUNTRY_WAR.room?.battle?countryBattleView():'')+'<section class="card stack"><h3>รายได้ประเทศรายวัน</h3><p>หมู่บ้านละ 10 · เมืองละ 100 · เมืองหลวงละ 1,000 เหรียญ<br>กองกลาง '+fmt(d.dailyPool?.gold??0)+' เหรียญ · ผู้มีสิทธิ์ '+(d.eligibleMembers?.daily??0)+' ตัวละคร</p><small>แจกทุกวัน 22:00 ไทย แบ่งเฉพาะผู้ใช้แอคชั่นในรอบ 22:00 ก่อนหน้าถึง 22:00 วันนี้ และสะสมเศษเงิน</small></section><section class="card stack"><h3>รายได้ประเทศรายสัปดาห์</h3><p>ครอง '+(d.pool.capitals??0)+' เมืองหลวง · '+d.pool.cities+' เมือง · '+d.pool.villages+' หมู่บ้าน<br>กองกลาง '+fmt(d.pool.gold)+' เหรียญ + '+d.pool.couponEighths+'/8 คูปอง · ผู้มีสิทธิ์ '+(d.eligibleMembers?.weekly??0)+' ตัวละคร</p><small>หมู่บ้าน: 100 เหรียญ + 1/8 คูปอง · เมือง: 1,000 เหรียญ + 1/2 คูปอง · เมืองหลวง: 4,000 เหรียญ + 1 คูปอง</small><small>'+countryFractions(me)+'</small><p class="sub">ปิดรอบวันอาทิตย์ 23:59 ไทย แบ่งเท่ากันเฉพาะผู้ใช้แอคชั่นในรอบนั้น โอนอัตโนมัติและแจ้งทางจดหมาย</p></section><details class="card"><summary>กติกาสงคราม</summary><p>เลือกป้องกันหรือโจมตีรวมวันละครั้ง: ลงป้องกันที่ที่ว่าการของสถานที่นั้น หรือเดินไปโจมตีฐานศัตรูที่ติดดินแดนของเรา การเดินบนแผนที่ไม่เสียสิทธิ์ · หมู่บ้าน 4 คน เมือง 16 คน เมืองหลวงมีสล็อตผู้ป้องกัน 32 คน ลงทะเบียนก่อนได้ก่อน ทุกฐานรวมถึงเมืองหลวงยึดได้</p><p>สุ่มผู้เล่นฝ่ายละสูงสุด 2 คนพร้อมอสูรตาม PVP · สู้หนึ่งคู่ต่อการโจมตี ต้องกำจัดผู้ป้องกันทั้งหมดจึงยึดฐานได้ · ไม่มีเพื่อนก็โจมตีคนเดียวได้ · ผู้พักรอเมืองหลวงไม่ถูกสุ่มเป็นผู้ป้องกัน</p><p>เสียชีวิตจากทุกสาเหตุ: หลุดสล็อตทันที วันนี้ทำอะไรไม่ได้ เกิดใหม่เมืองหลวงเต็ม HP/MP วันถัดไป 00:00 ไทย · ผู้ป้องกันเมืองหลวงไม่ฟื้นพลังและเปลี่ยนทีมไม่ได้จนกว่าจะตายแล้วเกิดใหม่ · ผู้พักรอที่ไม่ลงป้องกันฟื้นเต็ม</p><p>ต่อสู้อัตโนมัติเท่านั้น สูงสุด 120 การกระทำแล้วเสมอ · ห้ามใช้ยา สกิลฮีลใช้ในสนามต่อสู้</p></details></div>';
+// Keep each country war task together, independent of the generic height-based pager.
+const kingdomPages = [
+ ['front',ct('แนวรบ','Front','战线'),'M4 21V3m0 1c6-4 10 4 16 0v11c-6 4-10-4-16 0'],
+ ['team',ct('ทีมรบ','Team','队伍'),'M12 3l8 3v6c0 4-5 8-8 9-3-1-8-5-8-9V6Zm-4 8 3 3 5-6'],
+ ['rewards',ct('รางวัล','Rewards','奖励'),'M5 11v10h14V11M3 7h18v4H3zm9 0v14m0-14C4 7 4 1 8 2q3 1 4 5c8 0 8-6 4-5q-3 1-4 5'],
+ ['rules',ct('กติกา','Rules','规则'),'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15']
+];
+function kingdomIcon(path){
+ return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
 }
-
+handlers.kwPage=key=>{
+ if(S.screen!=='countrywar'||!kingdomPages.some(([id])=>id===key)||COUNTRY_WAR.pending)return;
+ if(COUNTRY_WAR.panel===key){document.querySelector('.kw-scroll')?.scrollTo(0,0);return;}
+ COUNTRY_WAR.panel=key;
+ render();
+};
+function kingdomHeader(d,tab){
+ const refresh=ct('ตรวจข้อมูล','Refresh','刷新'),mail=ct('จดหมาย','Mail','邮件');
+ return '<header class="kw-head"><h2>'+ct('สงครามอาณาจักร','Kingdom War','王国战争')+'</h2>'+
+ (tab?'<nav class="kw-tabs" aria-label="'+ct('หมวดสงคราม','War sections','战争分页')+'">'+kingdomPages.map(([id,name,path])=>
+ '<button type="button" data-a="kwPage" data-v="'+id+'" aria-pressed="'+(tab===id)+'">'+kingdomIcon(path)+name+'</button>').join('')+'</nav>':'')+
+ '<div class="kw-tools"><button data-a="cwRefresh" title="'+refresh+'" aria-label="'+refresh+'" '+(COUNTRY_WAR.busy?'disabled':'')+'>'+kingdomIcon('M20 5v6h-6M20 11a8 8 0 1 0-2 6')+'</button>'+
+ '<button data-a="cwMail" title="'+mail+'" aria-label="'+mail+(d?.unread?' '+Number(d.unread):'')+'">'+kingdomIcon('M3 5h18v14H3zM3 6l9 7 9-7')+(d?.unread?'<b>'+Number(d.unread)+'</b>':'')+'</button>'+
+ '<button data-a="go" data-v="town">'+ct('กลับเมือง','Town','回城')+'</button></div></header>';
+}
+function kingdomFront(d,me){
+ const status=me.deadUntil?ct('รอเกิดวันถัดไป','Respawn tomorrow','次日复活'):me.used?ct('ใช้สิทธิ์วันนี้แล้ว','Action used','今日已行动'):ct('เหลือ 1 ครั้งวันนี้','1 action left','今日剩余 1 次');
+ const replay=d.last?.hexReplay?.rules==='kingdom-lab-v1'&&handlers.cwReview;
+ return '<div class="kw-field"><div class="kw-post"><section class="kw-state">'+
+ countryFlag(me.country)+'<div><strong>'+esc(countryName(me.country))+'</strong><small>'+ct('เริ่มวันใหม่ 00:00 น. เวลาไทย','Resets 00:00 Thailand','泰国时间 00:00 重置')+'</small></div>'+
+ '<b class="'+(!me.used&&!me.deadUntil?'kw-yes':'')+'">'+status+'</b></section>'+
+ (replay?'<button class="btn sm" data-a="cwReview">ดูการต่อสู้ล่าสุด</button>':'')+
+ countryLocationView()+'<small class="kw-tip">'+ct('เลือกฐานบนแผนที่เพื่อดูข้อมูล ลงป้องกันที่ที่ว่าการหรือเดินไปโจมตีได้รวมวันละ 1 ครั้ง','Select a base for details. Defend at its town hall or go there to attack once per day.','选择据点查看详情。每天可在市政厅驻防或前往敌方据点进攻一次。')+'</small></div>'+
+ '<div class="kw-atlas">'+countryMapView()+(typeof countryFerryGuide==='function'?countryFerryGuide():'')+'</div></div>'+
+ (!replay&&COUNTRY_WAR.room?.battle?countryBattleView():'');
+}
+function kingdomRewards(d,me){
+ const pool=d.pool||{},eligible=me.eligibility||{};
+ return '<div class="kw-rewards"><section class="card stack kw-access"><h3>สิทธิ์รางวัลของคุณ</h3><div class="kw-periods">'+
+ [['daily',ct('รายวัน','Daily','每日')],['weekly',ct('รายสัปดาห์','Weekly','每周')],['monthly',ct('รายเดือน','Monthly','每月')]].map(([key,label])=>
+ '<div><b>'+label+'</b><span class="'+(eligible[key]?'kw-yes':'')+'">'+(eligible[key]?ct('มีสิทธิ์','Eligible','有资格'):ct('ยังไม่มีสิทธิ์','Not eligible','暂无资格'))+'</span></div>').join('')+
+ '</div><small>ต้องโจมตีหรือลงทะเบียนป้องกันสำเร็จอย่างน้อย 1 ครั้งในรอบนั้น การเข้าโหมด เปลี่ยนทีม อยู่ในสล็อต หรือถูกสุ่มช่วยรบไม่นับ</small></section>'+
+ '<section class="card stack"><h3>รายได้ประเทศรายวัน</h3><b>กองกลาง '+fmt(d.dailyPool?.gold??0)+' เหรียญ · ผู้มีสิทธิ์ '+(d.eligibleMembers?.daily??0)+' ตัวละคร</b><p>หมู่บ้านละ 10 · เมืองละ 100 · เมืองหลวงละ 1,000 เหรียญ</p><small>แจกทุกวัน 22:00 ไทย แบ่งเฉพาะผู้ใช้แอคชั่นในรอบ 22:00 ก่อนหน้าถึง 22:00 วันนี้ และสะสมเศษเงิน</small></section>'+
+ '<section class="card stack"><h3>รายได้ประเทศรายสัปดาห์</h3><b>กองกลาง '+fmt(pool.gold??0)+' เหรียญ + '+(pool.couponEighths??0)+'/8 คูปอง · ผู้มีสิทธิ์ '+(d.eligibleMembers?.weekly??0)+' ตัวละคร</b><p>ครอง '+(pool.capitals??0)+' เมืองหลวง · '+(pool.cities??0)+' เมือง · '+(pool.villages??0)+' หมู่บ้าน</p><small>หมู่บ้าน: 100 เหรียญ + 1/8 คูปอง · เมือง: 1,000 เหรียญ + 1/2 คูปอง · เมืองหลวง: 4,000 เหรียญ + 1 คูปอง</small><small>'+countryFractions(me)+'</small><small>ปิดรอบวันอาทิตย์ 23:59 ไทย แบ่งเท่ากันเฉพาะผู้ใช้แอคชั่นในรอบนั้น โอนอัตโนมัติและแจ้งทางจดหมาย</small></section>'+
+ countryMonthlyView()+'</div>';
+}
+function kingdomRules(){
+ const rules=[
+ ['การลงทะเบียนและโจมตี','เลือกป้องกันหรือโจมตีรวมวันละ 1 ครั้ง ลงป้องกันที่ที่ว่าการของสถานที่นั้น หรือเดินไปโจมตีฐานศัตรูที่ติดดินแดนของเรา การเดินบนแผนที่ไม่เสียสิทธิ์'],
+ ['การป้องกันฐาน','หมู่บ้านรับ 4 คน เมือง 16 คน เมืองหลวง 32 คน ลงทะเบียนก่อนได้ก่อน ทุกฐานรวมถึงเมืองหลวงยึดได้ ผู้พักรอที่เมืองหลวงจะไม่ถูกสุ่มเป็นผู้ป้องกัน'],
+ ['การต่อสู้และยึดฐาน','สุ่มฝ่ายละไม่เกิน 2 คนพร้อมอสูรตาม PVP สู้หนึ่งคู่ต่อการโจมตี ไม่มีเพื่อนก็ลุยคนเดียวได้ ต้องกำจัดผู้ป้องกันทั้งหมดจึงยึดฐานได้ ต่อสู้อัตโนมัติครบ 120 การกระทำแล้วเสมอ ใช้สกิลฮีลในสนามได้ แต่ห้ามใช้ยา'],
+ ['การเกิดใหม่และฟื้นพลัง','เมื่อตายจะหลุดจากตำแหน่งทันทีและหมดสิทธิ์วันนี้ เกิดใหม่ที่เมืองหลวงพร้อม HP/MP เต็มเวลา 00:00 น. วันถัดไปตามเวลาไทย ผู้ป้องกันเมืองหลวงไม่ฟื้นพลังและเปลี่ยนทีมไม่ได้จนกว่าจะตายแล้วเกิดใหม่ ผู้พักรอที่ไม่ลงป้องกันฟื้นเต็ม']
+ ];
+ return '<div class="kw-rules">'+rules.map(([title,text],i)=>'<section class="card stack"><h3><span>0'+(i+1)+'</span>'+title+'</h3><p>'+text+'</p></section>').join('')+'</div>';
+}
+function vCountryWar(){
+ countryReset();
+ const war=COUNTRY_WAR,d=war.data,me=d?.me;
+ if(war.battleOpen&&war.room?.battle)return countryBattleView();
+ const old=document.querySelector('.kw-scroll');
+ if(!old||old.dataset.owner!==war.code)war.panel='front';
+ const tab=me?war.panel:'';
+ const key=tab==='front'?war.selected:tab==='team'&&war.petPicks?'pick':'';
+ const pending=typeof countryPending==='function'?countryPending():'';
+ const pos=!pending&&!war.error&&old?.dataset.tab===tab&&old.dataset.key===String(key)?old.scrollTop:0;
+ let body='';
+ if(war.error)body='<p role="alert">'+esc(war.error)+'</p>';
+ if(!d)body+=war.error?'<button class="btn" data-a="cwRefresh">ลองใหม่</button>':'<p role="status">กำลังโหลดข้อมูลสงคราม…</p>';
+ else if(!me)body+='<section class="card stack"><h3>เลือกประเทศของตัวละคร</h3><p>เลือกได้เพียงครั้งเดียว เปลี่ยนประเทศไม่ได้ ตัวละครจะเริ่มที่เมืองหลวง</p><div class="kw-choices">'+countryChoices('cwChoose')+'</div></section>';
+ else if(tab==='team')body+='<div class="kw-team">'+countryRoster()+'</div>';
+ else if(tab==='rewards')body+=kingdomRewards(d,me);
+ else if(tab==='rules')body+=kingdomRules();
+ else body+=kingdomFront(d,me);
+ if(pos)queueMicrotask(()=>{const box=document.querySelector('.kw-scroll');if(box?.dataset.tab===tab)box.scrollTop=pos;});
+ return '<div class="kw-shell">'+kingdomHeader(d,tab)+'<div class="kw-scroll" data-owner="'+esc(war.code)+'" data-tab="'+tab+'" data-key="'+esc(String(key))+'">'+pending+body+'</div></div>';
+}
 function countryBattleView(){const r=COUNTRY_WAR.room,b=r.battle,terrain=r.terrain||b.terrain||COUNTRY_WAR_MAP.nodes.find(n=>n.id===r.target)?.terrain||'forest',attack=r.attackers||new Set(b.allies.map(u=>u.owner)).size,defend=r.defenders||new Set(b.enemies.map(u=>u.owner)).size;return '<section id="countryBattle" class="card stack cw-battle" style="--cw-field:url(assets/ui/country-war/battle-'+terrain+'-v1.webp)"><header><h3>'+esc(countryPlace(r.target))+' · '+attack+' VS '+defend+'</h3><small>'+esc(countryTerrain(terrain))+' · อัตโนมัติพร้อมอสูรตาม PVP</small></header><div class="cw-arena">'+compactOnlineSide(b.enemies,'ฝ่ายป้องกัน','countrywar',r,false)+'<div class="cw-battle-divider"><b>'+(r.replaying?'กำลังแสดงการต่อสู้อัตโนมัติ':esc(r.reason))+'</b></div>'+compactOnlineSide(b.allies,'ฝ่ายโจมตี','countrywar',r,true)+'</div><div class="cw-battle-controls"><details class="cw-battle-log"><summary>บันทึกการต่อสู้</summary><div class="log">'+b.log.slice(-4).map(s=>'<p>'+esc(s)+'</p>').join('')+'</div></details>'+(r.replaying?'<button class="btn" data-a="cwSkip">ข้ามรีเพลย์</button>':'<p>'+(r.captured?'ยึดฐานสำเร็จ':r.remaining?'ยังมีผู้ป้องกันอีก '+r.remaining+' คน':'ฐานยังไม่เปลี่ยนเจ้าของ')+'</p>'+(COUNTRY_WAR.battleOpen?'<button class="btn" data-a="cwCloseBattle">กลับหน้าสงครามอาณาจักร</button>':''))+'</div></section>';}
 function countryReplay(room){const serial=++COUNTRY_WAR.replaySerial,frames=room.replay?.frames||[],battle=room.replay?JSON.parse(JSON.stringify(room.replay.initial)):room.battle;COUNTRY_WAR.room={...room,battle,replaying:!!frames.length};COUNTRY_WAR.battleOpen=S.screen==='countrywar'&&!!battle;let i=0;const step=()=>{if(serial!==COUNTRY_WAR.replaySerial)return;if(S.screen!=='countrywar'){COUNTRY_WAR.room=room;COUNTRY_WAR.battleOpen=false;return;}if(window.BattleReady&&!BattleReady.ready(battle)){render();BattleReady.wait(battle).then(step);return;}if(MotionTimeline.busy()){setTimeout(step,60);return;}const f=frames[i++];if(!f){COUNTRY_WAR.room=room;render();return;}const prior=JSON.parse(JSON.stringify(COUNTRY_WAR.room));applyClass10Replay(battle,f);for(const [id,hp,mp,status,taunt]of f.units||[]){const u=[...battle.allies,...battle.enemies].find(u=>u.id===id);if(u)Object.assign(u,{hp,mp,status,taunt});}Object.assign(battle,{cur:f.cur,round:f.round,turns:f.turns,log:f.log,effects:f.effects});COUNTRY_WAR.room.rev++;render();onlineSkillEffects(prior,COUNTRY_WAR.room,'countrywar');setTimeout(step,BattleSpeed.ms(650));};if(frames.length)step();}
 function rankMailDate(value){
@@ -10149,7 +10411,7 @@ function mountServiceSpeaker(){
  }
  const main=document.querySelector('main');if(!main||banner)return;
  const npc=window.NpcDialogue?.resolve(params.get('speaker'),params.get('city'));if(!npc)return;
- const card=document.createElement('section'),copy=document.createElement('div'),label=document.createElement('small'),name=document.createElement('h3'),art=window.NpcDialogue.createArt(npc);card.id='serviceSpeaker';card.className='npc-service-banner';label.textContent='กำลังสนทนากับ';name.textContent=npc.name;copy.append(label,name);card.append(copy,art);main.append(card);
+ const card=document.createElement('section'),copy=document.createElement('div'),label=document.createElement('small'),name=document.createElement('h3'),art=window.NpcDialogue.createArt(npc);card.id='serviceSpeaker';card.className='npc-service-banner';label.textContent='กำลังสนทนากับ';name.textContent=npc.name;copy.append(label,name);card.append(copy,art);(main.querySelector('.kw-scroll')||main).append(card);
 }
 const serviceSpeakerRender=render;render=function(...args){const r=serviceSpeakerRender(...args);mountServiceSpeaker();return r};mountServiceSpeaker();
 if(S.screen==='arena'&&!TOWER_UI.ready)void towerStatus();
@@ -10794,7 +11056,7 @@ function ordinaryBattleContext(battle,floor){
    };
    const encounter=b.enemies.some(u=>u.boss)?'boss':'normal';
    const dungeonQuery=b.dungeonMapHex?'&floor='+dungeonFloor.floor+'&encounter='+encounter:'';
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?field=128&v=fit-outcome-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?field=128&tactics=1&v=fit-outcome-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
@@ -11134,7 +11396,7 @@ function createPvpReplaySteps(room, applyFrame=()=>{}) {
   if(!eligible()){if(frame)unmount();return;}
   if(roomId!==PVP.room.id){unmount();roomId=PVP.room.id;sequence=0;requests.clear();}
   if(!frame){
-   frame=document.createElement('iframe');frame.id='pvp-battle-stage';frame.title='สนาม PVP';frame.allow='autoplay';frame.src=PVP.room.hex?.rules==='lab-v1'?'/Soulbeast/battle-ui-v1/training-forest/arena.html?field=128&v=battle-sound-1&mode=pvp&play=match&duel=1&seat='+PVP.room.side:PVP.room.hex?'/Soulbeast/battle-ui-v1/hex-trial.html?field=128&liveDungeon=1&duel=1&seat='+PVP.room.me+'&v=duel-1':'/Soulbeast/battle-ui-v1/test-effects.html?connected=ordinary&ui=pvp-performance-v3';
+   frame=document.createElement('iframe');frame.id='pvp-battle-stage';frame.title='สนาม PVP';frame.allow='autoplay';frame.src=PVP.room.hex?.rules==='lab-v1'?'/Soulbeast/battle-ui-v1/training-forest/arena.html?field=128&tactics=1&v=battle-sound-1&mode=pvp&play=match&duel=1&seat='+PVP.room.side:PVP.room.hex?'/Soulbeast/battle-ui-v1/hex-trial.html?field=128&tactics=1&liveDungeon=1&duel=1&seat='+PVP.room.me+'&v=duel-1':'/Soulbeast/battle-ui-v1/test-effects.html?connected=ordinary&ui=pvp-performance-v3';
    Object.assign(frame.style,{position:'fixed',inset:'0',width:'100%',height:'100%',border:'0',zIndex:'2147483000',background:'#101b25'});document.body.append(frame);
    frame.addEventListener('error',fallback);if(!PVP.room.hex)recovery.start('pvp:'+roomId);Music.stop();ExtraAudio.stop();Sound.stopAmb();
   }
@@ -11326,7 +11588,7 @@ handlers.hexPlace=v=>{
     frame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;background:#101b25;z-index:2147483000';
     frame.title=mode.title+' · สนามหกเหลี่ยม';frame.allow='autoplay';
     const replayMode=({'camp-lab-v1':'camp','guild-lab-v1':'guild','kingdom-lab-v1':'kingdom'})[room.hexReplay.rules];
-    frame.src=new URL(room.hexReplay.rules==='world-lab-v1'?'../../battle-ui-v1/training-forest/arena.html?field=128&mode=worldBoss&play=match&worldReplay=1&v=world-shoulder-aura-1':replayMode?'../../battle-ui-v1/training-forest/arena.html?field=128&mode='+replayMode+'&scene='+(replayMode==='camp'?'raid-camp':replayMode==='kingdom'&&String(room.target).includes('village')?'war-village':'war-capital')+'&play=match&replay=1&seat='+(replayMode==='kingdom'&&room.me===1?1:0)+'&v=kingdom-field-1':'../../battle-ui-v1/hex-trial.html?field=128&liveWorld=1&v=rescue-1',location.href).href;
+    frame.src=new URL(room.hexReplay.rules==='world-lab-v1'?'../../battle-ui-v1/training-forest/arena.html?field=128&tactics=1&mode=worldBoss&play=match&worldReplay=1&v=world-shoulder-aura-1':replayMode?'../../battle-ui-v1/training-forest/arena.html?field=128&tactics=1&mode='+replayMode+'&scene='+(replayMode==='camp'?'raid-camp':replayMode==='kingdom'&&String(room.target).includes('village')?'war-village':'war-capital')+'&play=match&replay=1&seat='+(replayMode==='kingdom'&&room.me===1?1:0)+'&v=kingdom-field-1':'../../battle-ui-v1/hex-trial.html?field=128&tactics=1&liveWorld=1&v=rescue-1',location.href).href;
     viewer={id:room.id,frame};document.body.append(frame);
   }
   window.addEventListener('message',e=>{
@@ -11519,5 +11781,5 @@ handlers.hexPlace=v=>{
 
 }
 
-</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=kingdom-layout-128"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=world-form3-1"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=manual-card-reveal-1"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=draw-fallback-1"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=forest-party-2"></script><script src="/Soulbeast/client/guild-siege-map.js?v=1"></script><script src="/Soulbeast/client/guild-siege-menu.js?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/menu-pages.css?v=auto-skills-128"><script src="/Soulbeast/tools/town-walk-demo/menu-pages.js?v=auto-skills-128"></script></body>
+</script><script type="module" src="/Soulbeast/client/event-announcements.mjs?v=kingdom-layout-128"></script><script src="/Soulbeast/client/game-voice-hooks.js?v=world-form3-1"></script><link rel="stylesheet" href="/Soulbeast/client/gacha-presentation.generated.css?v=manual-card-reveal-1"><script src="/Soulbeast/client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script><script src="/Soulbeast/client/gacha-presentation.js?v=draw-fallback-1"></script><script type="module" src="/Soulbeast/client/multiplayer-recovery.mjs?v=forest-party-2"></script><script src="/Soulbeast/client/guild-siege-map.js?v=1"></script><script src="/Soulbeast/client/guild-siege-menu.js?v=1"></script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script><link rel="stylesheet" href="/Soulbeast/tools/town-walk-demo/menu-pages.css?v=kingdom-menu-1"><script src="/Soulbeast/tools/town-walk-demo/menu-pages.js?v=kingdom-menu-1"></script></body>
 </html>

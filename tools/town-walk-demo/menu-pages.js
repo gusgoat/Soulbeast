@@ -959,6 +959,11 @@ function catalog(main,kind,key,head,filters,entries,options={}){
     else detailsView(b,entry.name,entry.body,entry.buttons);
    });
    if(entry.guide)entry.tile.dataset.menuGuide=entry.guide;
+   if(kind==='forge'&&entry.body.classList.contains('forge-ready')){
+    entry.tile.classList.add('forge-ready');
+    const stock=t('วัตถุดิบครบ','All materials available','材料齐全');
+    entry.tile.setAttribute('aria-label',[entry.name,stock,entry.note].filter(Boolean).join(' · '));
+   }
    nodes.push(entry.tile);
   }
   grid(b,options.label||text($(head,'h2'))||text(head),nodes);
@@ -1116,6 +1121,7 @@ function stores(main,stack,kind,ui){
   const guide=btn&&(!btn.disabled||btn.dataset.a==='craft')?btn.dataset.a:'';
   if(art?.matches('.item-art'))art.style.setProperty('--item-size','70px');
   const detail=wrap('card stack g2-sale',row);
+  if(kind==='forge'&&row.classList.contains('forge-ready'))detail.classList.add('forge-ready');
   return {name,note,art,body:detail,buttons:btn?[btn]:[],guide};
  });
  const key=[kind,name,text($(filters[1],'.on')),text(scope)].join(':');

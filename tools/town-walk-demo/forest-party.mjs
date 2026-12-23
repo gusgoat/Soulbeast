@@ -11,6 +11,13 @@ const room=params.get('room'),key=params.get('dungeon'),zone=Number(key?.at(-1))
 const themes=['','moonlight','mist','desert','dragon','heaven','demon','training','binding'];
 const backgrounds=['','moon-1','immortal-1','desert-1','dragon-1','heaven-1','castle-throne','training-1','darkforest-1'];
 const tracks=['','peace','jungle','desert','snow','castle','lava','jungle','deepMine'];
+const forestPartyBosses={"1":{"name":"ราชาทานุกิ","lv":9,"levels":[9]},"2":{"name":"จิ้งจอกพันปี","lv":17,"levels":[14,17]},"3":{"name":"สฟิงซ์ผู้เฝ้าสุสาน","lv":25,"levels":[22,25]},"4":{"name":"มังกรเพลิงโบราณ","lv":37,"levels":[33,33,37]},"5":{"name":"นีดฮ็อกผู้กัดกินรากโลก","lv":50,"levels":[45,45],"pair":"nidhogg"},"6":{"name":"จอมมารผู้ครองรัตติกาล","lv":60,"levels":[40,40],"generals":true},"7":{"name":"หัวหน้าฝูงแจ็กคาโลป","lv":5,"levels":[]},"8":{"name":"เฟอร์รอธ จักรพรรดิปีศาจเหล็กทมิฬ","lv":60,"levels":[45,45],"partner":"solar_mortivar"}};
+function partyDoorPreview(zone){
+ const b=forestPartyBosses[zone],count=b.levels.length;
+ const name=b.partner?'เฟอร์รอธและมอร์ทิวาร์':b.name;
+ const allies=b.generals?'แม่ทัพปีศาจ '+count+' คน':count?'สมุน '+count+' ตัว':'ไม่มีสมุน';
+ return name+(b.pair?' ×2':'')+' Lv '+b.lv+' · '+allies;
+}
 const labels={shadow:'ฝูงอสูร',camp:'โจรป่า',stranger:'นักผจญภัยปริศนา',boss:'บอสประจำป่า',entrance:'ทางเข้าป่า'};
 let hintTimer,leaving=false,exitResult,exitUncertain=false;
 function say(text){
@@ -151,7 +158,7 @@ async function mount(data,reset){
  const pack=active?plan.pack:null;
  if(pack)renderer??=LivingBeasts.create({preloadFallback:true});
  if(plan.humans){foe=sealerSprites.create();foe.sync(plan.humans[0]);await foe.whenReady?.()}
- $('progress').textContent=(kind==='boss'?'หน้าประตูบอส':'ก้าว '+depth+'/10')+' · '+labels[kind];
+ $('progress').textContent=kind==='boss'?partyDoorPreview(zone):'ก้าว '+depth+'/10 · '+labels[kind];
  say('กำลังเปิดเส้นทาง…');
  const next=await openForest($('field'),()=>{},()=>{},{
   minimap:$('map'),questRoute:()=>route,playerAvatar:hero,encounterAvatar:foe,party:{move,nearby},zoneTheme:themes[zone],

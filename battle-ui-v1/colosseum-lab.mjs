@@ -25,7 +25,7 @@ export function openColosseumLab(input,H,applyFighterProfile,commonBeastScale){
    hp:vital(raw.hp,raw.stats.hp,u.max),mp:vital(raw.mp,raw.stats.mp,u.maxMp),status:{...raw.status},reserve:[],bag:{}});
   if(raw.boss){u.size=3;u.dungeonBoss=true;u.kit=u.kit.filter(id=>!H.skills[id]?.raw?.summon);}
  }));
- state.teamLimit=18;
+ state.legacyBattleRules=input.companionTactics!==true;state.teamLimit=18;
  state.order=state.order.filter(id=>state.units.some(u=>u.id===id&&u.hp>0));
  const boss=state.units.find(u=>u.dungeonBoss);
  if(boss)boss.pos=H.cells.filter(p=>H.footprint(boss,p).every(c=>H.inside(c)&&!state.units.some(u=>u!==boss&&H.key(u.pos)===H.key(c)))).sort((a,b)=>H.distance(a,boss.pos)-H.distance(b,boss.pos))[0];

@@ -28,7 +28,19 @@ for(const [art,def] of jobs){
  assert.equal(hero.reserve.length,1);assert.equal(hero.reserve[0].uid,2);
  assert.equal(hero.coins,600);
  for(const u of s.units.filter(u=>u.ownerCode&&u.uid))assert.equal(s.units.find(t=>t.id===u.owner)?.ownerCode,u.ownerCode);
+ // Auto fills vacancies first. Opening skills still work without a reserve.
+ const autoRun=structuredClone(run),autoRoom=structuredClone(room);
+ autoRun.hex.state.cursor=s.order.indexOf(hero.id);
+ autoRun.hex.state.props=[];
+ dungeonStep(autoRoom,autoRun,engine,null,partyLab);
+ const after=autoRun.hex.state;
+ assert.deepEqual(autoRoom.members[0].save.P.party,[1,2],art);
+ assert.deepEqual(autoRoom.members[1].save.P.party,[1],art);
+ assert.equal(after.units.filter(v=>v.owner===hero.id&&v.uid===2).length,1,art);
+ assert.equal(after.units.find(u=>u.id===hero.id).reserve.length,0,art);
+ assert.equal(after.order[after.cursor]===hero.id,def.base==='summoner',art);
  if(['thief','archer'].includes(def.base)){
+  hero.reserve=[];
   s.cursor=s.order.indexOf(hero.id);dungeonStep(room,run,engine,null,partyLab);
   assert.equal(run.hex.event.action?.id,'shadow_clone',art);
   const shadow=run.hex.state.units.find(u=>u.shadowOwner===hero.id);

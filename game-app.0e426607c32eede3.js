@@ -227,7 +227,7 @@ function addTemporary(u,sk){if(!battleHasRoom(u))return false;let n;
  if(sk.summon==='clone'){n=JSON.parse(JSON.stringify(u));n.st=Object.fromEntries(Object.entries(u.st).map(([k,v])=>[k,Math.max(k==='hp'?1:0,Math.round(v*(k==='hp'?(u.cls&&baseOf(u.cls)==='thief'?.25:.5):.8)))]));n.hp=n.st.hp;n.mp=n.st.mp;n.skills=n.skills.slice();n.name='ร่างแยก '+u.name;n.shadowOwner=u.id;}
  else if(sk.summon==='enemySpirit'){const corpse=spiritCorpse(u);if(!corpse)return false;n=JSON.parse(JSON.stringify(corpse));n.name='วิญญาณ '+corpse.name;n.hp=Math.max(1,Math.round(n.st.hp*.5));n.mp=Math.round(n.st.mp*.5);n.skills=n.skills.filter(id=>!SK[id]?.summon);n.spiritSource=corpse.id;}
  else if(sk.summon==='golem'){n=wildUnit('bastion_golem',u.lv,0);n.name='โกเลมอัญเชิญ';n.taunt=3;n.skills=['attack','guard_taunt'];}
- else{const P=u.kind==='player'||u.owner!=null?S.P:u;if(!Number.isFinite(P.gold))P.gold=u.lv*30;const cost=mercenaryHireCost(u,P.gold);if(cost<1)return false;P.gold-=cost;const jobs=Object.keys(CLS).filter(c=>baseOf(c)!=='merchant'&&tierOf(c)<=Math.max(0,tierOf(u.cls)-1));const lv=Math.max(1,Math.floor(u.lv*.85));const eligible=jobs.filter(c=>tierOf(c)===0||lv>=(tierOf(c)===1?25:40));n=humanUnit('ทหารรับจ้าง',pick(eligible),lv,0);n.skills=n.skills.filter(id=>!SK[id].summon);}
+ else{const P=u.kind==='player'||u.owner!=null?S.P:u;if(!Number.isFinite(P.gold))P.gold=u.lv*30;const cost=mercenaryHireCost(u,P.gold);if(cost<1)return false;P.gold-=cost;const jobs=Object.keys(CLS).filter(c=>baseOf(c)!=='merchant'&&tierOf(c)<=Math.max(0,tierOf(u.cls)-1));const lv=Math.max(1,Math.floor(u.lv*.85));const eligible=jobs.filter(c=>tierOf(c)===0||lv>=(tierOf(c)===1?25:40));n=humanUnit('ทหารรับจ้าง',pick(eligible),lv,0);n.mercenary=true;n.reserve=[];n.bag={};n.skills=n.skills.filter(id=>!SK[id].summon);}
  n.id=u.id+'_summon_'+(B().summonSerial=(B().summonSerial||0)+1);n.side=u.side;n.owner=u.owner;n.kind='summon';n.temporary=true;n.summonLife=sk.life+1;n.cooldowns={};n.buffs=[];n.status={};n.dots=[];n.immune=null;n.enchant=null;delete n.uid;const placed=battlePlaceUnit(u,n);if(placed&&n.spiritSource){const corpse=[...foesOf(u),...(B().retiredUnits||[])].find(x=>x.id===n.spiritSource);if(corpse)corpse.spiritClaimed=true;}return placed;
 }
 function scoreValue(e){return Math.round(Math.max(1,e.lv||1)*(['human','player'].includes(e.kind)?15:e.boss?30:e.rare?20:8))}
@@ -898,8 +898,35 @@ function aiChoose(u){const form=chooseAutoForm(u);if(form)return [form,foesOf(u)
  u.aiRepeat=u.aiLast===chosen.id?(u.aiRepeat||0)+1:1;u.aiLast=chosen.id;
  return [chosen.id,chosen.t,chosen.a]}
 function battleLater(fn,ms){const battle=S.battle;const run=()=>{if(S.battle!==battle||!battle)return;if(S.ui.trapNotice||['dosurrender','towerSurrenderConfirm'].includes(S.ui.confirm?.act)||TOWER_UI.busy&&S.battle?.towerRun){setTimeout(run,150);return}fn()};setTimeout(run,BattleSpeed.ms(ms))}
+function hiredFighter(u){return !!(u?.mercenary||u?.temporary&&u.name==='ทหารรับจ้าง')}
+function exchangeCarried(b,u,a){
+  if(hiredFighter(u))return false;
+  if(b.over||u.side!=='ally'||u.hp<=0)return;const p=petBy(+a);if(!p||p.hp<=0||!S.P.carried.includes(p.uid)||b.allies.some(x=>x.uid===p.uid))return;
+  const pets=b.allies.filter(x=>x.kind==='pet'&&x.hp>0),dead=b.allies.findIndex(x=>x.hp<=0&&x.kind!=='player'),sel=b.allies[b.atarget];let slot;
+  if(dead>=0)slot=dead;
+  else if(battleHasRoom(u)&&pets.length<Math.min(3,clsSum(S.P.cls)))slot=b.allies.length;
+  else if(sel?.kind==='pet'&&sel.hp>0)slot=b.allies.indexOf(sel);
+  else slot=b.allies.findIndex(x=>x.kind==='pet'&&x.hp>0);
+  if(slot<0){toast(ct('สนามเต็ม 4 ตำแหน่งแล้ว','All four battlefield positions are occupied','战场四个位置已满'));return;}
+  const old=b.allies[slot],n=petUnit(p);if(old){const op=petBy(old.uid);if(op){op.hp=old.hp;op.mp=old.mp;op.ailments=Object.fromEntries(PERSISTENT_AILMENTS.filter(k=>old.status?.[k]).map(k=>[k,Math.max(k==='freeze'?1:2,old.status[k])]));}b.queue=b.queue.map(id=>String(id).replace(/\*$/,'')===old.id?id.replace(old.id,n.id):id);}
+  b.allies[slot]=n;if(!old||old.hp<=0){b.queue=b.queue.filter(id=>String(id).replace(/\*$/,'')!==n.id);b.queue.push(n.id);}
+  if(!b.used.includes(p.uid))b.used.push(p.uid);
+  S.P.party=b.allies.filter(x=>x.kind==='pet').map(x=>x.uid);blog(`เรียก ${petName(p)} ออกจากผนึก!`);
+  return true;
+}
+function fillCarried(b,u){
+ if(u.kind!=='player'||u.temporary||u.side!=='ally'||u.hp<=0)return;
+ const n=clsSum(S.P.cls);
+ for(const pet of carriedPets()){
+  if(b.allies.filter(x=>x.kind==='pet'&&x.hp>0).length>=n)break;
+  if(!battleHasRoom(u)&&!b.allies.some(x=>x.kind==='pet'&&x.hp<=0))break;
+  if(!pet.hp||b.allies.some(x=>x.uid===pet.uid))continue;
+  if(b.towerRun&&!S.P.towerRun?.carried.includes(pet.uid))continue;
+  exchangeCarried(b,u,pet.uid);
+ }
+}
 function aiAct(){const b=B();if(!b||b.over)return;const u=uById(b.cur);if(!u||u.hp<=0){advance();return}
- if(u.side==='ally'&&!teamAutoUnit(u)){b.menu='main';render();return}const [id,t,a]=aiChoose(u);if(!act(u,id,t,a))act(u,'attack',t);if(checkEnd()){render();return}if(takeFreeForm(u)){battleLater(aiAct,150);render();return}battleLater(advance,600);render()}
+ if(u.side==='ally'&&!teamAutoUnit(u)){b.menu='main';render();return}fillCarried(b,u);const [id,t,a]=aiChoose(u);if(!act(u,id,t,a))act(u,'attack',t);if(checkEnd()){render();return}if(takeFreeForm(u)){battleLater(aiAct,150);render();return}battleLater(advance,600);render()}
 function after(){const b=B();if(!b)return;if(checkEnd()){render();return}b.menu='wait';battleLater(advance,450);render()}
 function curTarget(){const b=B();let t=b.enemies[b.target];if(!t||t.hp<=0){b.target=b.enemies.findIndex(e=>e.hp>0);t=b.enemies[b.target]}return t}
 const curAlly=()=>B().allies[B().atarget]||B().allies[0];
@@ -954,6 +981,7 @@ function battleAction(v){const b=B();if(!b)return;const [k,a,c]=v.split(':');
   else{S.screen='zone';if(S.zone){if(S.zone.after){S.zone.ev=S.zone.after;S.zone.after=null;S.zone.fork=null}else newFork()}}
   save();render();return}
  if(b.menu==='wait'||b.menu==='end')return;const u=uById(b.cur);if(!u)return;
+ if(hiredFighter(u)&&['seal','swap'].includes(k==='menu'?a:k))return;
  if(k==='menu'){BattleSkillTarget.pending=null;b.menu=a;render();return}
  if(k==='sk'){const sk=SK[a];if(costOf(u,sk)>u.mp){toast('MP ไม่พอ');return}if(sk.gc&&S.P.gold<sk.gc*u.lv){toast('เงินไม่พอ');return}if(BattleSkillTarget.begin(a))return;if(!act(u,a,curTarget(),curAlly()))return;BattleCommandFocus.commit();after();return}
  if(k==='item'){const it=CON[a];if(!it||it.petExp||!(S.P.items[a]>0))return;const tgt=curAlly();if(!potionUseful(it,tgt,tgt.st)){toast('พลังเต็มแล้ว ใช้ยานี้ไม่จำเป็น');return}
@@ -969,17 +997,7 @@ function battleAction(v){const b=B();if(!b)return;const [k,a,c]=v.split(':');
    ExtraAudio.play('quest');t.captured=true;t.hp=0;fxAdd(t,'ผนึก!','good');blog(`สำเร็จ! ${petName(p)} ถูกผนึกแล้ว`)}
   else{ExtraAudio.play('miss');fxAdd(t,'หลุด','muted');blog(`ผนึกแตก! ${t.name} ดิ้นหลุดออกมา`)}
   BattleCommandFocus.commit();after();return}
- if(k==='swap'){if(b.over||u.side!=='ally'||u.hp<=0)return;const p=petBy(+a);if(!p||p.hp<=0||!S.P.carried.includes(p.uid)||b.allies.some(x=>x.uid===p.uid))return;
-  const pets=b.allies.filter(x=>x.kind==='pet'&&x.hp>0),dead=b.allies.findIndex(x=>x.hp<=0&&x.kind!=='player'),sel=b.allies[b.atarget];let slot;
-  if(dead>=0)slot=dead;
-  else if(battleHasRoom(u)&&pets.length<Math.min(3,clsSum(S.P.cls)))slot=b.allies.length;
-  else if(sel?.kind==='pet'&&sel.hp>0)slot=b.allies.indexOf(sel);
-  else slot=b.allies.findIndex(x=>x.kind==='pet'&&x.hp>0);
-  if(slot<0){toast(ct('สนามเต็ม 4 ตำแหน่งแล้ว','All four battlefield positions are occupied','战场四个位置已满'));return;}
-  const old=b.allies[slot],n=petUnit(p);if(old){const op=petBy(old.uid);if(op){op.hp=old.hp;op.mp=old.mp;op.ailments=Object.fromEntries(PERSISTENT_AILMENTS.filter(k=>old.status?.[k]).map(k=>[k,Math.max(k==='freeze'?1:2,old.status[k])]));}b.queue=b.queue.map(id=>String(id).replace(/\*$/,'')===old.id?id.replace(old.id,n.id):id);}
-  b.allies[slot]=n;if(!old||old.hp<=0){b.queue=b.queue.filter(id=>String(id).replace(/\*$/,'')!==n.id);b.queue.push(n.id);}
-  if(!b.used.includes(p.uid))b.used.push(p.uid);
-  S.P.party=b.allies.filter(x=>x.kind==='pet').map(x=>x.uid);blog(`เรียก ${petName(p)} ออกจากผนึก!`);b.menu='main';render();return;}
+ if(k==='swap'){if(exchangeCarried(b,u,a)){b.menu='main';render()}return}
  if(k==='flee'){if(!['wild','bandit','traveler'].includes(b.kind)){toast('หนีไม่ได้ในการต่อสู้นี้');return}const es=b.enemies.filter(e=>e.hp>0);const avg=es.reduce((s,e)=>s+eff(e,'spd'),0)/es.length;
   BattleCommandFocus.commit();if(Math.random()<clamp(.5+(eff(u,'spd')-avg)*.03,.2,.92)){endBattle('flee');render()}else{blog('หนีไม่สำเร็จ!');after()}return}
 }
@@ -1495,9 +1513,9 @@ function vBattle(){const b=B(),u=uById(b.cur),P=S.P;
   else if(b.menu==='seal'){const its=Object.keys(CON).filter(k=>CON[k].seal&&P.items[k]>0);panel=`<div class="panel">${head}<p class="sub" style="margin:0">HP เป้าหมายยิ่งน้อยยิ่งผนึกง่าย ถ้าเป้าหมายหลับ แช่แข็ง หรืออัมพาต ผนึกง่ายขึ้นอีก 50%</p><div class="lst">${its.length?its.map(k=>`<div class="item">${itemIcon(k)}<div class="grow"><b>${CON[k].n} ×${P.items[k]}</b><small>โอกาสสำเร็จประมาณ <span class="num">${Math.round(sealChance(t,CON[k].seal)*100)}%</span></small></div><button class="btn sm seal" data-a="bt" data-v="seal:${k}" ${sealable(t)?'':'disabled'}>ขว้าง</button></div>`).join(''):'<p class="sub">ไม่มีผนึกเหลือ</p>'}</div>${back}</div>`}
   else if(b.menu==='swap'){const inF=b.allies.slice(1).map(x=>x.uid),ps=carriedPets().filter(p=>!inF.includes(p.uid)&&p.hp>0);
    panel=`<div class="panel">${head}<p class="sub" style="margin:0">${b.allies.length-1<clsSum(P.cls)?'มีช่องว่าง อสูรที่เลือกจะลงสนามเพิ่ม':`จะสลับกับ ${b.allies[b.atarget]&&b.allies[b.atarget].kind==='pet'?esc(b.allies[b.atarget].name):esc(b.allies[1]?b.allies[1].name:'-')} (แตะการ์ดอสูรฝ่ายเราเพื่อเลือก)`}</p><div class="lst">${ps.length?ps.map(p=>{const q=calcPet(p);return `<div class="item">${portrait(p.sp,36)}<div class="grow"><b>${petName(p)} <span class="num sub">Lv ${p.lv}</span></b><span class="row wrap" style="gap:3px">${tChips(SP[p.sp].t)}</span>${bar(p.hp,q.hp)}</div><button class="btn sm pri" data-a="bt" data-v="swap:${p.uid}">เรียก</button></div>`}).join(''):'<p class="sub">ไม่มีอสูรตัวอื่นที่พร้อมสู้</p>'}</div>${back}</div>`}
-  else{const canSeal=b.enemies.some(sealable),canFlee=['wild','bandit','traveler'].includes(b.kind);
+  else{const canSeal=!hiredFighter(u)&&b.enemies.some(sealable),canFlee=['wild','bandit','traveler'].includes(b.kind);
    panel=`<div class="panel">${head}<div class="acts">${skBtn('attack')}<button class="btn" data-a="bt" data-v="menu:skill">สกิล<small>${u.skills.length-1} ท่า</small></button><button class="btn" data-a="bt" data-v="menu:item">ไอเทม<small>ยา · แก้สถานะ</small></button>
-   <button class="btn seal" data-a="bt" data-v="menu:seal" ${canSeal?'':'disabled'}>ผนึก<small>จับอสูร</small></button><button class="btn" data-a="bt" data-v="menu:swap">เรียกอสูร<small>ไม่เสียเทิร์น</small></button><button class="btn" data-a="bt" data-v="flee" ${canFlee?'':'disabled'}>หนี<small>${canFlee?'ลุ้นความเร็ว':'หนีไม่ได้'}</small></button></div></div>`}}
+   <button class="btn seal" data-a="bt" data-v="menu:seal" ${canSeal?'':'disabled'}>ผนึก<small>จับอสูร</small></button><button class="btn" data-a="bt" data-v="menu:swap" ${hiredFighter(u)?'disabled':''}>เรียกอสูร<small>ไม่เสียเทิร์น</small></button><button class="btn" data-a="bt" data-v="flee" ${canFlee?'':'disabled'}>หนี<small>${canFlee?'ลุ้นความเร็ว':'หนีไม่ได้'}</small></button></div></div>`}}
  return `<div class="field battle-enhanced">${order}${panel}</div>`}
 function statGrid(s,free,act,uid){return `<div class="statgrid">${K.map(k=>`<span>${LBL[k]}</span><span class="num">${s[k]}</span>${free>0?`<button class="btn sm" style="min-height:28px;padding:2px 10px" data-a="${act}" data-v="${uid!=null?uid+':':''}${k}" aria-label="เพิ่ม ${LBL[k]}">+${PER[k]}</button>`:'<span></span>'}`).join('')}</div>`}
 function skillRow(id,on=true,lvTxt){const k=SK[id];return `<div class="row" style="${on?'':'opacity:.45'}"><div class="grow"><b>${k.n}</b> ${skillElementIcon(null,k,id)} <span class="chip" style="color:var(--muted)">${skTag(k)}</span>${k.mile?' <span class="chip" style="color:var(--gold)">สกิลพิเศษ</span>':''}<div class="sub" style="font-size:12px">${skillDesc(id)}</div></div>${lvTxt?`<span class="sub num" style="white-space:nowrap">${lvTxt}</span>`:''}</div>`}
@@ -1505,14 +1523,15 @@ function vLegendBase(){const P=S.P,L=P.legend||{},n=Object.keys(L).length;return
  <p class="sub" style="margin:0">หกด่านหลักมีของในตำนานครบทุกช่องสวมใส่ (ด่าน 7 ใช้ชุดของปราสาทจอมมาร) ช่องละ 1 ชิ้น หาได้จากหีบโบราณแห่งตำนาน หีบทองคำ หีบโลหิต และนักเดินทางปริศนาเท่านั้น</p>
  ${ZN.filter(z=>!z.train&&!z.stageSeven).map(z=>`<div><b style="font-size:13px">${z.n}</b> <span class="sub">${SLOTS.filter(([sl])=>L[z.id+'_'+sl]).length}/${SLOTS.length}</span><div class="sub" style="font-size:12px;line-height:1.7">${SLOTS.map(([sl,nm])=>{const it=EQ[sl==='weapon'?`lg${z.id}_weapon_${clsWeapon(P.cls)}`:`lg${z.id}_${sl}`];return L[z.id+'_'+sl]?`<span class="lgn">${it.n}</span> <span>(${PAS[it.pas].n}${it.sk?' · '+SK[it.sk].n:''}${it.ws?' · '+SK[it.ws].n:''})</span>`:`<span>${nm}: ???</span>`}).join('<br>')}</div></div>`).join('')}</div>`}
 const craftId=k=>CRAFT[k].sl==='weapon'?`cf_${k}_${clsWeapon(S.P.cls)}`:`cf_${k}`;
-const canCraft=k=>{const c=CRAFT[k],P=S.P;return P.gold>=c.gold&&c.mats.every(([m,n])=>(P.parts[m]||0)>=n)};
+const hasCraftMaterials=k=>CRAFT[k].mats.every(([m,n])=>(S.P.parts[m]||0)>=n);
+const canCraft=k=>S.P.gold>=CRAFT[k].gold&&hasCraftMaterials(k);
 function vForgeBase(){const P=S.P,zi=S.ui.forge??0,z=ZN[zi],ks=[...z.sp,...z.rare].filter(k=>CRAFT[k]&&CRAFT[k].zi===zi);
  return `<div class="stack"><div class="row"><h2 class="grow">โรงหลอมเทพอสูร</h2><button class="btn sm" data-a="go" data-v="town">กลับเมือง</button></div>
  <p class="sub" style="margin:0">ใช้ชิ้นส่วนอสูรหลอมอุปกรณ์ที่ได้ความสามารถติดตัวและสกิลของอสูรตัวนั้น พลังใกล้เคียงของในตำนาน หลอมซ้ำได้ อาวุธจะออกเป็นอาวุธประเภทของอาชีพคุณ</p>
  <div class="tabs">${ZN.filter(x=>!x.final&&!x.train).map((x,i)=>`<button class="${zi===i?'on':''}" data-a="forgetab" data-v="${i}">${x.n}</button>`).join('')}</div>
  <div class="lst">${ks.map(k=>{const c=CRAFT[k],s=SP[k];if(!P.seen[k])return `<div class="item">${portrait(k,40,{unk:1})}<div class="grow"><b>???</b><small>พบอสูรตัวนี้ก่อนเพื่อดูสูตร</small></div></div>`;
-  const it=EQ[craftId(k)],ok=canCraft(k);
-  return `<div class="item" style="align-items:flex-start">${WEAPON_ART[craftId(k)]?itemIcon(craftId(k),52):portrait(k,40)}<div class="grow"><b>${it.n}</b>${WEAPON_ART[craftId(k)]?` <span class="weapon-rarity-label weapon-label-crafted" translate="no">${weaponRarityLabel(it)}</span>`:''} <span class="sub">${SLOTN[it.slot]}</span> ${elChip(it.el)}<small>${statLine(it.st)} · ต้องการ Lv ${it.lv}<br>ความสามารถ: <b>${PAS[it.pas].n}</b> — ${PAS[it.pas].d}<br>สกิล: <b>${SK[it.ws||it.sk].n}</b> — ${skillDesc(it.ws||it.sk)}<br>
+  const it=EQ[craftId(k)],ok=canCraft(k),stocked=ok||hasCraftMaterials(k);
+  return `<div class="item${stocked?' forge-ready':''}" style="align-items:flex-start${stocked?';border:1px solid #57e58e;box-shadow:inset 0 0 0 1px #2fbd73,inset 0 0 15px #35dc782c':''}">${WEAPON_ART[craftId(k)]?itemIcon(craftId(k),52):portrait(k,40)}<div class="grow"><b>${it.n}</b>${WEAPON_ART[craftId(k)]?` <span class="weapon-rarity-label weapon-label-crafted" translate="no">${weaponRarityLabel(it)}</span>`:''} <span class="sub">${SLOTN[it.slot]}</span> ${elChip(it.el)}<small>${statLine(it.st)} · ต้องการ Lv ${it.lv}<br>ความสามารถ: <b>${PAS[it.pas].n}</b> — ${PAS[it.pas].d}<br>สกิล: <b>${SK[it.ws||it.sk].n}</b> — ${skillDesc(it.ws||it.sk)}<br>
   วัตถุดิบ: ${c.mats.map(([m,n])=>{const [sp,i]=m.split('|'),have=P.parts[m]||0;return `<span style="color:var(--${have>=n?'good':'bad'})">${SP[sp].parts[+i][0]} ${have}/${n}</span>`}).join(' · ')} · <span style="color:var(--${P.gold>=c.gold?'good':'bad'})">${fmt(c.gold)} เหรียญ</span></small></div>
   <button class="btn sm ${ok?'pri':''}" data-a="craft" data-v="${k}" ${ok?'':'disabled'}>หลอม</button></div>`}).join('')}</div></div>`}
 function vHero(){const P=S.P,s=pStats(),tab=S.ui.hero||'stat',w=EQ[P.eq.weapon],ch=chain(P.cls);
@@ -4765,16 +4784,86 @@ function countryRoster(){const m=COUNTRY_WAR.data?.me;if(!m)return '';const capi
 function countryPhysicalContext(){return window.CW_PHYSICAL_CONTEXT||null;}
 function countryLocationView(){const d=COUNTRY_WAR.data,me=d?.me,n=d?.map?.locations.find(x=>x.id===COUNTRY_WAR.selected);if(!n||!me)return '';const own=n.owner===me.country,at=n.id===me.location,visit=countryPhysicalContext(),local=visit?.target===n.id,canDefend=own&&local&&visit.source==='town-hall',canAttack=!own&&local&&visit.source==='country-approach',full=n.count>=n.capacity&&(!at||n.type==='capital'&&!me.capitalGuard),blocked=me.used||me.deadUntil||COUNTRY_WAR.busy||own&&full||!own&&!n.attack?.allowed;
  const action=canDefend?'defend':canAttack?'attack':null;
- return '<section class="card stack"><div class="row"><h3 class="grow">'+esc(n.name)+'</h3><span class="chip">'+({capital:'เมืองหลวง',city:'เมือง',village:'หมู่บ้าน'})[n.type]+'</span></div><p class="cw-owner">'+countryFlag(n.owner)+'<span>เจ้าของ: '+esc(countryName(n.owner))+' · '+n.count+'/'+n.capacity+' คน'+(at?' · ตำแหน่งสงครามของคุณ':'')+'</span></p><small>'+esc(countryTerrain(COUNTRY_WAR_MAP.nodes.find(p=>p.id===n.id)?.terrain))+'</small>'+(own?'<div class="cw-residents">'+((n.members||[]).map(p=>'<span class="chip" data-user-content>'+esc(p.name)+'</span>').join('')||'<small>ไม่มีผู้ประจำฐาน</small>')+'</div>':'<small>ฝ่ายตรงข้ามเห็นเฉพาะประเทศและจำนวนคน ไม่แสดงรายชื่อ</small>')+(action?'<button class="btn '+(own?'pri':'danger')+' full" data-a="cwAction" data-v="'+action+':'+n.id+'" '+(blocked?'disabled':'')+'>'+(own?(full?'สล็อตป้องกันเต็ม':'ลงทะเบียนป้องกัน'+n.name):'โจมตี'+n.name+' · อัตโนมัติ')+'</button>':'<p>เดินไป'+(own?'ติดต่อที่ว่าการของสถานที่นี้เพื่อลงทะเบียนป้องกัน':'หน้าสถานที่นี้บนแผนที่ประเทศเพื่อโจมตี')+'</p>')+(action&&me.used&&!me.deadUntil?'<small>ใช้สิทธิ์โจมตีหรือป้องกันวันนี้แล้ว · ใช้ได้อีกครั้งเวลา 00:00 น. ตามเวลาไทย</small>':'')+(!own&&!n.attack?.connected?'<small>ยังไม่ติดพื้นที่ที่ประเทศเราครองอยู่ ต้องยึดแนวเชื่อมมาก่อน</small>':'')+(!own&&n.attack?.required?'<small>ต้องยึด'+(n.type==='capital'?'เมือง':'หมู่บ้าน')+'ที่เชื่อมกับที่นี่อย่างน้อย 2/4 · ยึดแล้ว '+n.attack.held+'/4</small>':'')+'</section>';}
+ return '<section class="card stack"><div class="row"><h3 class="grow">'+esc(n.name)+'</h3><span class="chip">'+({capital:'เมืองหลวง',city:'เมือง',village:'หมู่บ้าน'})[n.type]+' · '+esc(countryTerrain(COUNTRY_WAR_MAP.nodes.find(p=>p.id===n.id)?.terrain))+'</span></div><p class="cw-owner">'+countryFlag(n.owner)+'<span>เจ้าของ: '+esc(countryName(n.owner))+' · '+n.count+'/'+n.capacity+' คน'+(at?' · '+ct('ฐานของคุณ','Your base','你的驻地'):'')+'</span></p>'+(own?'<details class="kw-members"><summary>'+ct('ผู้ประจำฐาน','Garrison','驻守人员')+'</summary><div class="cw-residents">'+((n.members||[]).map(p=>'<span class="chip" data-user-content>'+esc(p.name)+'</span>').join('')||'<small>ไม่มีผู้ประจำฐาน</small>')+'</div></details>':'<small>ฝ่ายตรงข้ามเห็นเฉพาะประเทศและจำนวนคน ไม่แสดงรายชื่อ</small>')+(action?'<button class="btn '+(own?'pri':'danger')+' full" data-a="cwAction" data-v="'+action+':'+n.id+'" '+(blocked?'disabled':'')+'>'+(own?(full?'สล็อตป้องกันเต็ม':'ลงทะเบียนป้องกัน'+n.name):'โจมตี'+n.name+' · อัตโนมัติ')+'</button>':'<p>เดินไป'+(own?'ติดต่อที่ว่าการของสถานที่นี้เพื่อลงทะเบียนป้องกัน':'หน้าสถานที่นี้บนแผนที่ประเทศเพื่อโจมตี')+'</p>')+(action&&me.used&&!me.deadUntil?'<small>ใช้สิทธิ์โจมตีหรือป้องกันวันนี้แล้ว · ใช้ได้อีกครั้งเวลา 00:00 น. ตามเวลาไทย</small>':'')+(!own&&!n.attack?.connected?'<small>ยังไม่ติดพื้นที่ที่ประเทศเราครองอยู่ ต้องยึดแนวเชื่อมมาก่อน</small>':'')+(!own&&n.attack?.required?'<small>ต้องยึด'+(n.type==='capital'?'เมือง':'หมู่บ้าน')+'ที่เชื่อมกับที่นี่อย่างน้อย 2/4 · ยึดแล้ว '+n.attack.held+'/4</small>':'')+'</section>';}
 
 function countryMonthlyView(){const d=COUNTRY_WAR.data;return '<section class="card stack cw-monthly"><h3>อันดับอาณาจักรรายเดือน</h3><small>หมู่บ้าน 1 คะแนน · เมือง 4 คะแนน · เมืองหลวง 16 คะแนน · คะแนนเท่ากันได้อันดับร่วม</small>'+ (d.ranks||[]).map(r=>'<div class="row">'+countryFlag(r.country)+'<b class="grow">'+r.rank+'. '+esc(countryName(r.country))+'</b><span>'+r.score+' คะแนน</span></div>').join('')+'<p>อันดับ 1: คนละ 10 คูปอง<br>อันดับ 2: คนละ 5 คูปอง<br>อันดับ 3: คนละ 1,000 เหรียญ</p><small>เฉพาะผู้ใช้แอคชั่นในเดือนนั้น · แจกวันที่ 1 เวลา 00:00 ไทย แล้วคืนฐานเดิม ส่งทุกคนกลับเมืองหลวงและคืนสล็อตป้องกันทั้งหมด เศษรางวัลสะสมยังคงอยู่</small></section>';}
 
-function vCountryWar(){countryReset();const d=COUNTRY_WAR.data,me=d?.me;const head='<div class="row"><h2 class="grow">สงครามอาณาจักร</h2><button class="btn sm" data-a="cwMail">จดหมาย'+(d?.unread?' ('+d.unread+')':'')+'</button><button class="btn sm" data-a="go" data-v="town">กลับเมือง</button></div>';if(COUNTRY_WAR.error&&!d)return '<div class="stack">'+head+'<p role="alert">'+esc(COUNTRY_WAR.error)+'</p><button class="btn" data-a="cwRefresh">ลองใหม่</button></div>';if(!d)return head+'<p role="status">กำลังโหลดข้อมูลสงคราม…</p>';
- if(!me)return '<div class="stack">'+head+countryPending()+'<section class="card stack"><h3>เลือกประเทศของตัวละคร</h3><p>เลือกได้เพียงครั้งเดียว เปลี่ยนประเทศไม่ได้ ตัวละครจะเริ่มที่เมืองหลวง</p>'+countryChoices('cwChoose')+'</section></div>';
- const at=d.map.locations.find(n=>n.id===me.location),capital=at?.type==='capital',blocked=me.used||me.deadUntil||COUNTRY_WAR.busy||at?.owner!==me.country||(capital&&!me.capitalGuard&&at.count>=32),defend=capital?(me.capitalGuard?'ป้องกันเมืองหลวงต่อวันนี้':'ลงทะเบียนป้องกันเมืองหลวง · '+at.count+'/32'):'อยู่ป้องกันที่เดิม';
- return '<div class="stack">'+head+countryPending()+(COUNTRY_WAR.error?'<p role="alert">'+esc(COUNTRY_WAR.error)+'</p>':'')+'<section class="card stack"><b>'+esc(countryName(me.country))+' · '+(me.deadUntil?'รอเกิดวันถัดไป':me.used?'เลือกป้องกันหรือโจมตีวันนี้แล้ว':'เลือกป้องกันหรือโจมตีได้อีก 1 ครั้งวันนี้')+'</b><small>เปิดทุกวัน · เริ่มวันใหม่ 00:00 เวลาไทย</small>'+(capital?'<small>สล็อตป้องกันเมืองหลวง '+at.count+'/32</small>':'')+'<div class="row"><span class="grow">ลงทะเบียนป้องกันที่ที่ว่าการ หรือเดินไปโจมตีเป้าหมาย · รวมวันละ 1 ครั้ง</span><button class="btn" data-a="cwRefresh" '+(COUNTRY_WAR.busy?'disabled':'')+'>ตรวจข้อมูล</button></div></section>'+countryRoster()+'<section class="card stack"><h3>สิทธิ์รางวัลของคุณ</h3><p>รายวัน: '+(me.eligibility?.daily?'มีสิทธิ์':'ยังไม่มีสิทธิ์')+' · รายสัปดาห์: '+(me.eligibility?.weekly?'มีสิทธิ์':'ยังไม่มีสิทธิ์')+' · รายเดือน: '+(me.eligibility?.monthly?'มีสิทธิ์':'ยังไม่มีสิทธิ์')+'</p><small>ต้องใช้แอคชั่นสำเร็จอย่างน้อย 1 ครั้งในช่วงรางวัลนั้น: โจมตี หรือลงทะเบียนป้องกัน การเข้าโหมด เปลี่ยนทีม อยู่ในสล็อต หรือถูกสุ่มช่วยรบไม่นับ</small></section>'+countryMapView()+countryLocationView()+countryMonthlyView()+(COUNTRY_WAR.room?.battle?countryBattleView():'')+'<section class="card stack"><h3>รายได้ประเทศรายวัน</h3><p>หมู่บ้านละ 10 · เมืองละ 100 · เมืองหลวงละ 1,000 เหรียญ<br>กองกลาง '+fmt(d.dailyPool?.gold??0)+' เหรียญ · ผู้มีสิทธิ์ '+(d.eligibleMembers?.daily??0)+' ตัวละคร</p><small>แจกทุกวัน 22:00 ไทย แบ่งเฉพาะผู้ใช้แอคชั่นในรอบ 22:00 ก่อนหน้าถึง 22:00 วันนี้ และสะสมเศษเงิน</small></section><section class="card stack"><h3>รายได้ประเทศรายสัปดาห์</h3><p>ครอง '+(d.pool.capitals??0)+' เมืองหลวง · '+d.pool.cities+' เมือง · '+d.pool.villages+' หมู่บ้าน<br>กองกลาง '+fmt(d.pool.gold)+' เหรียญ + '+d.pool.couponEighths+'/8 คูปอง · ผู้มีสิทธิ์ '+(d.eligibleMembers?.weekly??0)+' ตัวละคร</p><small>หมู่บ้าน: 100 เหรียญ + 1/8 คูปอง · เมือง: 1,000 เหรียญ + 1/2 คูปอง · เมืองหลวง: 4,000 เหรียญ + 1 คูปอง</small><small>'+countryFractions(me)+'</small><p class="sub">ปิดรอบวันอาทิตย์ 23:59 ไทย แบ่งเท่ากันเฉพาะผู้ใช้แอคชั่นในรอบนั้น โอนอัตโนมัติและแจ้งทางจดหมาย</p></section><details class="card"><summary>กติกาสงคราม</summary><p>เลือกป้องกันหรือโจมตีรวมวันละครั้ง: ลงป้องกันที่ที่ว่าการของสถานที่นั้น หรือเดินไปโจมตีฐานศัตรูที่ติดดินแดนของเรา การเดินบนแผนที่ไม่เสียสิทธิ์ · หมู่บ้าน 4 คน เมือง 16 คน เมืองหลวงมีสล็อตผู้ป้องกัน 32 คน ลงทะเบียนก่อนได้ก่อน ทุกฐานรวมถึงเมืองหลวงยึดได้</p><p>สุ่มผู้เล่นฝ่ายละสูงสุด 2 คนพร้อมอสูรตาม PVP · สู้หนึ่งคู่ต่อการโจมตี ต้องกำจัดผู้ป้องกันทั้งหมดจึงยึดฐานได้ · ไม่มีเพื่อนก็โจมตีคนเดียวได้ · ผู้พักรอเมืองหลวงไม่ถูกสุ่มเป็นผู้ป้องกัน</p><p>เสียชีวิตจากทุกสาเหตุ: หลุดสล็อตทันที วันนี้ทำอะไรไม่ได้ เกิดใหม่เมืองหลวงเต็ม HP/MP วันถัดไป 00:00 ไทย · ผู้ป้องกันเมืองหลวงไม่ฟื้นพลังและเปลี่ยนทีมไม่ได้จนกว่าจะตายแล้วเกิดใหม่ · ผู้พักรอที่ไม่ลงป้องกันฟื้นเต็ม</p><p>ต่อสู้อัตโนมัติเท่านั้น สูงสุด 120 การกระทำแล้วเสมอ · ห้ามใช้ยา สกิลฮีลใช้ในสนามต่อสู้</p></details></div>';
+// Keep each country war task together, independent of the generic height-based pager.
+const kingdomPages = [
+ ['front',ct('แนวรบ','Front','战线'),'M4 21V3m0 1c6-4 10 4 16 0v11c-6 4-10-4-16 0'],
+ ['team',ct('ทีมรบ','Team','队伍'),'M12 3l8 3v6c0 4-5 8-8 9-3-1-8-5-8-9V6Zm-4 8 3 3 5-6'],
+ ['rewards',ct('รางวัล','Rewards','奖励'),'M5 11v10h14V11M3 7h18v4H3zm9 0v14m0-14C4 7 4 1 8 2q3 1 4 5c8 0 8-6 4-5q-3 1-4 5'],
+ ['rules',ct('กติกา','Rules','规则'),'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15']
+];
+function kingdomIcon(path){
+ return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
 }
-
+handlers.kwPage=key=>{
+ if(S.screen!=='countrywar'||!kingdomPages.some(([id])=>id===key)||COUNTRY_WAR.pending)return;
+ if(COUNTRY_WAR.panel===key){document.querySelector('.kw-scroll')?.scrollTo(0,0);return;}
+ COUNTRY_WAR.panel=key;
+ render();
+};
+function kingdomHeader(d,tab){
+ const refresh=ct('ตรวจข้อมูล','Refresh','刷新'),mail=ct('จดหมาย','Mail','邮件');
+ return '<header class="kw-head"><h2>'+ct('สงครามอาณาจักร','Kingdom War','王国战争')+'</h2>'+
+ (tab?'<nav class="kw-tabs" aria-label="'+ct('หมวดสงคราม','War sections','战争分页')+'">'+kingdomPages.map(([id,name,path])=>
+ '<button type="button" data-a="kwPage" data-v="'+id+'" aria-pressed="'+(tab===id)+'">'+kingdomIcon(path)+name+'</button>').join('')+'</nav>':'')+
+ '<div class="kw-tools"><button data-a="cwRefresh" title="'+refresh+'" aria-label="'+refresh+'" '+(COUNTRY_WAR.busy?'disabled':'')+'>'+kingdomIcon('M20 5v6h-6M20 11a8 8 0 1 0-2 6')+'</button>'+
+ '<button data-a="cwMail" title="'+mail+'" aria-label="'+mail+(d?.unread?' '+Number(d.unread):'')+'">'+kingdomIcon('M3 5h18v14H3zM3 6l9 7 9-7')+(d?.unread?'<b>'+Number(d.unread)+'</b>':'')+'</button>'+
+ '<button data-a="go" data-v="town">'+ct('กลับเมือง','Town','回城')+'</button></div></header>';
+}
+function kingdomFront(d,me){
+ const status=me.deadUntil?ct('รอเกิดวันถัดไป','Respawn tomorrow','次日复活'):me.used?ct('ใช้สิทธิ์วันนี้แล้ว','Action used','今日已行动'):ct('เหลือ 1 ครั้งวันนี้','1 action left','今日剩余 1 次');
+ const replay=d.last?.hexReplay?.rules==='kingdom-lab-v1'&&handlers.cwReview;
+ return '<div class="kw-field"><div class="kw-post"><section class="kw-state">'+
+ countryFlag(me.country)+'<div><strong>'+esc(countryName(me.country))+'</strong><small>'+ct('เริ่มวันใหม่ 00:00 น. เวลาไทย','Resets 00:00 Thailand','泰国时间 00:00 重置')+'</small></div>'+
+ '<b class="'+(!me.used&&!me.deadUntil?'kw-yes':'')+'">'+status+'</b></section>'+
+ (replay?'<button class="btn sm" data-a="cwReview">ดูการต่อสู้ล่าสุด</button>':'')+
+ countryLocationView()+'<small class="kw-tip">'+ct('เลือกฐานบนแผนที่เพื่อดูข้อมูล ลงป้องกันที่ที่ว่าการหรือเดินไปโจมตีได้รวมวันละ 1 ครั้ง','Select a base for details. Defend at its town hall or go there to attack once per day.','选择据点查看详情。每天可在市政厅驻防或前往敌方据点进攻一次。')+'</small></div>'+
+ '<div class="kw-atlas">'+countryMapView()+(typeof countryFerryGuide==='function'?countryFerryGuide():'')+'</div></div>'+
+ (!replay&&COUNTRY_WAR.room?.battle?countryBattleView():'');
+}
+function kingdomRewards(d,me){
+ const pool=d.pool||{},eligible=me.eligibility||{};
+ return '<div class="kw-rewards"><section class="card stack kw-access"><h3>สิทธิ์รางวัลของคุณ</h3><div class="kw-periods">'+
+ [['daily',ct('รายวัน','Daily','每日')],['weekly',ct('รายสัปดาห์','Weekly','每周')],['monthly',ct('รายเดือน','Monthly','每月')]].map(([key,label])=>
+ '<div><b>'+label+'</b><span class="'+(eligible[key]?'kw-yes':'')+'">'+(eligible[key]?ct('มีสิทธิ์','Eligible','有资格'):ct('ยังไม่มีสิทธิ์','Not eligible','暂无资格'))+'</span></div>').join('')+
+ '</div><small>ต้องโจมตีหรือลงทะเบียนป้องกันสำเร็จอย่างน้อย 1 ครั้งในรอบนั้น การเข้าโหมด เปลี่ยนทีม อยู่ในสล็อต หรือถูกสุ่มช่วยรบไม่นับ</small></section>'+
+ '<section class="card stack"><h3>รายได้ประเทศรายวัน</h3><b>กองกลาง '+fmt(d.dailyPool?.gold??0)+' เหรียญ · ผู้มีสิทธิ์ '+(d.eligibleMembers?.daily??0)+' ตัวละคร</b><p>หมู่บ้านละ 10 · เมืองละ 100 · เมืองหลวงละ 1,000 เหรียญ</p><small>แจกทุกวัน 22:00 ไทย แบ่งเฉพาะผู้ใช้แอคชั่นในรอบ 22:00 ก่อนหน้าถึง 22:00 วันนี้ และสะสมเศษเงิน</small></section>'+
+ '<section class="card stack"><h3>รายได้ประเทศรายสัปดาห์</h3><b>กองกลาง '+fmt(pool.gold??0)+' เหรียญ + '+(pool.couponEighths??0)+'/8 คูปอง · ผู้มีสิทธิ์ '+(d.eligibleMembers?.weekly??0)+' ตัวละคร</b><p>ครอง '+(pool.capitals??0)+' เมืองหลวง · '+(pool.cities??0)+' เมือง · '+(pool.villages??0)+' หมู่บ้าน</p><small>หมู่บ้าน: 100 เหรียญ + 1/8 คูปอง · เมือง: 1,000 เหรียญ + 1/2 คูปอง · เมืองหลวง: 4,000 เหรียญ + 1 คูปอง</small><small>'+countryFractions(me)+'</small><small>ปิดรอบวันอาทิตย์ 23:59 ไทย แบ่งเท่ากันเฉพาะผู้ใช้แอคชั่นในรอบนั้น โอนอัตโนมัติและแจ้งทางจดหมาย</small></section>'+
+ countryMonthlyView()+'</div>';
+}
+function kingdomRules(){
+ const rules=[
+ ['การลงทะเบียนและโจมตี','เลือกป้องกันหรือโจมตีรวมวันละ 1 ครั้ง ลงป้องกันที่ที่ว่าการของสถานที่นั้น หรือเดินไปโจมตีฐานศัตรูที่ติดดินแดนของเรา การเดินบนแผนที่ไม่เสียสิทธิ์'],
+ ['การป้องกันฐาน','หมู่บ้านรับ 4 คน เมือง 16 คน เมืองหลวง 32 คน ลงทะเบียนก่อนได้ก่อน ทุกฐานรวมถึงเมืองหลวงยึดได้ ผู้พักรอที่เมืองหลวงจะไม่ถูกสุ่มเป็นผู้ป้องกัน'],
+ ['การต่อสู้และยึดฐาน','สุ่มฝ่ายละไม่เกิน 2 คนพร้อมอสูรตาม PVP สู้หนึ่งคู่ต่อการโจมตี ไม่มีเพื่อนก็ลุยคนเดียวได้ ต้องกำจัดผู้ป้องกันทั้งหมดจึงยึดฐานได้ ต่อสู้อัตโนมัติครบ 120 การกระทำแล้วเสมอ ใช้สกิลฮีลในสนามได้ แต่ห้ามใช้ยา'],
+ ['การเกิดใหม่และฟื้นพลัง','เมื่อตายจะหลุดจากตำแหน่งทันทีและหมดสิทธิ์วันนี้ เกิดใหม่ที่เมืองหลวงพร้อม HP/MP เต็มเวลา 00:00 น. วันถัดไปตามเวลาไทย ผู้ป้องกันเมืองหลวงไม่ฟื้นพลังและเปลี่ยนทีมไม่ได้จนกว่าจะตายแล้วเกิดใหม่ ผู้พักรอที่ไม่ลงป้องกันฟื้นเต็ม']
+ ];
+ return '<div class="kw-rules">'+rules.map(([title,text],i)=>'<section class="card stack"><h3><span>0'+(i+1)+'</span>'+title+'</h3><p>'+text+'</p></section>').join('')+'</div>';
+}
+function vCountryWar(){
+ countryReset();
+ const war=COUNTRY_WAR,d=war.data,me=d?.me;
+ if(war.battleOpen&&war.room?.battle)return countryBattleView();
+ const old=document.querySelector('.kw-scroll');
+ if(!old||old.dataset.owner!==war.code)war.panel='front';
+ const tab=me?war.panel:'';
+ const key=tab==='front'?war.selected:tab==='team'&&war.petPicks?'pick':'';
+ const pending=typeof countryPending==='function'?countryPending():'';
+ const pos=!pending&&!war.error&&old?.dataset.tab===tab&&old.dataset.key===String(key)?old.scrollTop:0;
+ let body='';
+ if(war.error)body='<p role="alert">'+esc(war.error)+'</p>';
+ if(!d)body+=war.error?'<button class="btn" data-a="cwRefresh">ลองใหม่</button>':'<p role="status">กำลังโหลดข้อมูลสงคราม…</p>';
+ else if(!me)body+='<section class="card stack"><h3>เลือกประเทศของตัวละคร</h3><p>เลือกได้เพียงครั้งเดียว เปลี่ยนประเทศไม่ได้ ตัวละครจะเริ่มที่เมืองหลวง</p><div class="kw-choices">'+countryChoices('cwChoose')+'</div></section>';
+ else if(tab==='team')body+='<div class="kw-team">'+countryRoster()+'</div>';
+ else if(tab==='rewards')body+=kingdomRewards(d,me);
+ else if(tab==='rules')body+=kingdomRules();
+ else body+=kingdomFront(d,me);
+ if(pos)queueMicrotask(()=>{const box=document.querySelector('.kw-scroll');if(box?.dataset.tab===tab)box.scrollTop=pos;});
+ return '<div class="kw-shell">'+kingdomHeader(d,tab)+'<div class="kw-scroll" data-owner="'+esc(war.code)+'" data-tab="'+tab+'" data-key="'+esc(String(key))+'">'+pending+body+'</div></div>';
+}
 function countryBattleView(){const r=COUNTRY_WAR.room,b=r.battle,terrain=r.terrain||b.terrain||COUNTRY_WAR_MAP.nodes.find(n=>n.id===r.target)?.terrain||'forest',attack=r.attackers||new Set(b.allies.map(u=>u.owner)).size,defend=r.defenders||new Set(b.enemies.map(u=>u.owner)).size;return '<section id="countryBattle" class="card stack cw-battle" style="--cw-field:url(assets/ui/country-war/battle-'+terrain+'-v1.webp)"><header><h3>'+esc(countryPlace(r.target))+' · '+attack+' VS '+defend+'</h3><small>'+esc(countryTerrain(terrain))+' · อัตโนมัติพร้อมอสูรตาม PVP</small></header><div class="cw-arena">'+compactOnlineSide(b.enemies,'ฝ่ายป้องกัน','countrywar',r,false)+'<div class="cw-battle-divider"><b>'+(r.replaying?'กำลังแสดงการต่อสู้อัตโนมัติ':esc(r.reason))+'</b></div>'+compactOnlineSide(b.allies,'ฝ่ายโจมตี','countrywar',r,true)+'</div><details class="cw-battle-log"><summary>บันทึกการต่อสู้</summary><div class="log">'+b.log.slice(-4).map(s=>'<p>'+esc(s)+'</p>').join('')+'</div></details>'+(r.replaying?'<button class="btn" data-a="cwSkip">ข้ามรีเพลย์</button>':'<p>'+(r.captured?'ยึดฐานสำเร็จ':r.remaining?'ยังมีผู้ป้องกันอีก '+r.remaining+' คน':'ฐานยังไม่เปลี่ยนเจ้าของ')+'</p>')+'</section>';}
 function countryReplay(room){const serial=++COUNTRY_WAR.replaySerial,frames=room.replay?.frames||[],battle=room.replay?JSON.parse(JSON.stringify(room.replay.initial)):room.battle;COUNTRY_WAR.room={...room,battle,replaying:!!frames.length};let i=0;const step=()=>{if(serial!==COUNTRY_WAR.replaySerial||!['countrywar'].includes(S.screen)){COUNTRY_WAR.room=room;return;}if(MotionTimeline.busy()){setTimeout(step,60);return;}const f=frames[i++];if(!f){COUNTRY_WAR.room=room;render();return;}const prior=JSON.parse(JSON.stringify(COUNTRY_WAR.room));applyClass10Replay(battle,f);for(const [id,hp,mp,status,taunt]of f.units||[]){const u=[...battle.allies,...battle.enemies].find(u=>u.id===id);if(u)Object.assign(u,{hp,mp,status,taunt});}Object.assign(battle,{cur:f.cur,round:f.round,turns:f.turns,log:f.log,effects:f.effects});COUNTRY_WAR.room.rev++;render();onlineSkillEffects(prior,COUNTRY_WAR.room,'countrywar');setTimeout(step,BattleSpeed.ms(650));};if(frames.length){step();(window.requestAnimationFrame||setTimeout)(()=>document.getElementById('countryBattle')?.scrollIntoView({block:'start',behavior:'instant'}));}}
 function vMail(){countryReset();const mail=COUNTRY_WAR.mail,current=mail.find(m=>m.id===COUNTRY_WAR.message);return '<div class="stack"><div class="row wrap mail-toolbar"><h2 class="grow">จดหมายระบบ</h2><button class="btn sm" data-a="cwMailRefresh">ตรวจจดหมาย</button><button class="btn sm" data-a="cwEnter">สงครามประเทศ</button><button class="btn sm" data-a="go" data-v="town">กลับเมือง</button></div>'+(COUNTRY_WAR.error?'<p role="alert">'+esc(COUNTRY_WAR.error)+'</p>':'')+(COUNTRY_WAR.busy?'<p role="status">กำลังตรวจจดหมาย…</p>':'')+(current?'<section class="card stack"><h3>'+esc(current.subject)+'</h3><small>จาก '+esc(current.from)+' · '+esc(new Date(current.at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}))+'</small><p>'+(current.kind==='monthly'?'รางวัลรายเดือน · อันดับ '+current.rank+' · '+current.score+' คะแนน<br>รีเซ็ตฐานแล้ว ทุกคนกลับเมืองหลวงพร้อม HP/MP เต็ม':esc(current.kind==='daily'?'รางวัลรายวัน':'รางวัลรายสัปดาห์')+'จาก '+(current.pool.capitals??0)+' เมืองหลวง · '+current.pool.cities+' เมือง · '+current.pool.villages+' หมู่บ้าน แบ่งให้ผู้มีสิทธิ์ '+current.members+' ตัวละคร')+'</p><b>ได้รับ '+fmt(current.gold)+' เหรียญ + '+current.coupons+' คูปอง</b><small>'+countryFractions(current)+'</small><p>โอนรางวัลเข้าบัญชีตัวละครแล้ว ไม่ต้องกดรับซ้ำ</p><button class="btn" data-a="cwMailBack">ย้อนกลับกล่องจดหมาย</button></section>':mail.map(m=>'<button class="btn cw-mail-row" data-a="cwMailRead" data-v="'+esc(m.id)+'"><b>'+(m.read?'':'● ')+esc(m.subject)+'</b><small>'+esc(m.from)+' · '+esc(m.week)+'</small></button>').join('')||'<p>ยังไม่มีจดหมาย</p>')+'</div>';}

@@ -43,6 +43,9 @@ let portraits={};void fetch(new URL('party-portraits.json',import.meta.url)).the
 function portrait(unit){const key=unit.sp||unit.img;if(unit.cls&&!unit.sp)return sealerSpriteCatalog[unit.cls]?.[unit.gender==='male'?'male':'female']?.portrait;return portraits[key+':'+(unit.evo||0)]||portraits[key]||(String(key).includes('/')?key:null);}
 function picture(value){const src=asset(value);if(!src)return null;if(!images.has(src)){const im=new Image();im.src=src;images.set(src,im);}const im=images.get(src);return im.complete&&im.naturalWidth?im:null;}
 let noticeTimer;
+function partyBossPreview(f){
+ return f.bossName+' Lv '+f.bossLevel+' · สมุน '+f.helperName+' Lv '+f.helperLevel+' ×3';
+}
 function notice(text){const toast=$('toast');toast.textContent=text;toast.style.opacity=1;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>toast.style.opacity=0,4000);}
 const stick=$('joystick'),knob=stick.querySelector('b');
 knob.textContent='';
@@ -124,7 +127,8 @@ const battleFrame=$('partyBattleFrame'),encounterPanel=$('partyEncounter'),openi
   encounter=pending;contactPending=true;clearMovement();
   openingAttack.textContent='โจมตีเมื่อถึงเทิร์นแรก';
   openingAttack.setAttribute('aria-pressed','false');
-  $('partyEncounterTitle').textContent=action==='bossContact'?'เผชิญบอส':'เผชิญอสูร';
+  $('partyEncounterTitle').textContent=action==='bossContact'?config.bossName+' Lv '+config.bossLevel:'เผชิญอสูร';
+  encounterPanel.querySelector('[role="status"]').textContent=action==='bossContact'?'สมุน '+config.helperName+' Lv '+config.helperLevel+' ×3':'กำลังเปิดฉากต่อสู้…';
   encounterPanel.hidden=false;
   if(action==='claim'&&personal?.grant){
    controller.broadcast({...position,dir:selfDir,spriteDir:selfSpriteDir},false,false);
@@ -164,7 +168,7 @@ function warmBattleFrame(force=false){
  if(connection?.environment==='live'||(connection?.environment==='test'&&(new URLSearchParams(location.search).get('battleUi')==='new'||sessionStorage.getItem('soulbeast-new-battle-test')!=='off'))){
   $('retryPartyField').onclick=()=>warmBattleFrame(true);
   $('oldPartyField').onclick=legacy;
-  import('./online-party-field.mjs?v=field-128').then(({partyField})=>{
+  import('./online-party-field.mjs?v=field-tactics-1').then(({partyField})=>{
    if(warmFloor!==floor)return;
    field=partyField({frame:battleFrame,floor:config.floor,regional:true,receive:receiveBattle,fallback:failed});
    field.start();if(shownBattle)field.waitForRenderer();
@@ -282,7 +286,7 @@ const view={
   const blastOnly=world.blastOnly===true,count=blastOnly?20:35;
   if(trapPlacements.length!==count)trapPlacements=globalThis.DungeonTrapArt.create(maze,nav,{}, {seed:config.seed+71371,count,blastOnly}).list;
 
-  $('progress').textContent=`อสูรเงา ${world.kills?.shadow||0}/${world.rules?.shadows||0} · โจร ${world.kills?.bandit||0}/${world.rules?.bandits||0} · กับดักเหลือ ${trapPlacements.length-(personal?.state?Object.keys(personal.state.traps).length:(world.traps||[]).filter(t=>t.state==='spent').length)} · ${world.doorOpen?'เปิดห้องบอสแล้ว':'รวบรวมยอดปราบเพื่อเปิดห้องบอส'}`;},
+  $('progress').textContent=`อสูรเงา ${world.kills?.shadow||0}/${world.rules?.shadows||0} · โจร ${world.kills?.bandit||0}/${world.rules?.bandits||0} · กับดักเหลือ ${trapPlacements.length-(personal?.state?Object.keys(personal.state.traps).length:(world.traps||[]).filter(t=>t.state==='spent').length)} · ${world.boss==='defeated'?'ชนะบอสแล้ว':world.doorOpen?'เปิดห้องบอสแล้ว · '+partyBossPreview(config):'รวบรวมยอดปราบเพื่อเปิดห้องบอส'}`;},
  peer:(member,p)=>peers.set(member.code,{member,...p}),traps:value=>{traps=value;},
  stopSolo(){localCombat?.stop(null);clearMovement();if(!victory)$('battle').hidden=true;},enterBoss(){clearMovement();notice('รวมทีมต่อสู้บอส · เลือกคำสั่งในเทิร์นของคุณ');},battle:drawBattle,
  respawn(destination,reason){personal?.forget();clearEncounter();victory=null;queuedBattle=null;drawBattle(null);freeze();notice(reason==='left'?'ออกจากดันเจี้ยนและปาร์ตี้แล้ว':'พ่ายแพ้ · ออกจากปาร์ตี้แล้ว');
@@ -393,7 +397,7 @@ try{
   const chest=maze.chests.find(c=>!(personal.grant?.actionsVersion===3?(personal.state.chests?.[c.id]||c.big&&personal.state.player.labyrinthBossChests?.[c.id]):controller.state?.chestClaims?.[c.id])&&nav.distance(confirmed,c)<145&&nav.clear(confirmed,c));
   if(chest)void partyCommand('chest',{chest:chest.id});
   else if(nav.distance(confirmed,maze.mini)<180&&nav.clear(confirmed,maze.mini))void partyCommand('heal');
-  else if(near(door)&&!world.doorOpen){const a=Math.max(0,(world.rules?.shadows||0)-(world.kills?.shadow||0)),b=Math.max(0,(world.rules?.bandits||0)-(world.kills?.bandit||0));if(a||b)notice('ยังเปิดประตูไม่ได้ · ต้องปราบอสูรเงาอีก '+a+' ตัว และโจรป่าอีก '+b+' ตัว');else{world.doorOpen=true;view.world(world,Date.now());}}
+  else if(near(door)&&!world.doorOpen){const a=Math.max(0,(world.rules?.shadows||0)-(world.kills?.shadow||0)),b=Math.max(0,(world.rules?.bandits||0)-(world.kills?.bandit||0));if(a||b)notice(partyBossPreview(config)+' · ยังเปิดประตูไม่ได้ · ต้องปราบอสูรเงาอีก '+a+' ตัว และโจรป่าอีก '+b+' ตัว');else{world.doorOpen=true;view.world(world,Date.now());}}
   else if(near(maze.stairs)&&world.boss==='defeated')void partyCommand('nextFloor',{floor:controller.state.floor});
   else notice('เดินเข้าใกล้หีบ บ่อน้ำ ประตูห้องบอส หรือประตูชั้นถัดไป');
  };

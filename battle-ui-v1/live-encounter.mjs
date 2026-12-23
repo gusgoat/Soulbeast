@@ -1,5 +1,5 @@
 // Both the server and the field construct the same board from this immutable encounter input.
-import {makeRaidRules,raidActors} from './world-raid-v1.mjs?v=field-128';
+import {makeRaidRules,raidActors} from './world-raid-v1.mjs?v=field-tactics-1';
 
 export function openEncounter(input){
   const H=makeRaidRules(input.seed,input.version||2,!(input.version>=4||input.shotCover===true)),sides=input.sides;

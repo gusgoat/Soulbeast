@@ -147,7 +147,7 @@ function step(room,run,engine,command,labRules=null,random=null){
  const wait=()=>({actor:actor.id,ownerCode:owner,turn:x.revision,choices:[]});
  if(manual&&!command)return {waiting:wait()};
  if(command&&(!manual||command.ownerCode!==owner||command.actor!==actor.id||command.turn!==x.revision))throw Error('stale_turn');
- let seal,id,target,point,rotation=0,path=[],impact,pathStart={...actor.pos},effect,escaped=false;
+ let deployed=false,seal,id,target,point,rotation=0,path=[],impact,pathStart={...actor.pos},effect,escaped=false;
  const member=room.members.find(m=>m.code===owner),raw=member?.save.P;
  const pFrom=str=>{const p=H.cells.find(c=>H.key(c)===str);if(!p)illegal();return p;};
  if(command){
@@ -179,7 +179,10 @@ function step(room,run,engine,command,labRules=null,random=null){
   }
  }else{
   let plan=H.plan(s);
-  if(actor.away){if(!plan.landing||!H.land(s,plan.landing))H.next(s);}
+  if(plan.deploy&&raw&&H.deployCompanion(s,plan.deploy,plan.v,plan.old)){
+   deployed=true;
+   raw.party=s.units.filter(v=>v.owner===actor.id&&v.uid!=null).map(v=>v.uid);
+  }else if(actor.away){if(!plan.landing||!H.land(s,plan.landing))H.next(s);}
   else{
    if(plan.at&&H.key(plan.at)!==H.key(actor.pos))path=H.move(s,plan.at)||[];
    if(H.current(s)===actor&&s.round===round&&s.winner===null&&!s.afterSkill){if(labRules&&H.taunter(s,actor))plan=H.plan(s);id=plan.id;target=plan.v;rotation=plan.rotation||0;}
@@ -210,7 +213,7 @@ function step(room,run,engine,command,labRules=null,random=null){
   }
   for(const hero of s.units)if(hero.ownerCode&&b.allies.some(n=>n.kind==='player'&&n.id===hero.nativeId))run.wallets[hero.ownerCode]=hero.coins;
  }
- if(!command&&H.current(s)===actor&&s.winner===null&&s.round===round&&(labRules?!effect:H.skills[id]?.raw?.pas!=='class10_parry')){
+ if(!command&&!deployed&&H.current(s)===actor&&s.winner===null&&s.round===round&&(labRules?!effect:H.skills[id]?.raw?.pas!=='class10_parry')){
   if(labRules)delete actor.pendingCast;
   H.next(s);
  }

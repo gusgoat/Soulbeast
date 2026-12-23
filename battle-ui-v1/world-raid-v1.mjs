@@ -3073,7 +3073,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
   const skills = {
     teleport:{name:'เทเลพอร์ต',range:'self',terrain:'teleport',label:'เลือกช่องว่างทั่วสนาม'},
     me_trap:{name:'หีบกลลวง',range:'near',terrain:'trap'},
-    raise_wall:{name:'สร้างกำแพง',range:'near',terrain:'build'},
+    raise_wall:{name:'สร้างกำแพง',range:'near',terrain:'build',oncePerBattle:true},
     demolish:{name:'รื้อสิ่งกีดขวาง',range:'medium',terrain:'remove'},
     gn_rapid:{name:'ยิงรัว',range:'far'},
     force_wave:{name:'แรงผลัก',range:'medium',shape:'triangle',tactic:'scatter',label:'เลือกพื้นที่ 3 ช่อง · ผลักออก 1 ช่อง'},
@@ -3133,7 +3133,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     sk.cooldown=({hide:3,push:1,burrow:2,fly:2,detect:2})[sk.tactic]??cooldownBySkill.get(id)??meta.cooldown;
     if(id==='detect')sk.mp=8;
     if(sk.guard)sk.cooldown=2;
-    if(sk.terrain){sk.mp=sk.terrain==='build'?8:6;sk.cooldown=1;}
+    if(sk.terrain){sk.mp=sk.terrain==='build'?8:6;sk.cooldown=sk.oncePerBattle?0:1;}
     if(sk.terrain==='trap'){sk.mp=6;sk.cooldown=3;sk.original='me_trap';}
     if(sk.terrain==='teleport'){sk.original='su_mend';sk.mp=8;sk.cooldown=2;}
     if(sk.tactic==='scatter'){sk.original='flying_m1';sk.mp=10;sk.cooldown=2;}
@@ -3504,6 +3504,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
         if(party&&slot.seat!==undefined)u.partySlot={seat:slot.seat,slot:slot.slot,first:slot.first,last:slot.last};
         if(human(u)){
           u.reserve=[];
+          if(Array.isArray(slot?.reserve)&&!slot.reserve.length)continue;
           for(const [index,reserveId] of reserveRoster(u.characterId,slot?.reserve).entries()){
             const reserve=choices.find(row=>row[0]===reserveId);
             const def=legacy.actors[reserveId],lv=Math.max(u.level,def.min),special=catalog.trialBeasts[reserveId];
@@ -3696,6 +3697,8 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
   const cooldownLeft=(s,u,id)=>id==='me_trap'?(u.chestCooldown||0):Math.min(skills[id].cooldown,Math.max(0,(u.cooldowns[id]||0)-s.round));
   const skillCost=(u,id)=>id==='wukong_hair_clone'&&u.magicHair?8:skills[id].mp;
   const hasPassive=(u,id)=>!u.cloneOwner&&six.actors[u.characterId]?.passive===id;
+  // In older battle saves a previous wall cast is recorded only in cooldowns.
+  const skillSpent=(s,u,id)=>u.usedOnce.has(id)||(id==='raise_wall'&&!s.legacyBattleRules&&u.cooldowns[id]>0);
   function available(s,u,id){
     const beast=catalog.trialBeasts[u.characterId];
     const elements=catalog.beastElements[beast?.species||u.characterId]||[];
@@ -3710,7 +3713,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     if(id==='flying_p2'&&beast?.ability!=='flying_p2')return false;
     if(id==='th_hide'&&u.hiddenTurns)return false;
     if((sk.tactic||sk.terrain||sk.taunt||sk.guard)&&!u.kit.includes(id))return false;
-    return u.mp>=skillCost(u,id)&&!cooldownLeft(s,u,id)&&!u.usedOnce.has(id);
+    return u.mp>=skillCost(u,id)&&!cooldownLeft(s,u,id)&&!skillSpent(s,u,id);
   }
   // Intersect the centre line with the three pairs of parallel sides of each hex.
   // A shared edge counts as cover; touching only a corner does not.
@@ -3928,7 +3931,11 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     }
     return {area,steps};
   }
+  // Also recognize mercenaries saved before they carried a dedicated marker.
+  const isHireling=u=>!!(u?.mercenary||u?.temporary&&human(u)&&!u.shadowOwner&&!u.cloneOwner);
+  const freeCompanion=u=>!!u&&!u.temporary&&legacy.actors[u.originalActor||u.characterId]?.base==='summoner';
   function deploymentCells(s,u=current(s),outgoing=null){
+    if(isHireling(u))return [];
     if(!human(u)||u!==current(s)||u.away||u.strike||taunter(s,u)||s.afterSkill||s.winner!==null)return [];
     return cells.filter(p=>distanceToCell(footprint(u),p)===1&&!s.blocked.has(key(p))&&
       !s.units.some(t=>!t.sealed&&!(t===outgoing&&t.hp<=0)&&footprint(t).some(f=>key(f)===key(p))));
@@ -3955,7 +3962,9 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
       u.reserve.push(outgoing);
     }
     v.pos={...p};v.team=u.team;v.owner=u.id;s.units.push(v);s.order.push(v.id);
-    next(s);return true;
+    // Leave movement, the current command timer, and existing effects intact.
+    if(s.legacyBattleRules||!freeCompanion(u))next(s);
+    return true;
   }
 
 
@@ -3963,6 +3972,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
   const human=u=>!!legacy.actors[u.originalActor||u.characterId]?.base;
   function validSupply(s,id,t){
     const u=current(s),item=supplyBook[id];
+    if(item?.seal&&isHireling(u))return false;
     if(!item||!human(u)||u.hp<=0||u.away||u.strike||s.afterSkill||s.winner!==null||taunter(s,u)||!s.units.includes(t)||t.sealed||item.seal&&!visibleTo(t,u.team)||separation(u,t)>4||!u.bag?.[id]||u.level<(item.lv||1))return false;
     if(item.seal){
       const a=legacy.actors[t.characterId];
@@ -4010,6 +4020,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     u.kit=form?[...new Set([...book(u.originalActor,u.level,catalog.trialBeasts[u.originalActor]),...legacy.forms[id].sk.map(k=>skills['original_'+k]?'original_'+k:k),'revert'])]:book(id,u.level,catalog.trialBeasts[id]);
   }
   function summonOptions(s,u,raw){
+    if(isHireling(u)&&!s.legacyBattleRules)return [];
     if(u.immortalWorld&&raw.summon==='legendary'){
       if(s.units.some(v=>v.bossHelper&&v.hp>0))return [];
       if(u.calledLegends&&(u.bossTurns||0)-(u.helpersFellAt??u.bossTurns)<2)return [];
@@ -4046,6 +4057,11 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     if(raw.summon==='enemySpirit'){model.spiritUsed=true;unit.hp=Math.ceil(unit.max/2);unit.mp=Math.ceil(unit.maxMp/2);}
     if(combatRevision>=3)unit.owner=human(u)?u.id:u.owner;
     unit.pos=pos;unit.id='summon-'+s.units.length;unit.team=u.team;unit.temporary=raw.life||3;
+    if(raw.summon==='merc'&&!s.legacyBattleRules){
+      unit.mercenary=true;
+      unit.reserve=[];
+      unit.bag=Object.fromEntries(Object.entries(unit.bag||{}).filter(([key])=>!supplyBook[key]?.seal));
+    }
     if(raw.summon==='hair'){
       unit.cloneOwner=u.id;u.magicHair=false;
       unit.name=u.name+' · ร่างแยก';unit.max=unit.hp=Math.max(1,Math.round(u.max*.25));
@@ -4249,7 +4265,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     if(terrainCast&&sk.terrain==='build'){
       const beast=catalog.trialBeasts[actor.characterId];
       const trees=treeWall(actor,id);
-      const wall={name:beast?.title||'กำแพง',wall:true,builderId:actor.id,art:trees?'tree':'ruins',
+      const wall={name:beast?.title||'กำแพง',wall:true,builderId:actor.id,team:actor.team,art:trees?'tree':'ruins',
         width:58,parts:trees?wallParts(actor.pos,v):[v],hp:80,max:80,defense:1};
       s.props.push(wall);for(const part of wall.parts)s.blocked.set(key(part),wall);s.terrainVersion=(s.terrainVersion||0)+1;
     }else if(terrainCast&&sk.terrain==='remove')removeProp(s,s.blocked.get(key(v)));
@@ -4380,6 +4396,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
             for(let rotation=0;rotation<(sk.shape==='triangle'?6:1);rotation++){
               const preview=areaPreview(s,id,p,rotation,at);
               const hits=preview?.targets.filter(t=>possible.includes(t)&&(!sk.heal||t.hp<t.max)).length||0;
+              if(hits&&hitsAlliedWall(s,actor,sk,preview.area))continue;
               const score=hits*10-path.length;
               if(hits&&(!best||score>best.score))best={id,at,v:p,rotation,score};
             }
@@ -4429,8 +4446,56 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     return !buffs.length||s.units.some(v=>v.team===unit.team&&v.hp>0&&
       (raw.tg!=='self'||v===unit)&&buffs.some(k=>!v.mods[k]?.turns||raw.bf?.[k]>v.mods[k].value));
   }
+  // Each call proposes one legal deployment. A free deployment keeps the
+  // active actor, so the next decision sees the updated roster and terrain.
+  function reservePlan(s,actor){
+    if(s.legacyBattleRules||!actor?.reserve?.length||actor.temporary||actor.npcHuman||
+       actor.forestCommander||actor.forestBoss||actor.hp<=0||actor.sealed||
+       actor.pendingCast||actor.away||actor.strike||s.justHid||s.afterSkill||!human(actor))return;
+    const ready=v=>!v.sealed&&!v.temporary&&(v.owner==null||v.owner===actor.id);
+    let old=null,fresh=swapOptions(s).find(ready);
+    if(!fresh){
+      // Fallen companions occupy a slot, but can be replaced in place.
+      for(const pet of ownedCompanions(s,actor)){
+        if(pet.team!==actor.team||pet.hp>0)continue;
+        fresh=swapOptions(s,pet).find(ready);
+        if(fresh){old=pet;break;}
+      }
+      if(!fresh)return;
+      const rescue=revivePlan(s);
+      if(rescue&&autoSkillSetting(actor,rescue.id)!=='off')return rescue;
+    }
+    const enemies=s.units.filter(v=>v.team!==actor.team&&v.hp>0&&visibleTo(v,actor.team));
+    const gap=p=>Math.min(Infinity,...enemies.map(v=>distanceToCell(footprint(v),p)));
+    const pos=deploymentCells(s,actor,old).reduce((a,b)=>gap(b)<gap(a)?b:a);
+    return {at:actor.pos,deploy:fresh.id,v:pos,old};
+  }
+  function alliedWall(s,actor,prop){
+    return !s.legacyBattleRules&&prop?.wall&&(prop.team??s.units.find(u=>u.id===prop.builderId)?.team)===actor.team;
+  }
+  function hitsAlliedWall(s,actor,sk,area){
+    return sk.power&&!sk.heal&&s.props.some(w=>alliedWall(s,actor,w)&&w.parts.some(p=>area.has(key(p))));
+  }
+  function aroundCover(s,actor,enemies,breaches){
+    if(!enemies.length)return;
+    // Use the ordinary movement graph, including ramps and large footprints.
+    const approach=(board,ignoreUnits)=>[...routes(board,Infinity,actor,ignoreUnits).values()].find(path=>
+      enemies.some(v=>separation(actor,v,path.at(-1)||actor.pos)===1));
+    const path=approach(s,false),steps=movementBudget(s)-s.spent;
+    if(path?.length&&steps>0)return {at:path[Math.min(steps,path.length)-1]};
+    // Other units are temporary obstructions. Break cover only if that wall
+    // alone cuts off all visible enemies and taking it down restores a path.
+    if(path||approach(s,true))return;
+    for(const [wall,action] of breaches){
+      const blocked=new Map(s.blocked);
+      for(const p of wall.parts)blocked.delete(key(p));
+      if(approach({...s,blocked},true))return action;
+    }
+  }
   function plan(s) {
     const unit=current(s);
+    const reserve=reservePlan(s,unit);
+    if(reserve)return reserve;
     // Finish an action that already started, even if the player manually started it.
     if(!unit?.autoSkills||unit.pendingCast||unit.away||unit.strike)return planTurn(s);
     const allowed=[],preferred=[];
@@ -4450,7 +4515,7 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     }
     if(preferred.length){
       const pick=choose(preferred);
-      if(pick?.id&&preferred.includes(pick.id))return pick;
+      if(pick?.id&&!pick.hitsCover&&preferred.includes(pick.id))return pick;
     }
     return allowed.length===unit.kit.length?planTurn(s):choose(allowed);
   }
@@ -4505,12 +4570,13 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
     }
     // A blind volley aims at ground, using only visible opponents or a random legal cell.
     if(!s.afterSkill&&!taunter(s,actor)&&actor.characterId==='archer-female'&&s.units.some(v=>v.team!==actor.team&&v.hp&&v.hiddenTurns)){
-      const options=aimCells(s,'ar_rain');
+      const options=aimCells(s,'ar_rain').filter(p=>!hitsAlliedWall(s,actor,skills.ar_rain,areaPreview(s,'ar_rain',p).area));
       if(options.length){
         const v=options.find(p=>enemies.some(e=>distanceToCell(footprint(e),p)===0))||options[Math.floor(Math.random()*options.length)];
         return {at:actor.pos,id:'ar_rain',v};
       }
     }
+    const ownBreaches=new Map();let collateral;
     let best=null;
     for(const path of routes(s).values()){
       const at=path.at(-1)||actor.pos;
@@ -4535,6 +4601,10 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
               if(sk.helpful)return sum+(sk.command&&t.command?0:8);
               return sum+(sk.power?Math.min(t.hp,damage(sk,actor,t)):9);
             },0)-path.length*.1;
+            if(hitsAlliedWall(s,actor,sk,area.area)){
+              if(score>(collateral?.score||0))collateral={at,id,v:point,rotation:angle,score,hitsCover:true};
+              continue;
+            }
             if(score>0&&score>pick.score)pick={at,id,v:point,rotation:angle,score};
           }
           continue;
@@ -4552,6 +4622,13 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
         if(!s.afterSkill&&(sk.terrain||s.props.some(p=>p.wall))){
           for(const p of terrainCells(s,id,at)){
             const gap=Math.min(20,...enemies.map(v=>distanceToCell(footprint(v),p)));
+            const wall=s.blocked.get(key(p));
+            if(sk.terrain!=='build'&&alliedWall(s,actor,wall)){
+              const hit=sk.terrain==='remove'?wall.hp:Math.min(wall.hp,damage(sk,actor,wall));
+              const score=hit/(sk.raw?.ct?2:1)-path.length*.1;
+              if(score>(ownBreaches.get(wall)?.score||0))ownBreaches.set(wall,{at,id,v:p,score,hitsCover:true});
+              continue;
+            }
             // Prefer a clear attack on an enemy. Clear obstacles toward an enemy, or build cover ahead.
             if(gap>=near)continue;
             const score=(sk.terrain==='build'?8:16)-gap-path.length*.1;
@@ -4596,10 +4673,14 @@ function makeRaidRules(seed,combatRevision,oldShots=false){
       }
       if(!best||pick.score>best.score)best=pick;
     }
+    if(!best?.id){
+      if(collateral)best=collateral;
+      else if(ownBreaches.size)best=aroundCover(s,actor,enemies,ownBreaches)||best;
+    }
     return best;
   }
   function breaksStealth(sk){return !!sk.taunt||sk.tactic==='scatter'||!!sk.debuff||!!sk.power&&!sk.heal;}
-  return {roll:Math.random,autoSkillOrder,shuffleRaid:ids=>shuffle(ids,Math.random),revivePlan,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,treeWall,wallDirection,wallParts,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,get rows(){return rows},firstRow,get startRow(){return startRow},startRows,setBoardRows,hillAt,hillGate,hillStep,hillAccuracy,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
+  return {roll:Math.random,autoSkillOrder,shuffleRaid:ids=>shuffle(ids,Math.random),revivePlan,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,isHireling,freeCompanion,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,treeWall,wallDirection,wallParts,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,get rows(){return rows},firstRow,get startRow(){return startRow},startRows,setBoardRows,hillAt,hillGate,hillStep,hillAccuracy,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,skillSpent,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
 }
 // The service and the replay use this exact synchronous ruleset and seed.
 export function openRaid(input) {

@@ -1,5 +1,5 @@
-import {openColosseumLab,vital} from '../../battle-ui-v1/colosseum-lab.mjs?v=field-128';
-import {createColosseumRules} from '../../supabase/functions/soulbeast-dungeon-party/party-lab.mjs?v=field-128';
+import {openColosseumLab,vital} from '../../battle-ui-v1/colosseum-lab.mjs?v=field-tactics-1';
+import {createColosseumRules} from '../../supabase/functions/soulbeast-dungeon-party/party-lab.mjs?v=field-tactics-1';
 const {H,applyFighterProfile,commonBeastScale}=createColosseumRules();
 // The formation normalizer below is shared with saved game profiles at build time.
 function hexFormation(count, saved, keys) {
@@ -75,7 +75,7 @@ export function openArenaBoard(b,teams,boardRows){
  const sides=[b.allies,b.enemies].map((units,side)=>teams[side].length?teams[side].map(p=>
   member(teams[side].length,p.character||p.bot?.loadout,units.filter(u=>b.roster[u.owner]===p.id),false)):[member(1,null,units,!!b.boss)]);
  // Version 1 recordings without boardRows retain their original six-row layout.
- const input={seed:crypto.getRandomValues(new Uint32Array(1))[0],version:1,sides};
+ const input={seed:crypto.getRandomValues(new Uint32Array(1))[0],version:1,companionTactics:true,sides};
  if(boardRows===8)Object.assign(input,{boardRows:8,hillCover:true,shotCover:true});
  const game=openColosseumLab(input,H,applyFighterProfile,commonBeastScale),patches=[];
  const native=new Map([...b.allies,...b.enemies].map(u=>[u.id,u]));

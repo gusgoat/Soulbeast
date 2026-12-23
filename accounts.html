@@ -32,7 +32,158 @@ body #app .account-page>section:has(>#accountForm) {
 #app .account-page #accountForm~.language-panel {grid-area:5/1/7/2;padding:4px 8px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;font-size:13px}
 #app .account-page .language-panel small {grid-column:1/-1;font-size:11px;line-height:1.2}
 
-}</style></head>
+}</style><style>
+/* The header stays visible while each war topic scrolls as a single document. */
+#app main:has(>.kw-shell),#app.landscape-menu main:has(>.kw-shell){
+ display:block!important;min-height:0;overflow:hidden!important;padding:5px 9px 9px!important;box-sizing:border-box
+}
+#app .kw-shell{
+ display:flex;flex-direction:column;gap:7px;color:#ecf4f2;height:100%;min-height:0;max-width:1140px;margin:auto;
+ font-size:14px;line-height:1.5;--kw-line:#b899595e;--kw-gold:#ffe1a1;container:kingdom / inline-size
+}
+.kw-shell *{box-sizing:border-box}
+#app .kw-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:none}
+#app .kw-head h2{margin:0 auto 0 0;color:var(--kw-gold);font-size:clamp(16px,4.9vw,21px);line-height:1.3;text-shadow:0 2px 2px #000}
+#app .kw-tools,#app .kw-tabs{display:flex;align-items:stretch;gap:5px}
+#app .kw-tabs{width:100%;order:3}
+#app .kw-head button{
+ appearance:none;position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-height:38px;
+ color:#e7eeed;border-radius:9px;border:1px solid #95774b;background:linear-gradient(#163d4c,#0b2230 75%);
+ font:inherit;font-size:14px;font-weight:600;line-height:1.3;padding:4px 9px;box-shadow:inset 0 1px 2px #fff2,0 2px 3px #0005;
+ cursor:pointer;touch-action:manipulation
+}
+#app .kw-tools button{color:var(--kw-gold);min-width:37px;padding:5px 7px}
+#app .kw-tools button b{font-size:11px;position:absolute;right:-4px;top:-4px;padding:1px 5px;border:1px solid #efc679;background:#962e28;border-radius:12px;color:white}
+#app .kw-tabs button{flex:1;padding:5px 1px;color:#cddadf;border-color:#536372;min-width:0}
+#app .kw-head button svg{color:#ffdb93;flex:none}
+#app .kw-tabs button[aria-pressed=true]{
+ background:linear-gradient(#ffdf92,#cf9952);box-shadow:0 1px 4px #0006,inset 0 0 0 2px #79542c;
+ color:#2f1b0d;border-color:#f4d58a;text-shadow:0 1px #ffeeb06b
+}
+#app .kw-tabs button[aria-pressed=true] svg{color:inherit}
+#app .kw-head button:active{transform:translateY(1px)}
+#app .kw-head button:disabled{opacity:.6}
+#app .kw-scroll{
+ overflow-y:auto;overflow-x:hidden;min-height:0;flex:1;overscroll-behavior:contain;
+ scrollbar-color:#b59a62 #122232;scrollbar-width:thin;padding:1px 3px 20px 1px;scroll-padding-top:4px
+}
+#app .kw-scroll::-webkit-scrollbar{width:6px}
+#app .kw-scroll::-webkit-scrollbar-thumb{background:#b59a62;border-radius:6px}
+#app .kw-scroll>.npc-service-banner{margin-top:12px}
+#app .kw-scroll :is(h3,h4,p){margin:0;line-height:1.5}
+#app .kw-scroll h3{font-size:17px;color:var(--kw-gold)}
+#app .kw-scroll small{font-size:13px;line-height:1.55;color:#bbd0da}
+#app .kw-scroll [role=alert]{color:#ffba8c;margin-bottom:5px}
+#app .kw-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#app .kw-choices .cw-country-choice {display:flex;flex-direction:column;align-items:center;min-width:0;gap:5px;padding:7px 3px}
+#app .kw-choices .cw-country-choice .cw-flag{width:100%;max-width:clamp(82px,25dvh,142px);height:auto;object-fit:contain}
+#app .kw-choices .cw-country-choice b{font-size:clamp(12px,3vw,16px);white-space:normal}
+#app .kw-scroll .card,#app .kw-state{
+ padding:11px 12px;min-width:0;gap:7px;border:1px solid var(--kw-line);border-radius:12px;
+ background:linear-gradient(125deg,#123247,#0b1a29 80%);box-shadow:inset 0 1px #fff1,0 2px 4px #0003
+}
+#app .kw-field,#app .kw-post,#app .kw-atlas,#app .kw-rewards,#app .kw-rules{display:grid;align-items:start;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0}
+#app .kw-state{display:flex;align-items:center;gap:10px;background:linear-gradient(105deg,#123a3b,#0b2231);padding:8px 10px}
+#app .kw-state .cw-flag{width:45px;height:30px;flex:none;object-fit:contain}
+#app .kw-state strong{font-size:16px;color:var(--kw-gold)}
+#app .kw-state small{display:block;font-size:12px}
+#app .kw-state b{margin-left:auto;text-align:right;font-size:13px}
+#app .kw-shell .kw-yes{color:#8df6be}
+#app .kw-post>.card{display:flex;flex-direction:column;align-items:stretch}
+#app .kw-post>.card>.row{display:flex;flex-wrap:wrap}
+#app .kw-post>.card .cw-owner{font-size:14px;align-items:center}
+#app .kw-post>.card .cw-owner .cw-flag{width:34px;height:auto;flex:none}
+#app .kw-members{order:3;border-top:1px solid var(--kw-line);padding-top:5px}
+#app .kw-scroll summary{color:var(--kw-gold);cursor:pointer;padding:4px 0}
+#app .kw-scroll .cw-residents{padding-top:5px}
+#app .kw-scroll .kw-tip{margin:0 4px}
+#app .kw-atlas>.row{margin:0 2px;display:flex;gap:8px;align-items:center}
+#app .kw-atlas>.row>b{color:var(--kw-gold);font-size:16px}
+#app .kw-atlas [data-a=cwZoom]{min-height:34px;min-width:38px;padding:2px 9px;font-size:18px}
+#app .kw-atlas .cw-map-viewport{max-height:75dvh}
+#app .kw-post .card>small{order:2}
+#app .kw-post>.card>.cw-owner span{min-width:0}
+#app .kw-scroll .kw-post .card [data-a=cwAction]{min-height:40px;padding:6px 8px;line-height:1.45}
+#app .kw-team>section{display:grid;grid-template-columns:minmax(0,1fr)}
+#app .kw-team>section>:not(.row){grid-column:1/-1}
+#app .kw-team>section>.row{background:#0616218c;border:1px solid #416273;border-radius:9px;padding:8px;align-items:center}
+#app .kw-team>section>h3{order:-3}
+#app .kw-team>section>[data-a=cwTeam],#app .kw-team .cw-pet-picker{order:-2}
+#app .kw-team>section:has(.cw-pet-picker)>[data-a=cwTeam]{display:none}
+#app .kw-team .cw-pet-picker{gap:7px;padding-top:6px}
+#app .kw-team .cw-pet-grid{grid-template-columns:repeat(auto-fit,minmax(82px,1fr))}
+#app .kw-periods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 0;background:#031a28a8;border:1px solid #38596a;border-radius:8px}
+#app .kw-periods>div{display:grid;text-align:center}
+#app .kw-periods>div+div{border-left:1px solid #416170}
+#app .kw-periods span{font-size:13px;color:#b6c2ce}
+#app .kw-rewards .card>b{color:#a7efe6}
+#app .kw-rules h3 span{display:inline-block;margin-right:8px;color:#c4a76e;border-right:1px solid #ac935b9e;padding-right:8px;font:600 15px Georgia,serif}
+@container kingdom (max-width:350px){
+ #app .kw-head button{font-size:13px;gap:3px}
+ #app .kw-head button svg{width:16px}
+ #app .kw-state{gap:6px}
+ #app .kw-state .cw-flag{width:31px}
+ #app .kw-state b{font-size:12px;white-space:nowrap}
+ #app .kw-state small{font-size:11px}
+}
+@media(min-width:640px){
+ #app.landscape-menu main:has(>.kw-shell){padding:6px 8px 6px!important}
+ #app .kw-head .kw-tools button b{top:0;right:-3px}
+}
+@container kingdom (min-width:610px){
+ #app.landscape-menu .kw-head{padding-right:46px}
+ #app .kw-head{flex-wrap:nowrap;gap:8px}
+ #app .kw-head h2{white-space:nowrap;font-size:clamp(16px,2.15vw,20px)}
+ #app .kw-tabs{order:0;flex:1;max-width:530px;margin:auto}
+ #app .kw-field{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+ #app .kw-team>section,#app .kw-rewards,#app .kw-rules{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .kw-team .cw-pet-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #app .kw-team>section>h3:not(.row){grid-column:1;grid-row:1;align-self:center}
+ #app .kw-team>section:not(:has([data-a=cwTeam]))>h3:not(.row){grid-column:1/-1}
+ #app .kw-team>section>[data-a=cwTeam]{grid-column:2;grid-row:1}
+ #app .kw-team>section:has(.cw-pet-picker)>h3{display:none}
+ #app .kw-team .cw-pet-picker{border:0;padding:0;gap:5px}
+ #app .kw-team .cw-pet-picker>.row{order:-1}
+ #app .kw-team .cw-pet-picker>h4{display:none}
+ #app .kw-team .cw-pet-choice{min-width:0;padding:4px;gap:1px;min-height:0}
+ #app .kw-team .cw-pet-choice>img{width:54px;height:54px;object-fit:contain}
+ #app .kw-rewards,#app .kw-rules{align-items:stretch}
+ #app .kw-rewards>:is(.kw-access,.cw-monthly){grid-column:1/-1}
+ #app .kw-shell{gap:5px}
+ #app .kw-scroll .card{padding:8px 10px;gap:5px}
+ #app .kw-scroll .kw-state{padding:5px 9px}
+ #app .kw-post,#app .kw-atlas{gap:6px}
+}
+@container kingdom (min-width:610px) and (max-width:738px){
+ #app .kw-tabs button svg{display:none}
+ #app .kw-tabs button{font-size:13px}
+ #app .kw-scroll .kw-state{gap:6px;padding:4px 7px}
+ #app .kw-state .cw-flag{width:30px}
+ #app .kw-state b{white-space:nowrap;font-size:12px}
+ #app .kw-state small{font-size:11px}
+ #app .kw-post>.card .cw-owner{font-size:12px;gap:6px}
+ #app .kw-post>.card .cw-owner .cw-flag{width:26px}
+ #app .kw-scroll .kw-post>.card{padding:5px 9px;gap:3px}
+}
+@media(orientation:landscape){
+ @container kingdom (max-width:609px){
+  #app.landscape-menu .kw-tools{margin-right:46px}
+ }
+}
+@media(max-height:510px){
+ @container kingdom (min-width:435px) and (max-width:609px){
+  #app .kw-head:has(.kw-tabs) h2{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  #app .kw-tabs{width:auto;flex:1;order:0}
+  #app .kw-tabs button svg{display:none}
+  #app .kw-head button{font-size:13px}
+  #app .kw-head .kw-tools button b{top:0;right:-3px}
+  #app .kw-scroll .kw-state{padding:4px 8px}
+  #app .kw-scroll .kw-post>.card{padding:6px 10px;gap:4px}
+  #app .kw-scroll .kw-post{gap:5px}
+ }
+}
+</style>
+</head>
 <body style="margin:0;height:100%"><p id="account-session-ended" role="alert" style="position:relative;z-index:100;margin:0;padding:10px;text-align:center;background:#562c32;color:white" hidden>เซสชันเกมสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง</p><script>if(new URLSearchParams(location.search).get("session")==="ended")document.getElementById("account-session-ended").hidden=false;</script>
 <title>ตำนานผนึกอสูร</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -63,7 +214,7 @@ body #app .account-page>section:has(>#accountForm) {
 <script src="./tools/colosseum/signature-motion.js?v=10"></script>
 <script src="./tools/town-walk-demo/walk-graphics.js?v=beasts-3d-six-20261121"></script>
 <script src="tools/town-walk-demo/beast-voice-catalog.generated.js?v=beast-cries-128"></script>
-<script src="./game-app.0e426607c32eede3.js?v=shop-130"></script>
+<script src="./game-app.0e426607c32eede3.js?v=kingdom-menu-1"></script>
 
 <script src="./client/gacha-reveal-canvas.generated.js?v=live-gacha-20261123"></script>
 <script src="./client/gacha-presentation.js?v=draw-fallback-1"></script>

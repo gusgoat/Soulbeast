@@ -1686,3 +1686,20 @@ body.dungeon-party-menu #roomPanel button{min-height:39px;margin:0;padding:5px 1
  #app .mp-book.mp-skill-grid .mp-auto-skills{gap:2px}
  #app .mp-book.mp-skill-grid button.mp-skill-choice{height:clamp(22px,calc((var(--mp-height) - 26px)/4),30px)}
 }
+
+/* Recipe stock and coins are independent. The craft action still checks both. */
+#app .g2.mp-book[data-kind=forge] .g2-grid>button.g2-tile.forge-ready,
+#app .g2.mp-book[data-kind=forge] .g2-reading .g2-sale.forge-ready,
+#app main .lst>.item.forge-ready {
+ position:relative;border:1px solid #57e58e;
+ box-shadow:inset 0 0 0 1px #2fbd73,inset 0 0 15px #35dc782c,0 2px 3px #0004;
+}
+#app .g2.mp-book[data-kind=forge] .g2-sale.forge-ready::before {
+ filter:hue-rotate(87deg) saturate(1.2);
+}
+#app .g2.mp-book[data-kind=forge] .g2-tile.forge-ready::after {
+ content:"✓";position:absolute;top:0;left:0;pointer-events:none;
+ display:grid;place-items:center;width:17px;height:16px;
+ border-radius:8px 0 9px 0;background:#57e58e;color:#063b2e;
+ font:bold 13px/1 Arial,sans-serif;text-shadow:none;
+}

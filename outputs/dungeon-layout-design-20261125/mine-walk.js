@@ -774,7 +774,9 @@ function update(dt){
  const beast=room?.guard?.modelId&&regionalActors?.status(room.guard);
  const modelStatus=room?.guard?.modelId?(beast?.error?' · เปิดโมเดล 3D ไม่สำเร็จ':beast?.model?'':' · กำลังโหลดบอส 3D'):'';
  const field=room?.regional?room:room?.regionalInterior?atlasDoor?.room:null;
- const teamStats=field?'อสูรเหลือ '+regionalBeastsLeft(field)+'/40 · โจร '+regionalDoor(field).defeated+'/'+regionalDoor(field).required:'';
+ const teamStats=room?.regional&&target===room.bossSite
+  ?'Lv '+target.plan.level+' · '+dungeonLabel('สมุน 3 ตัว','3 minions','3 名随从')+' Lv '+Math.max(1,target.plan.level-4)
+  :field?'อสูรเหลือ '+regionalBeastsLeft(field)+'/40 · โจร '+regionalDoor(field).defeated+'/'+regionalDoor(field).required:'';
  const stats=regionalPlan?(soaking?(hero.hp<heroMaxHp()?'✚ กำลังฟื้น HP':'HP เต็มแล้ว'):(teamStats||regionalPlan.name)+modelStatus):
   room?.jungleTerrain?(soaking?healingStatus:
   wet?'กำลังลุยน้ำ · ตามลูกศรทองไปบันไดขึ้นฝั่ง':
