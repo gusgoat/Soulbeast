@@ -2681,6 +2681,16 @@ const classicStatus={
       delete sk.leapReach;
     }
   }
+  // The five-headed volley keeps its five strikes, but each one now sweeps seven cells at 85% power.
+  for(const [id,{shape,ratio}] of Object.entries({solar_pentadrake_s5:{shape:'burst',ratio:.85}})){
+    const sk=skills[id];
+    Object.assign(sk,{shape,label:`${rangeNames[sk.range]} ${sk.maxRange??ranges[sk.range]} ช่อง · พื้นที่ 7 ช่อง`,
+      areaDamageRatio:ratio,power:sk.power*ratio,beastPower:sk.beastPower*ratio});
+  }
+  // Every wave of an area volley strikes each unit still standing inside the area.
+  function* areaVolley(actor,sk,affected){
+    for(let wave=0;wave<sk.raw.hits&&actor.hp>0;wave++)yield* affected.filter(t=>t.hp>0);
+  }
   function* strikeTargets(s,actor,sk,selected,redirect){
     const assisted=sk.id==='wukong_seventy_two_forms'&&s.units.some(t=>t.hp&&t.cloneOwner===actor.id);
     const count=sk.raw.hits+Number(assisted);
@@ -3222,7 +3232,7 @@ const classicStatus={
       const castBonus=cast?spendHunterBonus(s,actor):attackBonus;
       const context=passiveHitContext(),hitCounts=new Set();
       function* contacts(){
-        const targets=multi?strikeTargets(s,actor,sk,v,redirect):affected;
+        const targets=multi?sk.shape?areaVolley(actor,sk,affected):strikeTargets(s,actor,sk,v,redirect):affected;
         for(const t of targets)yield [t,1];
         if(!sk.shape&&!sk.area&&v?.hp>0&&actor.hp>0&&elementalPassive(actor,'multihit')&&Math.random()<.3){
           statusNotice(s,actor,'หลายเศียร · โจมตีซ้ำ');yield [v,.5];
