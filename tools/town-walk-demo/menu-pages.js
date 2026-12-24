@@ -34,6 +34,7 @@ function createBook(host,kind,key=kind) {
  const dock=el('mp-dock'),stage=el('mp-stage'),nav=el('mp-nav','nav'),book=wrap('mp-book',dock,stage,nav);
  book.dataset.kind=kind;
  const items=[],sheets=[],panes=[];
+ let subject=null;
  let index=0,raf=0,observer,active=false,measuring=false;
  const repeats=new Set();
  function repeat(...cells){cells.filter(Boolean).forEach(n=>repeats.add(n))}
@@ -55,8 +56,14 @@ function createBook(host,kind,key=kind) {
   const cell=wrap('mp-cell '+(opts.style||''),nodesList);
   cell.dataset.section=label;
   stage.append(cell);
-  items.push({label,cell,...opts});return cell;
+  // A bare title never stays behind at the foot of a page or column.
+  const only=nodesList.length===1?nodesList[0]:null;
+  const lead=!!only&&(only.matches('h2,h3,.mp-title')||only.childElementCount===1&&!!only.firstElementChild.matches('h2,h3,.mp-title'));
+  items.push({label,cell,topic:subject||{name:label},lead,...opts});return cell;
  }
+ // Everything added after this call is one subject. A subject is never cut in two
+ // when it fits on a single page. count: caption the pages of a list as "1–8 / 26".
+ function topic(name,opts={}){subject=name?{name,subject:true,...opts}:null}
  function top(...nodes){dock.append(...nodes.flat().filter(Boolean))}
  function split(...parts){
   panes.push(...parts);
@@ -100,6 +107,154 @@ function createBook(host,kind,key=kind) {
   show(page>=0?page:pages.get(key)?.index||0,true);
   measuring=false;
  }
+ // Set a card at a given zoom and return its height at the localized text size.
+ function measure(it,zoom,{w,h,col,wide}){
+  const node=it.cell;
+  const size=(z,row)=>{
+   node.classList.toggle('mp-row',row);
+   node.style.zoom=z===1?'':String(z);
+   node.style.width=Math.floor((row?w:col)/z)+'px';
+   return Math.ceil(node.getBoundingClientRect().height);
+  };
+  it.row=!!(it.full||it.wide);
+  it.scale=zoom;
+  let height=size(zoom,it.row);
+  // Prefer a whole row to shrinking long instructions into half a phone screen.
+  if(wide&&!it.row&&height>h*1.16){it.row=true;height=size(zoom,true)}
+  if(height>h){
+   // Leave each indivisible card intact (e.g. castle map or a single large portrait).
+   zoom*=Math.min(1,(h-3)/height);
+   height=size(zoom,it.row);
+   if(height>h){zoom*=(h-3)/height;height=size(zoom,it.row)}
+  }
+  it.zoom=zoom;it.height=height;
+ }
+ // Place a list of cards on one sheet, in reading order. Wide screens balance both columns.
+ function arrange(list,{col,gap,wide}){
+  const spots=[];
+  let top=0;
+  const stack=(cells,x,y)=>{
+   for(const it of cells){spots.push([it,x,y]);y+=it.height+gap}
+   return y;
+  };
+  const tall=cells=>cells.reduce((sum,it)=>sum+it.height+gap,0);
+  for(let i=0;i<list.length;){
+   if(!wide||list[i].row){top=stack([list[i++]],0,top);continue}
+   const band=[];
+   while(i<list.length&&!list[i].row)band.push(list[i++]);
+   let best=band.length,low=Infinity;
+   for(let k=1;k<=band.length;k++){
+    if(band[k-1].lead&&k<band.length)continue;
+    const need=Math.max(tall(band.slice(0,k)),tall(band.slice(k)));
+    if(need<=low){low=need;best=k}
+   }
+   top=Math.max(stack(band.slice(0,best),0,top),stack(band.slice(best),col+gap,top));
+  }
+  return {height:top-gap,spots};
+ }
+ // Page by subject: a subject that fits on one page always stays on one page, several
+ // short ones share a page, and only a longer one continues on pages of its own.
+ function pack(list,box){
+  const {h}=box,shrink=[1,.95,.9,.86],topics=[];
+  const last=list=>list[list.length-1];
+  const fits=cells=>arrange(cells,box).height<=h;
+  for(const it of list){
+   it.repeat=null;it.page=-1;it.cell.style.zoom='';
+   it.height=0;
+   measure(it,1,box);
+   if(!it.height)continue;
+   if(it.filler)continue;
+   if(last(topics)?.topic===it.topic)last(topics).cells.push(it);
+   else topics.push({topic:it.topic,cells:[it]});
+  }
+  // Fill page after page. A heading moves along with the card that it introduces.
+  const divide=cells=>{
+   const parts=[[]];
+   for(const it of cells){
+    const now=last(parts);
+    if(now.length&&!fits([...now,it])){
+     const next=[];
+     while(now.length>1&&last(now).lead)next.unshift(now.pop());
+     parts.push(next);
+    }
+    last(parts).push(it);
+   }
+   return parts;
+  };
+  const added=[];
+  const open=(cells,topic,full)=>{const page={list:cells,topics:[topic],full};added.push(page);return page};
+  let sheet;
+  for(const {topic,cells:all} of topics){
+   // The page caption already names a subject that starts its own page.
+   let cells=all;
+   if(cells.some(it=>it.full)){
+    for(const it of cells)sheet=open([it],topic,true);
+    continue;
+   }
+   if(sheet&&!sheet.full&&!cells[0].start&&fits([...sheet.list,...cells])){
+    // Side by side on a wide screen, columns speak for themselves.
+    if(box.wide)cells=all.filter(it=>!it.heading);
+    sheet.list.push(...cells);sheet.topics.push(topic);
+    continue;
+   }
+   if(topic.join&&sheet&&!sheet.full){
+    // A close companion of the previous subject: share its page, slightly smaller if needed.
+    const both=[...sheet.list,...all.filter(it=>!box.wide||!it.heading)];
+    const before=both.map(it=>it.scale);
+    const small=shrink.slice(1,3).some(z=>{for(const it of both)measure(it,z,box);return fits(both)});
+    if(small){sheet.list=both;sheet.topics.push(topic);continue}
+    both.forEach((it,i)=>measure(it,before[i],box));
+   }
+   cells=all.filter(it=>!it.heading);
+   if(!cells.length)continue;
+   let zoom=1,parts=divide(cells);
+   if(parts.length>1){
+    // Slightly smaller cards are better than a leftover page with one line on it.
+    for(const z of shrink.slice(1)){
+     for(const it of cells)measure(it,z,box);
+     const tighter=divide(cells);
+     if(tighter.length<parts.length&&(z>=.9||tighter.length===1)){parts=tighter;zoom=z}
+    }
+    for(const it of cells)measure(it,zoom,box);
+    // When a subject needs more pages, the choices needed to begin come on the first one.
+    if(parts.length>1&&cells.some(it=>it.urgent))parts=divide([...cells].sort((x,y)=>!!y.urgent-!!x.urgent));
+   }
+   for(const part of parts)sheet=open(part,topic);
+  }
+  const base=sheets.length;
+  // Main controls return on the last page, and artwork fills empty space. Neither adds a page.
+  const end=last(added);
+  const mirror=end&&added.length>1&&!end.full?list.filter(it=>it.height&&repeats.has(it.cell)):[];
+  if(mirror.length&&!mirror.some(it=>end.list.includes(it))&&fits([...end.list,...mirror]))end.mirror=mirror;
+  for(const it of list)if(it.filler&&it.height){
+   const page=[...added].reverse().find(p=>!p.full&&!p.mirror&&fits([...p.list,it]));
+   if(page)page.list.push(it);
+  }
+  added.forEach((page,n)=>{
+   const all=[...page.list,...page.mirror||[]];
+   for(const [it,x,y] of arrange(all,box).spots){
+    const pos={x:x/it.zoom,y:y/it.zoom};
+    if(page.mirror?.includes(it)){it.repeat=pos;continue}
+    it.page=base+n;it.pos=pos;
+    it.cell.style.left=pos.x+'px';it.cell.style.top=pos.y+'px';
+   }
+   sheets.push({start:items.indexOf(page.list[0]),label:heading(page,added,list),full:page.full});
+  });
+ }
+ function heading(page,added,list){
+  if(!page.topics.some(topic=>topic.subject))return page.topics[0].name;
+  const names=page.topics.map(topic=>{
+   const whole=list.filter(it=>it.topic===topic&&it.page!==undefined&&it.height&&!it.heading&&!it.filler);
+   const pages=added.filter(p=>p.topics.includes(topic));
+   if(topic.count&&whole.length>1){
+    const shown=page.list.filter(it=>whole.includes(it)).map(it=>whole.indexOf(it)+1);
+    const from=shown[0],to=shown[shown.length-1];
+    return topic.name+' '+(from===to?from:from+'–'+to)+' / '+whole.length;
+   }
+   return topic.name+(pages.length>1&&!page.full?' '+(pages.indexOf(page)+1)+'/'+pages.length:'');
+  });
+  return [...new Set(names)].slice(0,3).join(' · ');
+ }
  function layout(anchor){
   if(!active||!book.isConnected||!book.offsetWidth||!book.offsetHeight)return;
   if(panes.length)return;
@@ -113,7 +268,14 @@ function createBook(host,kind,key=kind) {
   if(stage.classList.contains('mp-gear-grid')){
    // Keep the same item buttons when rotating, even while a detail dialog is open.
    const portrait=matchMedia('(orientation: portrait)').matches;
-   const columns=portrait?1:2,rows=portrait?6:2,capacity=columns*rows;
+   // All nine worn pieces share one page wherever each still has room for its name.
+   let columns=portrait?1:2,rows=portrait?6:2;
+   if(kind==='worn'){
+    if(portrait&&(h+5)/9>=48)rows=9;
+    if(!portrait&&w>=390){columns=3;rows=3}
+    else if(!portrait&&(h+5)/5>=52)rows=5;
+   }
+   const capacity=columns*rows;
    stage.style.setProperty('--gear-columns',columns);
    stage.style.setProperty('--gear-rows',rows);
    sheets.length=0;
@@ -147,17 +309,8 @@ function createBook(host,kind,key=kind) {
    it.cell.hidden=false;it.cell.style.width=(roster&&it.pet?roster.width:it.full?w:col)+'px';
    it.cell.style.zoom='';it.cell.style.inset='0 auto auto 0';
   }
-  // Greedy packing at actual rendered widget heights, including localized labels.
-  // Prefer a whole row to shrinking long instructions into half a phone screen.
-  const sizes=skillGrid?[]:items.map(it=>roster&&it.pet?0:Math.ceil(it.cell.getBoundingClientRect().height));
-  for(const [i,it] of items.entries()){
-   it.span=it.full||wide&&sizes[i]>h*1.16;
-   if(it.span&&!it.full)it.cell.style.width=w+'px';
-  }
-  for(const [i,it] of items.entries())if(it.span&&!it.full)sizes[i]=Math.ceil(it.cell.getBoundingClientRect().height);
   sheets.length=0;
-  let y=0,x=0,sheet;
-  for(let i=0;i<items.length;i++){
+  if(skillGrid||petCount)for(let i=0;i<items.length;i++){
    const it=items[i],node=it.cell;
    it.repeat=null;
    if(roster&&it.pet){
@@ -165,66 +318,25 @@ function createBook(host,kind,key=kind) {
     if(!slot){
      const last=Math.min(i+capacity,petCount);
      const range=last===i+1?String(last):(i+1)+'–'+last;
-     sheet={start:i,label:t('ตัวที่ '+range+' จาก '+petCount,range+' of '+petCount,range+' / '+petCount),full:true};
-     sheets.push(sheet);
+     sheets.push({start:i,list:[],label:t('ตัวที่ '+range+' จาก '+petCount,range+' of '+petCount,range+' / '+petCount),full:true});
     }
     it.page=sheets.length-1;
     node.style.left=slot%columns*(width+gap)+'px';
     node.style.top=Math.floor(slot/columns)*(height+gap)+'px';
-    continue;
-   }
-   if(skillGrid){
+   }else if(skillGrid){
     // Give each skill a stable slot. Rotation keeps the first visible skill in view.
     const slot=i%6;
     if(!slot){
      const end=Math.min(i+6,items.length);
      const range=end===i+1?String(end):`${i+1}–${end}`;
-     sheets.push({start:i,label:t('สกิล '+range+' จาก '+items.length,'Skills '+range+' of '+items.length,'技能 '+range+' / '+items.length)});
+     sheets.push({start:i,list:[],label:t('สกิล '+range+' จาก '+items.length,'Skills '+range+' of '+items.length,'技能 '+range+' / '+items.length)});
     }
     it.page=sheets.length-1;
     node.style.left=(slot%3)*(col+gap)+'px';
     node.style.top=Math.floor(slot/3)*(h+gap)/2+'px';
-    continue;
-   }
-   if(!sizes[i]){it.page=-1;continue}
-   let height=sizes[i];
-   if(height>h){
-    // Leave each indivisible card intact (e.g. castle map or a single large portrait).
-    let scale=Math.min(1,(h-3)/height);
-    node.style.zoom=String(scale);
-    node.style.width=Math.floor((it.span?w:col)/scale)+'px';
-    height=Math.ceil(node.getBoundingClientRect().height);
-    if(height>h){
-     scale*=(h-3)/height;
-     node.style.zoom=String(scale);
-     height=Math.ceil(node.getBoundingClientRect().height);
-    }
-   }
-   if(!it.start&&!it.span&&wide&&!x&&y+height>h){x=col+gap;y=0}
-   if(!sheet||it.start||it.span||y+height>h||sheet.full){
-    sheet={start:i,label:it.label,full:it.span};sheets.push(sheet);y=x=0;
-   }
-   it.page=sheets.length-1;
-   const z=Number(node.style.zoom)||1;
-   it.pos={x:x/z,y:y/z};it.height=height;
-   node.style.left=(x/z)+'px';node.style.top=(y/z)+'px';
-   y+=height+gap;
-  }
-  // A second slot for the same live controls at the end. No duplicate input IDs or events.
-  if(sheets.length>1){
-   const final=items.filter(it=>it.page>=0&&repeats.has(it.cell));
-   if(final.length&&!final.some(it=>it.page===sheets.length-1)){
-    for(const it of final){
-     if(!sheet.full&&wide&&!x&&y+it.height>h){x=col+gap;y=0}
-     if(it.span||sheet.full||y+it.height>h){
-      if(sheet.mirror)break;
-      sheet={start:items.indexOf(it),label:it.label,mirror:true,full:it.span};sheets.push(sheet);x=y=0;
-     }
-     const z=Number(it.cell.style.zoom)||1;
-     it.repeat={x:x/z,y:y/z};y+=it.height+gap;
-    }
    }
   }
+  if(!skillGrid)pack(items.filter(it=>!(roster&&it.pet)),{w,h,col,gap,wide});
   // Consuming the last stack on a sheet should leave us in the items section.
   let selected=items[anchor??memory?.anchor];
   if(anchor==null&&memory?.supplies&&!selected?.supplies)selected=items.filter(it=>it.supplies).pop();
@@ -261,7 +373,7 @@ function createBook(host,kind,key=kind) {
  book.addEventListener('load',request,true);
  book.addEventListener('toggle',request,true);
  book.addEventListener('input',e=>{if(e.target!==picker)request()});
- const api={add,top,split,repeat,mount,show,layout,request,destroy,host,book,dock,stage,items,kind};
+ const api={add,topic,top,split,repeat,mount,show,layout,request,destroy,host,book,dock,stage,items,kind};
  return api;
 }
 // Retain the source actions, IDs, form values, and all delegated event handlers.
@@ -272,19 +384,19 @@ function addRows(b,label,rows,style=''){
   b.add(title||label,panel,{style});
  }
 }
+// All values and their buttons share one card, next to the points left and the auto button.
 function addStats(b,section){
  const grid=$(section,'.statgrid');
  const label=text($(section,'h3'))||t('ค่าสถานะ','Stats','属性');
  const auto=$(section,'.auto-stat-panel');
+ const notes=children(section).filter(x=>x.tagName==='P');
  const intro=children(section).filter(x=>x!==grid&&x!==auto&&x.tagName!=='P');
- b.add(label,card(...intro,auto),{style:'mp-stat-head'});
- const fields=children(grid);
+ const fields=children(grid),values=[];
  const stride=3;
- for(let i=0;i<fields.length;i+=stride){
-  b.add(label,wrap('mp-stat',fields.slice(i,i+stride)));
- }
- grid.remove();
- for(const note of children(section))b.add(label,note);
+ for(let i=0;i<fields.length;i+=stride)values.push(wrap('mp-stat',fields.slice(i,i+stride)));
+ b.topic(label);
+ b.add(label,wrap('mp-board',wrap('mp-stat-head',card(...intro,auto)),wrap('mp-stats',values),wrap('mp-stat-note',notes)),{wide:true});
+ b.topic();
  section.remove();
 }
 function addList(b,section,label){
@@ -294,14 +406,18 @@ function addList(b,section,label){
  addRows(b,label,rows,'mp-list-item');
  section.remove();
 }
-function addDetails(b,details){
+function foldButton(b,details){
  const summary=$(details,':scope > summary');
  const name=text(summary);
  if(!children(details).some(n=>n!==summary&&(text(n)||$(n,'button,input,img,svg'))))return;
- if(!summary){b.add(displayName(b.kind),details);return}
+ if(!summary)return details;
  const head=button(name+'  ›',()=>openInfo(b,details,name));
  head.classList.add('mp-info');
- b.add(name,head);
+ return head;
+}
+function addDetails(b,details){
+ const name=text($(details,':scope > summary'))||displayName(b.kind);
+ b.add(name,foldButton(b,details));
 }
 function openInfo(b,source,name){
  const host=b.book.parentNode;
@@ -395,6 +511,7 @@ function skillList(b,tab,sections){
  b.book.append(detail);
  for(const section of sections){
   const category=text($(section,'h3'));
+  b.topic(category.replace(/\s*[（(].*$/,''),{count:true});
   for(const row of all(section,':scope > .row')){
    const name=text($(row,'.grow b'));
    const tap=button('',()=>{
@@ -414,6 +531,7 @@ function skillList(b,tab,sections){
   }
   if(section.childElementCount===1)section.remove();
  }
+ b.topic();
  // Keep equipment guidance, class notes and promotion controls reachable without
  // spending a page of the skill grid on them.
  return more;
@@ -453,6 +571,12 @@ function equipmentList(b,tab,worn,stock){
   const count=equipped?rows.filter(r=>$(r,'.grow b')).length+'/'+rows.length:String(rows.length);
   view.top(wrap('mp-gear-heading',title(label),el('','small',count)));
   if(rows.length)view.stage.classList.add('mp-gear-grid');
+  if(!equipped&&typeof SLOTS!=='undefined'&&typeof EQ!=='undefined'){
+   // Pieces for the same slot stand together, in the order of the worn equipment.
+   const order=row=>SLOTS.findIndex(([slot])=>slot===EQ[$(row,'[data-a="equip"]')?.dataset.v]?.slot);
+   const slots=new Map(rows.map(row=>[row,order(row)]));
+   rows.sort((x,y)=>slots.get(x)-slots.get(y));
+  }
   rows.forEach((row,i)=>{
    const command=$(row,'[data-a="equip"],[data-a="unequip"]');
    const name=text($(row,'.grow b'));
@@ -520,11 +644,29 @@ function character(b,stack){
  }else if(worn&&stock&&$(tab,'[data-a="herotab"][data-v="gear"].on')){
   profile?.remove();
   b=equipmentList(b,tab,worn,stock);
- }else if(profile)b.add(label,profile,{style:'mp-profile'});
- const main=children(stack).filter(x=>x.matches('.stack.card:not(.adventure-advice)'));
+ }else if(profile){
+  // First the character with everything that describes it, then the stat points.
+  b.topic(t('ภาพรวม','Overview','总览'));
+  b.add(label,profile,{style:'mp-profile'});
+  const about=children(stack).filter(node=>!$(node,'.statgrid')&&!node.matches('[data-panel-art=promotion]'));
+  for(const node of about)if(node.tagName==='DETAILS'){addDetails(b,node);node.remove()}
+  for(const node of about)if(node.tagName!=='DETAILS')b.add(displayName('hero'),node);
+  for(const node of children(b.host))if(node!==stack&&node.id!=='serviceSpeaker'&&node.tagName!=='DETAILS')b.add(label,node);
+  b.topic();
+ }
+ const main=children(stack).filter(x=>x.matches('.stack.card:not(.adventure-advice)'))
+  .sort((x,y)=>!!$(x,'.statgrid')-!!$(y,'.statgrid'));
  for(const section of main){
   const name=text($(section,'h3'))||label;
   if($(section,'.statgrid'))addStats(b,section);
+  else if(section.matches('[data-panel-art=promotion]')){
+   b.topic(name);
+   for(const item of children(section))
+    if(item.tagName==='H3')b.add(name,title(name),{heading:true});
+    else b.add(text($(item,'.grow b'))||name,item,{style:'mp-promotion'});
+   b.topic();
+   section.remove();
+  }
   else if($(section,'.lst'))addList(b,section,name);
   else if(children(section).length>2){addRows(b,name,children(section),'mp-skill');section.remove()}
   else b.add(name,section);
@@ -581,30 +723,55 @@ function roster(b,stack){
   b.top(wrap('mp-team-tools',tabs[0],combo),filter);
  }else b.top(...tabs);
  const label=text($(tabs[1],'.on'))||displayName('team');
+ b.topic(label.replace(/\s*\d+$/,''),{count:true});
  if(list)for(const pet of children(list)){
   compactPet(pet);
   const card=pet.matches('.pet-tile');
   b.add(text($(pet,'.pet-open b'))||label,pet,{style:card?'mp-roster':'',pet:card});
  }
- for(const node of children(stack))if(node!==list)b.add(displayName('team'),node,{style:node.classList.contains('roster-banner')?'mp-summary':''});
+ b.topic(t('ภาพรวมทีม','Team summary','队伍概况'),{join:true});
+ const rest=children(stack).filter(node=>node!==list);
+ // Beasts carried, their rule and then the advice.
+ rest.sort((x,y)=>x.matches('.adventure-advice')-y.matches('.adventure-advice'));
+ for(const node of rest){
+  if(node.matches('.adventure-advice'))b.topic(t('คำแนะนำ','Advice','建议'),{join:true});
+  b.add(displayName('team'),node,{style:node.classList.contains('roster-banner')?'mp-summary':''});
+ }
+ b.topic();
 }
 function beast(b,stack){
  const exit=action(stack,'petview'),team=action(stack,'partytoggle'),store=action(stack,'petStore');
  b.top(group(exit,team,store));
  const profile=$(stack,':scope > .unit-frame');
  const label=text($(profile,'h2,b'))||displayName('pet');
+ const stats=children(stack).filter(node=>$(node,'.statgrid'));
+ const skills=children(stack).filter(node=>!stats.includes(node)&&node.matches('.card.stack')&&$(node,'.skill-picture'));
+ // One page about the beast itself, one for its stats and one for its skills.
+ b.topic(t('ภาพรวม','Overview','总览'));
  b.add(label,profile,{style:'mp-profile'});
  for(const node of children(stack)){
+  if(stats.includes(node)||skills.includes(node))continue;
+  if($(node,'.row.wrap .pt'))continue;
+  b.add(text($(node,'h3'))||label,node);
+ }
+ for(const node of children(stack).filter(n=>!stats.includes(n)&&!skills.includes(n)&&$(n,'.row.wrap .pt'))){
   const name=text($(node,'h3'))||label;
-  if($(node,'.statgrid'))addStats(b,node);
-  else if($(node,'.row.wrap .pt')){
-   node.classList.add('mp-evo');
-   const notes=children(node).filter(x=>x.matches('.sub'));
-   b.add(name,node);
-   for(const n of notes)b.add(name,card(n));
+  b.topic(name,{join:true});
+  node.classList.add('mp-evo');
+  const notes=children(node).filter(x=>x.matches('.sub'));
+  b.add(name,node);
+  if(notes.length)b.add(name,card(...notes));
+ }
+ b.topic();
+ for(const node of stats)addStats(b,node);
+ for(const node of skills){
+  const name=text($(node,'h3'))||label;
+  b.topic(name);
+  for(const part of children(node)){
+   if(part.tagName==='H3')b.add(name,title(name),{heading:true});
+   else addRows(b,name,[part],'mp-skill');
   }
-  else if(node.matches('.card.stack')&&$(node,'.skill-picture'))addRows(b,name,children(node),'mp-skill');
-  else b.add(name,node);
+  b.topic();
  }
 }
 // The grid only opens a detail view. Retain the game's actual commands and
@@ -638,7 +805,7 @@ function supplyRecipients(b,row,id,it){
 function bagSupplies(b,source,label){
  const rows=all(source,'.bag-consumable');
  const section={full:true,supplies:true};
- if(!rows.length)return b.add(label,card(title(label),$(source,'p')),section);
+ if(!rows.length)return b.add(label,card(title(label),$(source,'p')),{supplies:true});
  const detail=el('mp-item-detail','dialog'),content=el('mp-item-body');
  const close=button('‹ '+back(),()=>detail.close());
  close.autofocus=true;
@@ -675,11 +842,26 @@ function bagSupplies(b,source,label){
  }
  let first;
  const capacity=8;
- for(let i=0;i<rows.length;i+=capacity){
-  const grid=wrap('mp-supply-grid',rows.slice(i,i+capacity).map(tile));
-  const last=Math.min(i+capacity,rows.length);
-  const range=last===i+1?String(last):(i+1)+'–'+last;
-  const page=b.add(label+' · '+range+' / '+rows.length,grid,{...section,style:'mp-supplies'});
+ // Items with the same use share a page. Short groups join the next one.
+ const kinds=[
+  [t('ยาฟื้นพลัง','Recovery','恢复药'),it=>(it.hp||it.mp||it.rev)],
+  [t('ยาแก้สถานะ','Remedies','状态药'),it=>it.cure],
+  [t('ผนึก','Seals','封印'),it=>'seal' in it],
+  [t('ผลึกและของใช้พิเศษ','Crystals & special items','结晶与特殊道具'),()=>true]
+ ];
+ const sets=kinds.map(([name])=>({names:[name],rows:[]}));
+ for(const row of rows)sets[kinds.findIndex(([,test])=>test(CON[row.dataset.consumable]||{}))].rows.push(row);
+ const sheets=[];
+ for(const set of sets.filter(set=>set.rows.length)){
+  const prior=sheets[sheets.length-1];
+  if(prior&&prior.rows.length+set.rows.length<=capacity){
+   prior.names.push(...set.names);prior.rows.push(...set.rows);
+  }else for(let i=0;i<set.rows.length;i+=capacity)sheets.push({names:[...set.names],rows:set.rows.slice(i,i+capacity)});
+ }
+ for(const set of sheets){
+  const grid=wrap('mp-supply-grid',set.rows.map(tile));
+  const name=set.names.length===kinds.length?label:set.names.join(' · ');
+  const page=b.add(name,grid,{...section,style:'mp-supplies'});
   first=first||page;
  }
  return first;
@@ -687,25 +869,25 @@ function bagSupplies(b,source,label){
 function bag(b,stack){
  const vitals=$(stack,'.bag-vitals'),supplies=$(stack,'[data-panel-art="supplies"]')||$(stack,'.bag-consumable')?.closest('.card');
  const banner=$(stack,'.roster-banner');
- const targets=children(vitals);
+ const recover=t('ฟื้นพลัง','Recover','恢复');
  let hp,inventory,parts;
- for(const unit of targets){
-  const name=text($(unit,'.grow b,b'));
-  const heal=$(unit,'.bag-recovery'),actions=children($(heal,'.bag-cure-actions'));
-  // A target and all its original buttons share a single page, even at full HP/MP.
-  const extra=actions.slice(2);
-  const ailments=$(unit,'.bag-ailments');
-  const more=extra.length||ailments?card(
-   extra.length?title(name+' · '+text($(heal,'b'))):null,
-   extra.length?wrap('row wrap bag-cure-actions',extra):null,
-   ailments
-  ):null;
-  const c=b.add(name,[unit,more],{style:'mp-vitals',full:true});
+ b.topic(recover);
+ // A target and all its original buttons share a single card, even at full HP/MP.
+ for(const unit of children(vitals)){
+  const c=b.add(text($(unit,'.grow b,b')),unit,{style:'mp-vitals'});
   hp=hp||c;
  }
  vitals?.remove();
  const healSkill=$(stack,':scope > section:not(.roster-banner)');
- if(healSkill)b.add(text($(healSkill,'h3')),healSkill,{start:true});
+ if(healSkill)b.add(text($(healSkill,'h3')),healSkill);
+ // The travelling team and the journal follow the same beasts, ahead of the items.
+ const journal=action(b.host,'taleBook');
+ if(banner||journal){
+  b.topic(t('ขบวนและบันทึก','Team & journal','队伍与日志'),{join:true});
+  b.add(displayName('team'),banner);
+  b.add(text(journal),journal);
+ }
+ b.topic();
  const itemLabel=t('ยาและไอเทม','Items','道具');
  const timer=$(supplies,'[data-repellent-time]');
  if(supplies){
@@ -715,34 +897,62 @@ function bag(b,stack){
  for(const node of children(stack)){
   if(node.tagName==='H2'||node===banner)continue;
   const label=text($(node,'h3'))||displayName('bag');
-  if($(node,'.lst')){
-   parts=b.add(label,title(label),{start:true});
-   for(const n of children(node))if(n.tagName!=='H3'){
-    if(n.matches('.lst'))addRows(b,label,children(n));
-    else b.add(label,n);
-   }
+  const list=$(node,'.lst');
+  if(list){
+   // Selling is reachable from the heading, not only after the last fragment.
+   const others=children(node).filter(n=>n!==list&&n.tagName!=='H3');
+   b.topic(label);
+   parts=b.add(label,group(title(label),...others),{start:true,wide:true,style:'mp-list-head'});
+   const rows=children(list);
+   for(let i=0;i<rows.length;i+=2)b.add(label,wrap('mp-pair',rows.slice(i,i+2).map(row=>card(row))));
+   b.topic();
   }else parts=b.add(label,node);
  }
- if(banner)b.add(displayName('team'),banner);
  const items=jump(b,itemLabel,inventory);
  if(timer)items.append(timer);
- b.top(group(jump(b,t('ฟื้นพลัง','Recover','恢复'),hp),items,jump(b,t('ชิ้นส่วน','Fragments','碎片'),parts)));
+ b.top(group(jump(b,recover,hp),items,jump(b,t('ชิ้นส่วน','Fragments','碎片'),parts)));
 }
 function options(b,stack){
  const header=$(stack,':scope > .row');
  b.top(header);
- const lang=$(stack,'.language-panel'),audio=$(stack,'#soundVolume')?.closest('.card');
- const graphics=$(stack,'#walkGraphicsLevel')?.closest('.card'),fight=$(stack,'.sb-quality')?.closest('.card');
- for(const sec of [lang,audio,graphics,fight])if(sec)b.add(text($(sec,'h3,b'))||displayName('settings'),sec);
- for(const node of children(stack)){
-  if(node.tagName==='DETAILS')addDetails(b,node);
-  else if($(node,'.walk-joystick-preview')){
-   node.classList.add('mp-stick');
-   const parts=children(node).filter(x=>x.matches('p,small'));
-   const label=text($(node,'h3'));
-   b.add(label,node,{full:true});b.add(label,card(...parts));
-  }else b.add(text($(node,'h3'))||displayName('settings'),node);
+ const own=q=>{const node=$(stack,q);return node&&children(stack).find(n=>n.contains(node))};
+ const rest=new Set(children(stack));
+ function section(name,nodes,extra,opts){
+  const list=nodes.filter(n=>n&&rest.has(n));
+  if(!list.length&&!extra)return;
+  b.topic(name,opts);
+  for(const node of list){
+   rest.delete(node);
+   if($(node,'.walk-joystick-preview')){
+    // The explanation stays on the same card as the joystick.
+    node.classList.add('mp-stick');
+    b.add(text($(node,'h3')),node,{wide:true});
+   }else if(node.tagName==='DETAILS')addDetails(b,node);
+   else b.add(text($(node,'h3,b'))||name,node);
+  }
+  b.add(name,extra,{wide:true});
+  b.topic();
  }
+ // Backups, cloud and account management: one row of buttons under the character.
+ const folds=children(stack).filter(n=>n.tagName==='DETAILS');
+ folds.forEach(n=>rest.delete(n));
+ const saves=folds.map(n=>foldButton(b,n)).filter(Boolean);
+ const outside=children(b.host).filter(n=>n!==stack);
+ section(t('ภาษาและเสียง','Language & sound','语言与声音'),[own('.language-panel'),own('#soundVolume')]);
+ section(t('กราฟิก','Graphics','画质'),[own('#walkGraphicsLevel'),own('.sb-quality')]);
+ section(t('ตำแหน่งจอยสติ๊ก','Joystick','摇杆'),[own('.walk-joystick-preview')]);
+ section(t('ตัวละคร','Character','角色'),[$(stack,':scope > .card.row'),own('#renameName'),own('.achievement-grid')]);
+ section(t('เซฟและบัญชี','Saves & account','存档与账号'),[own('[data-a="walkManualSave"]')],
+  saves.length?wrap('mp-folds',saves):null,{join:true});
+ section(t('ตั้งค่าอื่น ๆ','More settings','其他设置'),[...rest]);
+ b.topic(t('ช่วยเหลือและเกี่ยวกับเกม','Help & about','帮助与关于'));
+ // Lessons and the handbook, then the video and contacts.
+ const place=n=>$(n,'[data-a="tutorialToggle"]')?0:$(n,'[data-a="webIntroReplay"]')?1:$(n,'.release-art-button')?2:n.matches('footer')?4:3;
+ for(const node of outside.filter(n=>n.id!=='serviceSpeaker').sort((x,y)=>place(x)-place(y))){
+  if(node.tagName==='DETAILS')addDetails(b,node);
+  else b.add(text($(node,'h3'))||displayName('settings'),node);
+ }
+ b.topic();
 }
 function petPicker(b,node,label){
  const grid=$(node,'.cw-pet-grid');
@@ -750,8 +960,12 @@ function petPicker(b,node,label){
  const hints=children(node).filter(n=>n.tagName==='SMALL');
  for(const n of hints)n.remove();
  grid.style.setProperty('--mp-count',Math.max(1,children(grid).length));
- b.add(label,node);
+ b.add(label,node,{urgent:true});
  return hints;
+}
+// Errors and warnings are read first, whatever the page contains.
+function alerts(b,stack,label){
+ for(const node of children(stack))if(node.matches('[role=alert],.warn')||/--bad/.test(node.getAttribute('style')||''))b.add(label,node);
 }
 function roomEntry(b,stack){
  const header=$(stack,':scope > .row'),picker=$(stack,'.activity-pet-picker');
@@ -766,6 +980,8 @@ function roomEntry(b,stack){
  if(b.kind==='world'&&picker)worldRules(b,stack,header);
  const team=action(stack,'pvpCreateTeam'),trio=action(stack,'pvpCreateTrio');
  const joinTeam=$(stack,'#pvpJoinTeam');
+ b.topic(picker?t('จัดทีมและเข้าห้อง','Team & room','选择队伍与房间'):label);
+ alerts(b,stack,label);
  // Use the original online controls. Even the shortest viewport must start on
  // the match choices, before a long roster or rules can cause a page break.
  if(team||trio){
@@ -783,40 +999,105 @@ function roomEntry(b,stack){
   b.repeat(b.add(roomLabel,controls,{style:'mp-room mp-pvp-lobby'}));
  }
  const hints=picker?petPicker(b,picker,label):[];
+ // How many beasts may join and what they need: right beside the picker.
+ // Rooms open to everyone and rooms with a code are two ways to do the same thing.
+ const open=action(stack,'wbCreatePublic')?.parentElement;
+ if(open&&open!==room){
+  const name=$(open,'h4');
+  name&&b.add(text(name),card(title(text(name)),group(all(open,'button')),$(open,'p')),{style:'mp-room',urgent:true});
+  if(name)open.remove();
+ }
  if(!team&&!trio&&(create||input||join)){
   const controls=card(group(create,resume),wrap('mp-join',input,join));
-  b.repeat(b.add(roomLabel,controls,{style:'mp-room'}));
+  b.repeat(b.add(roomLabel,controls,{style:'mp-room',urgent:true}));
  }
+ if(b.kind==='world'&&room&&room!==stack&&$(room,':scope > h3'))b.add(label,room);
+ // Remaining attempts this week.
+ if(b.kind==='world')for(const node of children(stack))if(node.tagName==='P')b.add(label,node);
  if(hints?.length)b.add(label,card(hints));
  if(room&&room!==stack&&children(room).length===0&&!text(room))room.remove();
+ const rulesLabel=t('กติกา','Rules','规则');
+ // Inside a room the players and commands come first, and the rules after them.
+ const rules=children(stack).filter(node=>picker||node.matches('p.sub')&&node.previousElementSibling===null);
+ if(!picker){
+  // Room code, how to leave it, your side, the agreement and only then the other side and the log.
+  const place=n=>rules.includes(n)?9:action(stack,'pvpLeave')===n?1:n.matches('p.sub')?0.5:$(n,'.wager-panel')||action(n,'pvpReady')?3:
+   n.tagName==='H3'||n.matches('.lst')?0:n.matches('.log')?8:0;
+  const own=$(stack,':scope > .lst'),foes=all(stack,':scope > .lst')[1];
+  const rank=n=>n===own||n===own?.previousElementSibling?2:n===foes||n===foes?.previousElementSibling?4:place(n);
+  const order=children(stack).map((n,i)=>[n,rank(n),i]).sort((x,y)=>x[1]-y[1]||x[2]-y[2]);
+  if(own)stack.append(...order.map(([n])=>n));
+ }
  for(const node of children(stack)){
+  if(rules.includes(node)||!stack.contains(node))continue;
+  if(node.tagName==='H3'&&node.nextElementSibling?.matches('.lst')){
+   const name=text(node),list=node.nextElementSibling;
+   b.topic(name,{join:true});
+   b.add(name,title(name),{heading:true});
+   for(const unit of children(list))b.add(text($(unit,'.nm'))||name,unit);
+   list.remove();
+   b.topic(label);
+   continue;
+  }
+  const stake=$(node,':scope > .wager-panel');
+  if(stake&&action(node,'pvpReady')){
+   b.topic(t('ยืนยันและเดิมพัน','Confirm & stake','确认与赌注'));
+   b.add(label,node);
+   b.add(text($(stake,'h3')),stake);
+   b.topic(label);
+   continue;
+  }
   if(node.tagName==='DETAILS')addDetails(b,node);
   else if($(node,'.lst'))addList(b,node,label);
   else if(text(node)||children(node).length)b.add(label,node);
  }
+ b.topic(rulesLabel);
+ for(const node of rules){
+  if(node.tagName==='DETAILS')addDetails(b,node);
+  else if($(node,'.lst'))addList(b,node,label);
+  else if(text(node)||children(node).length)b.add(label,node);
+ }
+ b.topic();
 }
 function raid(b,stack){
  const header=$(stack,':scope > .row'),register=action(stack,'campRegister'),refresh=action(stack,'campRefresh');
+ const pickers=all(stack,':scope > .activity-pet-picker');
  b.top(header);
- let picker=0;
- const remark=$(stack,':scope > p');
- remark?.remove();
+ if(pickers.length<2){
+  if(refresh)header?.append(refresh);
+  for(const node of children(stack)){
+   if(node.matches('.lst'))addRows(b,displayName('camp'),children(node));
+   else if(node.tagName==='DETAILS')addDetails(b,node);
+   else b.add(displayName('camp'),node);
+  }
+  return;
+ }
+ // Two subjects: the beasts on guard at home, and the raid with the camps to attack.
+ header?.insertBefore(refresh,header.lastElementChild);
+ b.topic(t('ผลและแจ้งเตือน','Result & notices','结果与通知'));
+ alerts(b,stack,displayName('camp'));
+ b.add(displayName('camp'),$(stack,':scope > .card:not(.activity-pet-picker)'));
+ const [guard,attack]=pickers,remark=$(stack,':scope > p');
+ const notes=children(stack).filter(n=>n.tagName==='P'&&n!==remark);
+ const caption=node=>text($(node,'legend')).replace(/ · .*$/,'');
+ const state=children(b.host).filter(n=>n!==stack&&n.tagName==='P');
+ b.topic(t('ทีมเฝ้าค่าย','Camp guard','营地守卫'));
+ const hints=petPicker(b,guard,caption(guard));
+ b.add(caption(guard),register,{urgent:true});
+ for(const node of state)b.add(caption(guard),node);
+ b.add(caption(guard),remark);
+ if(hints?.length)b.add(caption(guard),card(...hints));
+ b.topic(t('จู่โจม','Raid','突袭'));
+ const same=text(wrap('',petPicker(b,attack,caption(attack)).map(n=>n.cloneNode(true))));
+ if(same&&same!==text(wrap('',hints.map(n=>n.cloneNode(true)))))b.add(caption(attack),card(el('','small',same)));
+ b.add(caption(attack),card(...notes),{style:'mp-notes'});
  for(const node of children(stack)){
-  if(node===register||node===refresh)continue;
-  if(node.matches('.activity-pet-picker')){
-   const label=text($(node,'legend'));
-   const hints=petPicker(b,node,label);
-   if(!picker++){
-    b.repeat(b.add(label,group(register,refresh)));
-    if(remark)b.add(label,remark);
-   }
-   if(hints?.length)b.add(label,card(...hints));
-  }else if(node.matches('.lst'))addRows(b,displayName('camp'),children(node));
+  // Each camp already has its own frame, so more of them fit under the team.
+  if(node.matches('.lst'))for(const row of children(node))b.add(text($(row,'b'))||displayName('camp'),row);
   else if(node.tagName==='DETAILS')addDetails(b,node);
   else b.add(displayName('camp'),node);
  }
- if(!picker&&remark)b.add(displayName('camp'),remark);
- if(!picker&&(register||refresh))b.add(displayName('camp'),group(register,refresh));
+ b.topic();
 }
 function wars(b,stack){
  const label=displayName(b.kind);
@@ -1112,7 +1393,7 @@ function manuals(main,stack,kind){
    const title=text($(kind,'b'));
    return tile(title,text($(kind,'small')),kind.firstElementChild,()=>detailsView(b,title,[kind,wrap('tchart g2-match',rows[i])]));
   });
-  grid(b,name,tiles,'g2-elements');
+  grid(b,name,tiles,'g2-elements',tiles.length);
  }else return false;
  b.mount();return true;
 }
@@ -1193,13 +1474,20 @@ function social(main,stack,kind){
   const note=$(stack,'p.sub'),reload=action(stack,'lbload');
   const lead=bar(head,compactFilter(children(tabs)),reload);
   b.top(lead);
-  if(note)lead.append(more(b,text(head),note,t('กติกา','Rules','规则')));
+  const remarks=[note].filter(Boolean);
+  if(note)lead.append(button(t('กติกา','Rules','规则'),()=>detailsView(b,text(head),remarks)));
   const row=list.find(x=>$(x,'.badge'));
   if(row)lead.append(button(t('ของฉัน','Me','我的'),()=>{
    const item=b.items.find(it=>it.cell.contains(row));if(item)b.show(item.page);
   }));
+  b.topic(t('อันดับ','Rank','排名'),{count:true});
   for(const item of list)b.add(text($(item,'.grow b'))||text($(item,'.grow')),item);
-  for(const n of children(stack))if(n!==tabs&&text(n))b.add(text(head),n);
+  b.topic();
+  for(const n of children(stack))if(n!==tabs&&text(n)){
+   // A remark by itself is not worth a page. Read it with the rules.
+   if(list.length&&n.tagName==='P'&&!$(n,'button'))remarks.push(n);
+   else b.add(text(head),n);
+  }
   if(!b.items.length)b.add(text(head),card(title(t('ยังไม่มีอันดับ','No rankings yet','暂无排名'))));
  }else if(kind==='mail'){
   const toolbar=$(stack,'.mail-toolbar');
@@ -1213,7 +1501,10 @@ function social(main,stack,kind){
   toolbar.classList.add('g2-bar');
   b.top(toolbar);
   if(letters.length){
-   for(const n of children(stack))b.add(text($(n,'b'))||text(n),n);
+   for(const n of children(stack))if(!letters.includes(n))b.add(text(n),n);
+   b.topic(t('จดหมาย','Mail','邮件'),{count:true});
+   for(const n of letters)b.add(text($(n,'b'))||text(n),n);
+   b.topic();
   }else{
    const actions=all(stack,'button');
    if(actions.length)b.top(bar(actions));
@@ -1302,6 +1593,9 @@ function journal(main,stack,kind){
   const gallery=$(stack,'.forest-gallery');
   if(!gallery&&!secret)return false;
   const header=menuTitle(stack);
+  // Chapters added after the gallery belong with the other chapters, not in the title row.
+  const covers=gallery?all(main,':scope > .story-cover'):[];
+  gallery?.append(...covers);
   const extra=all(main,':scope > button');
   for(const n of extra){
    const name=text(n);n.setAttribute('aria-label',name);
@@ -1735,6 +2029,8 @@ function setupMenu(app){
  for(const node of children(main)){
   if(node===stack)continue;
   if(node.id==='serviceSpeaker')node.classList.add('mp-speaker');
+  // Scenery only decorates space that is free anyway.
+  if(node.matches('.activity-backdrop')){rest.add(displayName(kind),node,{filler:true});continue}
   if(node.tagName==='DETAILS')addDetails(rest,node);
   else rest.add(text($(node,'h3'))||displayName(kind),node);
  }
@@ -1811,33 +2107,24 @@ function setupColosseum(form){
  const label=displayName('colo'),rooms=t('ห้องต่อสู้','Room','房间');
  const rules=$(entry,'#open-rules'),ladder=$(entry,'.rank-ladder');
  b.top(modes);
- if(demo)b.add(label,demo);
  const ranked=$(form,'#rank-entry'),publicRooms=$(form,'#public-rooms'),privateRoom=$(form,'#create-private'),join=$(form,'.join'),practice=$(form,'#practice');
- b.repeat(b.add(rooms,publicRooms));
- b.repeat(b.add(rooms,wrap('mp-panel mp-create',privateRoom,join)));
+ // Entering a room is one page. Ranked play, the current shield and all nine ranks are the other.
+ b.topic(rooms);
+ if(demo)b.add(label,demo);
+ b.add(rooms,publicRooms);
+ b.add(rooms,wrap('mp-panel mp-create',privateRoom,join));
  b.add(label,practice);
+ b.topic(t('จัดอันดับ','Ranked','排位'));
  b.add(t('จัดอันดับ','Ranked','排位'),ranked);
  b.add(label,rank);
  if(rules){rules.type='button';b.add(label,rules)}
  if(ladder){
-  const label=text($(ladder,'h2'));
+  b.add(text($(ladder,'h2')),ladder);
+  // The module that fills the ladder may finish after DOMContentLoaded.
   const list=$(ladder,'ol');
-  b.add(label,ladder);
-  function splitRanks(){
-   const entries=children(list);
-   for(let i=3;i<entries.length;i+=3){
-    const part=el('rank-ladder','section'),ol=el('mp-ranks','ol');
-    ol.start=i+1;ol.append(...entries.slice(i,i+3));part.append(title(label),ol);b.add(label,part);
-   }
-   b.request();
-  }
-  // The module that fills the leaderboard may finish after DOMContentLoaded.
-  if(list?.childElementCount)splitRanks();
-  else if(list){
-   const ranks=new MutationObserver(()=>{if(list.childElementCount){ranks.disconnect();splitRanks()}});
-   ranks.observe(list,{childList:true});
-  }
+  if(list&&!list.childElementCount)new MutationObserver((_,watcher)=>{watcher.disconnect();b.request()}).observe(list,{childList:true});
  }
+ b.topic();
  for(const node of children(form))b.add(label,node);
  const lobby=document.getElementById('lobby');
  lobby.classList.add('mp-lobby');

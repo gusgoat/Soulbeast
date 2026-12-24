@@ -5,10 +5,12 @@
  */
 const FLAT=.64, SCRIPT=new URL('../../battle-ui-v1/skill-fx/grand-fx.js?v=12',import.meta.url).href;
 let kit=null,loading=false,off=false;
+// ผิดพลาดแม้ครั้งเดียว กลับไปใช้ภาพเดิมจนกว่าจะเปิดหน้าใหม่ สนามต้องไม่หยุดเพราะเอฟเฟกต์
+function classic(error){off=true;console.warn('Colosseum effects: classic',error);}
 export function prepareGrand(){
  if(loading||off)return;
  loading=true;
- const wake=()=>{kit=()=>globalThis.GrandFX.kit();if(!kit()){off=true;return;}bakeMines();};
+ const wake=()=>{try{kit=()=>globalThis.GrandFX.kit();if(!kit()){off=true;return;}bakeMines();}catch(error){classic(error);}};
  const idle=()=>(globalThis.requestIdleCallback||setTimeout)(wake);
  if(globalThis.GrandFX?.kit){idle();return;}
  const s=document.createElement('script');
@@ -92,6 +94,13 @@ export class GrandWalk{
   return most>.05?{x,y,zoom:(w,h)=>1+2.1*most/Math.min(w,h)}:null;
  }
  mine(c,m,now){return drawBakedMine(c,m,now);}
+}
+for(const [name,calm] of [['begin',false],['ground'],['front'],['shake',null],['mine',false]]){
+ const draw=GrandWalk.prototype[name];
+ GrandWalk.prototype[name]=function(...args){
+  if(off)return calm;
+  try{return draw.apply(this,args);}catch(error){classic(error);return calm;}
+ };
 }
 
 const up=(o,x,y)=>[o[0]+x,o[1]-y];

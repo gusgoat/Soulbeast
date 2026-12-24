@@ -1,6 +1,6 @@
 import {Ravine, drift, gallery, footShadow} from './ravine.mjs?v=ridges-2';
 import {healingCircle,aegisCast,meteorSigil,barrier,drawMine,skillAura,prepareMeteor,fieldGround,fieldEffects,reticle,prepareSkills,bird} from './ability-art.mjs?v=field-balance-2';
-import {GrandWalk,prepareGrand} from './grand-walk.mjs?v=1';
+import {GrandWalk,prepareGrand} from './grand-walk.mjs?v=2';
 import {prepareTowerFx,drawTowerShots,drawTowerFire} from './tower-fx.mjs?v=field-fx-3';
 import {prepareFieldFx,fieldStyle,renderStrike} from './field-fx.mjs?v=field-fx-3';
 import '../../assets/living-beasts/catalog.js?v=field-size-1';
