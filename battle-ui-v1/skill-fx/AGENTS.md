@@ -42,7 +42,8 @@
 - ห้าม commit ไฟล์ต้นฉบับของแพ็ก Unity ที่ซื้อมา repo นี้เป็นสาธารณะ
 - อัคคีห้าเศียรเป็นท่าพื้นที่ 7 ช่อง 5 ระลอก (`areaVolley`) กติกาต้องตรงกันทุกที่: `../training-forest/arena.html`, `supabase/functions/soulbeast-dungeon-party/party-lab.mjs` และ `duel-lab.mjs` ของ `soulbeast-accounts`
 - ห้องออนไลน์ใช้กติกาตามเซิร์ฟเวอร์: `H.create` ใส่ `state.areaVolleys` ไว้ในสถานะห้อง ห้องที่ไม่มีเครื่องหมายนี้มาจากเซิร์ฟเวอร์รุ่นเก่า หน้าเกมจะใช้ท่าแบบเป้าเดี่ยวเดิมให้เอง (`H.areaVolleys(false)`)
-- `duel-lab.mjs` ที่ใช้จริงมีการแก้เฉพาะตัวที่ `build-lab.py` ไม่ได้สร้างให้ ห้ามสร้างทับ ให้เติมกติกาด้วย `python3 supabase/pvp-duel/apply-area-volley.py <duel-lab.mjs>`
+- โคลอสเซียมและบอสโลกให้เครื่องผู้เล่นคำนวณศึกซ้ำจาก `input` จึงบันทึก `input.areaVolleys` ไว้ด้วย กติกาใหม่ในอนาคตต้องทำแบบเดียวกัน ไม่งั้นภาพกับผลจริงจะไม่ตรงกัน
+- เซิร์ฟเวอร์ `soulbeast-accounts` ที่ใช้จริงมีการแก้เฉพาะตัวที่ `build-lab.py` ไม่ได้สร้างให้ ห้ามสร้าง `duel-lab.mjs` ทับ ให้เติมกติกาด้วย `python3 supabase/pvp-duel/apply-area-volley.py <โฟลเดอร์ที่มี index.ts duel-lab.mjs world-lab.mjs>`
 - push ขึ้น `codex/web-latest-20261103` เท่ากับอัปเดตเว็บจริงทันที ต้องให้เจ้าของเกมอนุมัติก่อนทุกครั้ง
 
 ## ตรวจงาน

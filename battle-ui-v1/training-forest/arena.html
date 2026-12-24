@@ -9463,7 +9463,7 @@ const SealVFX=(()=>{
      if(e.data.replay?.rules!==(liveColosseum?'colosseum-lab-v1':'world-lab-v1'))return;
      livePacket=e.data;
      try{
-       const open=liveColosseum?(await import('../colosseum-lab.mjs?v=field-ambush-1hit')).openColosseumLab:(await import('../world-lab.mjs?v=field-ambush-1hit')).openWorldLab;
+       const open=liveColosseum?(await import('../colosseum-lab.mjs?v=area-volley-1')).openColosseumLab:(await import('../world-lab.mjs?v=area-volley-1')).openWorldLab;
        const openRaid=input=>open(input,H,applyFighterProfile,commonBeastScale);
        raidAudio=sounds;dodgeMotion=dodgeAt;
        void sounds.warm('dodge');

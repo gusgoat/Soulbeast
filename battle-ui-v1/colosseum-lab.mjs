@@ -4,6 +4,7 @@ export function openColosseumLab(input,H,applyFighterProfile,commonBeastScale){
  if(!H.setBoardRows&&input.boardRows===8)throw Error('Board update required');
  if(input.shotCover!==true&&H.legacyShotRules)H=H.legacyShotRules();
  H.setBoardRows?.(input.boardRows===8?8:6);
+ H.areaVolleys?.(input.areaVolleys===true); // Recordings keep the skill form they were fought with.
  let seed=input.seed>>>0;
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const teams=input.sides.map(side=>{
@@ -62,7 +63,7 @@ export function openColosseumLab(input,H,applyFighterProfile,commonBeastScale){
   }
   return {actor,before,path,action};
  }
- return {H,state,step:()=>{H.setBoardRows?.(input.boardRows===8?8:6);return H.withRandom(random,step)}};
+ return {H,state,step:()=>{H.setBoardRows?.(input.boardRows===8?8:6);H.areaVolleys?.(input.areaVolleys===true);return H.withRandom(random,step)}};
 }
 export function vital(value,from,to){
  if(value<=0||from<=0)return 0;
