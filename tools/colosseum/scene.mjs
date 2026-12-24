@@ -1,5 +1,6 @@
 import {Ravine, drift, gallery, footShadow} from './ravine.mjs?v=ridges-2';
 import {healingCircle,aegisCast,meteorSigil,barrier,drawMine,skillAura,prepareMeteor,fieldGround,fieldEffects,reticle,prepareSkills,bird} from './ability-art.mjs?v=field-balance-2';
+import {GrandWalk,prepareGrand} from './grand-walk.mjs?v=1';
 import {prepareTowerFx,drawTowerShots,drawTowerFire} from './tower-fx.mjs?v=field-fx-3';
 import {prepareFieldFx,fieldStyle,renderStrike} from './field-fx.mjs?v=field-fx-3';
 import '../../assets/living-beasts/catalog.js?v=field-size-1';
@@ -438,7 +439,7 @@ export function drawMap(canvas,state,players,me,zoom=1){
  }
 }
 export class Scene{
- constructor(canvas){this.beastSprites=globalThis.LivingBeasts.create();this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});this.camera=null;this.anim=new Map();this.siegeOrigins=new Map();this.towerShots=new Map();prepareTowerFx();prepareSkills();this.traps=createArenaTraps();this.arena=TEAM_ARENA;}
+ constructor(canvas){this.beastSprites=globalThis.LivingBeasts.create();this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});this.camera=null;this.anim=new Map();this.siegeOrigins=new Map();this.towerShots=new Map();prepareTowerFx();prepareSkills();this.grand=new GrandWalk();this.traps=createArenaTraps();this.arena=TEAM_ARENA;}
  render(me,entities,now,chests=[],bases=BASES,traps=[],serverTime=0,zone=null,pan=null,baseEffects=[],warpArrivals=[],walker=null){
   const canvas=this.canvas,c=this.c,w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h||!me)return;
@@ -470,6 +471,17 @@ export class Scene{
   const left=cam.x-w/2/zoom, top=cam.y-h/2/zoom, right=left+w/zoom, bottom=top+h/zoom;
   c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#241f26';c.fillRect(0,0,w,h);
   c.setTransform(dpr*zoom,0,0,dpr*zoom,-left*dpr*zoom,-top*dpr*zoom);
+  // ภาพสกิลชุดใหม่ ถ้าเครื่องไม่พร้อมหรือผู้เล่นลดการเคลื่อนไหวไว้ จะวาดชุดเดิมทั้งหมด
+  if(!reducedMotion.matches)prepareGrand();
+  const grand=!reducedMotion.matches&&!this.classicSkills&&this.grand.begin({left,top,w:right-left,h:bottom-top,cssW:w,cssH:h,scale:dpr},
+   {fx:this.fieldFx||[],players:entities.filter(p=>p.id===me.id||inSight(me,p)),mines:this.mines||[],now:serverTime});
+  this.grandOn=grand;
+  const jolt=grand&&this.grand.shake(me);
+  if(jolt){
+   // ขยายภาพเล็กน้อยพร้อมกัน ขอบจอจึงไม่โผล่ตอนสั่น
+   const x=(left+right)/2,y=(top+bottom)/2;
+   c.translate(x+jolt.x,y+jolt.y);c.scale(jolt.zoom(right-left,bottom-top),jolt.zoom(right-left,bottom-top));c.translate(-x,-y);
+  }
   this.canCacheWall=true;
   const walls=this.drawTerrain(left,top,right,bottom,now);
   if(!reducedMotion.matches){
@@ -480,6 +492,7 @@ export class Scene{
    prepareMeteor();this.meteorPrepared=true;
   }
   fieldGround(c,this.fieldFx||[],serverTime);
+  if(grand)this.grand.ground(c);
   const castles=bases.filter(b=>b.hp!==0&&inSight(me,b)&&b.x>left-125&&b.x<right+125&&b.y*FLAT>top-60&&b.y*FLAT<bottom+240);
   for(const pad of WARP_PADS){
    if(!bases.some(b=>b.main&&b.side===pad.side&&b.hp!==0)||pad.side!==me.side&&!inSight(me,pad))continue;
@@ -499,10 +512,10 @@ export class Scene{
   }
   for(const box of chests)if(inSight(me,box)&&box.x>left-55&&box.x<right+55&&box.y*FLAT>top-55&&box.y*FLAT<bottom+55)this.chest(box,now);
   drawArenaTraps(this.traps,c,traps.filter(trap=>!trap.detected&&inSight(me,trap)),serverTime,FLAT);
-  for(const m of traps)if(m.detected&&inSight(me,m))drawMine(c,{...m,enemy:true},reducedMotion.matches?0:now);
-  for(const m of this.mines||[])drawMine(c,m,reducedMotion.matches?0:now);
+  for(const m of traps)if(m.detected&&inSight(me,m)&&!(grand&&this.grand.mine(c,{...m,enemy:true},now)))drawMine(c,{...m,enemy:true},reducedMotion.matches?0:now);
+  for(const m of this.mines||[])if(!(grand&&this.grand.mine(c,m,now)))drawMine(c,m,reducedMotion.matches?0:now);
   const seen=entities.filter(p=>p.id===me.id||inSight(me,p));
-  for(const e of seen){meteorSigil(c,e,serverTime,reducedMotion.matches);healingCircle(c,e,serverTime,reducedMotion.matches);}
+  for(const e of seen){meteorSigil(c,e,serverTime,reducedMotion.matches);if(!grand)healingCircle(c,e,serverTime,reducedMotion.matches);}
   const attacks=new Map(baseEffects.filter(e=>weaponTips[e.kind]&&e.until>serverTime)
    .map(e=>[e.playerId,e]));
   const baseById=new Map([...bases,...seen].map(target=>[target.id,target]));
@@ -531,12 +544,13 @@ export class Scene{
      attack={kind:'thunder',at:e.activeUntil-1500,until:e.activeUntil,targetInfantry:{x:e.x+Math.cos(e.thunderAngle)*100,y:e.y+Math.sin(e.thunderAngle)*100/FLAT}};
     }
     this.actor(e,now,e.id===me.id,attack,baseById,serverTime);
-    barrier(c,e,serverTime,reducedMotion.matches);
+    if(!grand)barrier(c,e,serverTime,reducedMotion.matches);
    }
    if(e.healUntil>serverTime)this.healSparks(e,serverTime);
   }
   this.drawBaseEffects(baseEffects,bases,seen,serverTime);
-  fieldEffects(c,this.fieldFx||[],serverTime,reducedMotion.matches);
+  if(grand){fieldEffects(c,(this.fieldFx||[]).filter(f=>f.kind==='meteor'),serverTime,false);this.grand.front(c);}
+  else fieldEffects(c,this.fieldFx||[],serverTime,reducedMotion.matches);
   for(const base of castles)this.drawBaseStatus(base);
   for(const arrival of warpArrivals)if(arrival.recallEndsAt>serverTime)this.recallCircle(arrival,serverTime,true);
   this.sightMask(me,left,top,right,bottom);
@@ -998,7 +1012,7 @@ export class Scene{
    bird(c,x,y,heading,reducedMotion.matches?0:now,reducedMotion.matches?null:prev.hawk);
    this.label(p.name,x,y-181,color);return;
   }
-  skillAura(c,p,serverTime,reducedMotion.matches);
+  if(!this.grandOn)skillAura(c,p,serverTime,reducedMotion.matches);
   c.save();if(p.hiddenWalk)c.globalAlpha=.48;else if(!p.sp&&this.arena.bushAt(p)!==null)c.globalAlpha=.5;
   footShadow(c,x,y,p.boss);
   c.strokeStyle=color;c.fillStyle=p.boss?'#5d2150ad':'#100c1877';c.lineWidth=p.boss?3:isMe?3:1.5;

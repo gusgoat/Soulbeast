@@ -2115,6 +2115,8 @@ airborne: id => AIR.has(id), leap: (id, from, face) => LEAPS.has(id) ? { ...leap
       const m = STRIKE[key]; if (!m || off() || dead || !(left > 0) || left > 2.5) return [0, 0];
       const wait = left - m[1]; return wait >= 0 ? [Math.min(1.5, wait), 0] : [0, Math.min(Math.max(0, m[0] - .02), -wait)];
     },
+    // ชิ้นวาดพื้นฐานให้หน้าอื่นใช้ร่วม (ฉากเดินโคลอสเซียม): คืน null เมื่อเครื่องใช้ไม่ได้ ให้หน้านั้นกลับไปใช้ภาพเดิม
+    kit() { if (dead || off()) return null; try { return boot() && { g: G, COL, E, bolt, verts, rng, env, ease, clamp, mix, TAU }; } catch (e) { dead = true; console.warn('GrandFX off', e.message); return null; } },
     get active() { return !dead && !off(); }
   };
 })();

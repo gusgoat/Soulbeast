@@ -22,6 +22,7 @@ STATIC.add('tower-fx.mjs');
 STATIC.add('abilities.mjs');
 STATIC.add('meteor-aim.mjs');
 STATIC.add('ability-art.mjs');
+STATIC.add('grand-walk.mjs');
 STATIC.add('meteor-vfx.generated.mjs');
 STATIC.add('art/field-fx/meteor_projectile.png');
 STATIC.add('art/field-fx/meteor_fracture.png');
