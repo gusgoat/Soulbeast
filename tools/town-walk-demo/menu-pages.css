@@ -1881,3 +1881,14 @@ body.dungeon-party-menu #roomPanel button{min-height:39px;margin:0;padding:5px 1
  #townDialog.mp-quests.has-npc-speaker[open] .npc-dialog-speaker{display:none}
  #townDialog.mp-quests.has-npc-speaker[open] .npc-dialog-footer>#closeDialog{width:100%!important;min-height:35px!important;height:35px!important;padding:2px 8px!important;font-size:13px}
 }
+@media (orientation:portrait) and (max-height:700px){
+ #townDialog.mp-quests #dialogChoices .mp-cell>.mp-choice{gap:6px;padding:8px 9px}
+ #townDialog.mp-quests #dialogChoices .mp-choice>.quest-event-scene{width:min(100%,calc(clamp(74px,var(--mp-height) - 270px,250px) * var(--ratio)))}
+ #townDialog.mp-quests #dialogChoices .mp-choice-copy{gap:5px}
+ #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-speech>img{width:36px;height:46px}
+ #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-speech p{font-size:13px;line-height:1.32}
+ #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-result{padding:5px 8px;font-size:12.5px}
+ #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-next{padding:4px 7px}
+ #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-next>img{width:30px;height:34px}
+ #townDialog.mp-quests #dialogChoices .mp-choice button.quest-answer{min-height:42px;padding:6px 20px!important;font-size:13px;line-height:1.3}
+}
