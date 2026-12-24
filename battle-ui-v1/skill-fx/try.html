@@ -31,7 +31,7 @@ function fill(){
   const q=$('find').value.trim().toLowerCase(),keep=$('skill').value,el=$('skill');el.replaceChildren();
   const group=(name,ids)=>{const rows=ids.map(i=>byId.get(i)).filter(r=>r&&(!q||(r[1]+' '+r[3]).toLowerCase().includes(q)));if(!rows.length)return;const g=document.createElement('optgroup');g.label=name;for(const r of rows)g.append(new Option(r[1]+' · '+r[3],r[0]));el.append(g)};
   el.append(new Option(q?'เลือกจากผลค้นหา':'เลือกสกิลที่อยากลอง',''));
-  group('ยิงหลายลูกที่แก้รอบนี้',NEW);group('ชุบชีวิต',REVIVE);group('ทุกสกิล',LIST.map(r=>r[0]));
+  group('ยิงหลายนัดที่แก้รอบนี้',NEW);group('ชุบชีวิต',REVIVE);group('ทุกสกิล',LIST.map(r=>r[0]));
   el.value=byId.has(keep)?keep:'';if(el.selectedIndex<0)el.value='';
 }
 function open(id){

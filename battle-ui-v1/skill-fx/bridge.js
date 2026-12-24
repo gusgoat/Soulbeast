@@ -7,6 +7,8 @@ function bindEffect(event){
  picker.value=convertedAreaIds.includes(id)?convertedAreaKeys[convertedAreaIds.indexOf(id)]:id;
  prepareSample();
  const fx=sample;warm(id);
+ // ท่ายิงหลายนัด: เว้นช่วงปล่อยแต่ละนัดตามที่หน้าเกมกำหนด ลูกบินเร็วเท่าเดิม
+ if(event.shotGap&&fx.style?.hits>1)fx.style={...fx.style,strikeInterval:event.shotGap};
  const units=targets.map((pos,i)=>({...fx.styleTargets?.[i],id:'recipient'+i,pos,team:1}));
  const group=points.length?points:[at];
  Object.assign(fx,{from,at,affected:group,points:group});

@@ -6244,7 +6244,7 @@ function installBattleSprites(getSpeed,repaintFlightShadows){
 
 
 const cardHoverIds=new Set([...idleHoverIds,"hawk","moon","scarab","obsidian-scarab","sphinx","wisp"]);
-return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHoverIds.has(id)||!!spriteCatalog[id]?.idleProcedural?.hoverAmplitude};})();</script><script src="../signature-video.js?v=android-signature-1"></script><script src="../skill-fx/grand-fx.js?v=10"></script><script>function createSignatureCutscenes(board,catalog,soundOn){
+return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHoverIds.has(id)||!!spriteCatalog[id]?.idleProcedural?.hoverAmplitude};})();</script><script src="../signature-video.js?v=android-signature-1"></script><script src="../skill-fx/grand-fx.js?v=11"></script><script>function createSignatureCutscenes(board,catalog,soundOn){
   let stop;
   const jobSignatures=new Set(Object.entries(catalog)
     .filter(([actorId])=>HexBattle.legacy.actors[actorId]?.base)
@@ -6670,6 +6670,13 @@ async function flightContact(ms,approach){
    const pose=animateUnit(u,'melee',epoch,true);
    parryMotion=Promise.race([pose,new Promise(done=>setTimeout(done,900/playbackSpeed))]);
  }
+ // การตีแต่ละครั้งอยู่ระลอกที่เท่าไร: ท่าพื้นที่หลายฮิตโดนทุกตัวพร้อมกันในแต่ละระลอก ท่าอื่นเรียงทีละครั้ง
+ function strikeWaves(strikes,sk,unitOf){
+   if(!sk.shape)return strikes.map((_,i)=>i);
+   if(!unitOf)return strikes.map((_,i)=>Math.floor(i*sk.raw.hits/Math.max(strikes.length,sk.raw.hits)));
+   const count=new Map(),waves=strikes.map(v=>{const u=unitOf(v),n=count.get(u)||0;count.set(u,n+1);return n;});
+   return waves.concat(Math.max(0,...waves));
+ }
  function animateUnit(u,phase,version,parry=false){
    const actor=players.get(u.id);
    if(!actor||version!==epoch)return Promise.resolve();
@@ -6731,7 +6738,7 @@ async function flightContact(ms,approach){
      remaining?'รอ '+remaining+' ตา':sk.cooldown?'พัก '+sk.cooldown+' ตา':'';
    const unit=H.current(s);
    const freeHint=unit.freeSkillUsed&&H.freeSkillGroup(unit,id)?' · ใช้สิทธิ์ตานี้แล้ว':H.keepsTurn(unit,id)?' · ไม่เสียเทิร์น (1 ท่าต่อตา)':'';
-   const hits=sk.raw?.hits>1?' · '+(sk.raw.rt?'สุ่มเป้าในระยะ ':'เป้าเดิม ')+sk.raw.hits+(sk.raw.rt?' ฮิต · โดนซ้ำ 50%':' ฮิต · เต็มทุกฮิต'):'';
+   const hits=sk.raw?.hits>1?' · '+(sk.raw.rt?'สุ่มเป้าในระยะ ':sk.shape?'ทุกเป้าในพื้นที่ ':'เป้าเดิม ')+sk.raw.hits+(sk.raw.rt?' ฮิต · โดนซ้ำ 50%':' ฮิต · เต็มทุกฮิต'):'';
    const armor=sk.raw?.trueD?' · ข้ามค่าป้องกันทั้งหมด':sk.raw?.pi?' · เจาะเกราะ '+Math.round(sk.raw.pi*100)+'%':'';
    const recovery=sk.raw?.t==='rest'?' · ฟื้น 30% ของ MP สูงสุด':sk.raw?.rev||sk.raw?.revAll?' · คืนชีพด้วย HP '+sk.raw.pw+'%':'';
    const stance=sk.raw?.pas;
@@ -6777,7 +6784,7 @@ async function flightContact(ms,approach){
  // Paint in the SVG board's own units, using the exact cells committed by areaPreview.
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='../skill-fx/stage.html?v=grand-fx-4';
+skillStage.src='../skill-fx/stage.html?v=grand-fx-5';
 const skillStageReady=new Promise(resolve=>skillStage.addEventListener('load',resolve,{once:true}));
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;
@@ -6827,7 +6834,7 @@ function playSkillFx(id,actor,at,targets=[],points=[at],charge=false,passive=fal
  if(id==='me_trap')effect={contact:.5,end:1.6,fx:{},draw(){}};
  else try{
   const request={id,from,at,returning:id==='flying_p2'&&actor!==targets[0]&&targets.length>0,
-  summons:s.units.filter(v=>v.bossHelper&&v.hp&&v.team===actor.team).map(spriteCenter),targets:targets.filter(u=>!u.hiddenTurns||!opponent(u)).map(place),points,charge,spawn,ally:ally&&spriteCenter(ally)};
+  summons:s.units.filter(v=>v.bossHelper&&v.hp&&v.team===actor.team).map(spriteCenter),targets:targets.filter(u=>!u.hiddenTurns||!opponent(u)).map(place),points,charge,spawn,ally:ally&&spriteCenter(ally),shotGap:window.GrandFX?.active&&!charge&&!passive?GrandFX.shotGap(H.skills[id]):0};
   effect=api.bindEffect({...request,id:sharedBattleEffects[id]||id});
   if(!effect&&H.skills[id]?.original&&H.skills[id].original!==id)effect=api.bindEffect({...request,id:H.skills[id].original});
  }catch(err){console.warn('Skill fallback',id,err.message);return false}
@@ -7142,7 +7149,7 @@ const areaEffects = (() => {
            hitAt=synced||elapsed+Math.max(duration,145*1.4);
          }}
           if(!hit&&elapsed>=hitAt-140*1.4){onApproach?.();onApproach=null;}
-          if(!hit&&elapsed>=hitAt){hit=true;if(synced&&s.multiHits?.length>1)tail+=(s.multiHits.length-1)*GrandFX.hitGap(s.multiHits.length,H.skills[id])*1.4+400;skillContact(actor);onImpact(fx);originalImpact();}
+          if(!hit&&elapsed>=hitAt){hit=true;if(synced&&s.multiHits?.length>1)tail+=strikeWaves(s.multiHits,H.skills[id],h=>h.original).at(-1)*GrandFX.hitGap(s.multiHits.length,H.skills[id])*1.4+400;skillContact(actor);onImpact(fx);originalImpact();}
           if(elapsed>=hitAt+tail){finish();return;}
           if(travel){
             const phase=elapsed<hitAt?contact*(elapsed-launch)/(hitAt-launch):contact+(1-contact)*(elapsed-hitAt)/tail;
@@ -8859,7 +8866,7 @@ const SealVFX=(()=>{
      const rapid=traveling&&skillRuntime()?.ids.includes(id)&&!reduced;if(!grandHit||!window.GrandFX?.active)grandHit=0;
      let fired=0;
      // VFX ใหม่เว้นจังหวะแต่ละครั้งเท่ากับภาพ เพื่อให้เห็นเลขทีละตัว
-     const beat=!reduced&&window.GrandFX?.active?GrandFX.hitGap(s.multiHits.length,sk):0;let slot=-1,next=0,flinch=null;
+     const beat=!reduced&&window.GrandFX?.active?GrandFX.hitGap(s.multiHits.length,sk):0,shots=beat&&GrandFX.flies(sk);let slot=-1,next=0;
      for(const strike of s.multiHits){
        if(beat){slot++;if(next)await waitReal(next-performance.now()-(strike.dodged?145/playbackSpeed:0));}
        if(version!==epoch)return;
@@ -8869,7 +8876,7 @@ const SealVFX=(()=>{
        const step=await flightContact(grandHit?(first?untilHit(0):0):rapid?(first?470:0):flight,dodgeStrike);
        for(const r of step)r.finish();
        if(version!==epoch)return;
-       if(beat&&!flinch&&GrandFX.flies(sk))flinch=waitReal(Math.min(150,GrandFX.span)/playbackSpeed).then(()=>version===epoch?reactions(actor,[...new Set(s.lastHits.map(h=>h.recipient))],version):null);
+       if(shots&&strike!==s.multiHits.at(-1)&&strike.event?.amount>0&&!strike.event.parry)void animateUnit(strike.recipient,'hit',version);
        if(beat){next=(next||performance.now())+beat/playbackSpeed;if(strike.dodged&&!strike.event)showDamageNumbers(fx,[{id:strike.recipient.id,miss:true,amount:0}],slot);}
        if(strike.event){
          contact(strike.event.amount>0);
@@ -8879,7 +8886,8 @@ const SealVFX=(()=>{
        }
        if(!beat)await sleep(reduced?65:rapid?105:160);
      }
-     await Promise.all([action,flinch||reactions(actor,[...new Set(s.lastHits.map(h=>h.recipient))],version)]);
+     const final=s.multiHits.at(-1);
+     await Promise.all([action,reactions(actor,shots?final.event?.amount>0?[final.recipient]:[]:[...new Set(s.lastHits.map(h=>h.recipient))],version)]);
      await playCounterMotion(version);
      if(version===epoch)$('log').textContent=actor.name+' ใช้ '+sk.name+' · '+(hitLog()||'หลบทั้งหมด');
      return;
@@ -9167,12 +9175,12 @@ const SealVFX=(()=>{
    $('log').textContent=actor.name+' ใช้ '+H.presentation(actor,id).name+' · '+(impact.targets.map(t=>t.name).join('、')||'ไม่มีเป้าหมาย');
    const offensive=!!H.skills[id].power&&!H.skills[id].heal;
    if(offensive)for(const v of actual)prepare(v,'hit');
-   let action,reaction,resolved=false,evading=[];
+   let action,reaction,resolved=false,evading=[],volleyEnd=0;
    const positions=new Map(s.units.map(u=>[u.id,spriteCenter(u)]));
    const approach=()=>{
      if(resolved||version!==epoch)return;
      resolved=H.act(s,id,requested,originalAngle,redirect,visuallyRevealed);
-     if(resolved){syncHunterAura(actor);evading=retreat(actor,s.lastDodges,positions,H.skills[id].delivery==='sky');}
+     if(resolved){syncHunterAura(actor);evading=retreat(actor,s.multiHits?.length>1?s.multiHits.slice(0,actual.length).filter(h=>h.dodged).map(h=>h.recipient.id):s.lastDodges,positions,H.skills[id].delivery==='sky');}
    };
    await areaEffects.play(id,p,actor,impact,version,
      fx=>{
@@ -9182,12 +9190,17 @@ const SealVFX=(()=>{
        // หลายครั้งในพื้นที่: ขึ้นเลขทีละครั้งตามจังหวะภาพ และบอกครั้งที่พลาด
        const strikes=!!window.GrandFX?.active&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&s.multiHits?.length>1?[...s.multiHits]:null;
        if(strikes){
-         const slots=new Map(),gap=GrandFX.hitGap(strikes.length,H.skills[id])/playbackSpeed;
+         const slots=new Map(),gap=GrandFX.hitGap(strikes.length,H.skills[id])/playbackSpeed,waves=strikeWaves(strikes,H.skills[id],h=>h.original);
          strikes.forEach((strike,i)=>{
            const slot=slots.get(strike.recipient)||0;slots.set(strike.recipient,slot+1);
            const events=strike.events||(strike.event?[strike.event]:strike.dodged?[{id:strike.recipient.id,miss:true,amount:0}]:[]);
-           setTimeout(()=>{if(version===epoch)showDamageNumbers(fx,events,slot)},i*gap);
+           setTimeout(()=>{
+             if(version!==epoch)return;
+             showDamageNumbers(fx,events,slot);
+             if(waves[i]<waves.at(-1)&&strike.event?.amount>0&&!strike.event.parry)void animateUnit(strike.recipient,'hit',version);
+           },waves[i]*gap);
          });
+         volleyEnd=waves.at(-1)*gap;
        }else showDamageNumbers(fx,s.damageEvents);
        if(H.skills[id].tactic==='scatter'){
          drawActors();
@@ -9195,8 +9208,8 @@ const SealVFX=(()=>{
        }
        impact.targets=actual.filter(v=>!v.hiddenTurns||!v.team);
        if(offensive){
-         drawActors();
-         reaction=reactions(actor,s.lastHits.map(h=>h.recipient).filter(v=>v.hp),version);
+         const react=()=>{if(version!==epoch)return;drawActors();return reactions(actor,s.lastHits.map(h=>h.recipient).filter(v=>v.hp),version);};
+         reaction=volleyEnd?waitReal(volleyEnd).then(react):react();
        }
      },
      ()=>{caption(actor,H.presentation(actor,id).name,'skill');// ท่าถอยกระโดดแล้วยิงคลื่นดาบ: กระโดดก่อนจึงฟันกลางอากาศ
@@ -9352,12 +9365,18 @@ const SealVFX=(()=>{
      for(const r of evading)r.finish();
      skillContact(actor);
      const groups=onlineStrikes(sk,action),slots=new Map(),gap=groups?GrandFX.hitGap(groups.length,sk):0;
+     const waves=groups?strikeWaves(groups,H.skills[id]):[0];
      if(groups)groups.forEach((events,i)=>{
        const slot=slots.get(events[0].id)||0;slots.set(events[0].id,slot+1);
-       setTimeout(()=>{if(current())showDamageNumbers(fx,events,slot)},i*gap/playbackSpeed);
+       setTimeout(()=>{
+         if(!current())return;
+         showDamageNumbers(fx,events,slot);
+         const unit=waves[i]&&GrandFX.flies(sk)&&events[0].amount>0&&!events[0].parry?s.units.find(u=>u.id===events[0].id):null;
+         if(unit)void animateUnit(unit,'hit',version);
+       },waves[i]*gap/playbackSpeed);
      });else showDamageNumbers(fx,action.damageEvents);
      if(group==='staffHit'&&action.hits.length)raidAudio?.play(group);
-     return waitForArt(Promise.all([sleep(groups?(groups.length-1)*gap+300:0),parryMotion,...action.hits.map(id=>s.units.find(u=>u.id===id)).filter(Boolean).map(u=>animateUnit(u,'hit',version))]),650);
+     return waitForArt(Promise.all([sleep(groups?waves.at(-1)*gap+300:0),parryMotion,...action.hits.map(id=>s.units.find(u=>u.id===id)).filter(Boolean).map(u=>animateUnit(u,'hit',version))]),650);
    };
    const cleanup=()=>{for(const r of evading){r.clear();retreats.delete(r);}};
    if(action.areaImpact){

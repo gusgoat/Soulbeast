@@ -1107,9 +1107,9 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb+texture(uB,uv).rgb*uBl; float m
     },
     rain(g, S, t, h) {
       const { c, R } = S, T = c.tier, wide = S.cells.length > 9 ? 1.6 : 1, n = Math.round((4 + T * 2.8) * (1 + .4 * c.detail) * wide), span = .3 + .06 * T, P = spots(S, n), sz = 13 + R * .13, obj = c.obj || (/sword|dagger/.test(c.arm) ? c.arm : ''), blast = /bomb|bullet|stone/.test(obj) || /fire|volt/.test(c.fam) || !obj, spinning = /bomb|coin|shuriken|stone|bag/.test(obj);
-      const from = c.shot ? S.muzzle : null, quiet = S.q.storm || S.q.noshot, lob = from && spinning ? 70 : from && c.obj === 'arrow' && S.cells.length > 1 ? 95 : 0; // ยิงจากตัวต้องออกจากปากกระบอกจริง ไม่ตกจากฟ้า
+      const from = c.shot ? S.muzzle : null, single = c.shot && S.hits > 1, quiet = S.q.storm || S.q.noshot || single, lob = from && spinning ? 70 : from && c.obj === 'arrow' && S.cells.length > 1 ? 95 : 0; // ยิงจากตัวต้องออกจากปากกระบอกจริง ไม่ตกจากฟ้า
       for (let i = 0; i < n; i++) {
-        const ti = -.1 + (i / n) * span, p = P[i], u = h - ti, F = from ? .36 : .24, a0 = from || [p[0] - S.dir * (60 + 90 * Math.abs(c.lean)), p[1] - 230], C = i % 3 === 2 && T > 4 ? c.D : c.C, kk = clamp(1 + u / F), an = Math.atan2(p[1] - a0[1] - lob * Math.PI * Math.cos(kk * Math.PI), p[0] - a0[0]);
+        const ti = (single ? 0 : -.1) + (i / n) * span, p = P[i], u = h - ti, F = from ? .36 : .24, a0 = from || [p[0] - S.dir * (60 + 90 * Math.abs(c.lean)), p[1] - 230], C = i % 3 === 2 && T > 4 ? c.D : c.C, kk = clamp(1 + u / F), an = Math.atan2(p[1] - a0[1] - lob * Math.PI * Math.cos(kk * Math.PI), p[0] - a0[0]);
         if (!quiet && alive(u, -F, 0)) { const k = kk, q = [mix(a0[0], p[0], k), mix(a0[1], p[1], k) - lob * Math.sin(k * Math.PI)], tl = obj ? sz * .8 : 0; line(g, [q[0] - Math.cos(an) * (64 + tl), q[1] - Math.sin(an) * (64 + tl)], [q[0] + Math.cos(an) * (6 - tl), q[1] + Math.sin(an) * (6 - tl)], sz * .7, C, { k: 18, uP1: .78, uA: obj ? .7 : 1 }); if (!obj || !g.obj(obj, q, sz * (obj === 'arrow' ? 1.25 : 1), C, spinning ? { uR: t * 13 + i } : { to: an })) g.fx(31, q, [sz, sz], C, { uSeed: i }); }
         pop(g, S, p, u, C, 26 + R * .14); if (blast && T > 1) boom(g, S, [p[0], p[1] - 10], u, .55, 20 + R * (obj === 'bomb' ? .42 : .26), C, .55, i);
         if (!quiet && !spinning && obj && obj !== 'bullet' && alive(u, 0, .75)) g.obj(obj, [p[0] - Math.cos(an) * sz * .5, p[1] - Math.sin(an) * sz * .5], sz, C, { to: an, uA: 1 - sm(.4, .75, u), uGl: .7 });
@@ -1376,9 +1376,9 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb+texture(uB,uv).rgb*uBl; float m
   // ---------- ท่าที่ต้องรักษาเอกลักษณ์เดิม ----------
   // โจมตีหลายครั้ง: แต่ละครั้งมาคนละทิศ เว้นจังหวะให้ตัวเลขความเสียหายขึ้นทีละตัว ครั้งสุดท้ายปิดด้วยท่าเต็ม
   const slashGap = n => n > 6 ? Math.max(110, 1560 / n) : n > 4 ? 260 : 300; // มิลลิวินาทีจริง
-  // ท่าที่ยิงหรือตกจากฟ้า: ลูกพุ่งต่อกันตามจังหวะเดิมของเกม ไม่ยืดเพื่อรอเลข  เลขขึ้นทีละตัวตามหลังเล็กน้อย
-  const flies = sk => /projectile|sky/.test(sk?.delivery || ''); let shown = { gap: 0, span: 0 };
-  const hitGap = (n, sk) => flies(sk) ? Math.max(shown.gap, n > 6 ? Math.max(90, 960 / n) : n > 4 ? 150 : 190) : slashGap(n); // จังหวะของตัวเลข ใช้ร่วมกับหน้าเกม
+  // ท่าที่ยิงหรือตกจากฟ้า: ปล่อยนัดละ 0.5 วินาที แต่ละนัดบินด้วยความเร็วเดิมของมัน เลขขึ้นตรงนัดนั้น (หน่วยเวลาเอฟเฟกต์ เดินเร็ว 1.4 เท่าของเวลาจริง)
+  const SHOT = .5 * 1.4, flies = sk => /projectile|sky/.test(sk?.delivery || ''), shotGap = sk => flies(sk) && sk.raw?.hits > 1 ? SHOT : 0; let shown = { gap: 0, span: 0 };
+  const hitGap = (n, sk) => flies(sk) ? SHOT / 1.4 * 1000 : slashGap(n); // จังหวะของตัวเลข ใช้ร่วมกับหน้าเกม
   function volley(g, S, t, h) {
     const { c, R } = S, T = c.tier, n = S.hits;
     for (let i = 0; i < n - 1; i++) {
@@ -2050,7 +2050,7 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb+texture(uB,uv).rgb*uBl; float m
     const S = { c, id: q.id, name: q.sk.name || '', R, z: Math.max(.12, R / 400), rune: Math.min(112, RUNE[T - 1] + d * 9), cells, at, body: body(at), foot: xy(q.from), contact, fly: Math.min(.46, contact * .55), tail, finale: .42 + .03 * T, muzzle: q.muzzle ? xy(q.muzzle) : body(xy(q.from)), dir: Math.sign(at[0] - q.from.x) || 1, targets: tg, others: area ? tg.slice(0, 8) : [], cache: {} };
     const f0 = effect.fx || {}, st0 = f0.style || {}, media = effect.media || [], Q = S.q = tuneOf(q.id, c, S.name, q.sk, media, f0), two = TWO.has(q.id); if (B) { Object.assign(Q, { art: new Set((B.art || '').split(' ').filter(Boolean)), fx: [], old: false, lock: 0, storm: 0, gale: 0, back: B.life ? 'life' : '', ring: B.ring || '', plus: '', canvas: [B.small ? .75 : 1, B.small || 1], tuck: null, tint: formTint(q.id, q.el) ? hueOf(c.C[0]) - hueOf(B.C[0]) : 0 }); S.C = c.C; S.D = c.D; S.mix = c.mix; S.mid = [at[0], at[1] + (area ? 62 : 0)]; S.spots = q.summons?.length ? q.summons.map(xy) : [[S.foot[0] - 96, S.foot[1] + 40], [S.foot[0] + 96, S.foot[1] + 40]]; } if (Q.storm) S.fly = Math.min(.66, contact * .6); if (Q.jade) { c.D = [[.12, .78, .3], [.78, 1, .62]]; c.mix = c.C; } if (Q.mono) { c.D = c.C; c.mix = c.C; c.e2 = c.e1; }
     if (LEAPS.has(q.id) && !q.charge) { const L = leapOf(q.from, q.face || 1); S.leap = L; S.face = q.face < 0 ? -1 : 1; S.muzzle = [q.from.x + L.dx + S.face * 24, q.from.y + L.dy - 28]; }
-    S.hits = c.kind === 'hit' && !Q.lock ? Math.max(1, Math.min(24, q.strikes?.length ? q.strikes.length : q.sk.raw?.hits || 1)) : 1; S.gap = slashGap(S.hits) * 1.4 / 1000; const natural = S.hits > 1 && flies(q.sk); if (natural) S.gap = effect.gap || Math.min(S.gap, .1); if (!q.charge && !q.passive) shown = { gap: S.hits > 1 ? S.gap / 1.4 * 1000 : 0, span: (S.hits - 1) * S.gap / 1.4 * 1000 }; S.back = Q.back;
+    S.hits = c.kind === 'hit' && !Q.lock ? Math.max(1, Math.min(24, q.strikes?.length ? q.strikes.length : q.sk.raw?.hits || 1)) : 1; S.gap = slashGap(S.hits) * 1.4 / 1000; const natural = S.hits > 1 && flies(q.sk); if (natural) S.gap = SHOT; if (!q.charge && !q.passive) shown = { gap: S.hits > 1 ? S.gap / 1.4 * 1000 : 0, span: (S.hits - 1) * S.gap / 1.4 * 1000 }; S.back = Q.back;
     S.strikes = q.strikes?.length ? q.strikes.map(xy).map(body) : Array.from({ length: S.hits }, (_, i) => S.others.length ? S.others[i % S.others.length] : [S.body[0] + [0, -13, 14, -8, 9, 0][i % 6], S.body[1] + [0, 7, -8, -11, 9, 0][i % 6]]);
     if (AIR.has(q.id)) { const [rise, split, fall, gap] = [.43, .08, .68, .045]; S.air = { rise, split, fall, gap }; }
     for (const k of [...(UNITY[q.id] || '').split(' ').map(k => k === 'circle' ? /ice/.test(c.fam) ? 'iceCircle' : 'waterCircle' : k), Q.ring, Q.plus, ...Q.fx, Q.smoke && 'smoke', Q.meteor && 'meteor', Q.star && 'star4', c.wave && 'blade', ...(Q.storm || Q.gale === 'hit' ? [galeKind(S), 'leaf'] : []), Q.gale === 'field' && 'gust', ...(S.leap ? ['blade', 'slash', 'sweep', 'whack', 'dust'] : []), S.air && 'dust', ...(S.back === 'life' ? ['plusGreen', 'plusPink'] : []), ...(two ? ['dust', 'rocks', 'gust', 'smoke'] : []), ...(B ? ['storm', 'smoke', 'dust', 'leaf', B.ring, B.life && 'plusGreen'] : [])]) if (k) G.warm(k);
@@ -2059,7 +2059,7 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb+texture(uB,uv).rgb*uBl; float m
     const keep = !B && !!(f0.utility || f0.flight || f0.shadow || f0.id === 'th_hide' || q.keep);
     let shaken = 0, old = keep, layer = !keep && !q.charge && !Q.lock && !!effect.name; const last = (S.hits - 1) * S.gap + (S.leap ? LEAP.hold : 0), oldHits = effect.hits || 1, oldGap = effect.gap || 0, [ca, cz] = Q.canvas || [1, 1];
     // เวลาของชั้นภาพเดิม: เลื่อนให้กระทบพร้อมกัน และยืดช่วงหลายครั้งให้ตรงจังหวะใหม่
-    const past = t => { const h = t - contact, b = S.leap ? LEAP.up + effect.contact + LEAP.fly : effect.contact || contact; if (!effect.contact || two && !q.strike) return t; if (h <= 0 || S.hits < 2 || oldHits < 2 || !oldGap || natural && S.gap === oldGap) return b + h; const span = (oldHits - 1) * oldGap; return b + (h < last ? h / last * span : span + h - last); }; const rock = (frame, a, ms) => (q.board || frame.closest('svg'))?.animate?.([0, 1, -.8, .55, -.35, .15, 0].map((v, i) => ({ transform: `translate(${v * a}px,${v * a * (i % 2 ? -.7 : .6)}px)` })), { duration: ms, easing: 'linear' });
+    const past = t => { const h = t - contact, b = S.leap ? LEAP.up + effect.contact + LEAP.fly : effect.contact || contact; if (!effect.contact || two && !q.strike) return t; if (h <= 0 || S.hits < 2 || oldHits < 2 || !oldGap || natural && Math.abs(S.gap - oldGap) < .001) return b + h; const span = (oldHits - 1) * oldGap; return b + (h < last ? h / last * span : span + h - last); }; const rock = (frame, a, ms) => (q.board || frame.closest('svg'))?.animate?.([0, 1, -.8, .55, -.35, .15, 0].map((v, i) => ({ transform: `translate(${v * a}px,${v * a * (i % 2 ? -.7 : .6)}px)` })), { duration: ms, easing: 'linear' });
     // จอสั่นของสกิลระดับ 6 ขึ้นไป รวมสกิลที่ใช้ภาพเดิมและท่าร่าย (ท่าร่ายสั่นเบากว่า)
     const quake = (frame, t, h) => { const hit = c.kind === 'hit' && !c.soft; if (h < 0 || t < .3) return; if (hit && T > 3 || T > 5) { if (shaken < 1) { shaken = 1; hit ? rock(frame, (T - 1.5) * (c.near ? 1.2 : 1), 200 + 24 * T) : rock(frame, 1.2 + (T - 5) * .8, 340); } if (hit && T > 6 && h >= S.finale + last && shaken < 2) { shaken = 2; rock(frame, T, 420); } } };
     S.spawn = q.spawn ? xy(q.spawn) : at; S.big = q.size || 1; S.dirc = q.face < 0 ? -1 : 1; if (q.charge) { S.K = chargeOf(q.id, c); chargeEnd = performance.now() + (effect.end - .25) / ((q.rate || 1.4) / 1.4) * 1000; } const warp = Q.hole && !q.charge && q.scene && (window.BattleGraphics?.level?.() ?? 2) > 1 ? lens(S, q.scene) : null, linger = Q.hole ? HOLE.gone + .8 : 0;
@@ -2102,7 +2102,7 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb+texture(uB,uv).rgb*uBl; float m
     };
   }
   window.GrandFX = {
-    wrap, classify, phaseOf, hitGap, flies,
+    wrap, classify, phaseOf, hitGap, flies, shotGap,
     // เวลาจริงจากฮิตแรกถึงฮิตสุดท้ายของภาพล่าสุด (มิลลิวินาที ที่ความเร็ว ×1)
     get span() { return shown.span; },
     // ท่าที่ถอยกระโดดก่อนฟัน: ระยะถอย และเวลาที่หน้าเกมต้องรอก่อนเริ่มท่า กับก่อนขึ้นเลข (มิลลิวินาที)

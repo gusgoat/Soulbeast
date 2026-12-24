@@ -4121,7 +4121,7 @@ function installBattleSprites(getSpeed,repaintFlightShadows){
 
 
 const cardHoverIds=new Set([...idleHoverIds,"hawk","moon","scarab","obsidian-scarab","sphinx","wisp"]);
-return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHoverIds.has(id)||!!spriteCatalog[id]?.idleProcedural?.hoverAmplitude};})();</script><script src="signature-video.js?v=android-signature-1"></script><script src="skill-fx/grand-fx.js?v=10"></script><script>function createSignatureCutscenes(board,catalog){
+return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHoverIds.has(id)||!!spriteCatalog[id]?.idleProcedural?.hoverAmplitude};})();</script><script src="signature-video.js?v=android-signature-1"></script><script src="skill-fx/grand-fx.js?v=11"></script><script>function createSignatureCutscenes(board,catalog){
   let stop;
   const jobSignatures=new Set(Object.entries(catalog)
     .filter(([actorId])=>HexBattle.legacy.actors[actorId]?.base)
@@ -4305,7 +4305,7 @@ return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHov
 const opponent=u=>u.team!==0,playbackSpeed=1;
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='skill-fx/stage.html?v=grand-fx-4';
+skillStage.src='skill-fx/stage.html?v=grand-fx-5';
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;
 const nativeLayers=new Set();
@@ -4344,7 +4344,7 @@ function playSkillFx(id,actor,at,targets=[],points=[at],charge=false,passive=fal
  const born=H.skills[id]?.raw?.summon?H.cells.find(p=>H.distance(actor.pos,p)===1&&!s.blocked.has(H.key(p))&&!s.units.some(v=>!v.sealed&&H.footprint(v).some(c=>H.key(c)===H.key(p)))):null,spawn=born?mid(born):null;
  try{
   const request={id,from,at,returning:id==='flying_p2'&&actor!==targets[0]&&targets.length>0,
-  summons:s.units.filter(v=>v.bossHelper&&v.hp&&v.team===actor.team).map(spriteCenter),targets:targets.filter(u=>!u.hiddenTurns||!opponent(u)).map(spriteCenter),points,charge,spawn,ally:ally&&spriteCenter(ally)};
+  summons:s.units.filter(v=>v.bossHelper&&v.hp&&v.team===actor.team).map(spriteCenter),targets:targets.filter(u=>!u.hiddenTurns||!opponent(u)).map(spriteCenter),points,charge,spawn,ally:ally&&spriteCenter(ally),shotGap:window.GrandFX?.active&&!charge&&!passive?GrandFX.shotGap(H.skills[id]):0};
   const shared={haste:'normal_st',fighting_aoe:'gl_quake',normal_m1:'fighting_m1',normal_m2:'fairy_m2',steel_aoe:'at_grenade',wb_guard:'protect'};
   effect=api.bindEffect({...request,id:shared[id]||id});
   if(!effect&&H.skills[id]?.original&&H.skills[id].original!==id)effect=api.bindEffect({...request,id:H.skills[id].original});
