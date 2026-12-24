@@ -33,14 +33,18 @@ function bindEffect(event){
  if(fx.flight)fx.flight.landing=from;
  if(fx.shadow)fx.shadow.pos=from;
  if(fx.taunt)fx.taunt.enemies=[];
+ if(fx.recruit&&event.spawn)fx.recruit.pos=event.spawn; // ช่องที่ทหารรับจ้างหรือโกเลมจะโผล่จริง
  if(fx.worldBoss)fx.worldBoss.summons=event.summons||[];
  const offset=fx.flight&&event.returning?flightTiming.strike:fx.charged&&!charge?chargePreviewDuration:0;
  const timing=fx.style?styledSkillTiming(fx):fx.worldBoss?worldBossTiming(fx,true):null;
  const end=charge?chargePreviewDuration:fx.flight?(event.returning?1.75:1.3):fx.id==='th_hide'?stealthTimeline(0,fx).hiddenAt:fx.shadow?shadowCloneTimeline(0,fx).appearsAt:Math.max(2.5,(timing?.hit||1)+(timing?.strikeGap||0)*Math.max(0,(fx.sk?.raw?.hits||1)-1)+1.6);
  const release=spriteReleaseTime(fx)/1000;
  const contact=charge||fx.flight||fx.shadow||fx.utility||fx.taunt||fx.bossExtra?0:timing?.hit??(id==='am_meteor'?release+HexBattle.meteorVfx.hit-HexBattle.meteorVfx.release:fx.ranged?release+.47:spriteImpactTime(fx)/1000);
- return {end,fx,contact,draw(canvas,t,behind,getFloor){
-  ctx=canvas.getContext('2d');sample=fx;
+ const media=mediaBySkill[id]||[];let art;
+ // บอกชื่อภาพให้ GrandFX เลือกเก็บทีละชิ้น
+ const name=img=>{art??=new Map(media.map(k=>[images[k],k]));return art.get(img)||(img.tagName==='IMG'||media.some(k=>images[k].naturalWidth===img.width&&images[k].naturalHeight===img.height)?'?':'')};
+ return {end,fx,contact,media,name,hits:fx.style?.hits||1,gap:timing?.strikeGap||0,draw(canvas,t,behind,getFloor){
+  ctx=canvas.getContext('2d');sample=fx;roundTips=!!this?.tips;
   const rear=behind?.getContext('2d');
   if(rear){rear.setTransform(1,0,0,1,0,0);rear.clearRect(0,0,behind.width,behind.height)}
   getFloorCanvas=getFloor||(()=>behind);
@@ -61,4 +65,4 @@ function warm(id){
 function readySkillArt(id){
  return Promise.allSettled((mediaBySkill[id]||[]).map(key=>images[key]?.decode()));
 }
-window.skillFx={warm,ready:readySkillArt,smoke,bindEffect,ids:[...stylesByKey.keys()],soundClips,soundGroups,previewSoundOverrides,bossExtraSounds,soundRoutes};
+window.skillFx={vfx:(actor,id)=>HexBattle.skillVfx(actor,id),warm,ready:readySkillArt,smoke,bindEffect,ids:[...stylesByKey.keys()],soundClips,soundGroups,previewSoundOverrides,bossExtraSounds,soundRoutes};

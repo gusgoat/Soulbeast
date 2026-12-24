@@ -38,7 +38,9 @@ export function createRaidAudio(output) {
     voice.buffer=buffer;voice.connect(bus);
     if(voices.size>=6)voices.values().next().value.stop();
     voices.add(voice);voice.onended=()=>{voices.delete(voice);voice.disconnect();};
-    voice.start(0,0,Math.min(buffer.duration,group.startsWith('dagger')?1:key==='a76'?3:4));
+    // Same clips, started so the loudest moment lands on the visual contact.
+    const [wait,skip]=globalThis.GrandFX?.strike(key)||[0,0];
+    voice.start(wait?bus.context.currentTime+wait:0,skip,Math.min(buffer.duration-skip,group.startsWith('dagger')?1:key==='a76'?3:4));
     counters.set(group,index+1);
   }
   function stop(){for(const v of voices)v.stop();voices.clear();}
