@@ -1103,12 +1103,21 @@ function wars(b,stack){
  const label=displayName(b.kind);
  const map=$(stack,'.cw-map-viewport,.siege-pan');
  const zoom=map?.previousElementSibling?.querySelector('[data-a="cwZoom"]')?map.previousElementSibling:null;
- const dock=b.kind==='guildwar'?action(stack,'go'):$(stack,':scope > .row');
- if(dock)b.top(dock);
- if(b.kind==='guildwar'&&map){
-  const name=map.previousElementSibling;
-  if(name?.tagName==='P')b.dock.prepend(name);
-  b.repeat(b.add(label,map,{style:'mp-map',full:true}));
+ const siege=b.kind==='guildwar';
+ const dock=siege?action(stack,'go'):$(stack,':scope > .row');
+ if(dock)b.top(siege&&map?group(dock):dock);
+ if(siege&&map){
+  const intro=[];
+  for(let n=map.previousElementSibling;n?.tagName==='P'||n?.tagName==='H3';n=n.previousElementSibling)intro.unshift(n);
+  // The castles, what to do now and the battles to enter are one subject.
+  const fronts=all(stack,':scope > .card.row'),notices=[];
+  for(let n=map.nextElementSibling;n?.tagName==='P';n=n.nextElementSibling)notices.push(n);
+  b.topic(t('สนามรบ','Battlefield','战场'));
+  if(intro.length)dock.parentElement.prepend(wrap('mp-siege-note',intro));
+  b.add(label,map,{style:'mp-map'});
+  for(const n of notices)b.add(label,n);
+  for(const n of fronts)b.add(label,n);
+  b.topic(t('กำหนดการ','Schedule','日程'),{join:true});
  }
  for(const node of children(stack)){
   if(node===zoom)continue;
@@ -1124,6 +1133,7 @@ function wars(b,stack){
   }
   else b.add(name,node);
  }
+ b.topic();
 }
 // The catalog uses the same pager as team and inventory. Reading views have
 // a fixed command row and an independently scrollable body for prose and stats.
@@ -2053,10 +2063,22 @@ function questBoard(dialog){
  dialog.classList.add('mp-quests');
  const name=text($(dialog,'#dialogTitle')),key='quests:'+name;
  const b=createBook(host,'quests',key);
- let index=0;
+ let index=0,hint=text($(dialog,'#dialogText'))&&el('mp-quest-hint','p',text($(dialog,'#dialogText')));
+ // The latest result comes first, then the list. The instructions open the list.
+ const jobs={name:t('งาน','Quests','任务'),count:true};
+ b.topic(t('ผลภารกิจ','Quest result','任务结果'));
+ const results=entries.filter(node=>!getCard(node));
+ for(const node of results){
+  const events=node.matches('.quest-event')?[node]:all(node,':scope > .quest-event');
+  for(const event of events)b.add(name,eventPage(event,text($(event,':scope > h3')),text($(event,':scope > .quest-event-kicker'))),{full:true});
+  if(!events.length)b.add(name,node);
+ }
+ // Accepting or reporting a quest shows what happened, not the page that was open before.
+ if(results.length)pages.delete(key);
+ b.topic(jobs.name,jobs);
  for(const node of entries){
   const cardNode=getCard(node);
-  if(!cardNode){b.add(name,node);continue}
+  if(!cardNode)continue;
   const h=$(cardNode,':scope > h3');
   const caption=text(h)||text($(node,'summary'));
   const cmds=all(cardNode,':scope > .quest-answer:not([hidden])');
@@ -2072,31 +2094,57 @@ function questBoard(dialog){
   info.append(el('','b',caption),el('','small',text(cmd)||text($(node,'summary'))||t('เลือกคำตอบ','Choose','选择')));
   btn.append(n,info,el('','span','›'));
   btn.classList.toggle('mp-available',!!cmd&&!cmd.disabled);
-  b.add(caption,btn);
+  b.add(caption,[hint,btn]);
+  hint=null;
  }
- if(text($(dialog,'#dialogText')))b.add(name,card(el('','p',text($(dialog,'#dialogText')))));
  b.mount();
+}
+// One event is one page: the picture, then its text, terms, rewards and buttons.
+function eventPage(event,heading,note=''){
+ const scene=$(event,':scope > .quest-event-scene');
+ const parts=children(event).filter(n=>n!==scene&&!n.matches('.quest-event-kicker,h3'));
+ fitScene(scene);
+ const page=wrap('quest-event mp-story mp-choice',scene,wrap('mp-choice-copy',wrap('mp-choice-head',title(heading),note&&el('','small',note)),parts));
+ page.dataset.questEvent=event.dataset.questEvent||'';
+ return page;
+}
+// Pictures keep their own proportions at whatever height the page can spare.
+function fitScene(scene){
+ if(!scene)return;
+ const [w,h=1]=(scene.style.aspectRatio||(scene.matches('.quest-event-grid')?'1/1':'16/9')).split('/').map(Number);
+ scene.style.setProperty('--ratio',(w/h||1).toFixed(3));
 }
 function questEntry(host,article,name,cmd,parent){
  const b=createBook(host,'entry','entry:'+name);
  b.top(group(button('‹ '+t('รายการ','List','列表'),()=>parent.mount()),cmd));
  const label=t('เป้าหมาย','Objective','目标');
- const scene=$(article,'.quest-event-scene'),next=$(article,'.quest-event-next');
- b.add(label,card(title(name),scene,next),{style:'mp-intro'});
- for(const item of children(article)){
-  if(item.matches('h3'))continue;
-  if(item.matches('.quest-event-stack,.quest-event')){
-   const events=item.matches('.quest-event')?[item]:children(item);
-   for(const event of events){
-    for(const part of children(event)){
-     if(part.matches('.quest-event-kicker,h3'))continue;
-     b.add(name,wrap('quest-event mp-story',part));
-    }
-   }
-  }else if(item.tagName==='DETAILS')addDetails(b,item);
-  else if(item.tagName==='OL')addRows(b,label,children(item));
-  else if(!item.hidden)b.add(label,card(item));
+ const offers=all(article,':scope > .quest-event-choice');
+ const told=all(article,':scope > .quest-event-stack > .quest-event,:scope > .quest-event:not(.quest-event-choice)');
+ all(article,'.quest-event-scene').forEach(fitScene);
+ // The goal and what the giver says about it.
+ b.topic(label);
+ b.add(label,card($(article,':scope > .quest-main-badge'),title(name),told[0]&&$(told[0],'.quest-event-scene'),told[0]&&$(told[0],'.quest-event-next')),{style:'mp-intro'});
+ for(const event of told){
+  const parts=children(event).filter(n=>!n.matches('.quest-event-kicker,h3'));
+  if(parts.length)b.add(label,wrap('quest-event mp-story mp-told',parts));
  }
+ // Then the steps with their reward, sharing the first page when there is room.
+ const steps=t('ขั้นตอนและรางวัล','Steps & reward','步骤与奖励');
+ b.topic(steps,{join:true});
+ const rank=n=>({OL:0,P:1,DETAILS:3}[n.tagName]??2);
+ for(const item of children(article).sort((x,y)=>rank(x)-rank(y))){
+  if(item.matches('h3,.quest-event-stack,.quest-event'))continue;
+  if(item.tagName==='DETAILS')addDetails(b,item);
+  else if(item.tagName==='OL')b.add(steps,card(item),{style:'mp-steps'});
+  else if(!item.hidden)b.add(steps,card(item));
+ }
+ // One page per answer: its picture, consequences, cost and the button that chooses it.
+ offers.forEach((offer,i)=>{
+  const choice=t('ทางเลือก '+(i+1),'Choice '+(i+1),'选择 '+(i+1));
+  b.topic(choice);
+  b.add(choice,eventPage(offer,choice+' / '+offers.length),{full:true});
+ });
+ b.topic();
  return b;
 }
 function setupColosseum(form){
