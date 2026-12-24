@@ -990,7 +990,7 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb+texture(uB,uv).rgb*uBl; float m
   const tip = k => /^(sword|axe|bow|staff|mace|gun|dagger)\d$/.test(k) ? -Math.PI / 4 : /flask|bomb/.test(k) ? -Math.PI / 2 : 0;
 
   // ---------- WebGL หนึ่งชุดใช้ร่วมกันทุกสกิล ----------
-  let G = null, dead = false, losses = 0;
+  let G = null, dead = false, losses = 0, rebake = null;
   function boot() {
     if (G || dead) return G;
     const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
@@ -1019,9 +1019,12 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb+texture(uB,uv).rgb*uBl; float m
     const noise = tex(gl.REPEAT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noiseData(256));
     const rt = (w, h) => { const t = tex(gl.CLAMP_TO_EDGE), f = gl.createFramebuffer(); if (hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
     // แผ่นวัตถุจากเกม โหลดครั้งเดียว ถ้าโหลดไม่ได้จะใช้ตราสัญลักษณ์วาดเองแทน
-    let sheet = null; { const im = new Image(); im.onload = () => { sheet = tex(gl.CLAMP_TO_EDGE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }; im.src = file('objects.webp', '?v=1'); }
+    // ส่งภาพเข้าการ์ดจอ: ถ้าเบราว์เซอร์ไม่ให้ใช้ภาพ (เช่น ถูกส่งต่อไปโดเมนอื่น) คืน null เพื่อข้ามชิ้นนั้น ห้ามวาดเป็นกล่องดำ
+    const upload = im => { while (gl.getError() && !gl.isContextLost()); const t = tex(gl.CLAMP_TO_EDGE); let ok = false; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); ok = !gl.getError() && !gl.isContextLost(); } catch (e) { console.warn('GrandFX image skipped', e.message); } gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); if (ok) return t; gl.deleteTexture(t); return null; };
+    const fetchArt = (src, done) => { const im = new Image(); if (!/^data:/.test(src)) im.crossOrigin = 'anonymous'; im.onload = () => { const t = upload(im); if (t) done(t); }; im.src = src; };
+    let sheet = null; fetchArt(file('objects.webp', '?v=1'), t => { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); sheet = t; rebake?.(); });
     // ภาพลำดับเฟรมชุดเดิมของเกม โหลดเมื่อมีสกิลที่ใช้ ถ้าโหลดไม่ได้จะเหลือเอฟเฟกต์วาดใหม่ตามปกติ
-    const flips = {}, load = k => { if (k in flips) return flips[k]; flips[k] = null; const im = new Image(); im.onload = () => { const t = tex(gl.CLAMP_TO_EDGE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); flips[k] = t; }; im.src = file(FLIP[k][0]); return null; };
+    const flips = {}, load = k => { if (k in flips) return flips[k]; flips[k] = null; fetchArt(file(FLIP[k][0]), t => { flips[k] = t; }); return null; };
     let rts = [], view = [1, 1, 0, 0], time = 0, thin = 1;
     const bind = t => gl.bindTexture(gl.TEXTURE_2D, t), cam = () => set({ uV: view, uZ: 1 });
     const post = r => { gl.bindFramebuffer(gl.FRAMEBUFFER, r ? r.f : null); gl.viewport(0, 0, r ? r.w : canvas.width, r ? r.h : canvas.height); };
@@ -1973,11 +1976,13 @@ void main(){ vec4 s=texture(uT,uv); vec3 c=s.rgb+texture(uB,uv).rgb*uBl; float m
     return cv;
   }
   function pump() {
-    baking = 0; if (!queue.length || dead) return; if (!G) try { if (!boot()) return; } catch { dead = true; return; } const [k, part] = queue[0], b = baked.get(k), art = G.ready && (!/regen/.test(k) || (G.warm('plusGreen'), G.has('plusGreen')));
+    baking = 0; if (!queue.length || dead) return; if (!G) try { if (!boot()) return; } catch { dead = true; return; } while (queue.length && !baked.has(queue[0][0])) queue.shift(); if (!queue.length) return; const [k, part] = queue[0], b = baked.get(k), art = G.ready && (!/regen/.test(k) || (G.warm('plusGreen'), G.has('plusGreen')));
     // รอให้ภาพวัตถุโหลดเสร็จ และเลี่ยงช่วงที่เอฟเฟกต์สกิลกำลังเล่น เพื่อไม่ให้ภาพสะดุด
     if (!art && b.tries++ < 40 || performance.now() - lastDraw < 160 && b.wait++ < 30) { baking = setTimeout(pump, 60); return; }
-    queue.shift(); try { b[part] = bakeSheet(b.def, part, b.q); } catch (e) { b.bad = true; console.warn('Aura skipped', k, e.message); } if (queue.length) baking = setTimeout(pump, 30);
+    queue.shift(); if (!art) b.plain = true; try { b[part] = bakeSheet(b.def, part, b.q); } catch (e) { b.bad = true; console.warn('Aura skipped', k, e.message); } if (queue.length) baking = setTimeout(pump, 30);
   }
+  // ภาพอาวุธมาถึงช้ากว่าออร่า (เน็ตช้า): อบแผ่นที่ขาดภาพใหม่อีกครั้ง
+  rebake = () => { for (const [k, b] of baked) if (b.plain) { b.plain = false; b.tries = b.wait = 0; queue.push([k, 'back'], [k, 'front']); } if (queue.length && !baking) baking = setTimeout(pump, 0); };
   function auraSheet(k) {
     let b = baked.get(k); if (!b) { const def = auraDef(k); b = { def, q: auraSpec(), tries: 0, wait: 0, bad: !def }; baked.set(k, b); if (def) { queue.push([k, 'back'], [k, 'front']); if (!baking) baking = setTimeout(pump, 0); } if (baked.size > 8) for (const [j, v] of baked) if (j !== k && v.front && v.back && !v.used) { v.front.width = v.back.width = 0; baked.delete(j); break; } }
     return b.bad || !b.front || !b.back ? null : b;
