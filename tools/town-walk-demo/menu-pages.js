@@ -110,6 +110,15 @@ function createBook(host,kind,key=kind) {
  // Set a card at a given zoom and return its height at the localized text size.
  function measure(it,zoom,{w,h,col,wide}){
   const node=it.cell;
+  if(it.art){
+   // A scene takes the room that its text and buttons leave. See roomForArt.
+   it.row=false;it.scale=it.zoom=1;
+   node.style.width=col+'px';
+   it.natural=Math.min(col/it.art,h*(wide?.86:.52));
+   it.height=Math.round(it.fitted||it.natural);
+   node.style.height=it.height+'px';
+   return;
+  }
   const size=(z,row)=>{
    node.classList.toggle('mp-row',row);
    node.style.zoom=z===1?'':String(z);
@@ -152,21 +161,31 @@ function createBook(host,kind,key=kind) {
   }
   return {height:top-gap,spots};
  }
+ function roomForArt(cells,{h,gap,wide}){
+  const pic=cells.find(it=>it.art);
+  if(!pic)return;
+  const rest=wide?0:cells.reduce((sum,it)=>it===pic?sum:sum+it.height+gap,0);
+  const least=book.classList.contains('mp-tight')?74:104;
+  pic.height=pic.fitted=Math.round(Math.max(Math.min(pic.natural,least),Math.min(pic.natural,h-rest)));
+  pic.cell.style.height=pic.height+'px';
+ }
  // Page by subject: a subject that fits on one page always stays on one page, several
  // short ones share a page, and only a longer one continues on pages of its own.
  function pack(list,box){
   const {h}=box,shrink=[1,.95,.9,.86],topics=[];
   const last=list=>list[list.length-1];
+  book.classList.remove('mp-tight');
   const fits=cells=>arrange(cells,box).height<=h;
   for(const it of list){
    it.repeat=null;it.page=-1;it.cell.style.zoom='';
-   it.height=0;
+   it.height=it.fitted=0;
    measure(it,1,box);
    if(!it.height)continue;
    if(it.filler)continue;
    if(last(topics)?.topic===it.topic)last(topics).cells.push(it);
    else topics.push({topic:it.topic,cells:[it]});
   }
+  for(const {cells} of topics)roomForArt(cells,box);
   // Fill page after page. A heading moves along with the card that it introduces.
   const divide=cells=>{
    const parts=[[]];
@@ -208,14 +227,23 @@ function createBook(host,kind,key=kind) {
    cells=all.filter(it=>!it.heading);
    if(!cells.length)continue;
    let zoom=1,parts=divide(cells);
+   if(parts.length>1&&cells.some(it=>it.art)){
+    // A question and its answers belong together: use the compact form before a second page.
+    book.classList.add('mp-tight');
+    for(const it of cells)measure(it,1,box);
+    roomForArt(cells,box);
+    parts=divide(cells);
+   }
    if(parts.length>1){
     // Slightly smaller cards are better than a leftover page with one line on it.
     for(const z of shrink.slice(1)){
      for(const it of cells)measure(it,z,box);
+     roomForArt(cells,box);
      const tighter=divide(cells);
      if(tighter.length<parts.length&&(z>=.9||tighter.length===1)){parts=tighter;zoom=z}
     }
     for(const it of cells)measure(it,zoom,box);
+    roomForArt(cells,box);
     // When a subject needs more pages, the choices needed to begin come on the first one.
     if(parts.length>1&&cells.some(it=>it.urgent))parts=divide([...cells].sort((x,y)=>!!y.urgent-!!x.urgent));
    }
@@ -2016,9 +2044,162 @@ function questLog(dialog,host){
  return true;
 }
 
+// Encounters in the forest: the place, its text and every answer come first, on one page.
+// The party, the way to the boss and surrender follow on a page of their own.
+// Low touch screens keep the side-by-side layout that the forest already has.
+const forestWide=typeof matchMedia==='function'&&matchMedia('(orientation:landscape) and (max-height:600px) and (pointer:coarse)');
+const forestStories='.secret-location,.forest-special,.forest-riddle,#worldTales,.warp-gate,.warp-arrival';
+let forestBook;
+function forestScene(main){
+ if(forestBook&&!forestBook.book.isConnected){forestBook.destroy();forestBook=null}
+ if(!forestWide||forestWide.matches||typeof S!=='object'||S.battle||$(main,'.fe-split,.fv-shop,.mp-book'))return;
+ const aside=$(main,':scope > .forest-walk-layout > .forest-walk-story:not([hidden])');
+ const stage=$(main,':scope > .stack > .forest-travel-stage');
+ let giveUp=$(main,':scope > [data-a=surrender]');
+ const host=aside||main;
+ if(aside?.matches('.forest-walk-search-panel'))return forestSearch(aside);
+ const box=stage&&$(stage,':scope > .card:has(>.door-g),:scope > .card:has(>.row>.door-g)');
+ const root=aside?$(aside,forestStories+',.card:has(>.boss-gate-art)'):box||$(main,':scope > :is('+forestStories+')');
+ if(!root||root.matches('#worldTales')&&action(root,'taleBookBack'))return;
+ const place=forestParts(root);
+ for(const n of all(main,':scope > p[role=status]'))place.read.unshift(n);
+ const goOn=stage&&$(stage,':scope > [data-a=cont]'),listen=$(main,':scope > [data-a=taleListen]');
+ const name=text($(root,'h2,h3'))||t('เหตุการณ์ในป่า','Forest event','林中事件');
+ const b=forestBook=createBook(host,'zone','zone:'+name+':'+text(place.read[0]).slice(0,40));
+ b.book.classList.add('mp-scene');
+ let shortcuts;
+ if(S.zone?.ev?.type==='village'&&$(root,'.lst'))shortcuts=forestVillage(b,root,place,listen);
+ else{
+  if(goOn)place.act.push(goOn);
+  if(listen)place.act.push(listen);
+  b.topic(name);
+  if(place.title.length)b.add(name,wrap('mp-scene-title',place.title));
+  if(place.art)b.add(name,sceneArt(place.art),{art:place.ratio});
+  if(place.read.length)b.add(name,wrap('mp-panel mp-scene-read',place.read));
+  // Without a party to show, surrender stays under the other buttons.
+  if(giveUp&&!stage&&!place.team.length){place.act.push(giveUp);giveUp=null}
+  if(place.act.length)b.add(name,sceneActions(place.act));
+ }
+ const party=t('ทีมและเส้นทาง','Party & route','队伍与路线');
+ b.topic(party);
+ for(const team of place.team)b.add(party,wrap('mp-panel mp-scene-team',title(text($(team,'summary'))),wrap('mp-scene-units',all(team,'.secret-status-row'))));
+ const around=stage?[...children(stage).filter(n=>n!==box),...children(stage.parentElement).filter(n=>n!==stage)]:[];
+ const mini=around.find(n=>n.matches('.mini')),trail=around.find(n=>n!==mini&&$(n,'.forest-trail'));
+ const intro=around.filter(n=>n!==mini&&n!==trail&&!n.matches('button,.scene'));
+ const buttons=around.filter(n=>n.matches('button'));
+ const first=b.add(party,mini);b.add(party,trail);
+ if(shortcuts&&first)shortcuts.append(jump(b,t('ทีม','Party','队伍'),first));
+ if(intro.length)b.add(party,wrap('mp-panel mp-scene-about',intro));
+ if(giveUp)buttons.push(giveUp);
+ if(buttons.length)b.add(party,wrap('mp-scene-actions'+(buttons.length===2?' mp-abreast':''),buttons));
+ b.topic();
+ b.mount();
+}
+// Sort the original nodes of an encounter. Buttons keep their tokens and handlers.
+function forestParts(root){
+ const out={title:[],read:[],act:[],team:[],art:null,ratio:1.5};
+ const pictures='.riddle-panel,.special-panel,.secret-panel,.tale-panel,.secret-portal,.route-banner,.boss-gate-art,.secret-scene';
+ const take=(node,top)=>{
+  if(node.matches('#secretEvent,.warp-gate>.card,.secret-choice-grid,.special-choices,.riddle-choices,.tale-choices')){
+   for(const n of children(node))take(n,false);
+   return;
+  }
+  if(node.matches('.secret-team'))return out.team.push(node);
+  if(node.matches(pictures)&&!out.art){
+   out.art=node;
+   if(node.matches('.secret-portal'))out.ratio=1.05;
+   else if(node.matches('.riddle-panel'))out.ratio=2;
+   else if(node.matches('.special-panel'))out.ratio=2.15;
+   return;
+  }
+  if(node.matches('button'))return out.act.push(node);
+  if(node.matches('.row')&&children(node).length&&children(node).every(n=>n.matches('button')))return out.act.push(...children(node));
+  if(node.matches('.chest'))return; // The picture above already shows the chest.
+  if(top&&!out.read.length&&node.matches('h2,.row:has(h2),.row:has(h3),small,p.sub'))return out.title.push(node);
+  out.read.push(node);
+ };
+ for(const n of children(root))take(n,true);
+ return out;
+}
+function sceneArt(art){
+ if(art.matches('.secret-portal'))return wrap('mp-scene-portal',art);
+ const caption=$(art,'figcaption');
+ const frame=wrap('mp-scene-art',art);
+ if(text(caption)){frame.append(el('mp-scene-caption','span',text(caption)));caption.remove()}
+ return frame;
+}
+function sceneActions(list){
+ const choices=[],rest=[];
+ for(const btn of list){
+  const art=$(btn,':scope > :is(.forest-choice-art,.secret-panel,.tale-panel,.special-panel,.riddle-panel)');
+  if(!art){rest.push(btn);continue}
+  const picture=art.matches('.forest-choice-art')?art.firstElementChild:art;
+  const label=text($(btn,':scope > strong'))||text($(art,'figcaption'))||picture?.getAttribute('aria-label')||'';
+  $(picture,'figcaption')?.remove();
+  const strong=$(btn,':scope > strong')||el('','strong',label);
+  const thumb=el('mp-scene-thumb','span');
+  art.replaceWith(thumb);thumb.append(picture);
+  thumb.after(strong);
+  btn.classList.remove('forest-event-choice');
+  btn.classList.add('mp-scene-choice');
+  choices.push(btn);
+ }
+ const grid=choices.length&&wrap('mp-scene-choices'+(choices.length===2?' mp-two':''),choices);
+ return wrap('mp-scene-actions',grid,rest);
+}
+// The village sells potions, seals, items and two rare weapons: one kind per page.
+function forestVillage(b,root,place,listen){
+ const kinds=[t('ยา','Potions','药剂'),t('ผนึก','Seals','封印'),t('ไอเทม','Items','物品'),t('อาวุธ','Weapons','武器')];
+ const groups=kinds.map(()=>[]);
+ for(const row of all(root,':scope > .lst > .item')){
+  const c=CON[$(row,'[data-v]')?.dataset.v]||{};
+  groups[c.seal?1:c.hp||c.mp||c.rev||c.cure?0:2].push(row);
+ }
+ const gear=$(root,'.village-gear');
+ groups[3]=all(gear,':scope > .item');
+ const cont=place.act.find(n=>n.dataset.a==='cont');
+ b.top(group(cont,listen));
+ const shortcuts=group();
+ b.top(shortcuts);
+ const greet=text(root.querySelector(':scope > p'));
+ groups.forEach((rows,i)=>{
+  if(!rows.length)return;
+  b.topic(kinds[i],{count:true});
+  const note=i===0?greet:i===3?all(gear,':scope > h3,:scope > small').map(text).join(' · '):'';
+  let first,lead=note&&el('mp-scene-note','p',note);
+  for(const row of rows){
+   const cell=b.add(kinds[i],[lead,row],{style:'mp-ware'});
+   first??=cell;lead=null;
+  }
+  shortcuts.append(jump(b,kinds[i],first));
+ });
+ return shortcuts;
+}
+function forestSearch(aside){
+ const box=$(aside,'#walkQuestSearch'),leave=$(aside,':scope > button'),heading=$(aside,':scope > h2');
+ if(!box)return;
+ const name=text(heading);
+ const b=forestBook=createBook(aside,'zone','zone:search:'+name);
+ b.book.classList.add('mp-scene');
+ b.top(group(title(name),leave));
+ const found=children(box).filter(n=>!n.hidden);
+ b.topic(t('ร่องรอยภารกิจ','Quest clue','任务线索'));
+ for(const n of found){
+  if(n.matches('.quest-event'))b.add(name,eventPage(n,text($(n,':scope > h3')),text($(n,':scope > .quest-event-kicker'))),{full:true});
+  else b.add(name,n.matches('button')?sceneActions([n]):card(n));
+ }
+ b.topic();
+ b.mount();
+}
+forestWide&&forestWide.addEventListener?.('change',()=>{
+ const main=document.querySelector('#app > main');
+ if(typeof render==='function'&&main&&(forestBook?.book.isConnected||$(main,'.forest-walk-story:not([hidden]),.forest-travel-stage,[data-a=taleTalkBack]')))render();
+});
+
 function setupMenu(app){
  const main=$(app,':scope > main');
  if(!main||books.has(main))return;
+ if(['zone','story'].includes(app.dataset.screen)&&(app.dataset.screen==='zone'||$(main,'#worldTales [data-a=taleTalkBack]')))return forestScene(main);
  const stack=$(main,':scope > .stack,:scope > article.beast-story');
  let kind=app.dataset.screen;
  if(!stack||main.matches('.online-combat-screen')||$(main,'.walk-battle-split,.walk-battle-panel,#combat,.hex-battle,.online-combat-screen'))return;

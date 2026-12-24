@@ -1822,26 +1822,26 @@ body.dungeon-party-menu #roomPanel button{min-height:39px;margin:0;padding:5px 1
 #townDialog.mp-quests #dialogChoices .mp-told>*{margin:0!important}
 #townDialog.mp-quests #dialogChoices .mp-steps ol{margin:0;padding:0;display:grid;gap:7px}
 #townDialog.mp-quests #dialogChoices .mp-steps li{margin:0;line-height:1.4}
-#townDialog.mp-quests #dialogChoices .mp-cell>.mp-choice{display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px;margin:0}
-#townDialog.mp-quests #dialogChoices .mp-choice>.quest-event-scene{flex:none;min-height:0;margin:0;max-width:none;height:auto;width:min(100%,calc(clamp(96px,var(--mp-height) - 330px,250px) * var(--ratio)))}
-#townDialog.mp-quests #dialogChoices .mp-choice-copy{display:grid;gap:8px;width:100%;min-width:0}
-#townDialog.mp-quests #dialogChoices .mp-choice-copy>*{margin:0!important}
-#townDialog.mp-quests #dialogChoices .mp-choice-head{display:grid;gap:1px}
-#townDialog.mp-quests #dialogChoices .mp-choice-head small{font-size:12px;line-height:1.35;color:#c8c7a8}
-#townDialog.mp-quests #dialogChoices .mp-choice .quest-event-rewards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-#townDialog.mp-quests #dialogChoices .mp-choice .quest-event-rewards li{padding:4px 7px;gap:7px;font-size:12.5px;line-height:1.3;min-width:0}
-#townDialog.mp-quests #dialogChoices .mp-choice .quest-event-rewards img{width:28px;height:28px}
-#townDialog.mp-quests #dialogChoices .mp-choice .quest-event-speech{gap:10px;padding:0;border:0;background:none;min-height:0}
-#townDialog.mp-quests #dialogChoices .mp-choice .quest-event-speech>img{width:46px;height:58px}
-#townDialog.mp-quests #dialogChoices .mp-choice .quest-event-speech p{margin:2px 0 0!important;font-size:14px;line-height:1.4}
-#townDialog.mp-quests #dialogChoices .mp-choice .quest-event-result{padding:7px 10px;font-size:13px;line-height:1.35}
-#townDialog.mp-quests #dialogChoices .mp-choice .quest-event-next{display:flex;padding:6px 8px;gap:9px}
-#townDialog.mp-quests #dialogChoices .mp-choice .quest-event-next>img{width:38px;height:42px}
-#townDialog.mp-quests #dialogChoices .mp-choice .quest-event-next :is(b,span){font-size:13px;line-height:1.3}
-#townDialog.mp-quests #dialogChoices .mp-choice button.quest-answer{width:100%;min-height:46px;padding:8px 24px!important;font-size:14px;line-height:1.35;text-align:center;white-space:normal}
-#townDialog.mp-quests #dialogChoices .mp-wide .mp-cell>.mp-choice{flex-direction:row;gap:12px;padding:8px 10px}
-#townDialog.mp-quests #dialogChoices .mp-wide .mp-choice>.quest-event-scene{width:min(36%,calc((var(--mp-height) - 20px) * var(--ratio)))}
-#townDialog.mp-quests #dialogChoices .mp-wide .mp-choice-copy{flex:1;gap:6px}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-cell>.mp-choice{display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px;margin:0}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice>.quest-event-scene{flex:none;min-height:0;margin:0;max-width:none;height:auto;width:min(100%,calc(clamp(96px,var(--mp-height) - 330px,250px) * var(--ratio)))}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice-copy{display:grid;gap:8px;width:100%;min-width:0}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice-copy>*{margin:0!important}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice-head{display:grid;gap:1px}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice-head small{font-size:12px;line-height:1.35;color:#c8c7a8}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-rewards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-rewards li{padding:4px 7px;gap:7px;font-size:12.5px;line-height:1.3;min-width:0}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-rewards img{width:28px;height:28px}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-speech{gap:10px;padding:0;border:0;background:none;min-height:0}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-speech>img{width:46px;height:58px}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-speech p{margin:2px 0 0!important;font-size:14px;line-height:1.4}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-result{padding:7px 10px;font-size:13px;line-height:1.35}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-next{display:flex;padding:6px 8px;gap:9px}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-next>img{width:38px;height:42px}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-next :is(b,span){font-size:13px;line-height:1.3}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice button.quest-answer{width:100%;min-height:46px;padding:8px 24px!important;font-size:14px;line-height:1.35;text-align:center;white-space:normal}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-wide .mp-cell>.mp-choice{flex-direction:row;gap:12px;padding:8px 10px}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-wide .mp-choice>.quest-event-scene{width:min(36%,calc((var(--mp-height) - 20px) * var(--ratio)))}
+:is(#townDialog.mp-quests #dialogChoices,#app) .mp-wide .mp-choice-copy{flex:1;gap:6px}
 @media (orientation:portrait){
  #townDialog.mp-quests #dialogChoices .mp-intro .mp-panel>.quest-event-scene{align-self:center;justify-self:center;height:auto;width:min(100%,calc(min(24dvh,210px) * var(--ratio)))}
 }
@@ -1852,18 +1852,18 @@ body.dungeon-party-menu #roomPanel button{min-height:39px;margin:0;padding:5px 1
  #townDialog.mp-quests #dialogChoices .mp-intro>.mp-panel>.quest-event-next{grid-column:2;margin:0}
  #townDialog.mp-quests #dialogChoices .mp-intro>.mp-panel>.quest-main-badge{grid-area:3/2;justify-self:start}
  #townDialog.mp-quests #dialogChoices .mp-told{gap:5px;padding:8px 10px}
- #townDialog.mp-quests #dialogChoices .mp-choice:has(.quest-answer) .mp-choice-head{display:none}
- #townDialog.mp-quests #dialogChoices .mp-choice-head{grid-auto-flow:column;justify-content:start;align-items:baseline;gap:9px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-rewards{grid-template-columns:repeat(4,minmax(0,1fr))}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-rewards li{padding:2px 5px;font-size:11px;gap:4px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-rewards img{width:22px;height:22px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-speech>img{width:34px;height:42px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-speech p{font-size:12.5px;line-height:1.3}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-result{padding:4px 8px;font-size:12px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-next{padding:3px 6px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-next>img{width:28px;height:32px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-next :is(b,span,small){font-size:11.5px;line-height:1.25}
- #townDialog.mp-quests #dialogChoices .mp-choice button.quest-answer{min-height:38px;font-size:12.5px;padding:4px 24px!important;line-height:1.25}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice:has(.quest-answer) .mp-choice-head{display:none}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice-head{grid-auto-flow:column;justify-content:start;align-items:baseline;gap:9px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-rewards{grid-template-columns:repeat(4,minmax(0,1fr))}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-rewards li{padding:2px 5px;font-size:11px;gap:4px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-rewards img{width:22px;height:22px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-speech>img{width:34px;height:42px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-speech p{font-size:12.5px;line-height:1.3}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-result{padding:4px 8px;font-size:12px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-next{padding:3px 6px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-next>img{width:28px;height:32px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-next :is(b,span,small){font-size:11.5px;line-height:1.25}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice button.quest-answer{min-height:38px;font-size:12.5px;padding:4px 24px!important;line-height:1.25}
 }
 @media (orientation:portrait){.mp-book .mp-siege-note{flex:1;min-width:0}}
 /* A quest given by a person: the portrait stays beside the list on tall screens. While one quest
@@ -1882,13 +1882,70 @@ body.dungeon-party-menu #roomPanel button{min-height:39px;margin:0;padding:5px 1
  #townDialog.mp-quests.has-npc-speaker[open] .npc-dialog-footer>#closeDialog{width:100%!important;min-height:35px!important;height:35px!important;padding:2px 8px!important;font-size:13px}
 }
 @media (orientation:portrait) and (max-height:700px){
- #townDialog.mp-quests #dialogChoices .mp-cell>.mp-choice{gap:6px;padding:8px 9px}
- #townDialog.mp-quests #dialogChoices .mp-choice>.quest-event-scene{width:min(100%,calc(clamp(74px,var(--mp-height) - 270px,250px) * var(--ratio)))}
- #townDialog.mp-quests #dialogChoices .mp-choice-copy{gap:5px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-speech>img{width:36px;height:46px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-speech p{font-size:13px;line-height:1.32}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-result{padding:5px 8px;font-size:12.5px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-next{padding:4px 7px}
- #townDialog.mp-quests #dialogChoices .mp-choice .quest-event-next>img{width:30px;height:34px}
- #townDialog.mp-quests #dialogChoices .mp-choice button.quest-answer{min-height:42px;padding:6px 20px!important;font-size:13px;line-height:1.3}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-cell>.mp-choice{gap:6px;padding:8px 9px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice>.quest-event-scene{width:min(100%,calc(clamp(74px,var(--mp-height) - 270px,250px) * var(--ratio)))}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice-copy{gap:5px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-speech>img{width:36px;height:46px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-speech p{font-size:13px;line-height:1.32}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-result{padding:5px 8px;font-size:12.5px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-next{padding:4px 7px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice .quest-event-next>img{width:30px;height:34px}
+ :is(#townDialog.mp-quests #dialogChoices,#app) .mp-choice button.quest-answer{min-height:42px;padding:6px 20px!important;font-size:13px;line-height:1.3}
 }
+/* Forest encounters on tall screens: scene, text and answers on one page. */
+#app .forest-walk-story.mp-host{padding:5px 9px 26px;overflow:hidden;background:transparent}
+#app main:has(>.forest-walk-layout>.forest-walk-story.mp-host){overflow:hidden!important}
+#app main:has(>.forest-walk-layout>.forest-walk-story.mp-host)>[data-a=surrender]{display:none}
+#app .mp-scene .mp-scene-title{display:grid;gap:2px;padding:0 2px}
+#app .mp-scene .mp-scene-title :is(h2,h3){margin:0;font-size:19px;line-height:1.3;color:var(--gold)}
+#app .mp-scene .mp-scene-title :is(small,.sub){margin:0;font-size:12px;line-height:1.35}
+#app .mp-scene .mp-scene-title .row{margin:0;gap:8px;align-items:center}
+#app .mp-scene .mp-scene-art,#app .mp-scene .mp-scene-thumb{position:relative;display:block;overflow:hidden;container-type:size;border-radius:10px;box-shadow:0 0 0 1px #deb66b77}
+#app .mp-scene .mp-scene-art{height:100%}
+#app .mp-scene :is(.mp-scene-art,.mp-scene-thumb)>:not(.mp-scene-caption){position:absolute;top:50%;left:50%;width:100%;height:100%;max-width:none;max-height:none;margin:0;transform:translate(-50%,-50%);border:0;border-radius:0;display:block;object-fit:cover}
+@supports(width:1cqh){
+ #app .mp-scene :is(.mp-scene-art,.mp-scene-thumb)>:not(.mp-scene-caption){width:max(100%,calc(100cqh * var(--crop-ratio,1.5)));height:auto;aspect-ratio:var(--crop-ratio,1.5)}
+}
+#app .mp-scene .mp-scene-caption{position:absolute;inset:auto 0 0;padding:22px 11px 8px;background:linear-gradient(transparent,#061019e0);font-size:14px;font-weight:700;line-height:1.35;color:#fff3d4}
+#app .mp-scene .mp-scene-portal{height:100%}
+#app .mp-scene .mp-scene-portal>.secret-portal{height:100%;min-height:0;max-height:none;margin:0}
+#app .mp-scene .mp-scene-read{padding:9px 12px;font-size:14.5px;line-height:1.5}
+#app .mp-scene .mp-scene-read>*{margin:0}
+#app .mp-scene .mp-scene-read :is(p,blockquote){margin:0;line-height:1.5}
+#app .mp-scene .mp-scene-read>:is(p,blockquote,h3,details,.card)+*{margin-top:6px}
+#app .mp-scene .mp-scene-read :is(h3){font-size:15.5px;line-height:1.35;color:var(--gold)}
+#app .mp-scene .mp-scene-read>.card{background:none;border:0;padding:0;box-shadow:none}
+#app .mp-scene .mp-scene-read>.card::before,#app .mp-scene .mp-scene-read>.card::after{display:none}
+#app .mp-scene .mp-scene-actions{display:grid;gap:6px}
+#app .mp-scene .mp-scene-actions>.btn{width:100%;margin:0!important;min-height:44px;font-size:14.5px}
+#app .mp-scene .mp-scene-actions.mp-abreast{grid-template-columns:repeat(2,minmax(0,1fr))}
+#app .mp-scene .mp-scene-actions.mp-abreast>.btn{font-size:13px;line-height:1.3;white-space:normal}
+#app .mp-scene .mp-scene-choices{display:grid;gap:6px}
+#app .mp-scene .mp-scene-choices.mp-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+#app .mp-scene button.mp-scene-choice{display:grid!important;grid-template-columns:92px minmax(0,1fr);align-items:center!important;justify-content:stretch!important;gap:10px;min-height:56px;height:auto;width:100%;margin:0;padding:5px!important;text-align:left;border:1px solid #caab70;border-radius:11px;background:linear-gradient(#204553,#0f2a38);color:#fff3d4;overflow:hidden;white-space:normal}
+#app .mp-scene button.mp-scene-choice>.mp-scene-thumb{height:46px;border-radius:7px}
+#app .mp-scene button.mp-scene-choice>strong{align-self:center;margin:0;padding:0;font-size:14px;line-height:1.35;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#app .mp-scene .mp-two>button.mp-scene-choice{grid-template-columns:minmax(0,1fr);gap:5px;align-content:start}
+#app .mp-scene .mp-two>button.mp-scene-choice>.mp-scene-thumb{height:78px}
+#app .mp-scene .mp-two>button.mp-scene-choice>strong{text-align:center;align-self:center}
+#app .mp-scene button.mp-scene-choice:disabled{opacity:.55}
+#app .mp-scene.mp-tight .mp-scene-title{gap:0}
+#app .mp-scene.mp-tight .mp-scene-title :is(h2,h3){font-size:17px;line-height:1.25}
+#app .mp-scene.mp-tight .mp-scene-read{padding:7px 10px;font-size:14px;line-height:1.42}
+#app .mp-scene.mp-tight .mp-scene-read :is(p,blockquote){line-height:1.42}
+#app .mp-scene.mp-tight .mp-scene-actions>.btn{min-height:40px;font-size:14px}
+#app .mp-scene.mp-tight .mp-scene-choices:not(.mp-two):has(>:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}
+#app .mp-scene.mp-tight .mp-scene-choices:has(>:nth-child(2))>button.mp-scene-choice{grid-template-columns:minmax(0,1fr);gap:4px;align-content:start;padding:4px!important;min-height:0}
+#app .mp-scene.mp-tight .mp-scene-choices:has(>:nth-child(2))>button.mp-scene-choice>.mp-scene-thumb{height:46px}
+#app .mp-scene.mp-tight .mp-scene-choices:has(>:nth-child(2))>button.mp-scene-choice>strong{text-align:center;font-size:13px;line-height:1.28}
+#app .mp-scene .mp-scene-units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+#app .mp-scene .mp-scene-units .secret-status-row{padding:5px 0}
+#app .mp-scene .mp-scene-units .secret-status-row span{font-size:12px}
+#app .mp-scene .mp-scene-note{margin:0 2px;font-size:12.5px;line-height:1.4;color:#b3cad5}
+#app .mp-scene .mp-ware>.item{margin:0;padding:4px 9px;min-height:0;align-items:center}
+#app .mp-scene .mp-ware>.item b{font-size:14px;line-height:1.3}
+#app .mp-scene .mp-ware>.item small{font-size:12px;line-height:1.32}
+#app .mp-scene .mp-scene-about{padding:9px 12px}
+#app .mp-scene .mp-scene-about :is(h2,p){margin:0;line-height:1.4}
+#app .mp-scene .mp-scene-about h2{font-size:17px}
+#app .mp-scene .mp-scene-about .card{padding:0;border:0;background:none;box-shadow:none}
