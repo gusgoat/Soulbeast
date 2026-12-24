@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>Soulbeast · ลองเมนู</title>
+<style>html,body{margin:0;height:100%;background:#0b1722;color:#ffe0a0;font:16px/1.5 system-ui,sans-serif}p{position:fixed;inset:0;margin:0;display:grid;place-content:center;text-align:center;padding:24px}</style></head>
+<body><p id="mt-wait">กำลังเปิดเมนู…</p>
+<script id="mt-state" type="text/plain">(opt)=>{
+ const P=S.P;
+ const cls=opt.cls||Object.keys(CLS).find(k=>tierOf(k)===2&&chain(k)[0]==='swordsman')||P.cls;
+ P.cls=cls;P.lv=42;P.exp=1234;P.gold=125430;P.free=12;P.country='green';P.zoneMax=7;P.score=2380;P.cleared=3;
+ for(const k of Object.keys(CON))P.items[k]=(k.length*7)%23+1;
+ const spk=Object.keys(SP).filter(k=>!SP[k].noseal&&!SP[k].boss);
+ let n=0;for(const k of spk){(SP[k].parts||[]).forEach((_,i)=>{if(n<34&&(n+i)%2===0)P.parts[k+'|'+i]=n%9+1;n++})}
+ P.pets=[];P.party=[];P.carried=[];P.uid=1;
+ for(let i=0;i<12;i++){const k=spk[(i*5+3)%spk.length];const p=mkPet(k,20+i*2);p.name=undefined;P.pets.push(p);P.seen[k]=1;P.caught[k]=1;(P.seenForms[k]??=[]).push(p.form)}
+ P.carried=P.pets.slice(0,opt.carry||6).map(p=>p.uid);P.party=P.pets.slice(0,2).map(p=>p.uid);
+ for(const k of spk.slice(0,30))P.seen[k]=1;
+ const slots={};for(const id of Object.keys(EQ)){const s=EQ[id].slot;(slots[s]??=[]).push(id)}
+ P.owned=[];
+ const can=id=>{const e=EQ[id];try{return typeof canUse==='function'?canUse(e,cls):true}catch{return true}};
+ for(const s of Object.keys(slots)){const ok=slots[s].filter(can);if(ok[4]&&s!=='weapon')P.eq[s]=ok[4];ok.slice(5,8).forEach(id=>P.owned.push(id))}
+ const ws=slots.weapon.filter(id=>{const e=EQ[id];return !e.cls||[].concat(e.cls).some(c=>chain(cls).includes(c))});if(ws[3])P.eq.weapon=ws[3];ws.slice(4,8).forEach(id=>P.owned.push(id));
+ try{normalizePack()}catch(e){console.log('pack',e.message)}
+ P.hp=Math.round(pStats().hp*.62);P.mp=Math.round(pStats().mp*.5);
+ P.pets[1].hp=Math.round(P.pets[1].hp*.4);
+ // ออนไลน์จำลอง
+ const names=['พายุเหนือ','ลมหวน','Aria','เมฆา','สายน้ำ','Kong','จันทรา','ดาวประกาย','หมอกขาว','Ryu','ธารา','ปักษา'];
+ const now=Date.now();
+ const fr=(i,on)=>({id:'F'+i,code:'F'+i,name:names[i%12]+(i>11?i:''),lv:20+i,cls:Object.keys(CLS)[i%8],gender:i%2?'male':'female',online:on,lastSave:now-3600e3*i});
+ COMMUNITY.ready=true;COMMUNITY.serverTime=now;COMMUNITY.friends=[0,1,2,3,4,5].map(i=>fr(i,i<3));COMMUNITY.online=[6,7,8,9].map(i=>fr(i,true));COMMUNITY.friendRequests={incoming:[fr(10,true)],outgoing:[fr(11,false)]};
+ GACHA.coupons=37;GACHA.rarePity=3;GACHA.legendPity=22;
+ LB.rows=names.map((x,i)=>({pid:'p'+i,name:x,level:60-i*2,cls:Object.keys(CLS)[i%8],clsName:Object.values(CLS)[i%8].n,gender:'male',seen:40-i,caught:30-i,score:9000-i*300,clears:i%3,gold:i*999,power:9999-i}));
+ const G={id:'G1',name:'พันธมิตรพันผนึก',flag:'fenrir',level:3,score:8200,members:8,memberCount:8,leader:'M0',leaderName:'พายุเหนือ'};
+ const mem=names.slice(0,8).map((x,i)=>({id:'M'+i,name:x,lv:50-i,cls:Object.keys(CLS)[i%8],role:i?'member':'leader',activity:900-i*60,monthPoints:120-i*9,joined:now-864e5*i*9,contribution:900-i*60}));
+ GUILD_UI.data={activity:1520,coupons:37,monthPoints:210,guild:{...G,rank:4,mine:'M0',role:'leader',members:mem,applications:[{id:'A1',name:'ปักษา',lv:33,cls:Object.keys(CLS)[2]}]},ranks:names.map((x,i)=>({...G,id:'G'+i,name:'กิล'+x,score:9000-i*500,level:4-(i>>2),members:12-i,warScore:300-i*20,rank:i+1})),guilds:[],mine:{id:'M0'},defense:{ready:true,pets:P.carried.slice(0,2)},war:{open:true,used:false,period:'2026-W52',targets:[1,2,3].map(i=>({...G,id:'T'+i,name:'กิล'+names[i],warScore:200-i*30}))}};
+ GUILD_UI.data.rankings=GUILD_UI.data.ranks;GUILD_UI.data.leaderboard=GUILD_UI.data.ranks;
+ CAMP.pets=P.carried.slice(0,2);CAMP.used=1;CAMP.rows=names.slice(0,6).map((x,i)=>({id:'C'+i,code:'C'+i,name:x,lv:40-i,cls:Object.keys(CLS)[i%8],clsName:Object.values(CLS)[i%8].n,camp:300-i*20,score:300-i*20,pets:[{sp:spk[i],lv:30,name:SP[spk[i]].n}],pet:{sp:spk[i],lv:30,form:0}}));
+ WORLD.used=1;
+ COUNTRY_WAR.code=ensureCode();COUNTRY_WAR.mail=names.slice(0,7).map((x,i)=>({id:'m'+i,kind:'daily',from:'สงครามอาณาจักร',subject:'รางวัลรายวันประเทศ',at:new Date(now-864e5*i).toISOString(),week:'2026-12-'+(24-i),read:i>1,pool:{capitals:1,cities:2,villages:3},members:9,gold:1200,coupons:0}));COUNTRY_WAR.dismissedReady=true;
+ save=()=>{};window.__spk=spk;
+ return {cls,pets:P.pets.length,owned:P.owned.length,eq:P.eq,items:Object.keys(P.items).length,parts:Object.keys(P.parts).length,tabs:0};
+}
+</script>
+<script id="mt-guard" type="text/plain">
+// หน้าลอง: ใช้ตัวละครสมมติ ไม่ต่อเซิร์ฟเวอร์ ไม่แตะเซฟจริง
+(()=>{const live=u=>/\/(?:functions|rest|auth|realtime)\/v1/.test(u)||/onrender\.com/.test(u);
+ try{for(const k of Object.keys(localStorage))if(/^(soulbeast|sealbeast)/.test(k)&&!/language|audio/.test(k))localStorage.removeItem(k);sessionStorage.removeItem('soulbeast-online-walk-v1')}catch{}
+ const ask=window.fetch;window.fetch=function(u,o){const s=typeof u==='string'?u:u?.url||String(u);
+  if(live(s))return Promise.resolve(new Response(JSON.stringify({ok:false,error:'หน้าลองเมนูไม่ได้ต่อเซิร์ฟเวอร์'}),{status:200,headers:{'Content-Type':'application/json'}}));
+  return ask.call(this,u,o)};
+ const Socket=window.WebSocket;window.WebSocket=function(u,p){if(live(String(u)))throw new Error('offline');return new Socket(u,p)};
+})();
+</script>
+<script id="mt-panel" type="text/plain">
+(()=>{const OLD=__OLD__,LIST=[
+ ['ปรับใหม่',[['ตัวละคร','hero',{hero:'stat'}],['ของที่สวม','hero',{hero:'gear'}],['สกิล','hero',{hero:'skill'}],['ทีมอสูร','team',{team:'team'}],['อสูร 1 ตัว','team',{petView:1}],['กระเป๋า','bag',{}],['ตั้งค่า','settings',{}],['บันทึกเรื่องราว','story',{}],['จู่โจมค่าย','camp',{}],['บอสโลก','world',{}],['PvP','pvp',{}],['ตารางธาตุ','elements',{}],['อันดับ','leader',{}],['จดหมาย','mail',{}]]],
+ ['คงเดิม',[['ร้านค้า','shop',{}],['ตีบวก','forge',{}],['สมุดอาวุธ','weaponbook',{}],['สมุดอสูร','bestiary',{}],['กิลด์','guild',{}],['เพื่อน','friends',{}],['กาชา','gacha',{}],['หอคอย','arena',{}]]]];
+ const css=document.createElement('style');css.textContent=`#mt-tab{position:fixed;z-index:2147483000;left:0;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;border:1px solid #d8b36a;border-left:0;border-radius:0 10px 10px 0;background:#14283acc;color:#ffe6b0;font:700 13px/1 system-ui,sans-serif;padding:12px 5px;margin:0;min-height:0;min-width:0;width:auto;height:auto}
+ #mt-list{position:fixed;inset:0;z-index:2147483001;background:#071019f2;color:#f6ead0;overflow:auto;padding:14px max(14px,env(safe-area-inset-left)) 24px;font:15px/1.45 system-ui,sans-serif}#mt-list[hidden]{display:none}
+ #mt-list h2{font:700 16px/1.3 system-ui,sans-serif;color:#ffd98a;margin:14px 0 8px}#mt-list p{margin:0 0 6px;color:#c9d3da}
+ #mt-list div{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+ #mt-list button{all:unset;box-sizing:border-box;text-align:center;border:1px solid #6d7f8c;border-radius:9px;background:#1b3142;padding:11px 6px;cursor:pointer;color:#fff}#mt-list button.on{background:#7c5a22;border-color:#ffd98a}`;
+ const tab=document.createElement('button');tab.id='mt-tab';tab.type='button';tab.textContent='เลือกเมนู'+(OLD?' · แบบเดิม':'');
+ const box=document.createElement('section');box.id='mt-list';box.hidden=true;
+ const show=(scr,ui)=>{S.zone=null;S.battle=null;S.ui=JSON.parse(JSON.stringify(ui));S.screen=scr;render();box.hidden=true;try{sessionStorage.setItem('mt-last',JSON.stringify([scr,ui]))}catch{}};
+ const add=(host,label,fn,on)=>{const b=document.createElement('button');b.type='button';b.textContent=label;if(on)b.className='on';b.addEventListener('click',e=>{e.stopPropagation();fn()});host.append(b)};
+ const flip=old=>{const u=new URL(location.href);old?u.searchParams.set('old','1'):u.searchParams.delete('old');location.replace(u)};
+ const top=document.createElement('div');add(top,'แบบใหม่',()=>OLD?flip(false):box.hidden=true,!OLD);add(top,'แบบเดิม (เทียบ)',()=>OLD?box.hidden=true:flip(true),OLD);add(top,'ปิด',()=>box.hidden=true);
+ const note=document.createElement('p');note.textContent='ตัวละครสมมติ กดเล่นได้ ไม่กระทบเซฟจริง หมุนจอเพื่อดูแนวนอน';box.append(top,note);
+ for(const [name,items] of LIST){const h=document.createElement('h2');h.textContent=name;const d=document.createElement('div');for(const [l,s,u] of items)add(d,l,()=>show(s,u));box.append(h,d)}
+ tab.addEventListener('click',e=>{e.stopPropagation();box.hidden=false});
+ // ปุ่มร้านคูปองพาไปหน้าเติมเงินของเว็บจริง จึงปิดไว้ในหน้าลอง
+ addEventListener('click',e=>{if(e.target.closest?.('[data-a="couponShop"]')){e.preventDefault();e.stopImmediatePropagation();if(typeof toast==='function')toast('ปุ่มร้านคูปองปิดไว้ในหน้าลองเมนู')}},true);
+ let n=0;const wait=setInterval(()=>{if(++n>600)clearInterval(wait);if(typeof S==='undefined'||!S.P||typeof render!=='function'||document.readyState!=='complete')return;clearInterval(wait);
+  setTimeout(()=>{try{(__STATE_FN__)({})}catch(e){console.warn('menu-try',e)}document.head.append(css);document.body.append(tab,box);let last=null;try{last=JSON.parse(sessionStorage.getItem('mt-last'))}catch{}show(...(last||['hero',{hero:'stat'}]));if(!last)box.hidden=false},700)},50);
+})();
+</script>
+<script>
+// เปิดเมนูของเว็บจริง แล้วเปลี่ยนเฉพาะไฟล์จัดหน้า (menu-pages) เป็นชุดทดสอบที่อยู่ข้างหน้านี้
+(async()=>{const OLD=new URLSearchParams(location.search).get('old')==='1',GAME='https://soulbeast.online/';
+ const read=async u=>{for(let n=0;;n++){const r=await fetch(u,{cache:n?'reload':'default'}).catch(()=>null);if(r?.ok)return r.text();if(n>3)throw new Error(r?.status||'เครือข่าย');await new Promise(ok=>setTimeout(ok,900*(n+1)))}};
+ try{const part=id=>document.getElementById(id).textContent,s=x=>'<scr'+'ipt>'+x+'</scr'+'ipt>';
+  let [t,js,css]=await Promise.all([read(GAME+'tools/town-walk-demo/menu-play-1.html'),OLD?'':read('menu-pages.js'),OLD?'':read('menu-pages.css')]);
+  if(!OLD){if(js.includes('</scr'+'ipt'))throw new Error('menu-pages.js');
+   css=css.replace(/url\((['"]?)([^'")]+)\1\)/g,(m,q,x)=>/^(data:|#|https?:)/.test(x)?m:`url("${new URL(x.replace(/^\/Soulbeast\//,'/'),GAME+'tools/town-walk-demo/').href}")`);
+   let hit=0;t=t.replace(/<link rel="stylesheet" href="[^"]*menu-pages\.css[^"]*">/,()=>{hit++;return '<style>'+css+'</style>'}).replace(/<script src="[^"]*menu-pages\.js[^"]*"><\/script>/,()=>{hit++;return s(js)});if(hit!==2)throw new Error('menu-pages')}
+  t=t.replaceAll('src="../hemant-walk-demo/','src="'+GAME+'tools/hemant-walk-demo/').replace(/<base [^>]*>/,'');
+  const panel=part('mt-panel').replace('__OLD__',()=>String(OLD)).replace('__STATE_FN__',()=>part('mt-state'));
+  t=t.replace(/<head>/i,m=>m+'<base href="'+GAME+'">'+s(part('mt-guard')));const end=t.lastIndexOf('</body>');t=t.slice(0,end)+s(panel)+t.slice(end);
+  document.open();document.write(t);document.close();
+ }catch(e){document.getElementById('mt-wait').textContent='เปิดเมนูไม่สำเร็จ ลองโหลดหน้านี้ใหม่ ('+(e.message||e)+')'}
+})();
+</script></body></html>
