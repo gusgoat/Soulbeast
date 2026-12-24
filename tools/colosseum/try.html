@@ -40,6 +40,14 @@ import {bindWalkJoystick} from './walk-joystick.mjs?v=colosseum-walk-tools-1';
 import {cast as useSkill,fieldWalk,skillOf,skillView,updateSkills} from './abilities.mjs?v=tower-repair-1';
 import {CELL,FLAT,TEAM_ARENA} from './arena.mjs?v=tower-repair-1';
 const $=id=>document.getElementById(id),params=new URLSearchParams(location.search);
+// ภาพนิ่งแทนตัวละครระหว่างรอโมเดล 3 มิติ หรือเมื่อเครื่องเปิด 3 มิติไม่ได้
+const STILL={'swordsman-male':'fbd9b2c4fc18307f73f70cbc32d7095a49e19fecb32197f0c7deba503e6a6b5a','gladiator-male':'28899c33aa9cec24944bf950ad5c8e1cc61725dec2901c5261ab0e9e038ddf00','mage-male':'e556a89febc08edb96fa1b91f9a7ed1a8ece8b72869e5f0c64a48814778c0bcc','gunner-male':'b0dbe140a6d4944c87f15e54179e19fe5c58b04bf9493b50fe1dd2e7a755daa1','summoner-male':'07c0e45cb63856415935227554210d7c3b99c8fdbce2180fb35a9bb6c375a00c','druid-male':'ca4e06d2f2dd1c101e37685021b8d448cebb6ca949946fe8b77b26f58a0cc83b','archer-male':'e0393c8d43951ff5b7e1b2e29c7c4d748ecc97b4f5a80c22b34a49949289b1de','merchant-male':'883b13b45ab78e5503b636abeb984390b223642b9b58a12097538c360fabc287','thief-male':'033264f180a2d2c64a7e656ee0ec99f87b411b4ea3102e9c0f74ab3872e1099c','gladiator-female':'7c00df62df6a469633c857be48fcd8929176d33ca909aba2089701aeaca0b6f1','mage-female':'9f50556da5c36795130cd788ffa6ac50eeb0833cdcfa0fc12d8305c4d61d2e00','druid-female':'ec516a7e595074fa8f27296e76f8b4dec7be71ab7292991ba18d406d94eb7771'},stills={};
+function still(c,key,x,y){
+ const id=STILL[key];if(!id)return false;
+ const im=stills[key]??=Object.assign(new Image(),{src:'https://zycmmtvubzyxduxqpuzl.supabase.co/storage/v1/object/public/soulbeast-game-assets/battle-ui-v1/'+id+'/assets/roster/'+key+'-idle.webp'});
+ if(!im.naturalWidth)return false;
+ const h=128,w=h*im.naturalWidth/im.naturalHeight;c.drawImage(im,x-w/2,y-h+5,w,h);return true;
+}
 // บนลิงก์ทดสอบ เกมไม่ได้อยู่ที่ /Soulbeast/ จึงโหลดตัวละคร 3 มิติจากโฟลเดอร์ข้าง ๆ แทน
 if(params.get('actors')!=='stub'){
  const catalog=import('../hemant-walk-demo/packlord-3d/actor-catalog.mjs?v=field-cast-1');
@@ -48,7 +56,7 @@ if(params.get('actors')!=='stub'){
   return {sync(k){if(!k||k===key)return;key=k;actor?.dispose();actor=null;const mine=++ticket;
     catalog.then(c=>c.hasActor(k,{beast})&&c.loadActor(k,{beast,primary})).then(a=>{if(mine===ticket&&a)actor=a;else a?.dispose?.();}).catch(()=>{});},
    release(){ticket++;key='';actor?.dispose();actor=null;},get ready(){return !!actor;},get supported(){return true;},
-   get attackOrigin(){return actor?.attackOrigin??null;},draw(...a){return actor?.draw(...a)||false;}};
+   get attackOrigin(){return actor?.attackOrigin??null;},draw(...a){return actor?.draw(...a)||still(a[0],key,a[1],a[2]);}};
  };
 }
 const KITS=[['swordsman','ดาบอัสนีย์กัมปนาท','นักดาบ'],['gladiator','โล่ศักดิ์สิทธิ์','กลาดิเอเตอร์'],['mage','อุกกาบาตถล่ม','นักเวท'],['gunner','ยิงระเบิด','มือปืน'],['summoner','วาร์ปและวงฟื้นพลัง','นักอัญเชิญ'],['druid','แปลงร่างเหยี่ยว','ดรูอิด'],['archer','ล่องหน','นักธนู'],['merchant','ทุ่นระเบิด','พ่อค้า']];
@@ -62,7 +70,7 @@ addEventListener('keydown',e=>{keys.add(e.key.toLowerCase());if(e.key===' '&&!e.
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 let room,me,now=1e6,acc=0;
 function put(p,dx,dy){p.x=HOME.x+dx;p.y=HOME.y+dy/FLAT;p.warp=(p.warp||0)+1;}
-const SPOTS=[[-104,-118],[4,-196],[112,-128],[136,26],[-134,34]];
+const SPOTS=[[-112,-150],[10,-136],[124,-158],[152,36],[-150,44]];
 function setup(cls){
  // สนามย่อ: ใช้กติกาสกิลจริงจาก abilities.mjs แต่ไม่เปิดระบบต่อสู้ ป้อม หรือคะแนน
  room={phase:'match',solo:false,arena:TEAM_ARENA,zone:null,score:[0,0],players:[],infantry:[],shadows:[],bases:[],mines:[],meteors:[],fieldFx:[],baseEffects:[],
