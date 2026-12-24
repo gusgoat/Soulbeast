@@ -9797,5 +9797,19 @@ const SealVFX=(()=>{
  };
 
 }
+ // The skill practice room (skill-fx/try.html) drives turns in practice mode. No other host defines this callback.
+ if(lab.practice&&parent!==window)try{parent.skillTryRoom?.({
+   H,get s(){return s;},get busy(){return busy;},get planning(){return planning;},
+   make:teams=>H.create('custom',false,teams,prepareManualFighter),
+   load(next){epoch++;clearTimeout(timer);cutscenes.cancel();areaEffects.clear();resetSprites();s=next;picked=[null,null];auto=false;petAuto=false;rotation=0;syncHillBoard();drawTerrain();ready();},
+   async cast(id,target,area){
+     if(busy||planning||s.winner!==null)return;
+     const version=epoch;busy=true;render();
+     if(area)await castArea(id,target,0,version);else await cast(id,target,version);
+     if(version===epoch)ready();
+   },
+   pass(){H.next(s);ready();},step(){schedule(true);},land(p){if(returnAt(p))ready();},render,
+   status(u){const box=document.createElement('span');showStatusIcons(box,u,true);return box.title;}
+ });}catch{}
 })();
 </script><script type="module" src="/Soulbeast/client/guild-siege-notice.mjs?v=1"></script></body></html>

@@ -46,5 +46,5 @@
 ## ตรวจงาน
 
 1. `node --check battle-ui-v1/skill-fx/grand-fx.js`
-2. รัน `python3 -m http.server 8000` ที่โฟลเดอร์เกม แล้วเปิด `http://localhost:8000/battle-ui-v1/skill-fx/try.html` เลือกสกิลแล้วสู้ได้เลย หน้านี้ใช้หน้าต่อสู้และกติกาจริง ไม่ต้องล็อกอิน
+2. รัน `python3 -m http.server 8000` ที่โฟลเดอร์เกม แล้วเปิด `http://localhost:8000/battle-ui-v1/skill-fx/try.html` ห้องซ้อมนี้ใช้หน้าต่อสู้และกติกาจริง ไม่ต้องล็อกอิน เล่นต่อได้ไม่จำกัดตา (คุมตาผ่าน `parent.skillTryRoom` ท้ายไฟล์ `arena.html` ซึ่งทำงานเฉพาะโหมดฝึก)
 3. ถ้ามีชุดติดตั้ง ให้รัน `check/check_skills.py` กับสกิลที่แก้ ก่อนส่งงานรันครบทุกสกิล
