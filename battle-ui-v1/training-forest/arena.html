@@ -6799,7 +6799,7 @@ async function flightContact(ms,approach){
  // Paint in the SVG board's own units, using the exact cells committed by areaPreview.
 const skillStage=document.createElement('iframe');
 skillStage.hidden=true;skillStage.setAttribute('aria-hidden','true');
-skillStage.src='../skill-fx/stage.html?v=grand-fx-5';
+skillStage.src='../skill-fx/stage.html?v=grand-fx-5-alpha1';
 const skillStageReady=new Promise(resolve=>skillStage.addEventListener('load',resolve,{once:true}));
 document.body.append(skillStage);
 const skillRuntime=()=>skillStage.contentWindow?.skillFx;

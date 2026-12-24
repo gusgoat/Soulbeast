@@ -9218,7 +9218,15 @@ function classicStamp(id,x,y,width,opacity=1,rotation=0,mirror=false){
   drawStamp(id,x,y,width,opacity,rotation,mirror);
 }
 function drawStamp(id,x,y,width,opacity,rotation,mirror){
-  const image=images[id];if(!image?.naturalWidth)return;const height=width*image.height/image.width;
+  // Use the same cached transparent flare for airbursts, coins and muzzle flashes.
+  const flare=id==='steam-cannon-flare';
+  const image=flare?steamMuzzleLight():images[id];
+  if(flare&&!image){
+    ctx.save();ctx.globalAlpha=clamp(opacity);
+    fieldGlow(ctx,x,y,width*.38,'#ffbd62');ctx.restore();return;
+  }
+  if(!flare&&!image?.naturalWidth)return;
+  const height=width*image.height/image.width;
   ctx.save();ctx.translate(x,y);ctx.rotate(rotation);if(mirror)ctx.scale(-1,1);
   ctx.globalAlpha=clamp(opacity);ctx.drawImage(image,-width/2,-height/2,width,height);ctx.restore();
 }
