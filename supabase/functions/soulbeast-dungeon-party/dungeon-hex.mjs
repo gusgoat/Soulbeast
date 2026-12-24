@@ -24,7 +24,7 @@ function model(u){
   attack:Math.max(u.st.patk,u.st.matk),defense:(u.st.pdef+u.st.mdef)/2,crit:u.st.crit??5,
   deadly:u.pas?.includes('deadly'),noCritical:u.pas?.includes('nocrit')};
 }
-const serialKeys=['boardRows','hills','units','order','round','cursor','scene','props','terrainRolled','terrainVersion','teamLimit','spent','afterSkill','bonusSteps','winner','justHid','tauntSequence','supplyResult'];
+const serialKeys=['boardRows','hills','units','order','round','cursor','scene','props','terrainRolled','terrainVersion','teamLimit','spent','afterSkill','bonusSteps','winner','areaVolleys','justHid','tauntSequence','supplyResult'];
 function pack(s){
  const out=Object.fromEntries(serialKeys.filter(k=>s[k]!==undefined).map(k=>[k,s[k]]));
  return JSON.parse(JSON.stringify(out,(_,v)=>v instanceof Set?[...v]:v));

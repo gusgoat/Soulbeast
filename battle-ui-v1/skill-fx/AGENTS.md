@@ -40,7 +40,9 @@
 - ห้ามเอา `try/catch` ใน `wrap()` ออก ถ้าเอฟเฟกต์พัง เกมต้องเล่นต่อด้วยภาพเดิม
 - แก้ `grand-fx.js` แล้วเพิ่มเลข `grand-fx.js?v=` ในทั้งสองหน้า ไม่งั้นผู้เล่นได้ไฟล์เก่าจากแคช
 - ห้าม commit ไฟล์ต้นฉบับของแพ็ก Unity ที่ซื้อมา repo นี้เป็นสาธารณะ
-- อัคคีห้าเศียรเป็นท่าพื้นที่ 7 ช่อง 5 ระลอก (`areaVolley`) กติกาอยู่สองที่และต้องตรงกันเสมอ: `../training-forest/arena.html` กับ `supabase/functions/soulbeast-dungeon-party/party-lab.mjs` ขึ้นเว็บโดยไม่อัปเดตเซิร์ฟเวอร์พร้อมกัน ศึกออนไลน์จะเล็งแล้วใช้ท่าไม่ได้
+- อัคคีห้าเศียรเป็นท่าพื้นที่ 7 ช่อง 5 ระลอก (`areaVolley`) กติกาต้องตรงกันทุกที่: `../training-forest/arena.html`, `supabase/functions/soulbeast-dungeon-party/party-lab.mjs` และ `duel-lab.mjs` ของ `soulbeast-accounts`
+- ห้องออนไลน์ใช้กติกาตามเซิร์ฟเวอร์: `H.create` ใส่ `state.areaVolleys` ไว้ในสถานะห้อง ห้องที่ไม่มีเครื่องหมายนี้มาจากเซิร์ฟเวอร์รุ่นเก่า หน้าเกมจะใช้ท่าแบบเป้าเดี่ยวเดิมให้เอง (`H.areaVolleys(false)`)
+- `duel-lab.mjs` ที่ใช้จริงมีการแก้เฉพาะตัวที่ `build-lab.py` ไม่ได้สร้างให้ ห้ามสร้างทับ ให้เติมกติกาด้วย `python3 supabase/pvp-duel/apply-area-volley.py <duel-lab.mjs>`
 - push ขึ้น `codex/web-latest-20261103` เท่ากับอัปเดตเว็บจริงทันที ต้องให้เจ้าของเกมอนุมัติก่อนทุกครั้ง
 
 ## ตรวจงาน

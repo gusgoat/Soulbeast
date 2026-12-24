@@ -126,11 +126,11 @@
     },
     {
       "file": "dungeon-hex.mjs",
-      "sha256": "602585c66adf21d6619c122bd2456d569f88f4222037361d05d24dcf6ec41532"
+      "sha256": "c716c1603f7e487acc5106f62e867133a1442e0a796332d31d7abeb54ba013d8"
     },
     {
       "file": "party-lab.mjs",
-      "sha256": "ab35b3fe099674e3df0ac58bc8cd1b60fe22e5e61e5fbd7b5eff39a14e255a29"
+      "sha256": "774bb6eefc5fadbe83cbe5b53396f1e171d49985f51135aa88ef0b7ed91e0ee8"
     }
   ]
 }

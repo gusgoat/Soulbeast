@@ -806,6 +806,7 @@ const HexBattle = (function makeHexRules(oldShots=false) {
       if(count)for(const enemy of units.filter(u=>u.team!==team))enemy.mods.intimidate={value:-.2*count,turns:3};
     }
     state.economyMode=typeof lab==='undefined'?mode:lab.id;
+    state.areaVolleys=true;
     state.theftDisabled=['pvp','colosseum','guild','kingdom','camp','tower'].includes(state.economyMode);
     for(const unit of state.units)unit.coins=3000;
     if(dungeon)state.dungeon=dungeon;
@@ -1630,11 +1631,15 @@ const classicStatus={
     }
   }
   // The five-headed volley keeps its five strikes, but each one now sweeps seven cells at 85% power.
-  for(const [id,{shape,ratio}] of Object.entries({solar_pentadrake_s5:{shape:'burst',ratio:.85}})){
-    const sk=skills[id];
-    Object.assign(sk,{shape,label:`${rangeNames[sk.range]} ${sk.maxRange??ranges[sk.range]} ช่อง · พื้นที่ 7 ช่อง`,
-      areaDamageRatio:ratio,power:sk.power*ratio,beastPower:sk.beastPower*ratio});
-  }
+  const volleyForms=Object.entries({solar_pentadrake_s5:{shape:'burst',ratio:.85}}).map(([id,{shape,ratio}])=>{
+    const sk=skills[id],{label,areaDamageRatio,power,beastPower}=sk;
+    return [sk,{shape:sk.shape,label,areaDamageRatio,power,beastPower},
+      {shape,label:`${rangeNames[sk.range]} ${sk.maxRange??ranges[sk.range]} ช่อง · พื้นที่ 7 ช่อง`,
+        areaDamageRatio:ratio,power:power*ratio,beastPower:beastPower*ratio}];
+  });
+  // Rooms opened before this rule carry no areaVolleys mark; the online page then shows their single-target form.
+  function areaVolleys(on){for(const [sk,single,area] of volleyForms)Object.assign(sk,on?area:single);}
+  areaVolleys(true);
   // Every wave of an area volley strikes each unit still standing inside the area.
   function* areaVolley(actor,sk,affected){
     for(let wave=0;wave<sk.raw.hits&&actor.hp>0;wave++)yield* affected.filter(t=>t.hp>0);
@@ -3632,7 +3637,7 @@ const classicStatus={
     return teamBuffPlan(s,actor,enemies,best)||defensiveWallPlan(s,actor,enemies,best);
   }
   function breaksStealth(sk){return !!sk.taunt||sk.tactic==='scatter'||!!sk.debuff||!!sk.power&&!sk.heal;}
-  return {scaleOwnedBeast,worldPair,worldSkillElement,worldScore,worldFormReward,withRandom,legacyShotRules,needsShotPath,wallFactor,merchantWall,merchantWallHp,skillReach,wallParts,leapLanding,wallet,coinCost,canPayCoins,armorPierce,keepsTurn,freeSkillGroup,observeAilments,observeForestBossVoice,charmTarget,elementResult,defenseElements,revivePlan,isCompanion,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,isHireling,freeCompanion,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,treeWall,wallDirection,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,get rows(){return rows},firstRow,get startRow(){return startRow},startRows,setBoardRows,hillAt,hillGate,hillStep,hillAccuracy,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,skillSpent,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
+  return {scaleOwnedBeast,worldPair,worldSkillElement,worldScore,worldFormReward,withRandom,legacyShotRules,needsShotPath,wallFactor,merchantWall,merchantWallHp,skillReach,wallParts,leapLanding,areaVolleys,wallet,coinCost,canPayCoins,armorPierce,keepsTurn,freeSkillGroup,observeAilments,observeForestBossVoice,charmTarget,elementResult,defenseElements,revivePlan,isCompanion,reserveRoster,companionLimit,ownedCompanions,initialOwners,skillCost,isHireling,freeCompanion,deploymentCells,swapOptions,deployCompanion,supplyTargets,useSupply,human,legacy,book,presentation,taunter,treeWall,wallDirection,terrainCells,postSteps,breaksStealth,landings,land,visibleTo,teamOptions,cols,get rows(){return rows},firstRow,get startRow(){return startRow},startRows,setBoardRows,hillAt,hillGate,hillStep,hillAccuracy,rowWidth,edgeColumn,cells,skills,ranges,rangeNames,cell,column,key,inside,distance,footprint,separation,allowance,openingSteps,bonusAllowance,effectiveSpeed,movementBudget,create,placeObstacles,canDeploy,loadFormation,current,routes,move,targets,aimCells,areaPreview,rangePreview,act,next,plan,cooldownLeft,skillSpent,available,protector,damage,coverageScale,progression,beastTier,tierFactors};
 })();
 if(typeof module!=='undefined')module.exports=HexBattle;
 
