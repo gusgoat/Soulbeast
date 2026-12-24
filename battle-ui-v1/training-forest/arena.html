@@ -6244,7 +6244,7 @@ function installBattleSprites(getSpeed,repaintFlightShadows){
 
 
 const cardHoverIds=new Set([...idleHoverIds,"hawk","moon","scarab","obsidian-scarab","sphinx","wisp"]);
-return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHoverIds.has(id)||!!spriteCatalog[id]?.idleProcedural?.hoverAmplitude};})();</script><script src="../signature-video.js?v=android-signature-1"></script><script src="../skill-fx/grand-fx.js?v=9"></script><script>function createSignatureCutscenes(board,catalog,soundOn){
+return {installBattleSprites,spriteDuration,spriteCatalog,cardHovers:id=>cardHoverIds.has(id)||!!spriteCatalog[id]?.idleProcedural?.hoverAmplitude};})();</script><script src="../signature-video.js?v=android-signature-1"></script><script src="../skill-fx/grand-fx.js?v=10"></script><script>function createSignatureCutscenes(board,catalog,soundOn){
   let stop;
   const jobSignatures=new Set(Object.entries(catalog)
     .filter(([actorId])=>HexBattle.legacy.actors[actorId]?.base)
@@ -7142,7 +7142,7 @@ const areaEffects = (() => {
            hitAt=synced||elapsed+Math.max(duration,145*1.4);
          }}
           if(!hit&&elapsed>=hitAt-140*1.4){onApproach?.();onApproach=null;}
-          if(!hit&&elapsed>=hitAt){hit=true;if(synced&&s.multiHits?.length>1)tail+=(s.multiHits.length-1)*GrandFX.hitGap(s.multiHits.length)*1.4+400;skillContact(actor);onImpact(fx);originalImpact();}
+          if(!hit&&elapsed>=hitAt){hit=true;if(synced&&s.multiHits?.length>1)tail+=(s.multiHits.length-1)*GrandFX.hitGap(s.multiHits.length,H.skills[id])*1.4+400;skillContact(actor);onImpact(fx);originalImpact();}
           if(elapsed>=hitAt+tail){finish();return;}
           if(travel){
             const phase=elapsed<hitAt?contact*(elapsed-launch)/(hitAt-launch):contact+(1-contact)*(elapsed-hitAt)/tail;
@@ -8859,7 +8859,7 @@ const SealVFX=(()=>{
      const rapid=traveling&&skillRuntime()?.ids.includes(id)&&!reduced;if(!grandHit||!window.GrandFX?.active)grandHit=0;
      let fired=0;
      // VFX ใหม่เว้นจังหวะแต่ละครั้งเท่ากับภาพ เพื่อให้เห็นเลขทีละตัว
-     const beat=!reduced&&window.GrandFX?.active?GrandFX.hitGap(s.multiHits.length):0;let slot=-1,next=0;
+     const beat=!reduced&&window.GrandFX?.active?GrandFX.hitGap(s.multiHits.length,sk):0;let slot=-1,next=0,flinch=null;
      for(const strike of s.multiHits){
        if(beat){slot++;if(next)await waitReal(next-performance.now()-(strike.dodged?145/playbackSpeed:0));}
        if(version!==epoch)return;
@@ -8869,6 +8869,7 @@ const SealVFX=(()=>{
        const step=await flightContact(grandHit?(first?untilHit(0):0):rapid?(first?470:0):flight,dodgeStrike);
        for(const r of step)r.finish();
        if(version!==epoch)return;
+       if(beat&&!flinch&&GrandFX.flies(sk))flinch=waitReal(Math.min(150,GrandFX.span)/playbackSpeed).then(()=>version===epoch?reactions(actor,[...new Set(s.lastHits.map(h=>h.recipient))],version):null);
        if(beat){next=(next||performance.now())+beat/playbackSpeed;if(strike.dodged&&!strike.event)showDamageNumbers(fx,[{id:strike.recipient.id,miss:true,amount:0}],slot);}
        if(strike.event){
          contact(strike.event.amount>0);
@@ -8878,7 +8879,7 @@ const SealVFX=(()=>{
        }
        if(!beat)await sleep(reduced?65:rapid?105:160);
      }
-     await Promise.all([action,reactions(actor,[...new Set(s.lastHits.map(h=>h.recipient))],version)]);
+     await Promise.all([action,flinch||reactions(actor,[...new Set(s.lastHits.map(h=>h.recipient))],version)]);
      await playCounterMotion(version);
      if(version===epoch)$('log').textContent=actor.name+' ใช้ '+sk.name+' · '+(hitLog()||'หลบทั้งหมด');
      return;
@@ -9181,7 +9182,7 @@ const SealVFX=(()=>{
        // หลายครั้งในพื้นที่: ขึ้นเลขทีละครั้งตามจังหวะภาพ และบอกครั้งที่พลาด
        const strikes=!!window.GrandFX?.active&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&s.multiHits?.length>1?[...s.multiHits]:null;
        if(strikes){
-         const slots=new Map(),gap=GrandFX.hitGap(strikes.length)/playbackSpeed;
+         const slots=new Map(),gap=GrandFX.hitGap(strikes.length,H.skills[id])/playbackSpeed;
          strikes.forEach((strike,i)=>{
            const slot=slots.get(strike.recipient)||0;slots.set(strike.recipient,slot+1);
            const events=strike.events||(strike.event?[strike.event]:strike.dodged?[{id:strike.recipient.id,miss:true,amount:0}]:[]);
@@ -9350,7 +9351,7 @@ const SealVFX=(()=>{
    const hit=fx=>{
      for(const r of evading)r.finish();
      skillContact(actor);
-     const groups=onlineStrikes(sk,action),slots=new Map(),gap=groups?GrandFX.hitGap(groups.length):0;
+     const groups=onlineStrikes(sk,action),slots=new Map(),gap=groups?GrandFX.hitGap(groups.length,sk):0;
      if(groups)groups.forEach((events,i)=>{
        const slot=slots.get(events[0].id)||0;slots.set(events[0].id,slot+1);
        setTimeout(()=>{if(current())showDamageNumbers(fx,events,slot)},i*gap/playbackSpeed);
