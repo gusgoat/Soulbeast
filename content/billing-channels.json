@@ -2,7 +2,7 @@
   "version": 1,
   "mode": "production",
   "web": {
-    "provider": "stripe",
+    "provider": "thai_qr",
     "environment": "production",
     "checkoutPath": "topup.html"
   },

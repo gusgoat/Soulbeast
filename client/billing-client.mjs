@@ -1,6 +1,6 @@
 export function billingChannel(platform){
  if(platform==='android')return 'google_play';
- if(platform==='web')return 'stripe';
+ if(platform==='web')return 'thai_qr';
  throw Error('unsupported_billing_platform');
 }
 export function createBilling({platform,config,native,openWeb,verifyPurchase}){
@@ -8,8 +8,9 @@ export function createBilling({platform,config,native,openWeb,verifyPurchase}){
  return {
   provider,
   async open(){
-   if(provider==='stripe'){if(config.web.provider!=='stripe'||!['sandbox','production'].includes(config.web.environment))throw Error('web_billing_not_ready');if(config.web.checkoutPath!==(config.web.environment==='production'?'topup.html':'topup-test.html'))throw Error('web_billing_not_ready');return openWeb(config.web.checkoutPath);}
-   // There is intentionally no fallback to Stripe, a browser link, or an unverified local grant on Android.
+   // The web shop takes Thai QR transfers with an uploaded receipt.
+   if(provider==='thai_qr'){if(config.web.checkoutPath!=='topup.html')throw Error('web_billing_not_ready');return openWeb(config.web.checkoutPath);}
+   // There is intentionally no fallback to the web shop, a browser link, or an unverified local grant on Android.
    const caps=await native.getCapabilities();
    if(!config.android.purchasesEnabled||!caps.enabled)return {enabled:false,provider,reason:'google_play_not_configured'};
    return native.getProducts({productIds:Object.values(config.android.products)});
