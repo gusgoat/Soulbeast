@@ -20,7 +20,7 @@
  #approve{background:#ffd997;color:#112627;font-weight:bold}#reject{color:#ffbba2}
  #notice,#target{color:#ffdb96;overflow-wrap:anywhere}#notice{position:sticky;top:0;background:#061b25;padding:6px 0}
  article{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- img{width:100%;height:auto;display:block}#queue button{text-align:left}
+ img{width:100%;height:auto;display:block}#queue button,#ownList button{text-align:left}#ownList{display:grid;gap:10px}article:has(#decisions[hidden]){grid-template-columns:1fr}
  #merchantCard{max-width:240px;margin:auto}
  [hidden]{display:none!important}@media(max-width:740px){article{grid-template-columns:1fr}}
  </style>
@@ -33,13 +33,18 @@
  <button id="reload">โหลดรายการรอตรวจ</button></nav>
  <p id="notice" role="status"></p>
  <section id="queue" hidden></section>
+ <section id="own" hidden>
+  <h3 id="ownCount">สลิปของฉัน</h3>
+  <p>รอแอดมินอีกบัญชีตรวจยอด คุณเปิดดูสลิปของตัวเองได้ แต่อนุมัติหรือปฏิเสธเองไม่ได้</p>
+  <div id="ownList"></div>
+ </section>
  <section id="details" hidden>
   <button id="back">กลับไปที่รายการ</button>
   <h2 id="pack"></h2>
   <div id="target"></div>
   <article>
    <div><img id="slip" alt="สลิปที่ผู้เล่นส่งมา"></div>
-   <div>
+   <div id="decisions">
     <p>ตรวจรายการเงินเข้าที่ธนาคารโดยตรงและกรอกข้อมูลจากบัญชีผู้รับ ห้ามอนุมัติจากรูปสลิปเพียงอย่างเดียว</p>
     <form id="accept" autocomplete="off">
      <fieldset>
@@ -65,6 +70,6 @@
   </article>
  </section>
 </main>
-<script type="module" src="review.mjs?v=admin-1"></script>
+<script type="module" src="review.mjs?v=queue-2"></script>
 </body>
 </html>

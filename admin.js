@@ -35,7 +35,7 @@ $('signup').addEventListener('click',()=>working(async()=>{if(!$('loginForm').re
 $('forgot').addEventListener('click',()=>working(async()=>{if(!$('email').reportValidity())return;await request('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:$('email').value.trim()});notice('ส่งคำขอแล้ว หากอีเมลมีบัญชีอยู่ คุณจะได้รับลิงก์ตั้งรหัสผ่านใหม่');}));
 $('resetForm').addEventListener('submit',e=>{e.preventDefault();working(async()=>{const response=await fetch(API+'/auth/v1/user',{method:'PUT',headers:{apikey:KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({password:$('newPassword').value}),signal:AbortSignal.timeout(25000)});if(!response.ok)throw Error('network');$('newPassword').value='';await enter();notice('เปลี่ยนรหัสผ่านแล้ว');});});
 $('logout').addEventListener('click',()=>working(async()=>{const token=session?.sharedGame?null:session?.access_token;setSession(null);clearPrivateView();$('notice').hidden=true;if(token)try{await request('/auth/v1/logout?scope=local',{},token);}catch{};}));
-$('refresh').addEventListener('click',()=>working(loadPlayers));$('search').addEventListener('input',renderPlayers);$('sort').addEventListener('change',renderPlayers);
+$('refresh').addEventListener('click',()=>working(async()=>{await loadPlayers();await packReview?.refresh()}));$('search').addEventListener('input',renderPlayers);$('sort').addEventListener('change',renderPlayers);
 $('players').addEventListener('click',e=>{const button=e.target.closest('[data-player]');if(button)openPlayer(button.dataset.player);});
 $('closeManage').addEventListener('click',()=>$('manage').close());$('cancelAction').addEventListener('click',()=>{confirmation=null;$('confirmAction').close();});
 $('couponForm').addEventListener('submit',e=>{e.preventDefault();const amount=Number($('couponAmount').value);if(!Number.isSafeInteger(amount)||amount<1||amount>1000000)return;const delta=$('couponMode').value==='subtract'?-amount:amount;ask('ยืนยันปรับคูปอง',`${selected.name} (${selected.code}) · ${delta>0?'เพิ่ม':'ลด'} ${fmt(amount)} ใบ โดยใช้ยอดล่าสุดบนเซิร์ฟเวอร์`,'coupons',{code:selected.code,delta});});
@@ -57,7 +57,7 @@ async function packRequest(body){
 }
 async function loadPackQueue(){
  try{
-  const {mountReview}=await import('./tools/pavilion-review/review.mjs?v=admin-1');
+  const {mountReview}=await import('./tools/pavilion-review/review.mjs?v=queue-2');
   if(!adminEmail)return;
   packReview??=mountReview(packRequest);
   await packReview.load();
@@ -130,7 +130,17 @@ async function decideTopup(action,data){
  }finally{decidingTopup=false;buttons.forEach(button=>button.disabled=false);}
 }
 $('topupRefresh').onclick=()=>working(loadTopupsSafely);
-setInterval(()=>{if(session&&adminEmail&&!busy&&!decidingTopup&&!document.hidden&&!$('topupReview').open)loadTopups().catch(()=>{});},30000);
+function canRefreshQueues(){
+ return session&&adminEmail&&!busy&&!decidingTopup&&!document.hidden&&!document.querySelector('dialog[open]');
+}
+function refreshPacks(){
+ if(canRefreshQueues())packReview?.refresh();
+}
+setInterval(()=>{
+ if(canRefreshQueues())loadTopups().catch(()=>{}).finally(refreshPacks);
+},30000);
+document.addEventListener('visibilitychange',refreshPacks);
+window.addEventListener('pageshow',e=>{if(e.persisted)refreshPacks()});
 $('topupClose').onclick=()=>$('topupReview').close();
 $('topupReview').addEventListener('close',clearSlip);
 $('topupApproval').onsubmit=event=>{

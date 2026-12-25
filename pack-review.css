@@ -8,3 +8,15 @@
 #packAdmin fieldset{display:grid;gap:.7rem;min-width:0}
 #packAdmin input:not([type=checkbox]){width:100%;box-sizing:border-box}
 #pr-reject{background:#8b2932;color:white}
+
+#pr-notice{font-weight:650;color:var(--gold)}
+#pr-queue button{background:#214537;color:#c0f8d9;border-color:#438e71}
+#pr-own{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+#pr-own h3{margin:0;color:var(--gold);font-size:18px}
+#pr-own p{margin:6px 0 12px;color:var(--muted);line-height:1.6}
+#pr-ownList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px}
+#pr-ownList button{display:grid;gap:4px;padding:12px 14px;text-align:left;line-height:1.5;background:#10202f;color:var(--text);border:1px solid #405568;overflow-wrap:anywhere}
+#pr-ownList small{color:#bad0db;font-size:14px;font-weight:400}
+#pr-ownList span{color:var(--gold);font-size:14px}
+#pr-ownList button:hover,#pr-queue button:hover{border-color:var(--gold)}
+#pr-details article:has(#pr-decisions[hidden]){grid-template-columns:minmax(0,1fr)}

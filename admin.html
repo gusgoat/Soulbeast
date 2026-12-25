@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://zycmmtvubzyxduxqpuzl.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'"><title>SOULBEAST · ผู้ดูแลเกม</title><link rel="stylesheet" href="admin.css"><script src="admin.js?v=pack-review-1" defer></script><link rel="stylesheet" href="pack-review.css?v=1"></head>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://zycmmtvubzyxduxqpuzl.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'"><title>SOULBEAST · ผู้ดูแลเกม</title><link rel="stylesheet" href="admin.css"><script src="admin.js?v=pack-queue-2" defer></script><link rel="stylesheet" href="pack-review.css?v=2"></head>
 <body><div class="shell"><header><img src="assets/ui/soulbeast-logo-v2.webp" alt="SOULBEAST"><div><span class="eyebrow">GAME CONTROL</span><h1>ผู้ดูแลเกม</h1></div><button id="logout" class="quiet" hidden>ออกจากระบบ</button></header>
 <div id="notice" role="status" aria-live="polite" hidden></div>
 <section id="auth" class="panel auth"><span class="eyebrow">ยินดีต้อนรับกลับ</span><h2>ดูแลโลกอสูรได้จากทุกที่</h2><p class="muted">เข้าสู่ระบบด้วยอีเมลแอดมินที่ได้รับอนุญาต</p>
@@ -16,13 +16,18 @@
  <button id="pr-reload">โหลดรายการรอตรวจ</button></nav>
  <p id="pr-notice" role="status"></p>
  <section id="pr-queue" hidden></section>
+ <section id="pr-own" hidden>
+  <h3 id="pr-ownCount">สลิปของฉัน</h3>
+  <p>รอแอดมินอีกบัญชีตรวจยอด คุณเปิดดูสลิปของตัวเองได้ แต่อนุมัติหรือปฏิเสธเองไม่ได้</p>
+  <div id="pr-ownList"></div>
+ </section>
  <section id="pr-details" hidden>
   <button id="pr-back">กลับไปที่รายการ</button>
   <h2 id="pr-pack"></h2>
   <div id="pr-target"></div>
   <article>
    <div><img id="pr-slip" alt="สลิปที่ผู้เล่นส่งมา"></div>
-   <div>
+   <div id="pr-decisions">
     <p>ตรวจรายการเงินเข้าที่ธนาคารโดยตรงและกรอกข้อมูลจากบัญชีผู้รับ ห้ามอนุมัติจากรูปสลิปเพียงอย่างเดียว</p>
     <form id="pr-accept" autocomplete="off">
      <fieldset>
