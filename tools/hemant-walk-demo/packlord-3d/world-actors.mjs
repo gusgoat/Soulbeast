@@ -2,7 +2,7 @@ import {hasArmPanels} from './arm-fit.mjs';
 import {createArcheryArt} from './archery-art.mjs';
 import {gunnerProfile} from './gunner-pose.mjs';
 import {axeProfile} from './axe-pose.mjs';
-import {hammerProfile} from './hammer-pose.mjs';
+import {hammerProfile,REPAIR_HIT} from './hammer-pose.mjs?v=repair-pose-1';
 import {swordProfile} from './sword-pose.mjs';
 import {separateSleeves} from './sleeves.mjs';
 const walkingFit=new WeakMap(),tailored=new WeakMap();
@@ -10,10 +10,24 @@ import {
  AmbientLight, AnimationMixer, Box3, DirectionalLight, Group, OrthographicCamera,
  Scene, Vector3, WebGLRenderer, GLTFLoader, MeshoptDecoder, cloneSkeleton,
 } from './vendor/three-gltf-v2.mjs';
-import {createSiegePose,siegeFamily} from './siege-pose.mjs?v=field-cast-1';
+import {createSiegePose,siegeFamily} from './siege-pose.mjs?v=repair-pose-1';
 
 const Quaternion=(new Group()).quaternion.constructor;
 const SIDE=256;
+// Tiny metal flecks at the projected contact point. Never create a field
+// attack event or touch the weapon trail / hit origin for this gesture.
+function nailTap(c,x,y,width,t){
+ c.save();c.translate(x,y);c.scale(width/145,width/145);
+ c.globalAlpha*=1-t;
+ c.fillStyle='#fff9bc';c.beginPath();c.arc(0,0,3*(1-t),0,Math.PI*2);c.fill();
+ c.lineWidth=1.6;c.lineCap='round';c.strokeStyle='#ffcc5b';c.beginPath();
+ for(let i=0;i<5;i++){
+  const angle=-2.93+i*.68,r=(12+i%2*6)*t;
+  const dx=Math.cos(angle),dy=Math.sin(angle);
+  c.moveTo(dx*r,dy*r+5*t*t);c.lineTo(dx*(r+5),dy*(r+5)+5*t*t);
+ }
+ c.stroke();c.restore();
+}
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache=new Map();
 const waiting=[];
@@ -201,7 +215,7 @@ function edgeTrail(c,progress,grip,tip,x,y,width){
  c.restore();
 }
 
-  let activeSiege=null,capturePadding=1,handUV=null,string=null,attackOrigin=null;
+  let activeSiege=null,capturePadding=1,handUV=null,string=null,attackOrigin=null,tapUV=null;
   let motion='idle',angle=null,last=null,painted=-Infinity,generation=-1,disposed=false,rasterCount=0;
   actions.idle.play();
   return {
@@ -246,7 +260,11 @@ function edgeTrail(c,progress,grip,tip,x,y,width){
        raster.scene.add(art.group);
       }
       raster.webgl.render(raster.scene,camera);rasterCount++;
-      capture();handUV=attackPose?siege?.handPoint(camera,attackPose.kind==='aegis'):null;
+      capture();
+      const repairing=attackPose?.kind==='repair';
+      handUV=attackPose&&!repairing?siege?.handPoint(camera,attackPose.kind==='aegis'):null;
+      if(!repairing||attackPose.reduced||attackPose.blend<1||attackPose.progress<REPAIR_HIT||attackPose.progress>=REPAIR_HIT+.18)tapUV=null;
+      else tapUV??=siege?.handPoint(camera,'hammer');
       tipUV=attackPose?.kind==='thunder'&&!attackPose.reduced?siege?.handPoint(camera,'sword'):null;
      }finally{art?.group.removeFromParent();raster.scene.remove(pivot);}
      painted=now;
@@ -254,6 +272,7 @@ function edgeTrail(c,progress,grip,tip,x,y,width){
     }
     const drawWidth=width*capturePadding,drawAnchor=.5+(anchor-.5)/capturePadding;
     ctx.drawImage(bitmap||cached,x-drawWidth*.5,y-drawWidth*drawAnchor,drawWidth,drawWidth);
+    if(tapUV)nailTap(ctx,x+(tapUV.x-.5)*drawWidth,y+(tapUV.y-drawAnchor)*drawWidth,width,(activeSiege.progress-REPAIR_HIT)/.18);
     if(string&&!string.world&&attackPose&&!attackPose.original){
      const [bottom,nock,top,tail,tip]=string.points.map(v=>[x+v.x*drawWidth*.5,y+(.5-drawAnchor-v.y*.5)*drawWidth]);
      ctx.save();
@@ -297,7 +316,7 @@ function edgeTrail(c,progress,grip,tip,x,y,width){
    setRenderInterval(seconds){renderInterval=Math.max(.016,Number(seconds)||.1);},
    get rasterCount(){return rasterCount;},
    get available(){return !disposed&&!raster.lost;},
-   get motion(){return activeSiege?'attack-'+siegeFamily(actorKey,activeSiege.kind):motion;},
+   get motion(){return activeSiege?.kind==='repair'?'repair':activeSiege?'attack-'+siegeFamily(actorKey,activeSiege.kind):motion;},
    get siegeProgress(){return activeSiege?.progress??null;},
    get attackOrigin(){return attackOrigin;},
    get animationTime(){return mixer.time;},

@@ -2,7 +2,7 @@
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Soulbeast · ปาร์ตี้เดินป่า</title>
 <link rel="stylesheet" href="forest-walk.css?v=surrender-20261125">
-<link rel="stylesheet" href="forest-party.css?v=3">
+<link rel="stylesheet" href="forest-party.css?v=story-panels-2">
 <script src="music-channel.js"></script><script src="walk-audio-catalog.js"></script><script src="walk-audio.js?v=water-126"></script>
 <script src="hud-vitals.js"></script><script src="sealer-sprite-catalog.js"></script><script src="sealer-sprites.js?v=motion-126-r1"></script>
 <script src="companion-catalog.js"></script><script src="companion-followers.js"></script><script src="../labyrinth-demo/party-art.js"></script>
@@ -81,13 +81,14 @@ body #app.forest-fork main:has(#forest-walk-mount)>.btn[data-a=surrender] {displ
 <div class="seam"></div></header>
 <main class="forest-walk-scene">
 <canvas id="field" class="forest-walk-canvas"></canvas>
-<div class="forest-walk-note"><b id="name">ปาร์ตี้เดินป่า</b><p id="progress"></p><p id="hint" role="status">กำลังเชื่อมต่อปาร์ตี้…</p></div>
+<div class="forest-walk-note"><b id="name">ปาร์ตี้เดินป่า</b><p id="progress"></p><p id="paths"></p><p id="hint" role="status">กำลังเชื่อมต่อปาร์ตี้…</p></div>
 <canvas class="forest-walk-map" width="160" height="160" id="map" aria-label="แผนที่ทางแยก"></canvas>
 <aside id="members" aria-label="สมาชิกปาร์ตี้"></aside>
 <template id="member"><div class="member"><img class="portrait" alt=""><div><div class="peerName"><b data-user-content></b><small></small></div><div class="bar hp" aria-label="HP"><i></i></div><div class="bar mp" aria-label="MP"><i></i></div></div></div></template>
 <button id="stick" class="forest-walk-stick" aria-label="จอยเดินทาง"><span></span></button>
 <button class="frame" id="retry" hidden>ลองอีกครั้ง</button>
 <button class="frame forest-walk-surrender" id="exit">ยอมแพ้ / ออกจากป่า</button>
+<button class="frame" id="openChest" hidden>เปิดหีบสมบัติ</button>
 <div hidden id="sound"></div>
 </main>
 <nav><div class="seam"></div>
@@ -98,4 +99,4 @@ body #app.forest-fork main:has(#forest-walk-mount)>.btn[data-a=surrender] {displ
 <button data-menu="bag"><img src="../../assets/media/37b22ac5cdb395aa00137a62.webp" alt="">กระเป๋า</button>
 </nav>
 <dialog id="panel"></dialog>
-<dialog id="regionalBattle"></dialog><script src="quest-engine.js?v=quest-route-128"></script><script src="world-quests-data.js?v=main-story-20261103"></script><script type="module" src="forest-party.mjs?v=boss-preview-1"></script></body></html>
+<dialog id="regionalBattle"></dialog><script src="quest-engine.js?v=quest-route-128"></script><script src="world-quests-data.js?v=main-story-20261103"></script><script type="module" src="forest-party.mjs?v=story-panels-2"></script></body></html>

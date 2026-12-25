@@ -7,10 +7,10 @@ import '../../assets/living-beasts/catalog.js?v=field-size-1';
 import '../town-walk-demo/beast-habitats.js?v=living-177-2';
 import '../town-walk-demo/living-beasts.js?v=field-size-1';
 import '../town-walk-demo/sealer-sprite-catalog.js?v=world-walk16-20261117';
-import '../town-walk-demo/sealer-sprites.js?v=field-cast-1';
+import '../town-walk-demo/sealer-sprites.js?v=repair-pose-1';
 import {shieldFor,shieldUrl} from './ranking.mjs?v=shields-2';
 const assets = new URL('../../assets/',import.meta.url).pathname;
-import {BASES, BASE_RECALL_MS, BASE_REPAIR_RANGE, CELL, COLORS, FLAT, TEAM_ARENA, WARP_PADS, WARP_PAD_RANGE, baseDamageStage, capitalSpawn, distance} from './arena.mjs?v=tower-repair-1';
+import {BASES, BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_RANGE, CELL, COLORS, FLAT, TEAM_ARENA, WARP_PADS, WARP_PAD_RANGE, baseDamageStage, capitalSpawn, distance} from './arena.mjs?v=tower-repair-1';
 import {inSight,SIGHT_RANGE} from './sight.mjs?v=walk-skills-3';
 import {SURVIVAL_ARENA} from './survival-arena.mjs';
 import rareArt from './rare-art.mjs';
@@ -22,6 +22,24 @@ import {drawInfantry} from './infantry-art.mjs?v=tower-repair-1';
 const TILE=CELL*FLAT;
 const WALL_HEIGHT=54;
 const WALK_SECTOR=Math.PI/4;
+
+// The match clears repairingBase on pause, movement or completion. Do not
+// infer a repair from proximity or expose a hidden opponent's activity.
+export function repairAction(p,bases,pose,now,reduced){
+ const base=p.repairingBase!=null&&bases.get(p.repairingBase);
+ if(!base||p.phase!=='walk'||p.connected===false||p.recallEndsAt||
+    (p.baseCls||p.cls)!=='merchant'||base.side!==p.side||!(base.hp>0&&base.hp<base.maxHp)){
+  pose.repairId=null;
+  return null;
+ }
+ if(pose.repairId!==base.id){pose.repairId=base.id;pose.repairAt=now;}
+ // Two short strokes per HP tick. Only the owner receives the tick deadline.
+ const age=Math.max(0,now-pose.repairAt);
+ const cycle=Number.isFinite(p.repairNextAt)?(now-p.repairNextAt)/BASE_REPAIR_MS:age/BASE_REPAIR_MS;
+ const beat=cycle*2;
+ return {base,action:{kind:'repair',progress:reduced?.64:beat-Math.floor(beat),
+   blend:reduced?1:Math.min(1,age/145),reduced}};
+}
 
 export function updateWalkPose(pose,p,now){
  const x=p.x,y=p.y*FLAT;
@@ -503,11 +521,12 @@ export class Scene{
    }
   }
   const flags=bases.filter(b=>b.flagSide!=null&&inSight(me,b));
-  const repairs=new Set();
+  // Track the top of each crew's nameplates as the actors are drawn.
+  const repairs=new Map();
   for(const b of castles){
    if(b.side!==me.side||b.hp>=b.maxHp)continue;
    const active=entities.some(p=>p.repairingBase===b.id&&distance(p,b)<=BASE_REPAIR_RANGE);
-   if(active)repairs.add(b.id);
+   if(active)repairs.set(b.id,Infinity);
    this.repairRing(b,active);
   }
   for(const box of chests)if(inSight(me,box)&&box.x>left-55&&box.x<right+55&&box.y*FLAT>top-55&&box.y*FLAT<bottom+55)this.chest(box,now);
@@ -529,7 +548,12 @@ export class Scene{
    }
    if(e.flagSide!=null){this.captureFlag(e,now);continue;}
    if(e.main!==undefined){
+    // A merchant working on the far side can disappear completely behind
+    // the keep. Fade just that tower for the repairer's own view.
+    const obscured=me.repairingBase===e.id&&me.phase==='walk'&&me.y<e.y&&repairs.has(e.id);
+    if(obscured){c.save();c.globalAlpha*=.36;}
     this.base(e,now);
+    if(obscured)c.restore();
     if(repairs.has(e.id))this.repairSparks(e,now);
     continue;
    }
@@ -543,7 +567,7 @@ export class Scene{
      // One uninterrupted 3D action; sheet fallback still uses three hits.
      attack={kind:'thunder',at:e.activeUntil-1500,until:e.activeUntil,targetInfantry:{x:e.x+Math.cos(e.thunderAngle)*100,y:e.y+Math.sin(e.thunderAngle)*100/FLAT}};
     }
-    this.actor(e,now,e.id===me.id,attack,baseById,serverTime);
+    this.actor(e,now,e.id===me.id,attack,baseById,serverTime,repairs);
     if(!grand)barrier(c,e,serverTime,reducedMotion.matches);
    }
    if(e.healUntil>serverTime)this.healSparks(e,serverTime);
@@ -551,7 +575,7 @@ export class Scene{
   this.drawBaseEffects(baseEffects,bases,seen,serverTime);
   if(grand){fieldEffects(c,(this.fieldFx||[]).filter(f=>f.kind==='meteor'),serverTime,false);this.grand.front(c);}
   else fieldEffects(c,this.fieldFx||[],serverTime,reducedMotion.matches);
-  for(const base of castles)this.drawBaseStatus(base);
+  for(const base of castles)this.drawBaseStatus(base,repairs.get(base.id));
   for(const arrival of warpArrivals)if(arrival.recallEndsAt>serverTime)this.recallCircle(arrival,serverTime,true);
   this.sightMask(me,left,top,right,bottom);
   if(zone?.step)this.fog(zone,left,top,right,bottom,now);
@@ -937,11 +961,11 @@ export class Scene{
   const castle=ready(worn)?worn:art[b.main?'main':'small'];
   return {castle,damage};
  }
- drawBaseStatus(b){
+ drawBaseStatus(b,ceiling=Infinity){
   const {castle}=this.baseAppearance(b);
   const width=b.main?225:b.tier==='medium'?177:136;
   const height=ready(castle)?width*castle.naturalHeight/castle.naturalWidth:75;
-  const x=b.x,y=b.y*FLAT-height,color=COLORS[b.side];
+  const x=b.x,y=Math.min(b.y*FLAT-height,ceiling),color=COLORS[b.side];
   this.baseHealth(b,x,y-15,color);
   this.label(`${b.label} · ${b.hp??b.maxHp}/${b.maxHp} HP`,x,y-20,color);
  }
@@ -982,7 +1006,7 @@ export class Scene{
   if(ready(badge))drawRankShield(c,badge,shield.id,left+5,y-17,now);
   c.fillStyle=color;c.fillText(text,x+shieldSpace/2,y);
  }
- actor(p,now,isMe,attack,bases,serverTime){
+ actor(p,now,isMe,attack,bases,serverTime,repairs){
   const c=this.c,x=p.x,y=p.y*FLAT,color=p.sp?(p.boss?'#ffc479':p.rare?'#eed079':'#bd9af3'):
    this.arena===SURVIVAL_ARENA?(isMe?'#f1d680':'#ff827a'):COLORS[p.side];
   if(!p.sp&&this.anim.get(p.id)?.fxClass!==p.cls)prepareFieldFx(p.cls);
@@ -1001,7 +1025,7 @@ export class Scene{
   if((p.flying||(p.baseCls||p.cls)==='druid')&&!prev.hawk&&!prev.loadingHawk&&
      globalThis.sealerSprites.use3d&&!reducedMotion.matches&&now>=(prev.retryHawk??0)){
    prev.loadingHawk=true;
-   import('../hemant-walk-demo/packlord-3d/world-actors.mjs?v=field-cast-1')
+   import('../hemant-walk-demo/packlord-3d/world-actors.mjs?v=repair-pose-1')
     .then(({createActor})=>createActor(new URL('./art/field-fx/skyfeather.glb',import.meta.url).href,
      {beast:true,primary:isMe,locomotionOnly:true,alwaysAnimate:true,phaseOffset:Math.random()*3,renderInterval:isMe?.033:.05}))
     .then(hawk=>{if(this.anim.get(p.id)===prev)prev.hawk=hawk;else hawk.dispose();})
@@ -1053,17 +1077,29 @@ export class Scene{
    const pose=moving?(p.walkRunning===false?'walk':'run'):'idle';
    const entry=atlas?.entry;
    const [,ay]=entry?.anchor||[.5,.962],size=145*(entry?.renderScale||1);
-   const cast=aegisCast(p,serverTime,moving,reducedMotion.matches);
-   const target=!cast&&attack&&(bases.get(attack.baseId)||attack.targetInfantry||attack.explosive&&attack);
+   const repair=repairAction(p,bases,prev,serverTime,reducedMotion.matches);
+   const cast=!repair&&aegisCast(p,serverTime,moving,reducedMotion.matches);
+   const target=repair?.base||(!cast&&attack&&(bases.get(attack.baseId)||attack.targetInfantry||attack.explosive&&attack));
    const timeline=attack?Math.max(0,Math.min(1,(serverTime-attack.at)/Math.max(1,attack.until-attack.at))):0;
-   const progress=attack?.kind==='thunder'?Math.min(.9999,timeline)*3%1:timeline;
-   const attackHeading=target?globalThis.sealerSprites.heading(target.x-p.x,(target.y-p.y)*FLAT):heading;
+   const progress=repair?repair.action.progress:attack?.kind==='thunder'?Math.min(.9999,timeline)*3%1:timeline;
+   const attackHeading=target&&(target.x!==p.x||target.y!==p.y)?globalThis.sealerSprites.heading(target.x-p.x,(target.y-p.y)*FLAT):heading;
    if(target){prev.spriteDir=attackHeading;prev.dir=globalThis.sealerSprites.nearestDirection(attackHeading);}
-   const rendered3d=prev.model?.draw(c,x,y,145,attackHeading,target?false:moving,target?false:pose==='run',cast||(target?{kind:attack.kind,progress:timeline,reduced:reducedMotion.matches}:null));
+   let gesture=repair?.action||cast||(target?{kind:attack.kind,progress:timeline,reduced:reducedMotion.matches}:null);
+   // Set the hammer down without another strike. Movement and combat
+   // interrupt the release immediately, even within the same frame.
+   if(repair){
+    prev.workPose=gesture;prev.releaseUntil=serverTime+140;
+   }else if(prev.workPose){
+    const remaining=(prev.releaseUntil-serverTime)/140;
+    if(!moving&&!gesture&&!reducedMotion.matches&&p.phase==='walk'&&remaining>0&&remaining<1)
+     gesture={...prev.workPose,blend:prev.workPose.blend*remaining};
+    else prev.workPose=null;
+   }
+   const rendered3d=prev.model?.draw(c,x,y,145,attackHeading,target?false:moving,target?false:pose==='run',gesture);
    const attackSheet=!rendered3d&&target&&siegeSheet(p);
    const directional=ready(attackSheet?.image);
    const action=!rendered3d&&target&&!directional&&pvpCardArt[`${p.cls}-${sealerGender(p)}`];
-   const close=attack?.kind==='thunder'||attack?.kind==='melee'||attack?.kind==='hammer';
+   const close=!!repair||attack?.kind==='thunder'||attack?.kind==='melee'||attack?.kind==='hammer';
    const posePath=action&&(progress<.25?action.windup:close?action.melee:action.power);
    if(posePath&&!siegePoses.has(posePath))siegePoses.set(posePath,img(posePath.replace(/^\/assets\//,assets)));
    const strike=siegePoses.get(posePath);
@@ -1090,7 +1126,8 @@ export class Scene{
    const labelHeight=this.mobileLandscape&&rendered3d?110:(atlas?size*ay:55);
    const inlinePoints=this.mobileLandscape&&isMe&&this.arena!==SURVIVAL_ARENA&&Number.isFinite(p.points);
    const name=inlinePoints?[p.name,p.streakTitle,p.points].filter(v=>v!=null).join(' · '):p.name;
-   const spriteTop=y-labelHeight-(cast&&rendered3d?43*Math.sin(Math.PI*cast.progress):0);
+   const longHandle=gesture?.kind==='repair'&&(p.cls==='mastersmith'||p.cls==='mechanic');
+   const spriteTop=y-labelHeight-(longHandle?18:cast&&rendered3d?43*Math.sin(Math.PI*cast.progress):0);
    this.label(`${name}${p.phase==='battle'?' ⚔':''}`,x,spriteTop-16,isMe?'#fff2af':color,p.rating??0,now);
    if(p.phase==='walk'&&Number.isFinite(p.hp)&&p.maxHp>0){
     const width=64,height=7,barY=spriteTop-9;
@@ -1099,7 +1136,12 @@ export class Scene{
     c.fillStyle=ratio<=.25?'#ff7474':ratio<=.5?'#ffc55e':'#75e3a2';
     c.fillRect(x-width/2+1,barY+1,(width-2)*ratio,height-2);
    }
-   if(!inlinePoints&&this.arena!==SURVIVAL_ARENA&&Number.isFinite(p.points))this.label([p.streakTitle,p.points].filter(value=>value!=null).join(' · '),x,spriteTop-39,'#ffe19a');
+   const scoreLine=!inlinePoints&&this.arena!==SURVIVAL_ARENA&&Number.isFinite(p.points);
+   if(scoreLine)this.label([p.streakTitle,p.points].filter(value=>value!=null).join(' · '),x,spriteTop-39,'#ffe19a');
+   if(repair&&repairs?.has(repair.base.id)){
+    const top=spriteTop-(scoreLine?55:32);
+    repairs.set(repair.base.id,Math.min(repairs.get(repair.base.id),top));
+   }
   }
   c.restore();
  }

@@ -1,0 +1,10 @@
+
+#packAdmin{scroll-margin-top:5rem;overflow-wrap:anywhere}
+#packAdmin nav,#pr-queue{display:flex;gap:.6rem;flex-wrap:wrap}
+#packAdmin [hidden]{display:none!important}
+#pr-queue button{text-align:left;flex:1 1 300px;white-space:normal}
+#packAdmin article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:1rem}
+#packAdmin img{width:100%;max-height:65vh;object-fit:contain}
+#packAdmin fieldset{display:grid;gap:.7rem;min-width:0}
+#packAdmin input:not([type=checkbox]){width:100%;box-sizing:border-box}
+#pr-reject{background:#8b2932;color:white}

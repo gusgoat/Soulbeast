@@ -9,7 +9,7 @@ import {paintActionControl} from './control-art.mjs?v=ornate-controls-20261124';
 const assets = new URL('../../assets/',import.meta.url).pathname;
 import {BASE_RECALL_MS, BASE_REPAIR_MS, BASE_REPAIR_RANGE, CHEST_COUNT, CLASSES, COLORS, FLAT, HEAL_TARGET, RAID_TARGET, REPAIR_TARGET, TEAM_ARENA, TEAMS, WIDTH, HEIGHT, WARP_ACCESS, WARP_TARGET, canRaidBase, distance, personalCombatBonus, siegeProfile} from './arena.mjs?v=tower-repair-1';
 import {SURVIVAL_ARENA, insideFogSafe, walkInArena} from './survival-arena.mjs';
-import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=grand-walk-2';
+import {Scene, drawMap, portrait, sealerGender} from './scene.mjs?v=grand-walk-repair-1';
 import {teamResults} from './ranking.mjs?v=team-balance-2';
 import {SHIELDS,shieldFor,shieldUrl} from './ranking.mjs?v=shields-2';
 import {premadeRankTotal} from './matchmaking.mjs?v=rank-team-1';
@@ -1302,6 +1302,7 @@ function frame(t){
    const a=to===from?0:Math.max(0,Math.min(1,(renderAt-from.at)/(to.at-from.at)));
    p.x=from.x+(to.x-from.x)*a;p.y=from.y+(to.y-from.y)*a;
   }
+  local.repairNextAt=state.baseRepair?.nextAt;
   const all=[...actors.values(),...(local.phase==='dead'||!solo&&local.phase==='battle'?[]:[local])];
   const watch=watchedPlayer(),focus=watch?(actors.get(watch.id)||watch):local;
   scene.mines=state.mines;scene.fieldFx=state.fieldFx;fieldButton(now);

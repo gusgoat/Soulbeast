@@ -1069,7 +1069,7 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
       trapReached = true;
       const outcome = onTrap();
       battle = outcome === "battle";
-      if (onSearch && !battle) searchOutcome = outcome || "clear";
+      if (onSearch && !battle && outcome !== "continue") searchOutcome = outcome || "clear";
       // The native trap dialog may open combat. Stop this frame before another contact.
       return;
     }
@@ -1093,6 +1093,7 @@ export async function openForest(canvas, progress, report, {minimap, party, entr
     }
     if (onSearch && !searchOutcome && player.moving && distance(player.x, player.z, searchPoint) <= GLADE_SEARCH_RADIUS) {
       searchOutcome = onSearch() || "clear";
+      if (searchOutcome === "retry") searchOutcome = "";
       battle = searchOutcome === "battle";
     }
     if (banditOutcome === "loot" && player.moving && distance(player.x, player.z, [BANDIT_LOOT.x, BANDIT_LOOT.z]) <= 2.25) {
