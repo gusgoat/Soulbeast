@@ -3,6 +3,7 @@ const API='https://zycmmtvubzyxduxqpuzl.supabase.co',KEY='sb_publishable_-m9RbNV
 const STORE='soulbeast_admin_session_v1',INTENT='soulbeast_admin_pending_v1';
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let sharedGameClient=null;
+let slipsOnly=false,allowTopups=false;
 let session=null,players=[],selected=null,prepared=null,confirmation=null,busy=false,adminEmail='',pending=null;
 const fmt=n=>n==null?'—':Number(n).toLocaleString('th-TH');
 function notice(message,error=false){$('notice').textContent=message;$('notice').className=error?'error':'';$('notice').hidden=false;let target=$('notice');if($('manage').open){let n=$('manageNotice');if(!n){n=document.createElement('p');n.id='manageNotice';n.setAttribute('role','status');$('selectedInfo').after(n);}n.textContent=message;n.className=error?'error':'backup-ok';target=n;}if(pending){const b=document.createElement('button');b.textContent='ตรวจรายการค้าง / ลองอีกครั้ง';b.className='quiet';b.addEventListener('click',retryPending);target.append(document.createElement('br'),b);}}
@@ -13,12 +14,36 @@ async function request(path,body,token){let response;try{response=await fetch(AP
 async function gameClient(){if(!sharedGameClient){const {AccountClient}=await import('./client/account-client.mjs?v=admin-session-20261107');sharedGameClient=new AccountClient({storage:localStorage,gameSession:false,lock:fn=>navigator.locks?.request?navigator.locks.request('soulbeast_shop_test_auth_v1-refresh',fn):fn()});}return sharedGameClient;}
 async function useGameSession(email=null){const c=await gameClient();if(!c.sessions.read())return false;const cachedEmail=c.sessions.read()?.user?.email;if(email&&cachedEmail&&cachedEmail.toLowerCase()!==email.toLowerCase())return false;const user=await c.identity();if(email&&user.email?.toLowerCase()!==email.toLowerCase())return false;const existing=session;session={...c.sessions.read(),sharedGame:true};try{await enter();sessionStorage.removeItem(STORE);notice('ใช้เซสชันเกมเดิมเข้าสู่แอดมินแล้ว · ไม่ล็อกเอาต์เกม');return true;}catch(e){session=existing;throw e;}}
 async function refreshSession(){if(session?.sharedGame){const c=await gameClient();await c.sessions.token(true);session={...c.sessions.read(),sharedGame:true};return;}if(!session?.refresh_token)throw Error('invalid_credentials');const next=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh_token});setSession(next);}
-async function rpc(action,payload={},name='sb_mobile_admin'){if(session?.sharedGame){const c=await gameClient();session={...c.sessions.read(),access_token:await c.sessions.token(),sharedGame:true};}if(!session?.access_token)throw Error('invalid_credentials');try{return await request('/rest/v1/rpc/'+name,{p_action:action,[name==='sb_manual_topup_admin'?'p_data':'p_payload']:payload},session.access_token);}catch(e){if(e.status===401){await refreshSession();return request('/rest/v1/rpc/'+name,{p_action:action,[name==='sb_manual_topup_admin'?'p_data':'p_payload']:payload},session.access_token);}throw e;}}
+async function rpc(action,payload={},name='sb_mobile_admin'){
+ if(slipsOnly&&!(allowTopups&&name==='sb_manual_topup_admin'))throw Error('admin_access_denied');
+ if(session?.sharedGame){const c=await gameClient();session={...c.sessions.read(),access_token:await c.sessions.token(),sharedGame:true};}if(!session?.access_token)throw Error('invalid_credentials');try{return await request('/rest/v1/rpc/'+name,{p_action:action,[name==='sb_manual_topup_admin'?'p_data':'p_payload']:payload},session.access_token);}catch(e){if(e.status===401){await refreshSession();return request('/rest/v1/rpc/'+name,{p_action:action,[name==='sb_manual_topup_admin'?'p_data':'p_payload']:payload},session.access_token);}throw e;}}
 async function working(fn){if(busy)return;busy=true;$('busy').hidden=false;$('busy').showModal();const buttons=[...document.querySelectorAll('button')].map(b=>[b,b.disabled]);buttons.forEach(([b])=>b.disabled=true);try{await fn();}catch(e){notice(message(e),true);}finally{buttons.forEach(([b,d])=>b.disabled=d);busy=false;$('busy').close();$('busy').hidden=true;updateDeleteEnabled();}}
-function clearPrivateView(){packReview?.reset();players=[];selected=null;prepared=null;confirmation=null;adminEmail='';pending=null;$('players').textContent='';clearTopups();$('history').textContent='';$('dashboard').hidden=true;$('logout').hidden=true;$('auth').hidden=false;$('recovery').hidden=true;for(const d of document.querySelectorAll('dialog[open]'))d.close();}
+function clearPrivateView(){slipsOnly=false;allowTopups=false;packReview?.reset();players=[];selected=null;prepared=null;confirmation=null;adminEmail='';pending=null;$('players').textContent='';clearTopups();$('history').textContent='';$('dashboard').hidden=true;$('logout').hidden=true;$('auth').hidden=false;$('recovery').hidden=true;for(const d of document.querySelectorAll('dialog[open]'))d.close();}
 function restoreIntent(){try{const p=JSON.parse(sessionStorage.getItem(INTENT)||'null');pending=p?.email===adminEmail?p:null;}catch{pending=null;}}
-async function enter(){const id=await rpc('identity');adminEmail=id.email;$('identity').textContent=adminEmail;$('auth').hidden=true;$('recovery').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;restoreIntent();await loadPlayers();await loadTopupsSafely();await loadPackQueue();if(pending)notice('มีรายการที่ยังไม่ทราบผล กรุณาตรวจรายการค้างก่อนทำรายการใหม่',true);}
-async function loadPlayers(){const r=await rpc('players');players=r.players;$('playerCount').textContent=players.length;$('bannedCount').textContent=players.filter(p=>p.banned===true).length;$('updatedAt').textContent=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});renderPlayers();}
+async function enter(){
+ let id;
+ try{id=await rpc('identity')}
+ catch(err){
+  if(err.code!=='42501'&&err.message!=='admin_access_denied')throw err;
+  // Only ask for rights attached to this authenticated session.
+  const role=await request('/rest/v1/rpc/sb_slip_review_identity',{},session.access_token);
+  if(role?.slipsOnly!==true||!role.email)throw err;
+  id=role;
+ }
+ slipsOnly=id.slipsOnly===true;
+ allowTopups=!slipsOnly||id.topups===true;
+ $('dashboardTitle').textContent=slipsOnly?'ตรวจสลิปการชำระเงิน':'ผู้เล่นในโลกอสูร';
+ $('playerStats').hidden=$('playerManagement').hidden=slipsOnly;
+ $('topupPanel').hidden=!allowTopups;
+ $('pr-world').hidden=slipsOnly;$('pr-world').value='live';
+ adminEmail=id.email;$('identity').textContent=adminEmail+(slipsOnly?' · ผู้ตรวจสลิป':'');
+ $('auth').hidden=true;$('recovery').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;
+ if(!slipsOnly){restoreIntent();await loadPlayers()}
+ if(allowTopups)await loadTopupsSafely();
+ await loadPackQueue();
+ if(pending)notice('มีรายการที่ยังไม่ทราบผล กรุณาตรวจรายการค้างก่อนทำรายการใหม่',true);
+}
+async function loadPlayers(){if(slipsOnly)return;const r=await rpc('players');players=r.players;$('playerCount').textContent=players.length;$('bannedCount').textContent=players.filter(p=>p.banned===true).length;$('updatedAt').textContent=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});renderPlayers();}
 function renderPlayers(){const query=$('search').value.toLocaleLowerCase(),sort=$('sort').value,list=players.filter(p=>[p.name,p.code,p.class].some(x=>String(x||'').toLocaleLowerCase().includes(query))).slice();list.sort((a,b)=>sort==='name'?String(a.name).localeCompare(String(b.name),'th'):Number(b[sort]||0)-Number(a[sort]||0)||String(a.code).localeCompare(String(b.code)));$('players').innerHTML=list.length?list.map(p=>`<article class="player"><div class="player-head"><h3>${esc(p.name||'ไร้ชื่อ')}</h3><span class="badge ${p.banned?'banned':''}">${p.banned?'ถูกแบน':'ปกติ'}</span></div><p class="code">${esc(p.code)}</p><p class="muted">Lv ${esc(p.level)} · ${esc(p.class)}</p><div class="metrics"><div><span>คะแนน</span><b>${fmt(p.score)}</b></div><div><span>คูปอง</span><b>${fmt(p.coupons)}</b></div><div><span>เงิน</span><b>${fmt(p.gold)}</b></div><div><span>อสูรตำนาน / อุปกรณ์ตำนาน</span><b>${fmt(p.legendaryPets)} / ${fmt(p.legendaryGear)}</b></div></div><p class="fine">ออนไลน์ล่าสุด ${p.lastOnline?esc(new Date(p.lastOnline).toLocaleString('th-TH')):'ยังไม่มีข้อมูล'}${p.inactiveProtected?' · ยกเว้นลบอัตโนมัติ':''}</p>${p.coupons==null?'<p class="fine">ยังไม่มีบัญชีคูปอง</p>':''}<button class="quiet" data-player="${esc(p.code)}">ดูข้อมูล / จัดการ</button></article>`).join(''):'<div class="panel muted">ไม่พบผู้เล่นตามคำค้น</div>';}
 function openPlayer(code){selected=players.find(p=>p.code===code);if(!selected)return;prepared=null;$('manageNotice')?.remove();$('selectedName').textContent=selected.name;$('selectedCode').textContent=selected.code;$('selectedInfo').textContent=`Lv ${selected.level} · ${selected.class} · คะแนน ${fmt(selected.score)} · คูปอง ${fmt(selected.coupons)}`;$('couponForm').reset();$('banReason').value='';$('banTitle').textContent=selected.banned?'สถานะ: ถูกแบน':'สถานะ: ปกติ';$('banButton').textContent=selected.banned?'ปลดแบนผู้เล่น':'แบนผู้เล่น';$('deleteStage').hidden=true;$('deleteCode').value='';$('deleteAgree').checked=false;updateDeleteEnabled();$('manage').showModal();}
 function ask(title,text,action,payload){if(pending){notice('กรุณาตรวจรายการค้างก่อนเริ่มรายการใหม่',true);return;}confirmation={action,payload};$('confirmTitle').textContent=title;$('confirmText').textContent=text;$('confirmAction').showModal();}
@@ -35,7 +60,7 @@ $('signup').addEventListener('click',()=>working(async()=>{if(!$('loginForm').re
 $('forgot').addEventListener('click',()=>working(async()=>{if(!$('email').reportValidity())return;await request('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:$('email').value.trim()});notice('ส่งคำขอแล้ว หากอีเมลมีบัญชีอยู่ คุณจะได้รับลิงก์ตั้งรหัสผ่านใหม่');}));
 $('resetForm').addEventListener('submit',e=>{e.preventDefault();working(async()=>{const response=await fetch(API+'/auth/v1/user',{method:'PUT',headers:{apikey:KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({password:$('newPassword').value}),signal:AbortSignal.timeout(25000)});if(!response.ok)throw Error('network');$('newPassword').value='';await enter();notice('เปลี่ยนรหัสผ่านแล้ว');});});
 $('logout').addEventListener('click',()=>working(async()=>{const token=session?.sharedGame?null:session?.access_token;setSession(null);clearPrivateView();$('notice').hidden=true;if(token)try{await request('/auth/v1/logout?scope=local',{},token);}catch{};}));
-$('refresh').addEventListener('click',()=>working(async()=>{await loadPlayers();await packReview?.refresh()}));$('search').addEventListener('input',renderPlayers);$('sort').addEventListener('change',renderPlayers);
+$('refresh').addEventListener('click',()=>working(async()=>{await loadPlayers();if(allowTopups)await loadTopupsSafely();await packReview?.refresh()}));$('search').addEventListener('input',renderPlayers);$('sort').addEventListener('change',renderPlayers);
 $('players').addEventListener('click',e=>{const button=e.target.closest('[data-player]');if(button)openPlayer(button.dataset.player);});
 $('closeManage').addEventListener('click',()=>$('manage').close());$('cancelAction').addEventListener('click',()=>{confirmation=null;$('confirmAction').close();});
 $('couponForm').addEventListener('submit',e=>{e.preventDefault();const amount=Number($('couponAmount').value);if(!Number.isSafeInteger(amount)||amount<1||amount>1000000)return;const delta=$('couponMode').value==='subtract'?-amount:amount;ask('ยืนยันปรับคูปอง',`${selected.name} (${selected.code}) · ${delta>0?'เพิ่ม':'ลด'} ${fmt(amount)} ใบ โดยใช้ยอดล่าสุดบนเซิร์ฟเวอร์`,'coupons',{code:selected.code,delta});});
@@ -137,7 +162,9 @@ function refreshPacks(){
  if(canRefreshQueues())packReview?.refresh();
 }
 setInterval(()=>{
- if(canRefreshQueues())loadTopups().catch(()=>{}).finally(refreshPacks);
+ if(!canRefreshQueues())return;
+ if(allowTopups)loadTopups().catch(()=>{}).finally(refreshPacks);
+ else refreshPacks();
 },30000);
 document.addEventListener('visibilitychange',refreshPacks);
 window.addEventListener('pageshow',e=>{if(e.persisted)refreshPacks()});

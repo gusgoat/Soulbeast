@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://zycmmtvubzyxduxqpuzl.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'"><title>SOULBEAST · ผู้ดูแลเกม</title><link rel="stylesheet" href="admin.css"><script src="admin.js?v=pack-queue-2" defer></script><link rel="stylesheet" href="pack-review.css?v=2"></head>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://zycmmtvubzyxduxqpuzl.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'"><title>SOULBEAST · ผู้ดูแลเกม</title><link rel="stylesheet" href="admin.css"><script src="admin.js?v=slip-reviewer-1" defer></script><link rel="stylesheet" href="pack-review.css?v=2"></head>
 <body><div class="shell"><header><img src="assets/ui/soulbeast-logo-v2.webp" alt="SOULBEAST"><div><span class="eyebrow">GAME CONTROL</span><h1>ผู้ดูแลเกม</h1></div><button id="logout" class="quiet" hidden>ออกจากระบบ</button></header>
 <div id="notice" role="status" aria-live="polite" hidden></div>
 <section id="auth" class="panel auth"><span class="eyebrow">ยินดีต้อนรับกลับ</span><h2>ดูแลโลกอสูรได้จากทุกที่</h2><p class="muted">เข้าสู่ระบบด้วยอีเมลแอดมินที่ได้รับอนุญาต</p>
 <button id="useGameSession" class="primary" type="button" hidden>ใช้บัญชีเกมที่ล็อกอินอยู่</button><p class="fine">หากเล่นเกมด้วยอีเมลเดียวกันบนเครื่องนี้ ให้ใช้บัญชีเกมเดิม เพื่อไม่ให้เซสชันเกมถูกยกเลิก</p><form id="loginForm"><label>อีเมล<input id="email" type="email" autocomplete="username" required></label><label>รหัสผ่าน<input id="password" type="password" autocomplete="current-password" required minlength="12"></label><button class="primary" type="submit">เข้าสู่ระบบ</button></form>
 <div class="auth-options"><button id="signup" class="quiet">ตั้งบัญชีครั้งแรก</button><button id="forgot" class="quiet">ลืมรหัสผ่าน</button></div><p class="fine">ครั้งแรก: กรอกอีเมลและตั้งรหัสผ่านอย่างน้อย 12 ตัวอักษร แล้วกด “ตั้งบัญชีครั้งแรก” จากนั้นยืนยันอีเมลก่อนเข้าสู่ระบบ การสมัครไม่ได้ให้สิทธิ์แอดมินโดยอัตโนมัติ</p></section>
 <section id="recovery" class="panel auth" hidden><h2>ตั้งรหัสผ่านใหม่</h2><form id="resetForm"><label>รหัสผ่านใหม่<input id="newPassword" type="password" autocomplete="new-password" minlength="12" required></label><button class="primary">บันทึกรหัสผ่านใหม่</button></form></section>
-<main id="dashboard" hidden><div class="heading"><div><span class="eyebrow">LIVE SERVER</span><h2>ผู้เล่นในโลกอสูร</h2><p id="identity" class="muted"></p></div><button id="refresh" class="quiet">↻ อัปเดต</button></div>
-<div class="stats"><div><b id="playerCount">—</b><span>ไอดีที่มีเซฟ</span></div><div><b id="bannedCount">—</b><span>ถูกแบน</span></div><div><b id="updatedAt">—</b><span>อัปเดตล่าสุด</span></div></div>
+<main id="dashboard" hidden><div class="heading"><div><span class="eyebrow">LIVE SERVER</span><h2 id="dashboardTitle">ผู้เล่นในโลกอสูร</h2><p id="identity" class="muted"></p></div><button id="refresh" class="quiet">↻ อัปเดต</button></div>
+<div id="playerStats" class="stats"><div><b id="playerCount">—</b><span>ไอดีที่มีเซฟ</span></div><div><b id="bannedCount">—</b><span>ถูกแบน</span></div><div><b id="updatedAt">—</b><span>อัปเดตล่าสุด</span></div></div>
 <section id="packAdmin" class="panel history" aria-labelledby="packs">
 
 <h2 id="packs">ตรวจสลิปแพ็กพิเศษและรายเดือน</h2>
@@ -53,12 +53,12 @@
   </article>
  </section>
 </section>
-<section class="panel history" aria-labelledby="topupHeading">
+<section id="topupPanel" class="panel history" aria-labelledby="topupHeading">
 <div class="heading"><h2 id="topupHeading">ตรวจยอดเติมคูปองผ่าน QR</h2><button id="topupRefresh" class="quiet" type="button">อัปเดตรายการ</button></div>
 <p id="topupCount" role="status"></p><div id="topupList"></div></section>
-<div class="toolbar"><label class="search"><span>ค้นหาผู้เล่น</span><input id="search" type="search" placeholder="ชื่อ รหัสผู้เล่น หรืออาชีพ"></label><label>เรียงตาม<select id="sort"><option value="score">คะแนนมาก → น้อย</option><option value="level">เลเวลมาก → น้อย</option><option value="name">ชื่อผู้เล่น</option></select></label></div>
+<div id="playerManagement"><div class="toolbar"><label class="search"><span>ค้นหาผู้เล่น</span><input id="search" type="search" placeholder="ชื่อ รหัสผู้เล่น หรืออาชีพ"></label><label>เรียงตาม<select id="sort"><option value="score">คะแนนมาก → น้อย</option><option value="level">เลเวลมาก → น้อย</option><option value="name">ชื่อผู้เล่น</option></select></label></div>
 <p class="fine">คะแนนเป็นค่าล่าสุดที่ส่งขึ้นอันดับ · “ยังไม่มีบัญชีคูปอง” หมายถึงยังไม่เคยเปิดระบบคูปอง ไม่ใช่ยอดที่ยืนยันว่าเป็นศูนย์</p><div id="players" class="player-grid"></div>
-<section class="panel history"><div class="heading"><h2>ประวัติการจัดการ</h2><button id="historyRefresh" class="quiet">ดูประวัติล่าสุด</button></div><div id="history"><p class="muted">กดเพื่อดู 50 รายการล่าสุด</p></div></section></main>
+<section class="panel history"><div class="heading"><h2>ประวัติการจัดการ</h2><button id="historyRefresh" class="quiet">ดูประวัติล่าสุด</button></div><div id="history"><p class="muted">กดเพื่อดู 50 รายการล่าสุด</p></div></section></div></main>
 <footer>SOULBEAST · พื้นที่สำหรับผู้ดูแลเกม <a href="./">กลับหน้าเกม</a></footer></div>
 <dialog id="topupReview">
 <div class="dialog-head"><h2>ตรวจยอดชำระ</h2><button id="topupClose" class="quiet" type="button">ปิด</button></div>
