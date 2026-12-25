@@ -2,6 +2,7 @@ import {partyLab} from '../soulbeast-dungeon-party/party-lab.mjs';
 import {bossFor} from './forest-bosses.mjs';
 const artByForm=new Map(Object.entries(partyLab.H.legacy.actors).filter(([,a])=>a.species).map(([id,a])=>[a.species+'/'+a.stage,id]));
 import {zones} from './forest-species.mjs';
+import {encounter,stream} from './forest-forks.mjs';
 
 const order=[7,1,2,3,4,5,6,8];
 const bands=[['thief','gunner','swordsman','gladiator','archer'],['rogue','assassin','marksman','berserker','ranger'],['masterthief','ninja','ronin','gunsaint','warlord']];
@@ -17,34 +18,39 @@ export function nextScene(scene,side,cleared){
  return depth>10?22:depth*2+side;
 }
 // All clients in a branch get the same encounter. Neither stats nor species come from the client.
-export function describe(room,zone,scene,catalog){
+export function describe(room,zone,scene,catalog,sites=true,run=null){
  const z=zones[zone];
  if(!scene)return {scene,kind:'entrance',depth:0};
  const depth=Math.floor(scene/2);
 
  let state=17;
  for(const ch of room+'/'+zone+'/'+scene)state=(Math.imul(state,31)+ch.charCodeAt(0))>>>0;
- const roll=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
+ const roll=sites?stream(room+'/'+zone+'/foes/'+scene):()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
  if(depth===11)return {scene,kind:'boss',depth,seed:state};
  const pick=a=>a[Math.floor(roll()*a.length)];
  const [min,max]=z.levels;
- const kind=depth===1?'shadow':pick(['shadow','shadow','shadow','camp','stranger']);
+ // Rooms already in progress keep their original encounters, including pending invitations.
+ const site=sites?encounter(room,zone,scene,run):{};
+ const kind=sites?site.kind:depth===1?'shadow':pick(['shadow','shadow','shadow','camp','stranger']);
+ if(kind==='site'&&site.place!=='stranger')return {scene,depth,kind,...site};
  const lv=min+Math.floor(roll()*(max-min+1));
  if(kind!=='shadow'){
   const tier=lv>=40?2:lv>=25?1:0;
   const pool=kind==='camp'?bands[tier]:catalog.classes.filter(c=>c.tier===tier).map(c=>c.id);
-  return {scene,depth,kind,lv,humans:Array.from({length:3},()=>({cls:pick(pool),gender:roll()<.5?'male':'female'})),
+  return {scene,depth,kind,...site,lv,humans:Array.from({length:3},()=>({cls:pick(pool),gender:roll()<.5?'male':'female'})),
    pets:Array.from({length:3},()=>pick(z.normal))};
  }
  const r=roll()*100,stage=depth<=3?0:depth<=6?1:2;
  const thresholds=zone===8?[[10,100],[0,0,100],[0,0,50,95,100]][stage]:zone===7?[65,93,97,99,100]:[45,78,92,97,100];
- const count=thresholds.findIndex(x=>x>r)+1;
+ const count=site.count||thresholds.findIndex(x=>x>r)+1;
  const pack=Array.from({length:count},()=>{
-  const sp=zone===8?pick(binding[stage]):pick(z.rare.length&&roll()<.05?z.rare:z.normal);
-  const lv=min+Math.floor(roll()*Math.max(1,max-min+1-Math.min(2,count-1)));
+  const sp=site.rare?pick([...z.rare,...catalog.forest.mistRare.filter(([,id])=>id===zone).map(([id])=>id)]):
+   site.guard?pick(z.normal):zone===8?pick(binding[stage]):pick(z.rare.length&&roll()<.05?z.rare:z.normal);
+  const lv=Math.min(60,site.rare&&zone===8?55+Math.floor(roll()*6):site.rare?max+Math.floor(roll()*3):site.guard?max+1:min+Math.floor(roll()*Math.max(1,max-min+1-Math.min(2,count-1))));
   return {sp,lv,evo:(catalog.species[sp].ev||[]).filter(([level])=>lv>=level).length};
  });
- return {scene,depth,kind,pack};
+ if(site.legend)site.legendary={sp:pick(catalog.forest.mistLegend),lv:40+Math.floor(roll()*21)};
+ return {scene,depth,kind,...site,pack};
 }
 function boost(unit,factor,keys=attributes){
  for(const key of keys)unit.st[key]=Math.round(unit.st[key]*factor);
@@ -68,7 +74,12 @@ export function forestEnemies(engine,catalog,zone,plan,size){
    units.push(Object.assign(unit,{kind:'npcpet',owner:units[0].id,noseal:true}));
   }
  }else if(plan.kind==='shadow'){
-  for(const {sp,lv} of plan.pack)units.push(beast(sp,lv));
+  for(const {sp,lv} of plan.pack){
+   const unit=beast(sp,lv);
+   if(plan.rare)unit.rare=true;
+   if(plan.guard)unit.name='ผู้เฝ้า'+unit.name;
+   units.push(unit);
+  }
  }else if(plan.kind==='boss'){
   let seed=plan.seed??1;
   const boss=bossFor(zone,()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296));

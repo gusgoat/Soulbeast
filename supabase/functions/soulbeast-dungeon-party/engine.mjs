@@ -4093,6 +4093,26 @@ function partySkillTargets(b,sk){
 }
 function savePartyCapture(raw,t){const pet=mkPet(t.sp,t.lv,t.evo),st=calcPet(pet);pet.hp=Math.max(1,Math.round(st.hp*t.hp/t.st.hp));pet.mp=st.mp;raw.pets.push(pet);raw.carried??=[];raw.caught??={};raw.party??=[];if(raw.carried.length<(baseOf(raw.cls)==='summoner'?8:5)){raw.carried.push(pet.uid);if(raw.party.length<clsSum(raw.cls))raw.party.push(pet.uid);}raw.caught[t.sp]=1;}
 const partyCombat = {
+ forestCatalog(){
+  return {goods:CON,gear:EQ,cures:CURES,seals:SEALS,slots:SLOTS.map(([id])=>id),baseSlots:Object.keys(SLOTBASE),
+   special:Object.keys(SG),eclipse:WORLD_LEGENDS,mistRare:MIST_RARE_DEFS.map(r=>[r[0],r[4]]),mistLegend:MIST_LEGEND_DEFS.map(r=>r[0]),
+   weapon:clsWeapon,merchant:cls=>baseOf(cls)==='merchant',species:SP,craft:CRAFT,maxPets:MAXPETS,bosses:ZN.map(z=>z.boss)};
+ },
+ forestWarpBoss(zone){
+  if(![1,2,3,4,5,6,8].includes(zone))throw Error('bad_warp');
+  const boss=ZN[Math.min(zone,5)].boss;
+  const u=wildUnit(boss.sp,boss.lv+(zone===6?8:0),0,boss.n);
+  return Object.assign(u,{id:'wild0',name:boss.n,noseal:true,boss:true});
+ },
+ forestBlessing(raw,level,bonus=null){
+  const previous=S;S={P:raw};
+  try{
+   const amount=o=>Math.round(expFor(level)*2*(o.lv>=40?.85*.85:o.lv>=25?.85:1));
+   const xp=bonus??amount(raw);gainExp(raw,xp,true);
+   if(bonus===null)for(const pet of raw.pets||[])if(raw.party?.includes(pet.uid))gainExp(pet,amount(pet),false);
+   return xp;
+  }finally{S=previous;}
+ },
  canHexCapture(t,raw){return t.kind==='beast'&&!t.boss&&!t.dungeonBoss&&!t.bossHelper&&!t.owner&&!t.temporary&&!SP[t.sp]?.noseal&&!SP[t.sp]?.legendary&&!SP[t.sp]?.solar&&Array.isArray(raw.pets)&&raw.pets.length<MAXPETS;},
  keepHexCapture(raw,t){const previous=S;try{S={P:raw};savePartyCapture(raw,t);}finally{S=previous;}},
  summon(b,raw,code,uid,friend){const previous=S;try{S={P:raw,battle:b};const hero=b.allies.find(u=>u.id===b.partyPending?.actor&&u.ownerCode===code&&u.kind==='player'&&u.hp>0),pet=raw.pets?.find(p=>p.uid===uid);if(!hero||!pet||!raw.carried?.includes(uid)||pet.hp<=0||b.allies.some(u=>u.ownerCode===code&&u.kind==='pet'&&u.uid===uid))throw Error('invalid_summon');

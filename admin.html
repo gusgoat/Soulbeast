@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://zycmmtvubzyxduxqpuzl.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'"><title>SOULBEAST · ผู้ดูแลเกม</title><link rel="stylesheet" href="admin.css"><script src="admin.js?v=qr-slip-1" defer></script></head>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://zycmmtvubzyxduxqpuzl.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'"><title>SOULBEAST · ผู้ดูแลเกม</title><link rel="stylesheet" href="admin.css"><script src="admin.js?v=pack-review-1" defer></script><link rel="stylesheet" href="pack-review.css?v=1"></head>
 <body><div class="shell"><header><img src="assets/ui/soulbeast-logo-v2.webp" alt="SOULBEAST"><div><span class="eyebrow">GAME CONTROL</span><h1>ผู้ดูแลเกม</h1></div><button id="logout" class="quiet" hidden>ออกจากระบบ</button></header>
 <div id="notice" role="status" aria-live="polite" hidden></div>
 <section id="auth" class="panel auth"><span class="eyebrow">ยินดีต้อนรับกลับ</span><h2>ดูแลโลกอสูรได้จากทุกที่</h2><p class="muted">เข้าสู่ระบบด้วยอีเมลแอดมินที่ได้รับอนุญาต</p>
@@ -8,6 +8,46 @@
 <section id="recovery" class="panel auth" hidden><h2>ตั้งรหัสผ่านใหม่</h2><form id="resetForm"><label>รหัสผ่านใหม่<input id="newPassword" type="password" autocomplete="new-password" minlength="12" required></label><button class="primary">บันทึกรหัสผ่านใหม่</button></form></section>
 <main id="dashboard" hidden><div class="heading"><div><span class="eyebrow">LIVE SERVER</span><h2>ผู้เล่นในโลกอสูร</h2><p id="identity" class="muted"></p></div><button id="refresh" class="quiet">↻ อัปเดต</button></div>
 <div class="stats"><div><b id="playerCount">—</b><span>ไอดีที่มีเซฟ</span></div><div><b id="bannedCount">—</b><span>ถูกแบน</span></div><div><b id="updatedAt">—</b><span>อัปเดตล่าสุด</span></div></div>
+<section id="packAdmin" class="panel history" aria-labelledby="packs">
+
+<h2 id="packs">ตรวจสลิปแพ็กพิเศษและรายเดือน</h2>
+<p>อนุมัติแล้วผู้เล่นรับของที่ท่านปู่เคราขาวได้ • Google Play ตรวจยอดอัตโนมัติ</p>
+ <nav><select id="pr-world" aria-label="โลก"><option value="test">ทดสอบ</option><option value="live" selected>เกมจริง</option></select>
+ <button id="pr-reload">โหลดรายการรอตรวจ</button></nav>
+ <p id="pr-notice" role="status"></p>
+ <section id="pr-queue" hidden></section>
+ <section id="pr-details" hidden>
+  <button id="pr-back">กลับไปที่รายการ</button>
+  <h2 id="pr-pack"></h2>
+  <div id="pr-target"></div>
+  <article>
+   <div><img id="pr-slip" alt="สลิปที่ผู้เล่นส่งมา"></div>
+   <div>
+    <p>ตรวจรายการเงินเข้าที่ธนาคารโดยตรงและกรอกข้อมูลจากบัญชีผู้รับ ห้ามอนุมัติจากรูปสลิปเพียงอย่างเดียว</p>
+    <form id="pr-accept" autocomplete="off">
+     <fieldset>
+      <label id="pr-bankDestination">เลขบัญชีผู้รับ<input id="pr-account" required maxlength="64"></label>
+      <div id="pr-qrDestination" hidden>
+       <img id="pr-merchantCard" alt="บัตร QR ร้านค้าต้นฉบับสำหรับตรวจสอบผู้รับ">
+       <label><input id="pr-merchantChecked" type="checkbox"> ตรวจจากบัญชีร้านค้าโดยตรงแล้วว่ารายการนี้เข้าร้านเดียวกับ QR ด้านบน</label>
+      </div>
+      <label>จำนวนเงินจริง (บาท)<input id="pr-amount" required type="number" min="0.01" step="0.01"></label>
+      <label>เวลาที่เงินเข้าตามเวลาไทย (UTC+7)<input id="pr-paid" required type="datetime-local" step="1"></label>
+      <label>เลขอ้างอิงธนาคาร<input id="pr-ref" required maxlength="160"></label>
+      <label><input id="pr-checked" required type="checkbox"> ตรวจยอด เวลา บัญชีผู้รับ และเลขอ้างอิงกับธนาคารแล้ว</label>
+      <button id="pr-approve">อนุมัติสิทธิ์แพ็ก</button>
+     </fieldset>
+    </form>
+    <form id="pr-deny" autocomplete="off">
+     <fieldset>
+      <label>เหตุผลที่ไม่อนุมัติซึ่งผู้เล่นจะเห็น<input id="pr-reason" required maxlength="160"></label>
+      <button id="pr-reject">ปฏิเสธสลิป</button>
+     </fieldset>
+    </form>
+   </div>
+  </article>
+ </section>
+</section>
 <section class="panel history" aria-labelledby="topupHeading">
 <div class="heading"><h2 id="topupHeading">ตรวจยอดเติมคูปองผ่าน QR</h2><button id="topupRefresh" class="quiet" type="button">อัปเดตรายการ</button></div>
 <p id="topupCount" role="status"></p><div id="topupList"></div></section>

@@ -1,7 +1,7 @@
 import {createThunderPose} from './thunder-pose.mjs?v=thunder-combo-1';
 import {gunnerProfile,gunnerTiming,gunnerPose} from './gunner-pose.mjs';
 import {axeProfile,axeTiming,axePose} from './axe-pose.mjs';
-import {hammerProfile,hammerTiming,hammerPose} from './hammer-pose.mjs';
+import {hammerProfile,hammerTiming,hammerPose,repairPose} from './hammer-pose.mjs?v=repair-pose-1';
 import {swordProfile,swordTiming,swordPose} from './sword-pose.mjs';
 // The five pose sequences are the authored native-rig poses from render-siege-roster.py.
 // Apply them to the live skeleton; walking models, meshes and textures stay in place.
@@ -339,6 +339,13 @@ export function createSiegePose(root,{Quaternion,Vector3,actorKey=''}){
  let thunder;
  function apply(action){
   if(!action)return;
+  if(action.kind==='repair'){
+   if(hammer&&canStep){
+    savedPosition=pelvis.position.clone();
+    repairPose(hammer,action,{nodes,pelvis,legs,placeLeg,saved,rotate,Vector3,Quaternion});
+   }
+   return;
+  }
   if(action.kind==='aegis'){
    if(axe&&pelvis&&nodes.has('upperarmr')&&nodes.has('forearmr')&&nodes.has('handr'))invokeShield(action);
    return;
@@ -460,7 +467,7 @@ export function createSiegePose(root,{Quaternion,Vector3,actorKey=''}){
   const points=[bottom,nock,top,arrow,tip].map(v=>v.project(camera));
   return {points,opacity:base?1:opacity,fly,arrowOpacity:opacity};
  }
- function handPoint(camera,weapon=false){const side=leftHanded||bowAxis?'L':'R',entry=nodes.get(normalize('hand.'+side));if(!entry)return null;const extent=weapon==='sword'?style:weapon?axe:null;
+ function handPoint(camera,weapon=false){const side=leftHanded||bowAxis?'L':'R',entry=nodes.get(normalize('hand.'+side));if(!entry)return null;const extent=weapon==='sword'?style:weapon==='hammer'?hammer:weapon?axe:null;
   if(extent)entry.node.localToWorld(point.set(...extent.tip).applyQuaternion(entry.basis.clone().invert()));
   else entry.node.getWorldPosition(point);point.project(camera);return {x:(point.x+1)/2,y:(1-point.y)/2};}
  return {apply,restore,handPoint,bowLine,get boneCount(){return nodes.size;}};

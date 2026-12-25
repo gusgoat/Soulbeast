@@ -1,7 +1,10 @@
 import {connectAccounts} from '../../client/account-client.mjs?v=guild-war-test-20261124';
 import {verifyMerchantCard} from '../town-walk-demo/pavilion-transfer.mjs?v=128-3';
 
-const $=id=>document.getElementById(id);
+const names={family:'Family',ultimate:'Ultimate',evolution:'Evolution Pack',phoenix:'Phoenix Starter Pack',weapon:'Legendary Weapon Pack',beast:'Legendary Beast Pack',queen:'แอสเทรีย ราชินีซัคคิวบัส'};
+export function mountReview(adminRequest){
+const root=adminRequest?document.getElementById('packAdmin'):document;
+const $=id=>document.getElementById((adminRequest?'pr-':'')+id);
 const money=o=>(o.amountSatang/100).toFixed(2)+' บาท';
 const date=ms=>new Date(ms).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',hour12:false});
 const env=()=>$('world').value;
@@ -9,6 +12,7 @@ let mode;
 const world=()=>(env()==='live'?'โลกหลัก':'โลกทดสอบ')+' · '+(mode==='production'?'เงินจริง':mode==='test'?'จำลองการชำระเงิน':'ตรวจสอบโหมดรับเงิน');
 const removeDetails=()=>{
  $('details').hidden=true;
+ if($('slip').src.startsWith('blob:'))URL.revokeObjectURL($('slip').src);
  $('slip').removeAttribute('src');
  if($('merchantCard').src)URL.revokeObjectURL($('merchantCard').src);
  $('merchantCard').removeAttribute('src');
@@ -21,7 +25,7 @@ let selected=null,busy=false,epoch=0;
 function reset(){
  ++epoch;removeDetails();$('queue').hidden=true;$('queue').replaceChildren();$('notice').textContent='';
 }
-const client=connectAccounts(reset);
+const client=adminRequest?null:connectAccounts(reset);
 const errors={
  reviewer_required:'กรุณาเข้าสู่ระบบด้วยบัญชีผู้ตรวจที่ได้รับสิทธิ์',
  login_required:'เข้าสู่ระบบก่อนเปิดรายการตรวจยอด',
@@ -38,9 +42,9 @@ const errors={
 async function request(action,body={}){
  if(top!==window)throw Error('reviewer_required');
  const stamp=epoch,world=env();
- const jwt=await client.verifySession();
+ const jwt=client?await client.verifySession():null;
  if(epoch!==stamp)throw Error('review_changed');
- const data=await client.request('/functions/v1/soulbeast-pack-payments',{env:world,action,...body},jwt);
+ const data=adminRequest?await adminRequest({env:world,action,...body}):await client.request('/functions/v1/soulbeast-pack-payments',{env:world,action,...body},jwt);
  if(epoch!==stamp||data?.ok!==true)throw Error('review_changed');
  if(action==='queue'||action==='review')mode=data.webMode;
  return data;
@@ -48,7 +52,7 @@ async function request(action,body={}){
 async function run(task){
  if(busy)return;
  busy=true;
- const toggle=value=>document.querySelectorAll('input,button,select').forEach(el=>el.disabled=value);
+ const toggle=value=>root.querySelectorAll('input,button,select').forEach(el=>el.disabled=value);
  toggle(true);$('notice').textContent='กำลังตรวจสอบ…';
  try{await task()}
  catch(e){
@@ -65,7 +69,7 @@ async function queue(after=0){
  const {orders}=await request('queue',after?{after}:{});
  const list=$('queue');
  for(const o of orders){
-  list.append(btn([o.code,o.pack,money(o),date(o.submittedAt)].join(' · '),()=>inspect(o)));
+  list.append(btn([o.code,(names[o.pack]||o.pack),money(o),date(o.submittedAt)].join(' · '),()=>inspect(o)));
  }
  if(orders.length===50)list.append(btn('ถัดไป',()=>queue(orders.at(-1).revision)));
  list.hidden=!orders.length;
@@ -82,7 +86,11 @@ async function inspect(previous){
  $('bankDestination').hidden=merchant;$('account').required=!merchant;
  $('qrDestination').hidden=!merchant;$('merchantChecked').required=merchant;
  if(card)$('merchantCard').src=URL.createObjectURL(card);
- $('slip').src=slip;
+ if(adminRequest){
+  const [header,b64]=slip.split(',');
+  const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+  $('slip').src=URL.createObjectURL(new Blob([bytes],{type:header.slice(5,-7)}));
+ }else $('slip').src=slip;
  try{
   await $('slip').decode();
   if(card)await $('merchantCard').decode();
@@ -90,7 +98,7 @@ async function inspect(previous){
  if(stamp!==epoch)throw Error('review_changed');
  selected={order:o,recipient:r};
  $('queue').hidden=true;$('details').hidden=false;
- $('pack').textContent=world()+' · '+o.code+' · '+o.pack+' · '+money(o);
+ $('pack').textContent=world()+' · '+o.code+' · '+(names[o.pack]||o.pack)+' · '+money(o);
  const lines=[o.id,merchant?'Thai QR Payment · Soulbeast':r.bank+' · '+r.accountNumber+' · '+r.accountName,'เปิดรายการ '+date(o.openedAt),
   'ส่งสลิป '+date(o.submittedAt),o.expiresAt?'กำหนดชำระก่อน '+date(o.expiresAt):''];
  $('target').replaceChildren(...lines.filter(Boolean).map(value=>{const p=document.createElement('p');p.textContent=value;return p}));
@@ -117,7 +125,7 @@ async function decide(approve){
   if(!data.reason)throw Error('invalid_reason');
  }
  const verb=approve?'อนุมัติ':'ปฏิเสธ';
- if(!window.confirm([world(),verb,o.pack,o.code,money(o)].join(' · '))){
+ if(!window.confirm([world(),verb,(names[o.pack]||o.pack),o.code,money(o)].join(' · '))){
   $('notice').textContent='ยังไม่ได้ดำเนินการ';return;
  }
  const result=await request(approve?'approve':'reject',data);
@@ -129,3 +137,6 @@ $('reload').onclick=$('back').onclick=()=>run(()=>queue());
 $('accept').onsubmit=e=>{e.preventDefault();run(()=>decide(true))};
 $('deny').onsubmit=e=>{e.preventDefault();run(()=>decide(false))};
 window.addEventListener('pagehide',reset);
+return {reset,load:()=>run(()=>queue())};
+}
+if(!document.getElementById('packAdmin'))mountReview();

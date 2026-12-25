@@ -15,9 +15,9 @@ async function useGameSession(email=null){const c=await gameClient();if(!c.sessi
 async function refreshSession(){if(session?.sharedGame){const c=await gameClient();await c.sessions.token(true);session={...c.sessions.read(),sharedGame:true};return;}if(!session?.refresh_token)throw Error('invalid_credentials');const next=await request('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh_token});setSession(next);}
 async function rpc(action,payload={},name='sb_mobile_admin'){if(session?.sharedGame){const c=await gameClient();session={...c.sessions.read(),access_token:await c.sessions.token(),sharedGame:true};}if(!session?.access_token)throw Error('invalid_credentials');try{return await request('/rest/v1/rpc/'+name,{p_action:action,[name==='sb_manual_topup_admin'?'p_data':'p_payload']:payload},session.access_token);}catch(e){if(e.status===401){await refreshSession();return request('/rest/v1/rpc/'+name,{p_action:action,[name==='sb_manual_topup_admin'?'p_data':'p_payload']:payload},session.access_token);}throw e;}}
 async function working(fn){if(busy)return;busy=true;$('busy').hidden=false;$('busy').showModal();const buttons=[...document.querySelectorAll('button')].map(b=>[b,b.disabled]);buttons.forEach(([b])=>b.disabled=true);try{await fn();}catch(e){notice(message(e),true);}finally{buttons.forEach(([b,d])=>b.disabled=d);busy=false;$('busy').close();$('busy').hidden=true;updateDeleteEnabled();}}
-function clearPrivateView(){players=[];selected=null;prepared=null;confirmation=null;adminEmail='';pending=null;$('players').textContent='';clearTopups();$('history').textContent='';$('dashboard').hidden=true;$('logout').hidden=true;$('auth').hidden=false;$('recovery').hidden=true;for(const d of document.querySelectorAll('dialog[open]'))d.close();}
+function clearPrivateView(){packReview?.reset();players=[];selected=null;prepared=null;confirmation=null;adminEmail='';pending=null;$('players').textContent='';clearTopups();$('history').textContent='';$('dashboard').hidden=true;$('logout').hidden=true;$('auth').hidden=false;$('recovery').hidden=true;for(const d of document.querySelectorAll('dialog[open]'))d.close();}
 function restoreIntent(){try{const p=JSON.parse(sessionStorage.getItem(INTENT)||'null');pending=p?.email===adminEmail?p:null;}catch{pending=null;}}
-async function enter(){const id=await rpc('identity');adminEmail=id.email;$('identity').textContent=adminEmail;$('auth').hidden=true;$('recovery').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;restoreIntent();await loadPlayers();await loadTopupsSafely();if(pending)notice('มีรายการที่ยังไม่ทราบผล กรุณาตรวจรายการค้างก่อนทำรายการใหม่',true);}
+async function enter(){const id=await rpc('identity');adminEmail=id.email;$('identity').textContent=adminEmail;$('auth').hidden=true;$('recovery').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;restoreIntent();await loadPlayers();await loadTopupsSafely();await loadPackQueue();if(pending)notice('มีรายการที่ยังไม่ทราบผล กรุณาตรวจรายการค้างก่อนทำรายการใหม่',true);}
 async function loadPlayers(){const r=await rpc('players');players=r.players;$('playerCount').textContent=players.length;$('bannedCount').textContent=players.filter(p=>p.banned===true).length;$('updatedAt').textContent=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});renderPlayers();}
 function renderPlayers(){const query=$('search').value.toLocaleLowerCase(),sort=$('sort').value,list=players.filter(p=>[p.name,p.code,p.class].some(x=>String(x||'').toLocaleLowerCase().includes(query))).slice();list.sort((a,b)=>sort==='name'?String(a.name).localeCompare(String(b.name),'th'):Number(b[sort]||0)-Number(a[sort]||0)||String(a.code).localeCompare(String(b.code)));$('players').innerHTML=list.length?list.map(p=>`<article class="player"><div class="player-head"><h3>${esc(p.name||'ไร้ชื่อ')}</h3><span class="badge ${p.banned?'banned':''}">${p.banned?'ถูกแบน':'ปกติ'}</span></div><p class="code">${esc(p.code)}</p><p class="muted">Lv ${esc(p.level)} · ${esc(p.class)}</p><div class="metrics"><div><span>คะแนน</span><b>${fmt(p.score)}</b></div><div><span>คูปอง</span><b>${fmt(p.coupons)}</b></div><div><span>เงิน</span><b>${fmt(p.gold)}</b></div><div><span>อสูรตำนาน / อุปกรณ์ตำนาน</span><b>${fmt(p.legendaryPets)} / ${fmt(p.legendaryGear)}</b></div></div><p class="fine">ออนไลน์ล่าสุด ${p.lastOnline?esc(new Date(p.lastOnline).toLocaleString('th-TH')):'ยังไม่มีข้อมูล'}${p.inactiveProtected?' · ยกเว้นลบอัตโนมัติ':''}</p>${p.coupons==null?'<p class="fine">ยังไม่มีบัญชีคูปอง</p>':''}<button class="quiet" data-player="${esc(p.code)}">ดูข้อมูล / จัดการ</button></article>`).join(''):'<div class="panel muted">ไม่พบผู้เล่นตามคำค้น</div>';}
 function openPlayer(code){selected=players.find(p=>p.code===code);if(!selected)return;prepared=null;$('manageNotice')?.remove();$('selectedName').textContent=selected.name;$('selectedCode').textContent=selected.code;$('selectedInfo').textContent=`Lv ${selected.level} · ${selected.class} · คะแนน ${fmt(selected.score)} · คูปอง ${fmt(selected.coupons)}`;$('couponForm').reset();$('banReason').value='';$('banTitle').textContent=selected.banned?'สถานะ: ถูกแบน':'สถานะ: ปกติ';$('banButton').textContent=selected.banned?'ปลดแบนผู้เล่น':'แบนผู้เล่น';$('deleteStage').hidden=true;$('deleteCode').value='';$('deleteAgree').checked=false;updateDeleteEnabled();$('manage').showModal();}
@@ -46,6 +46,26 @@ $('deleteCode').addEventListener('input',updateDeleteEnabled);$('deleteAgree').a
 $('deleteForm').addEventListener('submit',e=>{e.preventDefault();if(!prepared||$('deleteCode').value!==selected.code||!$('deleteAgree').checked)return;working(()=>mutate('confirm_delete',{code:selected.code,confirmation:$('deleteCode').value,token:prepared.token}));});
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 $('historyRefresh').addEventListener('click',()=>working(async()=>{const r=await rpc('history');$('history').innerHTML=r.events.length?r.events.map(e=>`<div class="history-entry"><b>${esc(e.code)}</b> · ${esc(e.operation==='permanent-delete'?'ลบไอดีถาวร':e.banned_before!==e.banned_after?(e.banned_after?'แบนผู้เล่น':'ปลดแบนผู้เล่น'):'ปรับคูปอง')}${e.coupons_before!=null?` · ${fmt(e.coupons_before)} → ${fmt(e.coupons_after)} คูปอง`:''}<small>${esc(new Date(e.created_at).toLocaleString('th-TH'))} · ${esc(e.event_id)}</small></div>`).join(''):'<p class="muted">ยังไม่มีรายการ</p>';}));
+let packReview=null;
+async function packRequest(body){
+ const current=session;
+ if(!current||!adminEmail)throw Error('login_required');
+ const token=current.sharedGame?await (await gameClient()).sessions.token():current.access_token;
+ if(session!==current||!adminEmail)throw Error('review_changed');
+ // Never automatically retry an approval or rejection.
+ return request('/functions/v1/soulbeast-pack-payments',body,token);
+}
+async function loadPackQueue(){
+ try{
+  const {mountReview}=await import('./tools/pavilion-review/review.mjs?v=admin-1');
+  if(!adminEmail)return;
+  packReview??=mountReview(packRequest);
+  await packReview.load();
+  if(location.hash==='#packs')$('packAdmin').scrollIntoView();
+ }catch{
+  $('pr-notice').textContent='โหลดเมนูแพ็กไม่สำเร็จ กรุณาเปิดหน้าแอดมินใหม่';
+ }
+}
 let reviewedTopup=null, slipUrl=null;
 const topupApi=(action,data={})=>rpc(action,data,'sb_manual_topup_admin');
 const topupStatus={pending:'รอตรวจยอด',credited:'ส่งคูปองแล้ว',rejected:'ไม่อนุมัติ'};
