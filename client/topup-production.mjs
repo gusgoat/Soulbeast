@@ -30,14 +30,8 @@ function render(){
  document.querySelectorAll('[data-pack]').forEach(button=>button.onclick=()=>reservePack(button.dataset.pack));
 }
 function renderLegacyHistory(){
- $('history').innerHTML=state?'<h2>'+t('history')+'</h2><button id="refresh">'+t('refresh')+'</button><ul class="orders">'+state.orders.map(o=>'<li><b>'+esc(o.pack_id)+' · '+o.amount_satang/100+' THB</b><p>'+esc(t(o.status))+' · '+esc(o.code)+'</p><small>'+esc(o.id)+'</small>'+(['reserved','open','pending'].includes(o.status)?'<button data-check="'+o.id+'">'+t('refresh')+'</button><button data-resume="'+o.id+'">'+text('ชำระรายการเดิม','Continue payment','继续付款')+'</button><button data-cancel="'+o.id+'">'+text('ยกเลิกรายการ','Cancel order','取消订单')+'</button>':'')+'</li>').join('')+'</ul>':'';
+ $('history').innerHTML=state?'<h2>'+t('history')+'</h2><button id="refresh">'+t('refresh')+'</button><ul class="orders">'+state.orders.map(o=>'<li><b>'+esc(o.pack_id)+' · '+o.amount_satang/100+' THB</b><p>'+esc(t(o.status))+' · '+esc(o.code)+'</p><small>'+esc(o.id)+'</small></li>').join('')+'</ul>':'';
  $('refresh')?.addEventListener('click',()=>run(loadLegacyHistory));
- document.querySelectorAll('[data-check],[data-resume],[data-cancel]').forEach(button=>button.onclick=()=>run(async()=>{
-  const id=button.dataset.check||button.dataset.resume||button.dataset.cancel;
-  const response=await api(button.dataset.cancel?'expire':'refresh',{order_id:id});
-  if(button.dataset.resume)go(response.order);
-  await loadLegacyHistory();
- }));
 }
 async function loadLegacyHistory(){
  const session=loadedSession;
@@ -65,7 +59,6 @@ async function reservePack(pack){
  finally{busy=false;render();accountChanged();}
 }
 
-function go(o){if(o.settled){notice(t(o.status==='credited'?'received':'review'));return;}if(o.checkout_url){const u=new URL(o.checkout_url);if(u.origin!=='https://checkout.stripe.com')throw Error('invalid_checkout_url');location.assign(u.href);}else notice(t('pending'));}
 async function sync(){
  manual=await manualApi('list');
  state??={email:client.user?.email,orders:[]};
@@ -158,10 +151,6 @@ async function boot(){
   await sync();
   notice(manual.debt?t('review'):manual.enabled?t('title'):t('unavailable'));
   void loadLegacyHistory();
-  const id=new URL(location.href).searchParams.get('order');
-  if(/^[a-f0-9-]{36}$/i.test(id||'')){
-   void api('refresh',{order_id:id}).then(()=>loadLegacyHistory()).catch(()=>{});
-  }
  },t('loading'));
 }
 function changeLanguage(next){
