@@ -1,4 +1,6 @@
 // Runs in the original game's lexical scope, before the opening initiative roll.
+// The hex field never calls newRound, so an encounter joins the invited friend through this hook.
+let joinDungeonFriend=()=>{};
 function applyDungeonShadowAura(u){if(u.dungeonShadow)return u;u.dungeonShadow=true;for(const k of ['patk','matk'])u.st[k]=Math.round(u.st[k]*1.25);for(const k of ['hp','pdef','mdef'])u.st[k]=Math.round(u.st[k]*1.5);u.hp=u.st.hp;return u}
 let dungeonParty=null;try{dungeonParty=JSON.parse(sessionStorage.getItem('soulbeast-dungeon-party-v1')||'null')}catch{}
 if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floor-5','deep-mine-floor-6','lava-floor-7'].includes(params.get('dungeon'))){
@@ -19,14 +21,15 @@ if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floo
 }
 if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floor-5','deep-mine-floor-6','lava-floor-7'].includes(params.get('dungeon'))&&dungeonParty?.friend){
  const f=dungeonParty.friend,hostId=S.P.code||S.P.walkId||(S.P.name+'|'+S.P.cls+'|'+S.P.country);
- if(dungeonParty.host===hostId&&CLS[f.cls]&&Math.abs(f.lv-S.P.lv)<=10){
+ if(dungeonParty.host===hostId&&CLS[f.cls]){
   const dungeonSyncBack=syncBack;syncBack=function(...args){const out=dungeonSyncBack(...args),b=B();if(b?.dungeonDuo){const human=b.allies.find(u=>u.id==='dungeon-friend'),beasts=[...b.allies,...(b.retiredUnits||[])].filter(u=>u.owner==='dungeon-friend'&&u.friendSourceUid!=null);if(human){f.hp=human.hp;f.mp=human.mp;f.ailments=Object.fromEntries(PERSISTENT_AILMENTS.filter(k=>human.status?.[k]).map(k=>[k,Math.max(2,human.status[k])]))}for(const beast of beasts){const savedPet=f.pets?.find(p=>p.uid===beast.friendSourceUid);if(savedPet){savedPet.hp=beast.hp;savedPet.mp=beast.mp}}sessionStorage.setItem('soulbeast-dungeon-party-v1',JSON.stringify(dungeonParty))}return out};
   const friendPortrait=portrait;portrait=function(key,size,opts){return key==='dungeon-friend-portrait'?friendPortrait('npc:'+f.cls,size,{...opts,gender:f.gender}):friendPortrait(key,size,opts)};
   const firstRound=newRound,originalCheckEnd=checkEnd;let attached=false;
   checkEnd=function(){const b=B();if(!b?.dungeonDuo)return originalCheckEnd();if(b.over)return true;if(b.allies.filter(u=>['player','human'].includes(u.kind)&&!u.temporary).every(u=>u.hp<=0)){endBattle('lose');return true}if(b.enemies.every(u=>u.hp<=0)){endBattle('win');return true}return false};
-  newRound=function(...args){if(!attached&&B()){attached=true;const b=B(),host=S.P;let human,companions=[];try{S.P=f;human=playerUnit();const pets=[...new Set(f.party||[])].map(uid=>f.pets?.find(p=>p.uid===uid)).filter(p=>p&&SP[p.sp]&&p.hp>0).slice(0,clsSum(f.cls));companions=pets.map(p=>petUnit(p))}finally{S.P=host}
+  joinDungeonFriend=function(){if(attached||!B())return;attached=true;const b=B(),host=S.P;let human,companions=[];try{S.P=f;human=playerUnit();const pets=[...new Set(f.party||[])].map(uid=>f.pets?.find(p=>p.uid===uid)).filter(p=>p&&SP[p.sp]&&p.hp>0).slice(0,clsSum(f.cls));companions=pets.map(p=>petUnit(p))}finally{S.P=host}
    human.id='dungeon-friend';human.kind='human';human.owner='dungeon-friend';human.img='dungeon-friend-portrait';human.skills=human.skills.filter(id=>SK[id]&&!SK[id].gc&&!SK[id].summon);delete human.uid;
    const hostPets=b.allies.filter(u=>u.kind==='pet').slice(0,clsSum(host.cls));b.allies=[b.allies[0],...hostPets,human];b.allies[0].owner='P';b.used=hostPets.map(p=>p.uid);for(const p of hostPets)p.owner='P';for(const [i,companion]of companions.entries()){companion.friendSourceUid=companion.uid;companion.id=i?'dungeon-friend-pet-'+i:'dungeon-friend-pet';companion.kind='npcpet';companion.owner='dungeon-friend';delete companion.uid;b.allies.push(companion)}b.dungeonDuo=true;blog(f.name+' และคู่หูเข้าร่วมทีมดันเจี้ยน');document.documentElement.dataset.dungeonSealers='2';
-  }return firstRound(...args)};
+  };
+  newRound=function(...args){joinDungeonFriend();return firstRound(...args)};
  }
 }
