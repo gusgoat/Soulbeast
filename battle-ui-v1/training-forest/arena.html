@@ -6733,7 +6733,9 @@ async function flightContact(ms,approach){
  const liveParty=lab.id==='dungeonParty'&&parent!==window&&new URLSearchParams(location.search).get('duel')==='1';
  const liveDungeon=liveParty||campReplay||['pvp','kingdomBoss'].includes(lab.id)&&parent!==window&&new URLSearchParams(location.search).get('duel')==='1';
  let dungeonClient;
- const automatic=(u=H.current(s))=>liveDungeon?!dungeonClient?.manual():!!(u.pendingCast||u.team||auto||(petAuto&&!H.human(u)));
+ // An invited dungeon friend and everything that friend owns or summons act on their own.
+ const friendly=u=>!!u&&(!!u.partyFriend||!!u.owner&&friendly(s.units.find(v=>v.id===u.owner)));
+ const automatic=(u=H.current(s))=>liveDungeon?!dungeonClient?.manual():!!(u.pendingCast||u.team||friendly(u)||auto||(petAuto&&!H.human(u)));
  let aim=null,rotation=0;
  const trialSkills=[];
  function skillRangeLabel(u,sk){
@@ -9722,6 +9724,7 @@ const SealVFX=(()=>{
    s=H.create('custom',false,teams,(u,skills,scale,encounter)=>{
      const raw=findRaw(u);
      if(raw?.kind==='human')u.npcHuman=true;
+     if(raw?.partyFriend){u.partyFriend=true;u.bag={};}
      if(!input.nativeMapStats&&u.team===1&&(u.forestBoss||lab.forestStage||(!raw&&challenge?.helpers))){
        prepareManualFighter(u,skills,scale,encounter);
        // Extra equal-level helpers are tactical units without a separate walking-game reward.
@@ -9753,6 +9756,12 @@ const SealVFX=(()=>{
    }
    let hero=s.units.find(u=>u.sourceId==='P');
    hero.bag=Object.fromEntries(Object.keys(H.legacy.supplies).map(k=>[k,input.items[k]||0]));
+   if(s.units.some(u=>u.partyFriend)){
+     // Two full teams share the board. The friend spends no coins, and may arrive already fallen.
+     s.teamLimit=18;$('labTitle').textContent=$('labTitle').textContent.replace('ดันเจี้ยนเดี่ยว','ดันเจี้ยนพร้อมเพื่อน');
+     for(const u of s.units)if(u.partyFriend)u.coins=0;
+     while(H.current(s).hp<=0)s.cursor++;
+   }
    hero.coins=input.gold;s.captureSlots=input.captureSlots;s.captureLimit=input.captureLimit;s.captureCount=input.captureCount;
    s.economyMode=input.tower?'tower':'walking-forest'; // The host settles rewards.
    if(input.tower?.checkpoint){

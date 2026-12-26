@@ -1,6 +1,6 @@
 import {ensurePersonal,finishPersonal,rebasePersonal} from './dungeon-party-personal.mjs';
 import {acceptLocalPosition,localEnemyContact,armLocalTrap,resolveLocalTrap} from './dungeon-party-local.mjs';
-import {createFloor,claimEnemy,settleEnemy,openBossDoor,beginBoss,settleBoss,nextFloor,scaleBossTeam,doorReady} from '../../tools/labyrinth-demo/online-party-rules.mjs';
+import {createFloor,claimEnemy,settleEnemy,openBossDoor,beginBoss,settleBoss,nextFloor,scalePartyEnemies,doorReady} from '../../tools/labyrinth-demo/online-party-rules.mjs';
 import {departPartyMember,evacuateDeadMembers} from './dungeon-party-death.mjs';
 import {createPartyTraps,advancePartyTraps,visiblePartyTraps} from './dungeon-party-traps.mjs';
 import {partySnapshot,partyBattleSnapshot} from './dungeon-party-snapshot.mjs';
@@ -92,7 +92,7 @@ export function dungeonPartyService({transaction,combat,now=()=>Date.now(),uuid=
       if(old?.status==='active'){await combat.interrupt(room,old);old.status='interrupted';}
      }
      // Build from each member's current server vitals, after interrupt processing.
-     const enemies=scaleBossTeam(await combat.bossTeam(floor.floor),room.startedSize);
+     const enemies=scalePartyEnemies(await combat.bossTeam(floor.floor),members.length);
      room.battles??={};room.battles[id]=await combat.createBoss(room,enemies,id,members);
      for(const member of room.members)if(room.battles[id].participants.includes(member.code))member.lastBattleId=id;
      // Persistent transition lets a member returning from an iframe or a lost

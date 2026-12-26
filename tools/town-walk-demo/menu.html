@@ -10037,6 +10037,8 @@ let encounterSent=false;
 function finishPreviewEncounter(alreadySaved=false){const result=B()?.over?.res;if(!result||encounterSent)return;if(alreadySaved!==true)save();encounterSent=true;parent.postMessage({type:'country-encounter-result',result},location.origin)}
 function applyDungeonBossAura(unit){if(unit.dungeonBoss)return unit;unit.dungeonBoss=true;unit.boss=true;unit.bossAura=true;unit.bossAuraVersion='dungeon-v1';for(const k of ['patk','matk'])unit.st[k]=Math.round(unit.st[k]*1.8);for(const k of ['hp','pdef','mdef'])unit.st[k]=Math.round(unit.st[k]*2.2);unit.st.spd=Math.round(unit.st.spd*1.25);unit.hp=unit.st.hp;unit.mp=unit.st.mp;return unit}
 // Runs in the original game's lexical scope, before the opening initiative roll.
+// The hex field never calls newRound, so an encounter joins the invited friend through this hook.
+let joinDungeonFriend=()=>{};
 function applyDungeonShadowAura(u){if(u.dungeonShadow)return u;u.dungeonShadow=true;for(const k of ['patk','matk'])u.st[k]=Math.round(u.st[k]*1.25);for(const k of ['hp','pdef','mdef'])u.st[k]=Math.round(u.st[k]*1.5);u.hp=u.st.hp;return u}
 let dungeonParty=null;try{dungeonParty=JSON.parse(sessionStorage.getItem('soulbeast-dungeon-party-v1')||'null')}catch{}
 if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floor-5','deep-mine-floor-6','lava-floor-7'].includes(params.get('dungeon'))){
@@ -10057,15 +10059,16 @@ if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floo
 }
 if(['mine-floor-1','desert-floor-2','jungle-floor-3','snow-floor-4','castle-floor-5','deep-mine-floor-6','lava-floor-7'].includes(params.get('dungeon'))&&dungeonParty?.friend){
  const f=dungeonParty.friend,hostId=S.P.code||S.P.walkId||(S.P.name+'|'+S.P.cls+'|'+S.P.country);
- if(dungeonParty.host===hostId&&CLS[f.cls]&&Math.abs(f.lv-S.P.lv)<=10){
+ if(dungeonParty.host===hostId&&CLS[f.cls]){
   const dungeonSyncBack=syncBack;syncBack=function(...args){const out=dungeonSyncBack(...args),b=B();if(b?.dungeonDuo){const human=b.allies.find(u=>u.id==='dungeon-friend'),beasts=[...b.allies,...(b.retiredUnits||[])].filter(u=>u.owner==='dungeon-friend'&&u.friendSourceUid!=null);if(human){f.hp=human.hp;f.mp=human.mp;f.ailments=Object.fromEntries(PERSISTENT_AILMENTS.filter(k=>human.status?.[k]).map(k=>[k,Math.max(k==='freeze'?1:2,human.status[k])]))}for(const beast of beasts){const savedPet=f.pets?.find(p=>p.uid===beast.friendSourceUid);if(savedPet){savedPet.hp=beast.hp;savedPet.mp=beast.mp}}sessionStorage.setItem('soulbeast-dungeon-party-v1',JSON.stringify(dungeonParty))}return out};
   const friendPortrait=portrait;portrait=function(key,size,opts){return key==='dungeon-friend-portrait'?friendPortrait('npc:'+f.cls,size,{...opts,gender:f.gender}):friendPortrait(key,size,opts)};
   const firstRound=newRound,originalCheckEnd=checkEnd;let attached=false;
   checkEnd=function(){const b=B();if(!b?.dungeonDuo)return originalCheckEnd();if(b.over)return true;if(b.allies.filter(u=>['player','human'].includes(u.kind)&&!u.temporary).every(u=>u.hp<=0)){endBattle('lose');return true}if(b.enemies.every(u=>u.hp<=0)){endBattle('win');return true}return false};
-  newRound=function(...args){if(!attached&&B()){attached=true;const b=B(),host=S.P;let human,companions=[];try{S.P=f;human=playerUnit();const pets=[...new Set(f.party||[])].map(uid=>f.pets?.find(p=>p.uid===uid)).filter(p=>p&&SP[p.sp]&&p.hp>0).slice(0,clsSum(f.cls));companions=pets.map(p=>petUnit(p))}finally{S.P=host}
+  joinDungeonFriend=function(){if(attached||!B())return;attached=true;const b=B(),host=S.P;let human,companions=[];try{S.P=f;human=playerUnit();const pets=[...new Set(f.party||[])].map(uid=>f.pets?.find(p=>p.uid===uid)).filter(p=>p&&SP[p.sp]&&p.hp>0).slice(0,clsSum(f.cls));companions=pets.map(p=>petUnit(p))}finally{S.P=host}
    human.id='dungeon-friend';human.kind='human';human.owner='dungeon-friend';human.img='dungeon-friend-portrait';human.skills=human.skills.filter(id=>SK[id]&&!SK[id].gc&&!SK[id].summon);delete human.uid;
-   const hostPets=b.allies.filter(u=>u.kind==='pet').slice(0,clsSum(host.cls));b.allies=[b.allies[0],...hostPets,human];b.allies[0].owner='P';b.used=hostPets.map(p=>p.uid);for(const p of hostPets)p.owner='P';for(const [i,companion]of companions.entries()){companion.friendSourceUid=companion.uid;companion.id=i?'dungeon-friend-pet-'+i:'dungeon-friend-pet';companion.kind='npcpet';companion.owner='dungeon-friend';delete companion.uid;b.allies.push(companion)}b.dungeonDuo=true;blog(f.name+' และคู่หูเข้าร่วมทีมดันเจี้ยน');document.documentElement.dataset.dungeonSealers='2';
-  }return firstRound(...args)};
+   const hostPets=b.allies.filter(u=>u.kind==='pet').slice(0,clsSum(host.cls));b.allies=[b.allies[0],...hostPets,human];b.allies[0].owner='P';b.used=hostPets.map(p=>p.uid);for(const p of hostPets)p.owner='P';for(const [i,companion]of companions.entries()){companion.friendSourceUid=companion.uid;companion.id=i?'dungeon-friend-pet-'+i:'dungeon-friend-pet';companion.kind='npcpet';companion.owner='dungeon-friend';delete companion.uid;b.allies.push(companion)}b.dungeonDuo=true;if(human.hp>0)for(const enemy of b.enemies){for(const k of ['hp','patk','matk','pdef','mdef'])enemy.st[k]=Math.round(enemy.st[k]*1.8);enemy.hp=enemy.st.hp}blog(f.name+' และคู่หูเข้าร่วมทีมดันเจี้ยน');document.documentElement.dataset.dungeonSealers='2';
+  };
+  newRound=function(...args){joinDungeonFriend();return firstRound(...args)};
  }
 }
 
@@ -10101,7 +10104,7 @@ if(['shadow','bandit'].includes(previewEncounter)||mineBoss){
  const soloDungeon=!!dungeonFloor;
  if(soloDungeon&&plan.kind==='bandit')for(const pet of enemies.slice(1))pet.owner=enemies[0].id;
  const entry=soloDungeon?'dungeonHex':countryMapContact?(hexWalkAccount()?'countryHex':'country'):undefined;
- startBattle(enemies,plan.kind,plan.zoneId,undefined,entry);render();
+ startBattle(enemies,plan.kind,plan.zoneId,undefined,entry);if(soloDungeon)joinDungeonFriend();render();
  document.documentElement.dataset.encounterKind=previewEncounter;
  document.documentElement.dataset.encounterZone=plan.zoneId;
  document.documentElement.dataset.encounterPool=plan.zoneIds.join(',');
@@ -10371,7 +10374,7 @@ document.addEventListener('walk-lesson-closed',()=>{if(S.ui.trapNotice||S.ui.con
 maybeShowEquipmentLesson();
 
 /* Dungeon companion snapshot only; medicines always belong to the host. */
-function dungeonBagFriend(){if(!dungeonFloor)return null;try{const team=JSON.parse(sessionStorage.getItem('soulbeast-dungeon-party-v1')||'null'),host=S.P.code||S.P.walkId||(S.P.name+'|'+S.P.cls+'|'+S.P.country),f=team?.friend;if(team?.host!==host||!f||!CLS[f.cls]||Math.abs(f.lv-S.P.lv)>10)return null;return {team,friend:f}}catch{return null}}
+function dungeonBagFriend(){if(!dungeonFloor)return null;try{const team=JSON.parse(sessionStorage.getItem('soulbeast-dungeon-party-v1')||'null'),host=S.P.code||S.P.walkId||(S.P.name+'|'+S.P.cls+'|'+S.P.country),f=team?.friend;if(team?.host!==host||!f||!CLS[f.cls])return null;return {team,friend:f}}catch{return null}}
 function dungeonFriendStats(f){const host=S.P;try{S.P=f;return pStats()}finally{S.P=host}}
 const dungeonBagVitals=bagVitals;
 bagVitals=function(){const html=dungeonBagVitals(),entry=dungeonBagFriend();if(!entry)return html;const f=entry.friend,st=dungeonFriendStats(f),card='<section class="card stack" data-dungeon-bag-friend aria-label="เพื่อนร่วมดันเจี้ยน"><div class="row"><span class="pt" style="--s:64px"><img class="atlas-face" src="'+esc(classPortraitSource(f.cls,f.gender))+'" alt=""></span><div class="grow"><b>'+esc(f.name)+'</b><small>เพื่อนร่วมดันเจี้ยน · '+esc(CLS[f.cls].n)+' · Lv '+f.lv+'</small></div></div><small>ใช้ยาจากกระเป๋าของคุณเพื่อดูแลเพื่อน</small><small>HP '+f.hp+'/'+st.hp+'</small>'+bar(f.hp,st.hp)+'<small>MP '+f.mp+'/'+st.mp+'</small>'+bar(f.mp,st.mp,'mp')+bagRecoveryActions(f,'dungeonFriend',st)+bagAilmentInfo(f,'dungeonFriend')+'</section>';return html.replace(/<\/div>$/,card+'</div>')};
@@ -10954,14 +10957,18 @@ function ordinaryBattleContext(battle,floor){
    forestHexSession=session;b.trainingForestHex=true;closing=false;saveError='';
    if(b.over){showForestOutcome(session);return;}
    const reserves=carriedPets().filter(p=>(!b.towerRun||S.P.towerRun.carried.includes(p.uid))&&!b.allies.some(u=>u.uid===p.uid)).map(petUnit);
-   const positions=hexFormation(1,S.P.hexFormations,formationRoster().map(u=>u.key));
+   // An invited friend takes the lower half of the board, as the second seat does in an online party.
+   const friend=b.dungeonDuo?dungeonParty.friend:null,friendKey=u=>u.id==='dungeon-friend'?'hero':String(u.friendSourceUid);
+   const positions=hexFormation(friend?2:1,S.P.hexFormations,formationRoster().map(u=>u.key));
+   const friendPositions=friend?hexFormation(2,friend.hexFormations,b.allies.filter(u=>u.owner==='dungeon-friend').map(friendKey)):{};
    function describe(u){
-     const cell=u.side==='ally'?positions[u.id==='P'?'hero':String(u.uid)]:null;
-     const extraSkills=u.kind==='player'?u.skills.filter(k=>!humanSkills(S.P.cls,S.P.lv,{}).includes(k)):[];
+     const partyFriend=u.owner==='dungeon-friend',profile=u.kind==='player'?S.P:u.id==='dungeon-friend'?friend:null;
+     const cell=u.side!=='ally'?null:partyFriend?friendPositions[friendKey(u)]:positions[u.id==='P'?'hero':String(u.uid)];
+     const extraSkills=profile?u.skills.filter(k=>!humanSkills(profile.cls,profile.lv,{}).includes(k)):[];
      return {id:u.id,sp:u.sp,evo:u.evo,cls:u.cls,gender:u.gender,lv:u.lv,kind:u.kind,owner:b.towerRun&&u.kind==='npcpet'?b.enemies[0].id:u.owner,name:u.name,
-       st:{...u.st},hp:u.hp,mp:u.mp,types:u.kind==='player'?equipmentElements(S.P.eq):u.types,stab:u.stab,pas:u.pas,
+       st:{...u.st},hp:u.hp,mp:u.mp,types:profile?equipmentElements(profile.eq):u.types,stab:u.stab,pas:u.pas,partyFriend,
        status:{...u.status},autoSkills:u.autoSkills,atkType:u.atkType,boss:u.boss,sealable:u.side==='enemy'&&sealable(u),extraSkills,
-       start:cell?[cell.depth,cell.row-1]:undefined};
+       start:cell?[cell.depth,cell.row-1+(partyFriend?3:0)]:undefined};
    }
    const input={allies:b.allies.map(describe),enemies:b.enemies.map(describe),reserve:reserves.map(describe),
      items:{...S.P.items},gold:S.P.gold,captureLimit:MAXPETS,captureCount:S.P.pets.length,captureSlots:Math.max(0,MAXPETS-S.P.pets.length),
@@ -11080,7 +11087,7 @@ function ordinaryBattleContext(battle,floor){
    };
    const encounter=b.enemies.some(u=>u.boss)?'boss':'normal';
    const dungeonQuery=b.dungeonMapHex?'&floor='+dungeonFloor.floor+'&encounter='+encounter:'';
-   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?field=128&tactics=3&v=fit-outcome-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
+   el.onerror=fallback;el.src='battle-ui-v1/training-forest/arena.html?field=128&tactics=3&v=dungeon-friend-1&scene='+scene+'&mode='+mode+'&play=match'+dungeonQuery+(b.kind==='boss'||b.islandMapHex&&encounter==='boss'?'&encounter=boss':'');
    session.timer=setTimeout(fallback,45000);document.body.append(el);
  }
 
