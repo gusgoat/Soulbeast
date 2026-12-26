@@ -1,7 +1,9 @@
 // Shared contract. Combat results must be settled by the server, never a broadcast.
+// The same strength steps as the co-op forests: one, two or three fighters in the encounter.
+export function partyEnemyMultiplier(size) {return size<2?1:size===2?1.8:2.5;}
 export function partyRules(size) {
  if (!Number.isInteger(size) || size < 2 || size > 4) throw Error('party_size');
- return Object.freeze({size, shadows:size*5, bandits:size, bossMultiplier:1+Math.max(0,size-2)*.3});
+ return Object.freeze({size, shadows:size*5, bandits:size, enemyMultiplier:partyEnemyMultiplier(size)});
 }
 export function createFloor(size,floor=1) {
  if (!Number.isInteger(floor)||floor<1||floor>7) throw Error('bad_floor');
@@ -53,15 +55,14 @@ export function nextFloor(floor) {
  if(floor.boss!=='defeated')throw Error('boss_not_defeated');
  return floor.floor===7?null:createFloor(floor.rules.size,floor.floor+1);
 }
-export function scaleBossTeam(units,size) {
- const multiplier=partyRules(size).bossMultiplier;
+export function scalePartyEnemies(units,size) {
+ const multiplier=partyEnemyMultiplier(size);
  return units.map(unit=>{
   const copy=structuredClone(unit);
   if(copy.dungeonPartyScaled)throw Error('already_scaled');
-  // Apply after the normal dungeon aura, equally to boss and all helpers.
-  for(const key of ['hp','mp','patk','matk','pdef','mdef','spd'])
-   if(Number.isFinite(copy.st?.[key]))copy.st[key]=Math.round(copy.st[key]*multiplier);
-  copy.hp=copy.st.hp;copy.mp=copy.st.mp;copy.dungeonPartyScaled=true;
+  // Apply after the normal dungeon aura, equally to every enemy. Speed and MP stay as they are.
+  for(const key of ['hp','patk','matk','pdef','mdef'])copy.st[key]=Math.round(copy.st[key]*multiplier);
+  copy.hp=copy.st.hp;copy.dungeonPartyScaled=true;
   return copy;
  });
 }

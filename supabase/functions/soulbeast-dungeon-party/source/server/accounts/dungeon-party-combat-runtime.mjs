@@ -130,7 +130,7 @@ export function partyCombatRuntime({engine,soloEnemies,now=()=>Date.now(),turnMs
   },
   async createSolo(room,member,enemy,id,members=[member]) {
    const enemyId=Object.keys(room.dungeon.enemies).find(key=>room.dungeon.enemies[key]===enemy);
-   return start(room,members,await soloEnemies(room,enemy),id,members.length===1?'solo':'group',enemyId);
+   return start(room,members,await soloEnemies(room,enemy,members.length),id,members.length===1?'solo':'group',enemyId);
   },
   async createBoss(room,enemies,id,members=room.members.filter(m=>m.hp>0)){return start(room,members,enemies,id,'boss');},
   async advance(room,run) {

@@ -2,7 +2,7 @@ import {roomBackExit} from '../../client/room-back-exit.mjs?v=1';
 import {partyClassFamily,partyClassNames,partyDuplicateFamilies} from '../../client/party-class-families.mjs?v=instant-party-3';
 import {connectOnlineWalk} from '../../client/online-walk.mjs?v=revision-retry-1';
 import {connectDungeonParty,partySessionKey} from '../../client/dungeon-party.mjs?v=party-field-1';
-import {partyRules} from './online-party-rules.mjs';
+import {partyRules} from './online-party-rules.mjs?v=party-scale-1';
 import {regionalPartyCommand} from '../../client/regional-dungeon-party.mjs';
 const selectedDungeon=new URL(location.href).searchParams.get('regional');
 const forest=/^forest[1-8]$/.test(selectedDungeon)?Number(selectedDungeon.at(-1)):0;
@@ -61,7 +61,7 @@ function render(){
  const size=room.startedSize||room.members.length;
  if(forest)$('requirements').textContent='อสูรและบอสตามจำนวนคนที่เข้าสู้ · 2 คน ×1.8 · 3 คน ×2.5 · โจรและนักผจญภัยมาเท่าจำนวนคน';
  else if(regional&&size>=2)$('requirements').textContent='ต่อชั้น · ต้องชนะโจร '+size+' ค่ายเพื่อเปิดประตูบอส';
- else if(size>=2){const rule=partyRules(size);$('requirements').textContent=`ต่อชั้น: อสูรเงา ${rule.shadows} ตัว · โจรป่า ${rule.bandits} ตัว · พลังบอสและสมุน ×${rule.bossMultiplier.toFixed(1)}`;}
+ else if(size>=2){const rule=partyRules(size);$('requirements').textContent=`ต่อชั้น: อสูรเงา ${rule.shadows} ตัว · โจรป่า ${rule.bandits} ตัว · สู้พร้อมกัน ${size} คน พลังศัตรู ×${rule.enemyMultiplier.toFixed(1)}`;}
  else $('requirements').textContent='รอผู้ผนึกอีกอย่างน้อย 1 คน';
  $('requirements').textContent+=' · สมาชิกต้องไม่ซ้ำสายอาชีพหลักทั้ง 9 สาย';
  if(levelGap&&room.state==='waiting')$('requirements').textContent=errors.forest_level_gap;

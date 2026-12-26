@@ -5,7 +5,8 @@ import '../../tools/labyrinth-demo/progression.js';
 import '../../tools/labyrinth-demo/floors.js';
 import '../../tools/town-walk-demo/game-clock.js';
 import '../../tools/labyrinth-demo/encounter-rules.js';
-// These are normal dungeon values. Party scaling is applied once by the service.
+import {scalePartyEnemies} from '../../tools/labyrinth-demo/online-party-rules.mjs';
+// These are normal dungeon values. Shared encounters scale once: patrols here, bosses in the service.
 export function partyEnemyAdapter({engine,random=Math.random,now=Date.now}){
  function prepare(room,enemy){
   const floor=globalThis.MineFloors.get(room.floor),all=engine.catalog();
@@ -17,10 +18,10 @@ export function partyEnemyAdapter({engine,random=Math.random,now=Date.now}){
  }
  return {
   prepareEnemyAppearances(room){if(!room.dungeon?.enemies||room.floor<1||room.floor>7)return;for(const enemy of Object.values(room.dungeon.enemies)){if(enemy.kind==='shadow'&&!enemy.encounterPlan||enemy.kind==='bandit'&&enemy.state==='roaming'&&(!enemy.encounterPlan||!enemy.appearance))prepare(room,enemy);}},
-  soloEnemies(room,enemy){
+  soloEnemies(room,enemy,size=1){
    const floor=globalThis.MineFloors.get(room.floor);
    const plan=prepare(room,enemy);
-   return plan.units.map((spec,i)=>{
+   const units=plan.units.map((spec,i)=>{
     if(spec.type==='human'){const unit=engine.human(spec.cls,spec.lv,'e'+i);if(spec.gender)unit.gender=spec.gender;return unit;}
     const unit=engine.beast(spec.sp,spec.lv,'e'+i);
     if(enemy.kind==='shadow'){
@@ -31,6 +32,7 @@ export function partyEnemyAdapter({engine,random=Math.random,now=Date.now}){
     if(spec.type==='pet'){unit.kind='npcpet';unit.name+='ของโจร';}
     return spec.nightAura?globalThis.SoulBeastClock.applyNightAura(unit):unit;
    });
+   return scalePartyEnemies(units,size);
   },
   bossTeam(number){
    if(!Number.isInteger(number)||number<1||number>7)throw Error('bad_floor');
